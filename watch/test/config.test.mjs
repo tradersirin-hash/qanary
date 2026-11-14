@@ -41,6 +41,8 @@ describe('loadConfig', () => {
     assert.deepEqual(c.mainnet, ['https://mainnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars', 'https://solana-rpc.publicnode.com']);
     assert.equal(c.devnet.primary, 'https://api.devnet.solana.com');
     assert.equal(c.devnet.confirm, 'https://devnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars');
+    // Both public RPCs stay available for the hours the credit cap or a backoff keeps Watch off Helius.
+    assert.deepEqual(c.mainnetPublic, ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com']);
   });
 
   it('takes the wrangler.toml vars as the defaults say, and treats the channel placeholder as no channel', () => {

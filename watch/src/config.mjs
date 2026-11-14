@@ -91,6 +91,8 @@ export function loadConfig(env) {
     scanBase: httpsUrl(env.SCAN_BASE, DEFAULTS.SCAN_BASE),
     bountyPage: httpsUrl(env.BOUNTY_PAGE, DEFAULTS.BOUNTY_PAGE),
     mainnet: Object.freeze(key ? [`https://mainnet.helius-rpc.com/?api-key=${key}`, mainnetPublic] : [mainnetPublic, mainnetPublic2]),
+    // The two public RPCs, which mainnet reads use while the daily credit cap or a backoff keeps Watch off Helius.
+    mainnetPublic: Object.freeze([mainnetPublic, mainnetPublic2]),
     devnet: Object.freeze({
       primary: httpsUrl(env.DEVNET_PUBLIC_RPC, DEFAULTS.DEVNET_PUBLIC_RPC),
       confirm: key ? `https://devnet.helius-rpc.com/?api-key=${key}` : null,

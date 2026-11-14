@@ -123,21 +123,34 @@ const OUTBOX_DUE = `SELECT o.id, o.chat_id, o.text, o.silent, o.created_at, o.at
   JOIN (SELECT chat_id, MIN(id) AS id FROM outbox GROUP BY chat_id) f ON f.id = o.id
   WHERE o.not_before <= ?1 ORDER BY o.id LIMIT ?2`;
 
+const SUBJECT_FIELDS = 'address, kind, poll_address, slice, bucket, fp, slot, misses, authority';
+
+/** The subjects of the buckets due at `minute` with the stride the previous tick stored in meta.stride (1 when
+ *  unset): buckets minute % S, minute % S + S, ... below 64. The stride is read inside the same batch, so a tick
+ *  needs no read before it takes the lease. */
+const SUBJECTS_DUE = `WITH RECURSIVE st(s) AS (SELECT MAX(1, MIN(${BUCKETS}, COALESCE((SELECT CAST(v AS INTEGER) FROM meta WHERE k = 'stride'), 1)))),
+    due(b) AS (SELECT ?1 % (SELECT s FROM st) UNION ALL SELECT b + (SELECT s FROM st) FROM due WHERE b + (SELECT s FROM st) < ${BUCKETS})
+  SELECT ${SUBJECT_FIELDS} FROM subjects WHERE bucket IN (SELECT b FROM due) ORDER BY address`;
+
 /**
  * Takes the lease and loads what a tick needs, in one batch:
  * { leased, meta, subjects, outboxDue, resolverDue, walletDue, stale }.
  * - leased is false while another tick holds the lease; the tick should then stop (the reads still ran).
- * - subjects are the rows in `buckets`; outboxDue holds at most `outboxLimit` rows, one per chat.
+ * - subjects are the rows in `buckets`, or, given `minute` instead, in the buckets due at that minute with the
+ *   stride in meta.stride (see SUBJECTS_DUE; budget.bucketsFor gives the same set).
+ * - outboxDue holds at most `outboxLimit` rows, one per chat.
  * - resolverDue and walletDue are the next phase-2 job rows, or null.
  * - stale is true when meta.schema_version is behind SCHEMA_VERSION (run migrate).
  * Throws "no such table" before the first migration (see withSchema).
  */
-export async function beginTick(db, { now, buckets, outboxLimit = 12 }) {
+export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) {
+  const subjectsQuery = buckets
+    ? db.prepare(`SELECT ${SUBJECT_FIELDS} FROM subjects WHERE bucket IN (SELECT value FROM json_each(?1)) ORDER BY address`).bind(JSON.stringify(buckets))
+    : db.prepare(SUBJECTS_DUE).bind(minute ?? minuteOf(now));
   const [lease, meta, subjects, outbox, resolver, wallet] = await db.batch([
     db.prepare("UPDATE meta SET v = ?1 WHERE k = 'lease' AND CAST(v AS INTEGER) < ?2 RETURNING v").bind(String(now + LEASE_MS), now),
     db.prepare('SELECT k, v FROM meta'),
-    db.prepare(`SELECT address, kind, poll_address, slice, bucket, fp, slot, misses, authority FROM subjects
-      WHERE bucket IN (SELECT value FROM json_each(?1)) ORDER BY address`).bind(JSON.stringify(buckets)),
+    subjectsQuery,
     db.prepare(OUTBOX_DUE).bind(now, outboxLimit),
     db.prepare("SELECT address, related, attempts FROM controllers WHERE level = 'pending' AND next_at <= ?1 ORDER BY next_at LIMIT 1").bind(now),
     db.prepare("SELECT address, act_cursor, act_checked_at FROM subjects WHERE kind = 'wallet' ORDER BY act_checked_at LIMIT 1"),
@@ -176,6 +189,35 @@ export async function watchersOf(db, subjects) {
     if (!prev || (prev.via && !r.via)) out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via } : { chatId: r.chat_id, subject: r.subject });
   }
   return [...out.values()];
+}
+
+/**
+ * The verified Squads v4 vaults among `addresses`: Map(address → { multisig, vaultIndex, multisigFp }), where
+ * multisigFp is the multisig's stored fingerprint (null when it is not a subject), so its members can be described
+ * without a read. One D1 call; none for an empty list.
+ */
+export async function vaultControllers(db, addresses) {
+  const list = [...new Set(addresses.filter(Boolean))];
+  if (!list.length) return new Map();
+  const { results } = await db
+    .prepare(`SELECT c.address, c.multisig, c.vault_index, s.fp AS multisig_fp FROM controllers c
+      LEFT JOIN subjects s ON s.address = c.multisig AND s.kind = 'squads_v4'
+      WHERE c.level = 'verified' AND c.multisig IS NOT NULL AND c.address IN (SELECT value FROM json_each(?1))`)
+    .bind(JSON.stringify(list))
+    .all();
+  return new Map(results.map((r) => [r.address, { multisig: r.multisig, vaultIndex: r.vault_index, multisigFp: r.multisig_fp ?? null }]));
+}
+
+/** Programs whose stored upgrade authority is one of `vaults` (the addresses of vaults 0..n of one multisig):
+ *  [{ program, authority }]. One D1 call; none for an empty list. */
+export async function programsWithAuthority(db, vaults) {
+  if (!vaults.length) return [];
+  const { results } = await db
+    .prepare(`SELECT address AS program, authority FROM subjects WHERE kind IN ('program', 'program_v4')
+      AND authority IN (SELECT value FROM json_each(?1)) ORDER BY address`)
+    .bind(JSON.stringify(vaults))
+    .all();
+  return results;
 }
 
 const SUBJECT_COLUMNS = Object.freeze(['fp', 'slot', 'misses', 'authority', 'kind', 'poll_address', 'slice', 'bucket', 'act_cursor', 'act_checked_at']);
@@ -224,17 +266,42 @@ const insertOutbox = (db, row, now) =>
   db.prepare('INSERT INTO outbox (chat_id, text, silent, created_at, not_before) VALUES (?1, ?2, ?3, ?4, ?5)').bind(row.chatId, row.text, row.silent ? 1 : 0, now, row.notBefore ?? 0);
 
 /**
+ * Statements that add `used` Helius credits to today's count: meta.rpc_credits restarts at `used` when meta.rpc_day
+ * is not today (UTC). Additive, so a webhook's /watch and a tick that overlap both count.
+ */
+export function creditStatements(db, used, now) {
+  if (!(used > 0)) return [];
+  const day = String(dayOf(now));
+  return [
+    db.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('rpc_credits', '0')"),
+    db
+      .prepare(`UPDATE meta SET v = CASE WHEN (SELECT v FROM meta WHERE k = 'rpc_day') = ?1 THEN CAST(CAST(v AS INTEGER) + ?2 AS TEXT)
+        ELSE CAST(?2 AS TEXT) END WHERE k = 'rpc_credits'`)
+      .bind(day, used),
+    db.prepare("INSERT INTO meta (k, v) VALUES ('rpc_day', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE meta.v <> excluded.v").bind(day),
+  ];
+}
+
+/** Counts the Helius credits a webhook's /watch spent (one batch; nothing when `used` is 0). */
+export async function recordCredits(db, used, now) {
+  const statements = creditStatements(db, used, now);
+  if (statements.length) await db.batch(statements);
+}
+
+/**
  * Writes a tick's results in one batch, so new fingerprints and the alerts about them commit together (or not at
  * all): subjectUpdates (see subjectUpdateStatements), outboxRows [{ chatId, text, silent? }], controllerUpdates
- * [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?, checked_at? }] and meta
- * { key: value } (objects are stored as JSON). Spends no D1 call when there is nothing to write.
+ * [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?, checked_at? }], meta
+ * { key: value } (objects are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
+ * D1 call when there is nothing to write.
  */
-export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], meta = {}, now = Date.now() } = {}) {
+export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], meta = {}, credits = 0, now = Date.now() } = {}) {
   const statements = [
     ...subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u)),
     ...outboxRows.map((r) => insertOutbox(db, r, now)),
     ...controllerUpdates.map((c) => upsertController(db, c, now)),
     ...Object.entries(meta).map(([k, v]) => upsertMeta(db, k, v)),
+    ...creditStatements(db, credits, now),
   ];
   if (!statements.length) return { statements: 0 };
   await db.batch(statements);

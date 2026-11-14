@@ -91,6 +91,55 @@ describe('tick lease', () => {
     assert.deepEqual(r.subjects.map((s) => s.address), [PROGRAM]);
     assert.equal(r.subjects[0].fp, 'fp-program');
   });
+
+  it('given the minute instead, loads the buckets due with the stride in meta.stride (1 when unset), in the same call', async () => {
+    const db = await freshDb();
+    const rows = [3, 7, 11, 40, -1].map((bucket, i) => [addr(`stride-subject-${i}`), bucket]);
+    for (const [a, bucket] of rows) await store.addWatch(db, 1, a, { now: NOW, row: { ...walletRow(), poll_address: a, bucket } });
+    const due = async (minute, at) => (await store.beginTick(db, { now: at, minute })).subjects.map((s) => s.bucket).sort((x, y) => x - y);
+    assert.deepEqual(await due(5, NOW), [3, 7, 11, 40], 'stride 1 reads every bucket, never -1');
+    await store.setMeta(db, { stride: '4' });
+    const calls = db.calls;
+    assert.deepEqual(await due(7, NOW + 60000), [3, 7, 11], 'buckets 3, 7, 11, ... at minute 7');
+    assert.equal(db.calls - calls, 1);
+    assert.deepEqual(await due(8, NOW + 120000), [40], 'buckets 0, 4, 8, ... at minute 8');
+    await store.setMeta(db, { stride: '64' });
+    assert.deepEqual(await due(64 * 100 + 40, NOW + 180000), [40]);
+    await store.setMeta(db, { stride: 'junk' });
+    assert.deepEqual(await due(1, NOW + 240000), [3, 7, 11, 40]);
+  });
+});
+
+describe('credits and vault lookups', () => {
+  it('adds Helius credits to today\'s count and starts over on a new UTC day', async () => {
+    const db = await freshDb();
+    await store.commitTick(db, { credits: 3, now: NOW });
+    await store.recordCredits(db, 2, NOW + 1000);
+    assert.equal(meta(db).rpc_credits, '5');
+    assert.equal(meta(db).rpc_day, String(store.dayOf(NOW)));
+    await store.recordCredits(db, 4, NOW + 86400000);
+    assert.equal(meta(db).rpc_credits, '4');
+    assert.equal(meta(db).rpc_day, String(store.dayOf(NOW) + 1));
+    const calls = db.calls;
+    await store.recordCredits(db, 0, NOW);
+    assert.equal(db.calls, calls, 'nothing to count, no call');
+  });
+
+  it('finds verified vaults with their multisig fingerprint, and programs whose authority is a vault', async () => {
+    const db = await freshDb();
+    await store.addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow(VAULT1) });
+    const found = await store.vaultControllers(db, [VAULT0, VAULT1, addr('not-a-vault', 'pda'), null]);
+    assert.deepEqual([...found.entries()].sort((x, y) => x[1].vaultIndex - y[1].vaultIndex), [
+      [VAULT0, { multisig: MULTISIG, vaultIndex: 0, multisigFp: 'fp-ms' }],
+      [VAULT1, { multisig: MULTISIG, vaultIndex: 1, multisigFp: 'fp-ms' }],
+    ]);
+    assert.deepEqual(await store.programsWithAuthority(db, [VAULT0, VAULT1]), [{ program: PROGRAM, authority: VAULT1 }]);
+    const calls = db.calls;
+    assert.equal((await store.vaultControllers(db, [])).size, 0);
+    assert.deepEqual(await store.programsWithAuthority(db, []), []);
+    assert.equal(db.calls, calls);
+  });
 });
 
 describe('watches', () => {
