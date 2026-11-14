@@ -559,6 +559,20 @@ Watch did not post today's status line to the channel, because the two providers
 Unaudited research on devnet. https://qanary.xyz/bounty
 Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 
+=== admin.webhookDriftUrl
+<b>Telegram webhook registered again</b>
+The daily getWebhookInfo check showed a webhook URL other than WEBHOOK_URL. Watch sets the webhook again with WEBHOOK_URL and the secret derived from the bot token.
+If nobody here changed it, the bot token may have leaked: revoke it in BotFather and set the new one as TELEGRAM_BOT_TOKEN.
+
+=== admin.webhookDriftBoth
+<b>Telegram webhook registered again</b>
+The daily getWebhookInfo check showed a webhook URL other than WEBHOOK_URL and update kinds other than message and my_chat_member. Watch sets the webhook again with WEBHOOK_URL and the secret derived from the bot token.
+If nobody here changed it, the bot token may have leaked: revoke it in BotFather and set the new one as TELEGRAM_BOT_TOKEN.
+
+=== admin.webhookError
+<b>Telegram reports webhook delivery errors</b>
+getWebhookInfo: last error at 2026-11-20T11:58:00.000Z: Wrong response from the webhook: 503 Service Unavailable; 4 updates waiting.
+
 === list.empty
 This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.
 

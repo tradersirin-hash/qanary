@@ -717,7 +717,10 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
  * - rpc_cap: { used, cap }; rpc_backoff: { until } (ms) (rpc.mjs: mainnet reads moved to the public RPCs);
  * - canary_read_failed: { cluster, failures } (the canary read failed that many times in a row);
  * - canary_daily_held: { cluster, status, date } (today's channel line was not posted: the status is not alive, or
- *   the two providers did not agree on it).
+ *   the two providers did not agree on it);
+ * - webhook_drift: { url, updates } (index.mjs: the daily getWebhookInfo check found a webhook URL other than
+ *   WEBHOOK_URL, or other update kinds; Watch registers the webhook again);
+ * - webhook_error: { at (ms), message, pending } (getWebhookInfo reported a delivery error in the last 24 h).
  */
 export function adminNotice(notice, links) {
   switch (notice.code) {
@@ -755,6 +758,19 @@ export function adminNotice(notice, links) {
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.account, cluster, links)),
       ].join('\n');
     }
+    case 'webhook_drift': {
+      const what = [notice.url ? 'a webhook URL other than WEBHOOK_URL' : null, notice.updates ? 'update kinds other than message and my_chat_member' : null].filter(Boolean).join(' and ');
+      return [
+        '<b>Telegram webhook registered again</b>',
+        `The daily getWebhookInfo check showed ${what || 'a webhook other than the one Watch set'}. Watch sets the webhook again with WEBHOOK_URL and the secret derived from the bot token.`,
+        'If nobody here changed it, the bot token may have leaked: revoke it in BotFather and set the new one as TELEGRAM_BOT_TOKEN.',
+      ].join('\n');
+    }
+    case 'webhook_error':
+      return [
+        '<b>Telegram reports webhook delivery errors</b>',
+        `getWebhookInfo: last error at ${escapeHtml(new Date(Number(notice.at ?? 0)).toISOString())}: ${escapeHtml(notice.message ?? 'no description')}; ${num(notice.pending ?? 0)} updates waiting.`,
+      ].join('\n');
     default:
       throw new TypeError(`no template for notice ${notice.code}`);
   }

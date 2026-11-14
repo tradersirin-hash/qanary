@@ -143,6 +143,9 @@ export function renderAll() {
   out['admin.canaryReadFailed'] = m.adminNotice({ code: 'canary_read_failed', cluster: 'devnet', failures: 5 });
   out['admin.canaryDailyHeld'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'drained', date: '2026-11-23' });
   out['admin.canaryDailyUnconfirmed'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'unconfirmed', date: '2026-11-24' });
+  out['admin.webhookDriftUrl'] = m.adminNotice({ code: 'webhook_drift', url: true, updates: false });
+  out['admin.webhookDriftBoth'] = m.adminNotice({ code: 'webhook_drift', url: true, updates: true });
+  out['admin.webhookError'] = m.adminNotice({ code: 'webhook_error', at: Date.UTC(2026, 10, 20, 11, 58), message: 'Wrong response from the webhook: 503 Service Unavailable', pending: 4 });
 
   const facts = {
     [A.program]: { deploySlot: 379999999, authority: A.key1 },
