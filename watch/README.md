@@ -122,7 +122,7 @@ Every canary message to the channel or to `/watch canary` chats says "devnet" an
 
 Each minute's tick has at most 45 of the 50 subrequests Cloudflare allows per invocation, counting D1, RPC and Bot API calls alike. In order of priority: the lease and the reads from D1 (1), the canary (1, up to 6 with its history and a second provider's confirmation), the polled addresses (up to `MAX_POLL_CALLS`, 8 by default, plus 2 retries on the public RPC), the chats to tell and the commit (2), the messages (up to 12) and their acknowledgement (1), then retention, the daily webhook check and the self-registration with what is left. An idle tick writes one D1 row and spends one D1 call, one RPC call for the canary, and one per 100 programs, mints or wallets and per 50 multisigs it reads.
 
-Helius credits are counted per UTC day; at `DAILY_CREDIT_CAP` (15,000) mainnet reads move to the public RPCs until 00:00 UTC, and the admin chat is told.
+Helius credits are counted per UTC day; at `DAILY_CREDIT_CAP` (15,000) mainnet reads move to the public RPCs until 00:00 UTC, and the admin chat is told. A rate limit (HTTP 429 or -32005) or a refused key (HTTP 401, 402 or 403: revoked, restricted to other domains, or a suspended account) moves them there for an hour, with a notice to the admin chat; any other failed Helius request moves the rest of that minute's reads there.
 
 ## Setup
 

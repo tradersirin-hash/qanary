@@ -140,6 +140,7 @@ export function renderAll() {
   out['admin.notReadAppeared'] = m.adminNotice({ code: 'not_read', subject: A.program, kind: 'program', reason: 'authority_appeared' });
   out['admin.rpcCap'] = m.adminNotice({ code: 'rpc_cap', used: 15000, cap: 15000 });
   out['admin.rpcBackoff'] = m.adminNotice({ code: 'rpc_backoff', until: Date.UTC(2026, 10, 20, 13, 0) });
+  out['admin.rpcRefused'] = m.adminNotice({ code: 'rpc_refused', status: 401, until: Date.UTC(2026, 10, 20, 13, 0) });
   out['admin.canaryReadFailed'] = m.adminNotice({ code: 'canary_read_failed', cluster: 'devnet', failures: 5 });
   out['admin.canaryDailyHeld'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'drained', date: '2026-11-23' });
   out['admin.canaryDailyUnconfirmed'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'unconfirmed', date: '2026-11-24' });

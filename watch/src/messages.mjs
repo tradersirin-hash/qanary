@@ -714,7 +714,8 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
 /**
  * A notice for the admin chat. notice: { code, ... }:
  * - not_read: { subject, kind, reason: 'undecodable' | 'authority_appeared' } (detectors: no alert was sent);
- * - rpc_cap: { used, cap }; rpc_backoff: { until } (ms) (rpc.mjs: mainnet reads moved to the public RPCs);
+ * - rpc_cap: { used, cap }; rpc_backoff: { until } (ms); rpc_refused: { status, until } (rpc.mjs: mainnet reads
+ *   moved to the public RPCs);
  * - canary_read_failed: { cluster, failures } (the canary read failed that many times in a row);
  * - canary_daily_held: { cluster, status, date } (today's channel line was not posted: the status is not alive, or
  *   the two providers did not agree on it);
@@ -740,6 +741,11 @@ export function adminNotice(notice, links) {
       return [
         '<b>Helius rate limit</b>',
         `Helius answered with a rate limit (429 or -32005). Mainnet reads go to the public RPCs until ${escapeHtml(new Date(Number(notice.until ?? 0)).toISOString())}, and the stride doubles.`,
+      ].join('\n');
+    case 'rpc_refused':
+      return [
+        '<b>Helius refused the key</b>',
+        `Helius answered HTTP ${num(notice.status ?? '?')}: the key was revoked or rotated, restricted to other domains, or the account is suspended. Mainnet reads go to the public RPCs until ${escapeHtml(new Date(Number(notice.until ?? 0)).toISOString())}, and the stride doubles; Watch then tries Helius again. Check HELIUS_API_KEY.`,
       ].join('\n');
     case 'canary_read_failed': {
       const cluster = notice.cluster ?? 'devnet';

@@ -198,8 +198,9 @@ describe('pollTick on recorded accounts', () => {
   });
 
   it('stays within its share of the 45 subrequests on a worst-case tick', async () => {
-    // 8 calls of 100, the first two failing on Helius (2 retries on the public RPC), plus one authority change that
-    // needs a vault lookup: 8 + 2 + 1 = 11, leaving room for D1 and the 12 Telegram sends.
+    // 8 calls of 100, the first two (in flight together) failing on Helius (2 retries on the public RPC, where the
+    // calls after them go too), plus one authority change that needs a vault lookup: 8 + 2 + 1 = 11, leaving room for
+    // D1 and the 12 Telegram sends.
     const subjects = Array.from({ length: 900 }, (_, i) => {
       const a = addr(`worst-${i}`);
       return { address: a, kind: 'wallet', poll_address: a, slice: 'head', fp: fingerprint('wallet', systemAccount()), slot: 1, misses: 0, authority: null };

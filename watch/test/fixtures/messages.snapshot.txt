@@ -541,6 +541,10 @@ Watch counted 15000 of 15000 Helius credits today (UTC). Mainnet reads go to the
 <b>Helius rate limit</b>
 Helius answered with a rate limit (429 or -32005). Mainnet reads go to the public RPCs until 2026-11-20T13:00:00.000Z, and the stride doubles.
 
+=== admin.rpcRefused
+<b>Helius refused the key</b>
+Helius answered HTTP 401: the key was revoked or rotated, restricted to other domains, or the account is suspended. Mainnet reads go to the public RPCs until 2026-11-20T13:00:00.000Z, and the stride doubles; Watch then tries Helius again. Check HELIUS_API_KEY.
+
 === admin.canaryReadFailed
 <b>Canary (devnet): reads failing</b>
 The canary read failed 5 times in a row (not read). Nothing was sent to subscribers; Watch keeps reading every minute.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BudgetError, createBudget } from '../src/budget.mjs';
+import { adminNotice } from '../src/messages.mjs';
 import { BACKOFF_MS, createChain, creditsToCommit } from '../src/rpc.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
 import { createCluster, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
@@ -119,13 +120,62 @@ describe('createChain on mainnet', () => {
   });
 
   it('retries on the next endpoint at most twice per invocation', async () => {
+    const e = endpoints({ heliusHook: RPC_ERRORS.server, publicHook: RPC_ERRORS.server });
+    const chain = createChain(keyed(), createBudget(), { rpc_mode: 'helius' }, { now: NOW, fetch: e.fetch });
+    await assert.rejects(chain.mainnet.getMultiple([A]), /HTTP 503/, 'Helius, then the first retry on the public RPC');
+    assert.equal((await chain.mainnet.getMultiple([A])).accounts[0].lamports, 5, 'the second retry, on the second public RPC');
+    await assert.rejects(chain.mainnet.getMultiple([A]), /HTTP 503/, 'no third retry');
+    assert.equal(e.helius.calls.length, 1);
+    assert.equal(e.pub.calls.length, 3);
+    assert.equal(e.pub2.calls.length, 1);
+  });
+
+  it('after a Helius request fails, reads the rest of the invocation from the public RPCs, so every batch is read', async () => {
     const e = endpoints({ heliusHook: RPC_ERRORS.server });
     const chain = createChain(keyed(), createBudget(), { rpc_mode: 'helius' }, { now: NOW, fetch: e.fetch });
+    for (let i = 0; i < 6; i++) assert.equal((await chain.mainnet.getMultiple([A])).accounts[0].lamports, 5);
+    assert.equal(e.helius.calls.length, 1, 'Helius is asked once');
+    assert.equal(e.pub.calls.length, 6, 'one retry, then five batches read there directly');
+    assert.deepEqual(chain.credits(), { usedToday: 1, used: 1, mode: 'helius', reason: null }, 'nothing is stored: the next tick tries Helius again');
+    assert.deepEqual(chain.metaUpdates(), {});
+    assert.deepEqual(chain.notices(), []);
+  });
+
+  it('leaves Helius for an hour when it refuses the key (401, 402, 403), and tells the admin once', async () => {
+    for (const status of [401, 402, 403]) {
+      const e = endpoints({ heliusHook: () => ({ status, text: 'Unauthorized' }) });
+      const chain = createChain(keyed(), createBudget(), { rpc_mode: 'helius' }, { now: NOW, fetch: e.fetch });
+      for (let i = 0; i < 5; i++) await chain.mainnet.getMultiple([A]);
+      assert.equal(e.helius.calls.length, 1, `${status}: Helius is asked once`);
+      assert.equal(e.pub.calls.length, 5);
+      assert.deepEqual(chain.credits(), { usedToday: 1, used: 1, mode: 'public', reason: 'refused' });
+      assert.deepEqual(chain.metaUpdates(), { rpc_mode: 'public', backoff_until: String(NOW + BACKOFF_MS) });
+      assert.deepEqual(chain.notices(), [{ code: 'rpc_refused', status, until: NOW + BACKOFF_MS }]);
+      const next = createChain(keyed(), createBudget(), { rpc_mode: 'public', backoff_until: String(NOW + BACKOFF_MS) }, { now: NOW + 60000, fetch: e.fetch });
+      await next.mainnet.getMultiple([A]);
+      assert.equal(e.helius.calls.length, 1, 'the next tick stays off Helius');
+      assert.deepEqual(next.notices(), []);
+      assert.match(adminNotice(chain.notices()[0]), new RegExp(`^<b>Helius refused the key</b>\nHelius answered HTTP ${status}:`));
+    }
+  });
+
+  it('throws an oversized request at once, before spending a subrequest', async () => {
+    const e = endpoints();
+    const budget = createBudget();
+    const chain = createChain(keyed(), budget, { rpc_mode: 'helius' }, { now: NOW, fetch: e.fetch });
+    await assert.rejects(chain.mainnet.getMultiple(Array.from({ length: 101 }, () => A)), RangeError);
+    assert.equal(e.fetch.count, 0);
+    assert.deepEqual(budget.spent(), {});
+  });
+
+  it('starts no request once the deadline has passed', async () => {
+    const e = endpoints();
+    let t = 0;
+    const chain = createChain(keyed(), createBudget(), { rpc_mode: 'helius' }, { now: NOW, fetch: e.fetch, clock: () => t, deadline: 1000 });
     await chain.mainnet.getMultiple([A]);
-    await chain.mainnet.getMultiple([A]);
-    await assert.rejects(chain.mainnet.getMultiple([A]), /HTTP 503/);
-    assert.equal(e.helius.calls.length, 3);
-    assert.equal(e.pub.calls.length, 2);
+    t = 1000;
+    await assert.rejects(chain.mainnet.getMultiple([A]), (err) => err instanceof BudgetError && err.kind === 'time');
+    assert.equal(e.fetch.count, 1);
   });
 
   it('refuses a request the budget cannot pay for, before any fetch', async () => {

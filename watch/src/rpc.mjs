@@ -1,14 +1,16 @@
 // Watch's RPC endpoints on top of the engine's read-only client (app/src/lib/authority/rpc.mjs): Helius first on
 // mainnet while the daily credit cap and the backoff allow, the public RPCs otherwise, one retry of a failed call on
-// the next endpoint, an 8 s timeout and no retries on the same endpoint, so a tick never outlives its minute.
+// the next endpoint, an 8 s timeout and no retries on the same endpoint. A request is not started once the tick's
+// deadline has passed (see index.mjs), so a tick ends inside its lease.
 // Every request takes one subrequest from the invocation's budget. Endpoint URLs carry the Helius key, so nothing
 // here logs or returns a URL: errors name origins only (the engine redacts them).
 
+import { MAX_MULTIPLE_ACCOUNTS } from '../../app/src/lib/authority/constants.mjs';
 import { createReaders, createRpc, RpcError } from '../../app/src/lib/authority/rpc.mjs';
 import { BudgetError } from './budget.mjs';
 
 export const RPC_TIMEOUT_MS = 8000;
-/** How long mainnet reads stay off Helius after it answers 429 or -32005. */
+/** How long mainnet reads stay off Helius after it answers 429 or -32005, or refuses the key (401, 402, 403). */
 export const BACKOFF_MS = 3600000;
 /** A mainnet reply more than this many slots below the highest slot seen comes from a node that is behind. */
 export const SLOT_LAG = 150;
@@ -21,9 +23,15 @@ const DAY_MS = 86400000;
 const dayOf = (now) => Math.floor(now / DAY_MS);
 /** Rate limits: HTTP 429, Helius's -32005, and the JSON-RPC code 429 some public nodes send. */
 const isRateLimit = (e) => e instanceof RpcError && (e.status === 429 || e.code === -32005 || e.code === 429);
+/** A refused key: HTTP 401, 402 or 403 (revoked or rotated, restricted to other domains, or a suspended account).
+ *  It does not pass on its own, so it is treated like a rate limit, with its own notice. */
+const isRefused = (e) => e instanceof RpcError && (e.status === 401 || e.status === 402 || e.status === 403);
+/** Errors of Watch's own making (an oversized request, a bug): thrown at once, never retried on another endpoint. */
+const isOwnError = (e) => e instanceof RangeError || e instanceof TypeError;
 
 /**
- * Where mainnet reads go: { mode: 'helius' | 'public', reason: null | 'no_key' | 'cap' | 'backoff', usedToday }.
+ * Where mainnet reads go: { mode: 'helius' | 'public', reason: null | 'no_key' | 'cap' | 'backoff', usedToday } (a
+ * refused key stores a backoff too, so later ticks read 'backoff').
  * usedToday is meta.rpc_credits when meta.rpc_day is today (UTC), else 0.
  */
 export function rpcMode(meta, config, now) {
@@ -61,9 +69,14 @@ export function creditsToCommit(used, { minute, writing = false }) {
  *   since it is not documented whether they cost credits).
  * - metaUpdates({ includeSlot }): meta keys to commit (rpc_mode when it changed, backoff_until when set, max_slot
  *   when includeSlot and it rose); credits go through store.creditStatements.
- * - notices(): [{ code: 'rpc_cap' | 'rpc_backoff' }] when this invocation moved mainnet reads off Helius.
+ * - notices(): [{ code: 'rpc_cap' | 'rpc_backoff' | 'rpc_refused' }] when this invocation moved mainnet reads off
+ *   Helius.
+ * Off Helius: a rate limit or a refused key moves mainnet reads to the public RPCs for BACKOFF_MS (stored, with a
+ * notice); any other failed Helius request moves the rest of this invocation's mainnet reads there, so the fallback
+ * allowance is not spent batch after batch on an endpoint that is failing. options.deadline and options.clock: no
+ * request starts once clock() reaches the deadline (it throws BudgetError('time') instead).
  */
-export function createChain(config, budget, meta = {}, { now = Date.now(), fetch = globalThis.fetch, log = () => {}, maxFallbacks = MAX_FALLBACKS } = {}) {
+export function createChain(config, budget, meta = {}, { now = Date.now(), fetch = globalThis.fetch, log = () => {}, maxFallbacks = MAX_FALLBACKS, deadline = Infinity, clock = () => Date.now() } = {}) {
   const start = rpcMode(meta, config, now);
   let mode = start.mode;
   let reason = start.reason;
@@ -73,6 +86,8 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
   const publicMainnet = config.mainnetPublic ?? config.mainnet;
   let used = 0;
   let backoffUntil = null;
+  let refusedStatus = null;
+  let heliusFailed = false;
   let fallbacks = 0;
   const startSlot = Number(meta?.max_slot) || 0;
   let maxSlot = startSlot;
@@ -87,6 +102,7 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
   }
 
   function spend(keep) {
+    if (deadline !== Infinity && clock() >= deadline) throw new BudgetError('time');
     if (budget && !budget.take('rpc', 1, { keep })) throw new BudgetError('rpc');
   }
 
@@ -119,11 +135,14 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
         if (!problem) return result;
         lastError = new RpcError(problem, { method: 'getMultipleAccounts' });
       } catch (e) {
-        if (e instanceof BudgetError) throw e;
+        if (e instanceof BudgetError || isOwnError(e)) throw e;
         lastError = e;
-        if (url === helius && isRateLimit(e)) {
-          backoffUntil = now + BACKOFF_MS;
-          offHelius('backoff');
+        if (url === helius) {
+          if (isRateLimit(e) || isRefused(e)) {
+            backoffUntil = now + BACKOFF_MS;
+            if (isRefused(e)) refusedStatus = e.status;
+            offHelius(isRefused(e) ? 'refused' : 'backoff');
+          } else heliusFailed = true;
         }
       }
     }
@@ -139,6 +158,7 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
     const urls = typeof endpoints === 'function' ? endpoints : () => endpoints;
     return {
       async getMultiple(addrs, { dataSlice, keep = 0 } = {}) {
+        if (addrs.length > MAX_MULTIPLE_ACCOUNTS) throw new RangeError(`getMultipleAccounts takes at most ${MAX_MULTIPLE_ACCOUNTS} addresses`);
         const check = lagCheck
           ? (r) => (maxSlot > 0 && r.slot !== null && r.slot < maxSlot - SLOT_LAG ? `reply at slot ${r.slot} is more than ${SLOT_LAG} slots below ${maxSlot}` : null)
           : null;
@@ -151,7 +171,7 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
     };
   }
 
-  const mainnetUrls = () => (mode === 'helius' ? [helius, publicMainnet[0]] : [...publicMainnet]);
+  const mainnetUrls = () => (mode === 'helius' && !heliusFailed ? [helius, publicMainnet[0]] : [...publicMainnet]);
 
   return {
     mainnet: side(mainnetUrls, { lagCheck: true, fallbackLimit: maxFallbacks }),
@@ -167,8 +187,10 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
       return out;
     },
     notices() {
-      if (mode !== 'public' || meta?.rpc_mode === 'public' || (reason !== 'cap' && reason !== 'backoff')) return [];
-      return [{ code: reason === 'cap' ? 'rpc_cap' : 'rpc_backoff', ...(reason === 'backoff' ? { until: backoffUntil ?? Number(meta?.backoff_until ?? 0) } : {}) }];
+      if (mode !== 'public' || meta?.rpc_mode === 'public' || !['cap', 'backoff', 'refused'].includes(reason)) return [];
+      if (reason === 'cap') return [{ code: 'rpc_cap' }];
+      const until = backoffUntil ?? Number(meta?.backoff_until ?? 0);
+      return [reason === 'refused' ? { code: 'rpc_refused', status: refusedStatus, until } : { code: 'rpc_backoff', until }];
     },
   };
 }
