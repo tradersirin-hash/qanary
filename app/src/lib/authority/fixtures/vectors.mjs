@@ -1,0 +1,120 @@
+// Hand-built account bytes for the decoder tests. Each builder writes the documented layout field by field, so a
+// test reads as "these fields in, these facts out" and never depends on a recording.
+
+import { DISC } from '../constants.mjs';
+import { concatBytes, hexToBytes } from '../bytes.mjs';
+import { addressBytes, base58Encode } from '../keys.mjs';
+
+/** Addresses with a known key kind (checked against @solana/kit in keys.parity.test.mjs). */
+export const KEYS = Object.freeze({
+  /** On the curve: a keypair address. */
+  singleKey: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  /** Off the curve: a program-derived address. */
+  pda: 'GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW',
+  /** All zeros: small order, so no key signs for it. */
+  burned: '11111111111111111111111111111111',
+});
+
+/** A distinct address per n (1..255): 32 bytes of the value n. Its key kind is whatever keyKind says. */
+export const key = (n) => base58Encode(new Uint8Array(32).fill(n));
+
+/** A seeded 32-bit generator (mulberry32), so random vectors are the same on every run. */
+export function prng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (t ^ (t >>> 14)) >>> 0;
+  };
+}
+
+/** `n` bytes from a generator made by prng. */
+export const randomBytes = (next, n) => Uint8Array.from({ length: n }, () => next() & 0xff);
+
+const u8 = (n) => Uint8Array.of(n);
+function le(n, size) {
+  const out = new Uint8Array(size);
+  let v = BigInt(n);
+  for (let i = 0; i < size; i++) {
+    out[i] = Number(v & 0xffn);
+    v >>= 8n;
+  }
+  return out;
+}
+const u16 = (n) => le(n, 2);
+const u32 = (n) => le(n, 4);
+const u64 = (n) => le(n, 8);
+const pubkey = (a) => (a === null ? new Uint8Array(32) : addressBytes(a));
+const zeros = (n) => new Uint8Array(n);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Upgradeable loader and loader v4
+
+export const programAccountBytes = (programData) => concatBytes(u32(2), pubkey(programData));
+
+/** ProgramData head; `option` overrides the Option tag, `length` cuts the result. */
+export function programDataBytes({ slot = 0, authority = null, option = authority === null ? 0 : 1, length } = {}) {
+  const full = concatBytes(u32(3), u64(slot), u8(option), pubkey(authority));
+  return length === undefined ? full : full.slice(0, length);
+}
+
+export const bufferBytes = ({ authority = null, option = authority === null ? 0 : 1 } = {}) =>
+  concatBytes(u32(1), u8(option), pubkey(authority));
+
+/** LoaderV4State: status 0 retracted, 1 deployed, 2 finalized. */
+export const loaderV4Bytes = ({ slot = 0, authority, status = 1 } = {}) => concatBytes(u64(slot), pubkey(authority), u64(status));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Token programs
+
+/** A base mint (82 bytes). `size` pads it, as Token-2022 does for an extended mint; `accountType` then goes at 165. */
+export function mintBytes({
+  mintAuthority = null, supply = 0, decimals = 0, initialized = 1, freezeAuthority = null,
+  mintTag = mintAuthority === null ? 0 : 1, freezeTag = freezeAuthority === null ? 0 : 1, size = 82, accountType = 1,
+} = {}) {
+  const base = concatBytes(u32(mintTag), pubkey(mintAuthority), u64(supply), u8(decimals), u8(initialized), u32(freezeTag), pubkey(freezeAuthority));
+  if (size === 82) return base;
+  const out = new Uint8Array(size);
+  out.set(base);
+  if (size > 165) out[165] = accountType;
+  return out;
+}
+
+/** An SPL Token multisig (355 bytes): m, n, initialized, then 11 signer slots. */
+export function splMultisigBytes({ m, n, initialized = 1, signers = [] }) {
+  const slots = zeros(11 * 32);
+  signers.forEach((s, i) => slots.set(pubkey(s), 32 * i));
+  return concatBytes(u8(m), u8(n), u8(initialized), slots);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Squads and Coral
+
+/** A Squads v4 Multisig account. `rentTag` overrides the rent collector's Option tag; `count` overrides the member
+ *  vector's length prefix; `disc` the 8-byte discriminator. */
+export function squadsV4Bytes({
+  createKey = key(1), configAuthority = null, threshold = 1, timeLock = 0, transactionIndex = 0, staleTransactionIndex = 0,
+  rentCollector = null, rentTag = rentCollector === null ? 0 : 1, bump = 255, members = [], count = members.length, disc = DISC.squadsV4Multisig,
+} = {}) {
+  return concatBytes(
+    hexToBytes(disc), pubkey(createKey), pubkey(configAuthority), u16(threshold), u32(timeLock), u64(transactionIndex), u64(staleTransactionIndex),
+    u8(rentTag), rentCollector === null ? zeros(0) : pubkey(rentCollector), u8(bump), u32(count),
+    ...members.map(({ key: k, mask }) => concatBytes(pubkey(k), u8(mask))),
+  );
+}
+
+/** A Squads v3 Ms account. */
+export function squadsV3Bytes({ threshold = 1, authorityIndex = 1, transactionIndex = 0, msChangeIndex = 0, bump = 255, createKey = key(1), allowExternalExecute = 0, keys = [] } = {}) {
+  return concatBytes(
+    hexToBytes(DISC.squadsV3Ms), u16(threshold), u16(authorityIndex), u32(transactionIndex), u32(msChangeIndex), u8(bump), pubkey(createKey),
+    u8(allowExternalExecute), u32(keys.length), ...keys.map(pubkey),
+  );
+}
+
+/** A Coral multisig account: the "account:Multisig" discriminator (the same as Squads v4) | owners Vec<Pubkey> |
+ *  threshold u64 | nonce u8 | owner_set_seqno u32. */
+export function coralBytes({ owners = [], threshold = 1, nonce = 255, seqno = 0 } = {}) {
+  return concatBytes(hexToBytes(DISC.squadsV4Multisig), u32(owners.length), ...owners.map(pubkey), u64(threshold), u8(nonce), u32(seqno));
+}
