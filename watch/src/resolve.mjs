@@ -1,5 +1,6 @@
-// /watch <address>: what is at the address, and what Watch follows there. At most 3 RPC calls and at most 4 PDA
-// derivations (the vaults 0 to 3 of a Squads v4 multisig); everything else decodes bytes already read.
+// /watch <address>: what is at the address, and what Watch follows there. At most 3 RPC calls, at most 4 PDA
+// derivations (the vaults 0 to 3 of a Squads v4 multisig) and at most 40 curve checks, as in a tick (a key past them
+// reads "not checked"); everything else decodes bytes already read.
 //
 // Dispatch on the first read ({0, 170} bytes, finalized):
 // - no account, or a System account without data → wallet; a System account of 80 bytes → a nonce account;
@@ -13,12 +14,13 @@
 // - anything else → not followed in v0.1.
 
 import { BPF_LOADER_1, BPF_LOADER_2, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
-import { addrAt, isAddress, keyKind, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
+import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
+import { addrAt, isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKind } from '../../app/src/lib/authority/program.mjs';
 import { decodeSquadsV4, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeMintBase, decodeSplMultisig, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { createBudget, DATA_SLICES } from './budget.mjs';
-import { decodeFingerprint, fingerprint, holdsNoProgramData, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
+import { decodeFingerprint, fingerprint, holdsNoProgramData, kindMemo, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
 import { createChain, RPC_META_KEYS } from './rpc.mjs';
 import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from './store.mjs';
 
@@ -45,18 +47,21 @@ const refuse = (code, extra = {}) => ({ refusal: { code, ...extra } });
  * program-derived address: a verified vault of a Squads v4 multisig (followed: false when no chat watches the
  * multisig), or "not identified". `account` is the authority's own account when it was read (mint and freeze
  * authorities), and `tokenProgram` the mint's owner: an SPL Token multisig counts only under the mint's own program.
+ * `kinds` is the invocation's kindMemo; the multisig's summary is shown only when all of its keys fit the budget.
  */
-async function describe(address, db, { account, tokenProgram } = {}) {
+async function describe(address, db, { account, tokenProgram, kinds }) {
   if (!address) return null;
   const multisig = account && account.owner === tokenProgram && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
-  if (multisig?.initialized) return { address, kind: splSummary(multisig) };
-  const kind = keyKind(address);
-  if (kind !== 'pda') return { address, kind };
+  if (multisig?.initialized) return { address, kind: splSummary(multisig, kinds.of) };
+  const kind = kinds.of(address);
+  if (kind !== 'pda' && kind !== KIND_NOT_CHECKED) return { address, kind };
   const vault = (await vaultControllers(db, [address])).get(address);
-  if (!vault) return { address, kind, controller: { type: 'not_identified' } };
+  if (!vault) return kind === 'pda' ? { address, kind, controller: { type: 'not_identified' } } : { address, kind };
   const facts = decodeFingerprint('squads_v4', vault.multisigFp);
-  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(vault.followed ? {} : { followed: false }), ...(facts ? squadsSummary(facts) : {}) };
-  return { address, kind, controller };
+  const summary = facts && kinds.reserve([...facts.members.map((m) => m.key), facts.configAuthority].filter(Boolean)) ? squadsSummary(facts, kinds.of) : {};
+  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(vault.followed ? {} : { followed: false }), ...summary };
+  // A verified vault is derived from its multisig, so it is off the curve.
+  return { address, kind: 'pda', controller };
 }
 
 function wallet(address, account, slot) {
@@ -66,7 +71,7 @@ function wallet(address, account, slot) {
   };
 }
 
-async function upgradeable(address, account, chain, db, keep) {
+async function upgradeable(address, account, chain, db, keep, kinds) {
   const kind = upgradeableKind(account.bytes);
   if (kind === 'program_data') return refuse('program_data');
   if (kind === 'buffer') return refuse('buffer');
@@ -78,31 +83,31 @@ async function upgradeable(address, account, chain, db, keep) {
   if (!pd || holdsNoProgramData(pd)) return refuse('closed_program', { programData: program.programData });
   const decoded = pd.owner === LOADER_UPGRADEABLE ? decodeProgramData(pd.bytes) : null;
   if (!decoded) throw new UnreadableError('ProgramData');
-  const authority = await describe(decoded.authority, db);
+  const authority = await describe(decoded.authority, db, { kinds });
   return {
     subject: { address, kind: 'program', poll_address: program.programData, slice: 'head', fp: fingerprint('program', pd), slot: read.slot, authority: decoded.authority },
     baselineFacts: { loader: 'upgradeable', deploySlot: decoded.deploySlot, authority, slot: read.slot },
   };
 }
 
-async function loaderV4(address, account, slot, db) {
+async function loaderV4(address, account, slot, db, kinds) {
   const decoded = decodeLoaderV4(account.bytes);
   if (!decoded || decoded.status === 'unknown') throw new UnreadableError('loader-v4 program');
   if (decoded.status === 'finalized') return refuse('finalized_v4');
-  const authority = await describe(decoded.authority, db);
+  const authority = await describe(decoded.authority, db, { kinds });
   return {
     subject: { address, kind: 'program_v4', poll_address: address, slice: 'head', fp: fingerprint('program_v4', account), slot, authority: decoded.authority },
     baselineFacts: { deploySlot: decoded.deploySlot, status: decoded.status, authority, slot },
   };
 }
 
-async function token(address, account, slot, chain, db, keep) {
+async function token(address, account, slot, chain, db, keep, kinds) {
   const type = tokenAccountType(account);
   if (type === 'account') return refuse('token_account', { mint: addrAt(account.bytes, 0) });
   if (type === 'multisig') {
     const read = await chain.mainnet.getMultiple([address], { dataSlice: MULTISIG_SLICE, keep });
     const multisig = read.accounts[0] ? decodeSplMultisig(read.accounts[0].bytes) : null;
-    return multisig?.initialized ? refuse('spl_multisig', { summary: splSummary(multisig) }) : refuse('nothing');
+    return multisig?.initialized ? refuse('spl_multisig', { summary: splSummary(multisig, kinds.of) }) : refuse('nothing');
   }
   if (type !== 'mint') return refuse('not_followed', { owner: account.owner });
   const mint = decodeMintBase(account.bytes);
@@ -114,8 +119,8 @@ async function token(address, account, slot, chain, db, keep) {
     const read = await chain.mainnet.getMultiple(authorities, { dataSlice: MULTISIG_SLICE, keep });
     authorities.forEach((a, i) => accounts.set(a, read.accounts[i]));
   }
-  const mintAuthority = await describe(mint.mintAuthority, db, { account: accounts.get(mint.mintAuthority), tokenProgram: account.owner });
-  const freezeAuthority = await describe(mint.freezeAuthority, db, { account: accounts.get(mint.freezeAuthority), tokenProgram: account.owner });
+  const mintAuthority = await describe(mint.mintAuthority, db, { account: accounts.get(mint.mintAuthority), tokenProgram: account.owner, kinds });
+  const freezeAuthority = await describe(mint.freezeAuthority, db, { account: accounts.get(mint.freezeAuthority), tokenProgram: account.owner, kinds });
   const follows = [
     ['mint', mintAuthority],
     ['freeze', freezeAuthority],
@@ -128,7 +133,7 @@ async function token(address, account, slot, chain, db, keep) {
   };
 }
 
-async function squads(address, chain, db, keep) {
+async function squads(address, chain, db, keep, kinds) {
   const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
   const full = read.accounts[0];
   const d = full ? decodeSquadsV4(full) : null;
@@ -147,7 +152,7 @@ async function squads(address, chain, db, keep) {
       authority: null,
       controllers: vaults.map((vault, i) => ({ address: vault, level: 'verified', multisig: address, vault_index: i })),
     },
-    baselineFacts: { summary: { ...squadsSummary(d), rentCollector: d.rentCollector }, vaults, linked, slot: read.slot },
+    baselineFacts: { summary: { ...squadsSummary(d, kinds.of), rentCollector: d.rentCollector }, vaults, linked, slot: read.slot },
   };
 }
 
@@ -155,9 +160,9 @@ async function squads(address, chain, db, keep) {
  * Identifies `address` for /watch: { subject, baselineFacts } (see commands.mjs and messages.baselineReply) or
  * { refusal } (see messages.refusalReply). Throws on a failed read (RpcError, BudgetError) or one that does not
  * decode (UnreadableError); /watch then answers "try again". `chain` is rpc.createChain's; `db` serves the vault
- * lookups. `keep` is passed to the budget.
+ * lookups. `keep` is passed to the budget; `kinds` is a kindMemo (default: a fresh budget of 40 curve checks).
  */
-export async function identifyAddress(address, chain, db, { keep = 0 } = {}) {
+export async function identifyAddress(address, chain, db, { keep = 0, kinds = kindMemo(createBudget()) } = {}) {
   if (!isAddress(address) || SMALL_ORDER.has(address) || PLUMBING.has(address)) return refuse('nothing');
   const first = await chain.mainnet.getMultiple([address], { dataSlice: DISPATCH_SLICE, keep });
   const account = first.accounts[0];
@@ -165,12 +170,12 @@ export async function identifyAddress(address, chain, db, { keep = 0 } = {}) {
   if (!account || (account.owner === SYSTEM_PROGRAM && account.space === 0)) return wallet(address, account, slot);
   const { owner } = account;
   if (owner === SYSTEM_PROGRAM) return account.space === NONCE_SIZE ? refuse('nonce') : refuse('not_followed', { owner });
-  if (owner === LOADER_UPGRADEABLE) return upgradeable(address, account, chain, db, keep);
-  if (owner === LOADER_V4) return loaderV4(address, account, slot, db);
+  if (owner === LOADER_UPGRADEABLE) return upgradeable(address, account, chain, db, keep, kinds);
+  if (owner === LOADER_V4) return loaderV4(address, account, slot, db, kinds);
   if (owner === NATIVE_LOADER) return refuse('builtin');
   if (IMMUTABLE_LOADERS.has(owner)) return account.executable ? refuse('immutable_program', { loader: LOADER_NAMES[owner] }) : refuse('not_followed', { owner });
-  if (owner === TOKEN_PROGRAM || owner === TOKEN_2022_PROGRAM) return token(address, account, slot, chain, db, keep);
-  if (owner === SQUADS_V4) return squads(address, chain, db, keep);
+  if (owner === TOKEN_PROGRAM || owner === TOKEN_2022_PROGRAM) return token(address, account, slot, chain, db, keep, kinds);
+  if (owner === SQUADS_V4) return squads(address, chain, db, keep, kinds);
   return refuse('not_followed', { owner });
 }
 
@@ -184,7 +189,7 @@ export function makeIdentify({ db, config, now = Date.now(), fetch = globalThis.
     const meta = await getMeta(db, RPC_META_KEYS);
     const chain = createChain(config, budget, meta, { now, fetch, log });
     try {
-      return await identifyAddress(address, chain, db);
+      return await identifyAddress(address, chain, db, { kinds: kindMemo(budget) });
     } finally {
       await recordCredits(db, chain.credits().used, now);
     }

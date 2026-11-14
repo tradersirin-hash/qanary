@@ -7,7 +7,7 @@
 // Renderers take plain data (the shapes are documented at each one) and do no RPC and no curve checks of their
 // own beyond the key kinds of added Squads members, so they cost the tick almost no CPU.
 
-import { EVIDENCE_TEXT, keyFacts, squadsFacts } from '../../app/src/lib/authority/evidence.mjs';
+import { EVIDENCE_TEXT, KIND_NOT_CHECKED, keyFacts, squadsFacts } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind } from '../../app/src/lib/authority/keys.mjs';
 import { permissionNames } from '../../app/src/lib/authority/squads.mjs';
 import { escapeHtml } from './telegram.mjs';
@@ -55,8 +55,8 @@ const LATENCY = 'Watch reads finalized state about once a minute and reports cha
 //
 // An authority as resolve.mjs and detectors.mjs describe it: { address, kind, controller? }
 // - address: base58, or null for no authority;
-// - kind: what keyFacts takes: 'single_key' | 'pda' | 'burned', or splMultisigSummary(...) for an SPL Token multisig
-//   (keyKind(address) is used when it is left out);
+// - kind: what keyFacts takes: 'single_key' | 'pda' | 'burned', KIND_NOT_CHECKED (past the curve budget), or
+//   splMultisigSummary(...) for an SPL Token multisig (keyKind(address) is used when it is left out);
 // - controller, for a program-derived address only: { type: 'squads_v4_vault', vault_index, multisig, followed?,
 //   ...summarizeSquadsV4(d) } (the summary is optional; followed: false when no chat watches the multisig) or
 //   { type: 'not_identified' }.
@@ -166,7 +166,7 @@ function reinitText(e) {
 const closedLine = (slot) => `Closed: no account${slot !== null && slot !== undefined ? ` at slot ${num(slot)}` : ''} ${TWO_READS}`;
 const arrow = (pair, show = num) => `${show(pair[0])} → ${show(pair[1])}`;
 
-const MEMBER_KIND = Object.freeze({ single_key: 'one Ed25519 key', pda: 'a program-derived address', burned: 'a small-order address' });
+const MEMBER_KIND = Object.freeze({ single_key: 'one Ed25519 key', pda: 'a program-derived address', burned: 'a small-order address', [KIND_NOT_CHECKED]: 'key kind not checked' });
 const permissionsText = (mask) => {
   const names = permissionNames(mask);
   return names.length ? `can ${names.join(', ')}` : 'no permissions';

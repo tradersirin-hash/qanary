@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CORAL_MULTISIG, SQUADS_V3, SQUADS_V4 } from './constants.mjs';
-import { describeControl, EVIDENCE_TEXT, evidenceLevel, keyFacts, splMultisigFacts, squadsFacts } from './evidence.mjs';
+import { describeControl, EVIDENCE_TEXT, evidenceLevel, KIND_NOT_CHECKED, keyFacts, splMultisigFacts, squadsFacts } from './evidence.mjs';
 import { splMultisigSummary } from './token.mjs';
 import { KEYS, key } from './fixtures/vectors.mjs';
 
@@ -100,6 +100,16 @@ describe('keyFacts', () => {
     expect(squadsFacts({ ...squadsSummary, member_kinds: { single_key: 8, pda: 1, burned: 1 }, config_authority: { address: KEYS.singleKey, kind: 'single_key' } })).toBe(
       `5 of 10 members (10 can vote; 8 are Ed25519 keys, 1 is a program-derived address, 1 is a small-order address), time lock 86400 s, config authority ${KEYS.singleKey} (one Ed25519 key (the address is its public key)), which can change members, threshold and time lock without a member vote`,
     );
+  });
+
+  it('says so when a caller did not check a key kind, instead of guessing one', () => {
+    expect(keyFacts(KIND_NOT_CHECKED)).toBe('key kind not checked in this read; Scan shows it');
+    expect(squadsFacts({ ...squadsSummary, members: 121, voters: 121, member_kinds: { single_key: 39, pda: 0, burned: 0, [KIND_NOT_CHECKED]: 82 }, config_authority: { address: KEYS.singleKey, kind: 'single_key' } })).toMatch(
+      /^5 of 121 members \(121 can vote; 39 are Ed25519 keys, 82 not checked\), time lock 86400 s, config authority /,
+    );
+    const partial = { type: 'spl_token', m: 2, n: 3, signers: [{ address: KEYS.singleKey, kind: 'single_key' }, { address: key(3), kind: KIND_NOT_CHECKED }, { address: key(4), kind: KIND_NOT_CHECKED }] };
+    expect(splMultisigFacts(partial)).toBe('SPL Token multisig, 2 of 3 signers; 1 of them an Ed25519 key, 2 not checked');
+    expect(BANNED.test(withoutAddresses(keyFacts(KIND_NOT_CHECKED)))).toBe(false);
   });
 
   it('refuses a kind it does not know', () => {

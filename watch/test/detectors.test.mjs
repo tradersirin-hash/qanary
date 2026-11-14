@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { LOADER_UPGRADEABLE, LOADER_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { summarizeSquadsV4, decodeSquadsV4 } from '../../app/src/lib/authority/squads.mjs';
 import { splMultisigSummary, decodeSplMultisig } from '../../app/src/lib/authority/token.mjs';
 import { BudgetError, createBudget } from '../src/budget.mjs';
@@ -561,14 +562,77 @@ describe('describeEvents', () => {
     assert.deepEqual(results[0].events[0].added, [{ key: PDA, mask: 2, kind: 'pda' }, { key: KEY_B, mask: 1, kind: 'single_key' }]);
   });
 
-  it('defers a subject the curve budget or the subrequest budget cannot pay for, so the next tick sees it again', async () => {
+  it('never holds an alert back for the curve budget: the new authority is checked first, and a key past the budget reads "not checked"', async () => {
     const s = subject('program', programData({ authority: KEY_A }));
     const tight = [diff(s, read(programData({ authority: KEY_B })))];
     const out = await describeEvents(tight, { subjects: [s], chain: stubChain(new Map()), db: null, budget: createBudget({ curveChecks: 1 }) });
-    assert.equal(out.deferred, 1);
-    assert.equal(tight[0].update, null);
-    assert.deepEqual(tight[0].events, []);
+    assert.equal(out.deferred, 0);
+    assert.equal(tight[0].update.authority, KEY_B);
+    assert.equal(tight[0].events[0].after.kind, 'single_key');
+    assert.equal(tight[0].events[0].before.kind, KIND_NOT_CHECKED);
+    assert.match(renderEvent(tight[0].events[0]), /\nBefore: <code>[^<]+<\/code>, key kind not checked in this read; Scan shows it \(verified on-chain, slot 400000000\)\n/);
+  });
 
+  it('sends a Squads change that adds more than 40 members at once, with the key kinds that fit, and is quiet afterwards', async () => {
+    const MS = addr('ms-41');
+    const base = { createKey: addr('ck-41'), threshold: 2, timeLock: 86400, members: [{ key: KEY_A, mask: 7 }, { key: KEY_B, mask: 7 }] };
+    const added = Array.from({ length: 41 }, (_, i) => ({ key: addr(`added-${i}`), mask: 2 }));
+    const s = subject('squads_v4', squadsV4(base), { address: MS });
+    const changed = squadsV4({ ...base, timeLock: 0, members: [...base.members, ...added] });
+    const results = [diff(s, read(changed))];
+    const budget = createBudget();
+    const out = await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db: null, budget });
+    assert.equal(out.deferred, 0);
+    const e = results[0].events[0];
+    assert.deepEqual(e.timeLock, [86400, 0], 'the time lock change goes out with the members');
+    assert.equal(e.added.filter((m) => m.kind === 'single_key').length, 40);
+    assert.equal(e.added.filter((m) => m.kind === KIND_NOT_CHECKED).length, 1);
+    assert.equal(budget.curvesLeft(), 0);
+    const text = renderEvent(e);
+    assert.match(text, /Added: <code>[^<]+<\/code>, key kind not checked; can vote \(verified on-chain\)/);
+    assert.match(text, /Time lock: 86400 s → 0 s \(verified on-chain\)/);
+    const next = diff({ ...s, fp: results[0].update.fp, slot: LATER }, read(changed, LATER + 10));
+    assert.deepEqual([next.update, next.events], [null, []], 'committed once: the next tick finds nothing new');
+  });
+
+  it('checks the new authorities of every subject before added Squads members, and takes turns by minute', async () => {
+    // A multisig that sorts first and adds 40 fresh members every minute cannot starve another subject's alert.
+    const MS = addr('ms-busy');
+    const base = { createKey: addr('ck-busy'), threshold: 1, members: [{ key: KEY_A, mask: 7 }] };
+    const busy = subject('squads_v4', squadsV4(base), { address: MS });
+    const victim = subject('program', programData({ authority: KEY_A }), { address: addr('victim'), poll_address: addr('victim-pd', 'pda') });
+    const flood = squadsV4({ ...base, members: [...base.members, ...Array.from({ length: 40 }, (_, i) => ({ key: addr(`flood-${i}`), mask: 2 }))] });
+    const results = [diff(busy, read(flood)), diff(victim, read(programData({ authority: KEY_B })))];
+    const out = await describeEvents(results, { subjects: [busy, victim], chain: stubChain(new Map()), db: null, budget: createBudget() });
+    assert.equal(out.deferred, 0);
+    assert.equal(results[1].events[0].after.kind, 'single_key', "the victim's new authority is checked");
+    assert.equal(results[1].events[0].before.kind, 'single_key');
+    assert.equal(results[0].events[0].added.filter((m) => m.kind === KIND_NOT_CHECKED).length, 2, 'two checks went to the victim first; 38 members fit');
+
+    const p1 = subject('program', programData({ authority: KEY_A }), { address: addr('turn-1'), poll_address: addr('turn-1-pd', 'pda') });
+    const p2 = subject('program', programData({ authority: KEY_A }), { address: addr('turn-2'), poll_address: addr('turn-2-pd', 'pda') });
+    const turn = async (rotate) => {
+      const rs = [diff(p1, read(programData({ authority: addr('turn-new-1') }))), diff(p2, read(programData({ authority: addr('turn-new-2') })))];
+      // A key whose kind was not checked is still looked up among the verified vaults, hence the D1 shim.
+      await describeEvents(rs, { subjects: [p1, p2], chain: stubChain(new Map()), db: await freshDb(), budget: createBudget({ curveChecks: 1 }), rotate });
+      return rs.map((r) => r.events[0].after.kind);
+    };
+    assert.deepEqual(await turn(0), ['single_key', KIND_NOT_CHECKED]);
+    assert.deepEqual(await turn(1), [KIND_NOT_CHECKED, 'single_key']);
+  });
+
+  it('reads more than 100 gone programs or new token authorities in calls of at most 100 addresses', async () => {
+    const gone = Array.from({ length: 101 }, (_, i) => subject('program', programData({ authority: KEY_A }), { address: addr(`many-gone-${i}`), poll_address: addr(`many-gone-pd-${i}`, 'pda'), misses: 1 }));
+    const mints = Array.from({ length: 101 }, (_, i) => subject('mint', mint({ mintAuthority: KEY_A }), { address: addr(`many-mint-${i}`) }));
+    const results = [...gone.map((s) => diff(s, read(null))), ...mints.map((s, i) => diff(s, read(mint({ mintAuthority: addr(`many-new-${i}`) }))))];
+    const chain = stubChain(new Map());
+    const out = await describeEvents(results, { subjects: [...gone, ...mints], chain, db: await freshDb(), budget: createBudget() });
+    assert.equal(out.deferred, 0);
+    assert.deepEqual(chain.calls.map((c) => c.addrs.length), [100, 1, 100, 1]);
+    assert.ok(results.every((r) => r.events.length === 1 && r.update));
+  });
+
+  it('defers a subject whose reads the subrequest budget cannot pay for, so the next tick sees it again', async () => {
     const MINT = addr('mint-y');
     const m = subject('mint', mint({ mintAuthority: KEY_A }), { address: MINT });
     const noRpc = [diff(m, read(mint({ mintAuthority: KEY_B })))];

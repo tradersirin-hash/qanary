@@ -1,6 +1,7 @@
 // Reading this tick's subjects: getMultipleAccounts in batches of 100 (head slice, 82 bytes) or 50 (full slice,
 // 4096 bytes), at most MAX_POLL_CALLS calls, at most 4 at a time, at finalized commitment. The poll path decodes and
-// compares only: it derives no PDA, and the curve checks of describeEvents come out of the tick's budget of 40.
+// compares only: it derives no PDA, and the curve checks of describeEvents come out of the tick's budget of 40
+// (past them a key is shown as "not checked"; no alert waits for the budget).
 
 import { BudgetError, DATA_SLICES, PER_CALL } from './budget.mjs';
 import { describeEvents, diff } from './detectors.mjs';
@@ -79,7 +80,7 @@ export async function pollSubjects(subjects, chain, budget, { maxCalls = 8, keep
 export async function pollTick({ subjects, chain, budget, db, maxCalls = 8, keep = POLL_KEEP, rotate = 0 }) {
   const { readings, calls, skipped } = await pollSubjects(subjects, chain, budget, { maxCalls, keep, rotate });
   const results = subjects.map((s) => diff(s, readings.get(s.poll_address)));
-  const { deferred } = await describeEvents(results, { subjects, chain, db, budget, keep });
+  const { deferred } = await describeEvents(results, { subjects, chain, db, budget, keep, rotate });
   const subjectUpdates = [];
   const events = [];
   const notices = [];

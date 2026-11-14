@@ -36,6 +36,8 @@ Watch states facts and their level. It does not rate what it reports.
 
 Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority".
 
+Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added Squads members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; Scan shows it"; the alert itself is never held back for it.
+
 ## What Watch reads
 
 - Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads multisigs (bytes 0 to 4096).

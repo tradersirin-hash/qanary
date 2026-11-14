@@ -10,10 +10,12 @@
 //   is sent, and the next read that decodes is compared with the state before the gap.
 //
 // diff() is pure. describeEvents() then adds what the alerts say about new authorities (key kinds, SPL Token
-// multisigs, verified Squads vaults), which costs curve checks, at most one RPC call and one D1 call per tick.
+// multisigs, verified Squads vaults), which costs curve checks (at most 40 a tick; past them a key is shown as "not
+// checked", so no alert waits for the budget), an RPC call per 100 addresses to read and one D1 call per tick.
 
-import { DISC, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { DISC, LOADER_UPGRADEABLE, LOADER_V4, MAX_MULTIPLE_ACCOUNTS, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { base64ToBytes, hexToBytes, maskBytes } from '../../app/src/lib/authority/bytes.mjs';
+import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP } from '../../app/src/lib/authority/program.mjs';
 import { RpcError } from '../../app/src/lib/authority/rpc.mjs';
@@ -354,61 +356,68 @@ function newAuthorities(e) {
   return [];
 }
 
-/** Key kinds with a per-tick memo; a check that the curve budget cannot pay for throws BudgetError. */
-function kindMemo(budget) {
+/**
+ * Key kinds for one invocation, from its budget of curve checks (budget.curve), each address checked once.
+ * - of(address): keyKind, or KIND_NOT_CHECKED once the budget is spent (a small-order address costs nothing);
+ * - reserve(addresses): checks all of them now, or none (false) when the budget cannot pay for all, for a summary
+ *   that needs every key.
+ */
+export function kindMemo(budget) {
   const memo = new Map();
-  const need = (addresses) => [...new Set(addresses.filter((a) => a && !memo.has(a) && !SMALL_ORDER.has(a)))].length;
   return {
-    need,
-    /** Pays for the checks of `addresses` up front, or returns false without spending. */
-    reserve(addresses) {
-      const n = need(addresses);
-      return n === 0 || takeCurves(budget, n);
-    },
-    /** keyKind of an address reserved before (or small-order). */
     of(address) {
-      if (!memo.has(address)) memo.set(address, keyKind(address));
+      if (!memo.has(address)) {
+        if (!SMALL_ORDER.has(address) && !takeCurves(budget, 1)) return KIND_NOT_CHECKED;
+        memo.set(address, keyKind(address));
+      }
       return memo.get(address);
+    },
+    reserve(addresses) {
+      const fresh = [...new Set(addresses.filter((a) => a && !memo.has(a)))];
+      if (!takeCurves(budget, fresh.filter((a) => !SMALL_ORDER.has(a)).length)) return false;
+      for (const a of fresh) memo.set(a, keyKind(a));
+      return true;
     },
   };
 }
 
-/** Addresses whose key kind an event's text needs. */
-function addressesToCheck(e) {
-  switch (e.type) {
-    case 'program_redeployed':
-      return e.authority?.address ? [e.authority.address] : [];
-    case 'squads_changed':
-      return (e.added ?? []).map((m) => m.key);
-    case 'mint_recreated':
-    case 'program_recreated':
-    case 'program_moved_to_loader_v4':
-      return newAuthorities(e).map((s) => s.auth?.address).filter(Boolean);
-    default:
-      return [e.before?.address, e.after?.address].filter(Boolean);
-  }
-}
-
-/** summarizeSquadsV4 with key kinds from the per-tick memo, so no key is checked twice. */
+/** summarizeSquadsV4 with key kinds from `kindOf` (a kindMemo's of(), so no key is checked twice); the config
+ *  authority, which acts without a vote, is checked before the members. Keys past the curve budget count as
+ *  member_kinds.not_checked. */
 export function squadsSummary(d, kindOf = keyKind) {
+  const config = d.configAuthority === null ? null : { address: d.configAuthority, kind: kindOf(d.configAuthority) };
   const member_kinds = { single_key: 0, pda: 0, burned: 0 };
-  for (const m of d.members) member_kinds[kindOf(m.key)]++;
+  for (const m of d.members) {
+    const k = kindOf(m.key);
+    member_kinds[k] = (member_kinds[k] ?? 0) + 1;
+  }
   return {
     threshold: d.threshold,
     time_lock_seconds: d.timeLockSeconds,
     members: d.members.length,
     voters: d.members.filter((m) => m.mask & SQUADS_PERMISSIONS.vote).length,
     member_kinds,
-    config_authority: d.configAuthority === null ? null : { address: d.configAuthority, kind: kindOf(d.configAuthority) },
+    config_authority: config,
   };
 }
 
-/** splMultisigSummary with key kinds from the per-tick memo. */
+/** splMultisigSummary with key kinds from `kindOf`. keys_alone_reach_threshold is null when signers that were not
+ *  checked could decide it. */
 export function splSummary({ m, signers }, kindOf = keyKind) {
   const list = signers.map((s) => ({ address: s, kind: kindOf(s) }));
   const keys = list.filter((s) => s.kind === 'single_key').length;
-  return { type: 'spl_token', m, n: signers.length, signers: list, exposed_signers: keys, keys_alone_reach_threshold: keys >= m };
+  const unchecked = list.filter((s) => s.kind === KIND_NOT_CHECKED).length;
+  return { type: 'spl_token', m, n: signers.length, signers: list, exposed_signers: keys, keys_alone_reach_threshold: keys >= m ? true : keys + unchecked >= m ? null : false };
 }
+
+/** `list` split into pieces of at most `n`. */
+const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n));
+/** `list` starting at index `by` (mod its length), so the same entries are not always first. */
+const rotated = (list, by) => {
+  if (list.length < 2) return list;
+  const k = ((by % list.length) + list.length) % list.length;
+  return [...list.slice(k), ...list.slice(0, k)];
+};
 
 /** A Squads v4 vault controller for alerts: the vault and, when the curve budget allows, its multisig's summary.
  *  followed: false when Watch does not read the multisig (no chat watches it), so no follows edge goes to it. */
@@ -422,11 +431,14 @@ function vaultController(vault, kinds) {
 }
 
 /**
- * Completes this tick's diff results in place, in order of priority: what cannot be paid for from the budget is
- * deferred (its update and events are dropped, so the next tick sees the same change again).
- * - A ProgramData missing twice: one head read of the program accounts (owned by loader v4 → moved, the subject is
- *   re-targeted to the program account; otherwise → closed).
- * - Key kinds of the authorities and added Squads members that the alerts name (curve checks, at most 40 a tick).
+ * Completes this tick's diff results in place, in order of priority. A read that the subrequest budget cannot pay
+ * for defers its results (their update and events are dropped, so the next tick sees the same change again); the
+ * curve budget never defers anything.
+ * - A ProgramData missing twice: head reads of the program accounts, 100 to a call (owned by loader v4 → moved, the
+ *   subject is re-targeted to the program account; otherwise → closed).
+ * - Key kinds (curve checks, at most 40 a tick), most telling first: the authorities the alerts name now, then the
+ *   ones they had before, then added Squads members. Results take turns by `rotate` (the minute) within each step,
+ *   so no subject is always served first. A key past the budget is shown as "key kind not checked".
  * - Mint and freeze authorities: one read of the new authorities ({0, 355}), since an SPL Token multisig sits at an
  *   address on the curve; its m of n and signer kinds are shown when the multisig belongs to the mint's own token
  *   program (the only one that honors it; another program's multisig is a plain address to it).
@@ -434,10 +446,10 @@ function vaultController(vault, kinds) {
  *   multisig that Watch reads adds a follows edge to it; any other new authority, or none, removes the edge of that
  *   role (a program that moved to loader v4 included), and a vault of a multisig nobody watches gets the hint to
  *   watch it. A closed program loses its edge too.
- * deps: { subjects (by address or a list), chain, db, budget, keep } (keep: subrequests to leave for later steps).
- * Returns { deferred: number }.
+ * deps: { subjects (by address or a list), chain, db, budget, keep, rotate } (keep: subrequests to leave for later
+ * steps). Returns { deferred: number }.
  */
-export async function describeEvents(results, { subjects, chain, db, budget, keep = 0 }) {
+export async function describeEvents(results, { subjects, chain, db, budget, keep = 0, rotate = 0 }) {
   const byAddress = subjects instanceof Map ? subjects : new Map((subjects ?? []).map((s) => [s.address, s]));
   const kinds = kindMemo(budget);
   let deferred = 0;
@@ -450,8 +462,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
   };
 
   // 1. ProgramData gone twice: read the program accounts.
-  const gone = results.filter((r) => r.gone && !r.deferred);
-  if (gone.length) {
+  for (const gone of chunks(results.filter((r) => r.gone && !r.deferred), MAX_MULTIPLE_ACCOUNTS)) {
     let read = null;
     try {
       read = await chain.mainnet.getMultiple(gone.map((r) => r.address), { dataSlice: { offset: 0, length: 82 }, keep });
@@ -474,22 +485,12 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
     });
   }
 
-  // 2. Key kinds, paid for per subject.
-  const pending = results.filter((r) => r.events.length && !r.deferred);
-  for (const r of pending) {
-    const addresses = r.events.flatMap(addressesToCheck);
-    if (!kinds.reserve(addresses)) defer(r);
-  }
-  const live = pending.filter((r) => !r.deferred);
-  for (const r of live) {
-    for (const e of r.events) {
-      if (e.before?.address) e.before.kind = kinds.of(e.before.address);
-      if (e.after?.address) e.after.kind = kinds.of(e.after.address);
-      if (e.authority?.address) e.authority.kind = kinds.of(e.authority.address);
-      for (const a of [e.mintAuthority, e.freezeAuthority]) if (a?.address) a.kind = kinds.of(a.address);
-      for (const m of e.added ?? []) m.kind = kinds.of(m.key);
-    }
-  }
+  // 2. Key kinds, from the curve budget, most telling first.
+  const live = rotated(results.filter((r) => r.events.length && !r.deferred), rotate);
+  const named = (e) => [...newAuthorities(e).map((s) => s.auth), e.type === 'program_redeployed' ? e.authority : null].filter((a) => a?.address);
+  for (const r of live) for (const e of r.events) for (const a of named(e)) a.kind = kinds.of(a.address);
+  for (const r of live) for (const e of r.events) if (e.before?.address) e.before.kind = kinds.of(e.before.address);
+  for (const r of live) for (const e of r.events) for (const m of e.added ?? []) m.kind = kinds.of(m.key);
 
   // 3. New authorities that need a read (token roles) or a vault lookup (program-derived addresses).
   const follow = (r, role, to) => {
@@ -505,17 +506,20 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
     }
   }
   const tokenReads = [...new Set(changes.filter((c) => c.role !== 'upgrade' && c.auth.kind !== 'burned').map((c) => c.auth.address))];
-  let tokenAccounts = new Map();
-  if (tokenReads.length) {
+  const tokenAccounts = new Map();
+  for (const part of chunks(tokenReads, MAX_MULTIPLE_ACCOUNTS)) {
     try {
-      const read = await chain.mainnet.getMultiple(tokenReads, { dataSlice: MULTISIG_SLICE, keep });
-      tokenAccounts = new Map(tokenReads.map((a, i) => [a, read.accounts[i]]));
+      const read = await chain.mainnet.getMultiple(part, { dataSlice: MULTISIG_SLICE, keep });
+      part.forEach((a, i) => tokenAccounts.set(a, read.accounts[i]));
     } catch (e) {
       if (!(e instanceof BudgetError) && !(e instanceof RpcError)) throw e;
-      for (const c of changes) if (tokenReads.includes(c.auth.address)) defer(c.r);
+      const failed = new Set(part);
+      for (const c of changes) if (failed.has(c.auth.address)) defer(c.r);
     }
   }
-  const pdas = [...new Set(changes.filter((c) => !c.r.deferred && c.auth.kind === 'pda').map((c) => c.auth.address))];
+  // A key whose kind was not checked may still be a known vault: it is looked up too, so its edge is not dropped.
+  const mayBeVault = (auth) => auth.kind === 'pda' || auth.kind === KIND_NOT_CHECKED;
+  const pdas = [...new Set(changes.filter((c) => !c.r.deferred && mayBeVault(c.auth)).map((c) => c.auth.address))];
   let vaults = new Map();
   if (pdas.length) {
     if (budget && !budget.take('d1', 1, { keep })) {
@@ -528,14 +532,10 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
     if (r.deferred) continue;
     const account = tokenAccounts.get(auth.address);
     const multisig = account && account.owner === ownerOf(r.update.fp) && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
-    if (multisig?.initialized) {
-      if (!kinds.reserve(multisig.signers)) {
-        defer(r);
-        continue;
-      }
-      auth.kind = splSummary(multisig, kinds.of);
-    }
-    const vault = auth.kind === 'pda' ? vaults.get(auth.address) : null;
+    if (multisig?.initialized) auth.kind = splSummary(multisig, kinds.of);
+    const vault = mayBeVault(auth) ? vaults.get(auth.address) : null;
+    // A verified vault is derived from its multisig: off the curve, whether or not this tick checked it.
+    if (vault) auth.kind = 'pda';
     if (auth.kind === 'pda') auth.controller = vault ? vaultController(vault, kinds) : { type: 'not_identified' };
     follow(r, role, vault?.followed ? vault.multisig : null);
   }

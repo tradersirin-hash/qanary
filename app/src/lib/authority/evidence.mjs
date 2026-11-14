@@ -24,30 +24,37 @@ export function evidenceLevel(r) {
   return 'not_identified';
 }
 
+/** The key kind of an address whose curve check the caller's budget did not cover (Watch caps the checks of one
+ *  invocation): the text says so instead of guessing. */
+export const KIND_NOT_CHECKED = 'not_checked';
+
 const KIND_TEXT = Object.freeze({
   single_key: 'one Ed25519 key (the address is its public key)',
   pda: 'a program-derived address (off the curve; no private key exists for it)',
   burned: 'a small-order address that no key can sign for',
   none: 'no authority',
+  [KIND_NOT_CHECKED]: 'key kind not checked in this read; Scan shows it',
 });
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** "3 are Ed25519 keys", plus program-derived and small-order counts when there are any. */
-function kindsText({ single_key = 0, pda = 0, burned = 0 }) {
+/** "3 are Ed25519 keys", plus program-derived, small-order and not-checked counts when there are any. */
+function kindsText({ single_key = 0, pda = 0, burned = 0, [KIND_NOT_CHECKED]: notChecked = 0 }) {
   const parts = [`${plural(single_key, 'is an Ed25519 key', 'are Ed25519 keys')}`];
   if (pda) parts.push(plural(pda, 'is a program-derived address', 'are program-derived addresses'));
   if (burned) parts.push(plural(burned, 'is a small-order address', 'are small-order addresses'));
+  if (notChecked) parts.push(`${notChecked} not checked`);
   return parts.join(', ');
 }
 
 /** An SPL Token multisig from splMultisigSummary: "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys". */
 export function splMultisigFacts(s) {
-  const counts = { single_key: 0, pda: 0, burned: 0 };
+  const counts = { single_key: 0, pda: 0, burned: 0, [KIND_NOT_CHECKED]: 0 };
   for (const signer of s.signers) counts[signer.kind]++;
   const extra = [];
   if (counts.pda) extra.push(`${counts.pda} ${counts.pda === 1 ? 'a program-derived address' : 'program-derived addresses'}`);
   if (counts.burned) extra.push(`${counts.burned} ${counts.burned === 1 ? 'a small-order address' : 'small-order addresses'}`);
+  if (counts[KIND_NOT_CHECKED]) extra.push(`${counts[KIND_NOT_CHECKED]} not checked`);
   const keys = `${counts.single_key} of them ${counts.single_key === 1 ? 'an Ed25519 key' : 'Ed25519 keys'}`;
   return `SPL Token multisig, ${s.m} of ${plural(s.n, 'signer', 'signers')}; ${[keys, ...extra].join(', ')}`;
 }
@@ -62,7 +69,7 @@ export function squadsFacts(s) {
 }
 
 /** Key facts for an authority, without its evidence level:
- *  - a key kind from keyKind ('single_key', 'pda', 'burned'), or 'none' / null for no authority;
+ *  - a key kind from keyKind ('single_key', 'pda', 'burned'), KIND_NOT_CHECKED, or 'none' / null for no authority;
  *  - an SPL Token multisig from splMultisigSummary ({ type: 'spl_token', ... });
  *  - a Squads v4 vault: { type: 'squads_v4_vault', vault_index, multisig, ...summarizeSquadsV4(...) }.
  *  Throws a TypeError for anything else. */

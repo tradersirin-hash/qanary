@@ -6,6 +6,7 @@ import { createBudget } from '../src/budget.mjs';
 import { handleCommand } from '../src/commands.mjs';
 import { decodeFingerprint, fingerprint } from '../src/detectors.mjs';
 import { baselineReply, refusalReply } from '../src/messages.mjs';
+import { kindMemo } from '../src/detectors.mjs';
 import { identifyAddress, makeIdentify, UnreadableError } from '../src/resolve.mjs';
 import { createChain } from '../src/rpc.mjs';
 import * as store from '../src/store.mjs';
@@ -55,6 +56,8 @@ const extra = {
   t22Mint: [addr('t22-mint'), token2022Mint({ mintAuthority: addr('t22-multisig'), freezeAuthority: addr('t22-freeze') })],
   t22Multisig: [addr('t22-multisig'), splMultisig({ m: 2, signers: [addr('t22-signer-1'), addr('t22-signer-2'), addr('t22-signer-3')], owner: TOKEN_2022_PROGRAM })],
   t22Freeze: [addr('t22-freeze'), systemAccount()],
+  // The most members a 4096-byte read holds, and a config authority.
+  bigMultisig: [addr('big-multisig'), squadsV4({ createKey: addr('big-ck'), threshold: 61, configAuthority: addr('big-config'), members: Array.from({ length: 121 }, (_, i) => ({ key: addr(`big-member-${i}`), mask: 7 })) })],
   orphanVault: [addr('orphan-vault', 'pda'), null],
 };
 
@@ -199,6 +202,18 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.deepEqual(baselineFacts.mintAuthority.controller, { type: 'squads_v4_vault', vault_index: 2, multisig: MS, followed: false });
     assert.equal(subject.follows, undefined, 'no edge to a multisig Watch does not read');
     assert.match(baselineReply({ address: subject.address, kind: 'mint' }, baselineFacts), new RegExp(`Watch does not follow <code>${MS}</code> now\\.`));
+  });
+
+  it('a Squads v4 multisig of 121 members: at most 40 curve checks, the config authority first, the rest "not checked"', async () => {
+    const w = await setup();
+    const chain = createChain(w.config, createBudget(), {}, { now: NOW, fetch: w.fetch });
+    const budget = createBudget();
+    const { baselineFacts } = await identifyAddress(extra.bigMultisig[0], chain, w.db, { kinds: kindMemo(budget) });
+    const s = baselineFacts.summary;
+    assert.equal(budget.curvesLeft(), 0, '40 checks, no more');
+    assert.equal(s.config_authority.kind, 'single_key');
+    assert.deepEqual(s.member_kinds, { single_key: 39, pda: 0, burned: 0, not_checked: 82 });
+    assert.match(baselineReply({ address: extra.bigMultisig[0], kind: 'squads_v4' }, baselineFacts), /61 of 121 members \(121 can vote; 39 are Ed25519 keys, 82 not checked\), time lock 0 s, config authority /);
   });
 
   it('a loader-v4 program is followed unless finalized', async () => {
