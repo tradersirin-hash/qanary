@@ -55,7 +55,8 @@ export async function handleUpdate(update, deps) {
 /**
  * One parsed command (telegram.parseUpdate) → a sendMessage for the response body, or null.
  * deps:
- * - db, config (config.mjs), now (ms), botUsername (meta.bot_username, or null);
+ * - db, config (config.mjs), now (ms), botUsername (optional: meta.bot_username, which the context read also
+ *   brings, so the webhook needs no D1 read before this);
  * - api(method, params): telegram.createApi(config) for getChatMember in groups;
  * - identify(address): resolve.identifyAddress(address, chain, db) → { subject, baselineFacts } or { refusal },
  *   where subject is the subjects row to add { address, kind, poll_address, slice, fp, slot, authority,
@@ -75,6 +76,9 @@ export async function handleCommand(cmd, deps) {
 
   const target = targetOf(cmd);
   const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, subject: target }));
+  // /cmd@bot when parseUpdate did not know Watch's username: compare it with the one getMe stored.
+  const own = String(deps.botUsername ?? ctx.meta.bot_username ?? '').toLowerCase();
+  if (cmd.target && cmd.target !== own) return null;
   const perMinute = config.limits.commandsPerChatPerMin;
   if (ctx.count > perMinute) return ctx.count === perMinute + 1 ? reply(REPLIES.tooMany()) : null;
   if (!known) return reply(REPLIES.unknown());

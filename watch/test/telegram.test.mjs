@@ -160,6 +160,7 @@ describe('parseUpdate', () => {
       command: 'watch',
       args: [ADDRESS],
       addressed: false,
+      target: null,
     });
   });
 
@@ -170,7 +171,9 @@ describe('parseUpdate', () => {
     assert.equal(p.chatType, 'supergroup');
     assert.deepEqual(p.args, [ADDRESS]);
     assert.equal(parseUpdate(update('group-command-other-bot', { address: ADDRESS }), BOT_USERNAME), null);
-    assert.equal(parseUpdate(update('group-command-addressed', { address: ADDRESS }), null), null, 'an unknown own username cannot match');
+    const unknownOwn = parseUpdate(update('group-command-addressed', { address: ADDRESS }), undefined);
+    assert.deepEqual([unknownOwn.command, unknownOwn.target], ['watch', BOT_USERNAME], 'without its own username, the caller compares the target');
+    assert.equal(parseUpdate(update('private-command', { address: ADDRESS }), BOT_USERNAME).target, null);
   });
 
   it('keeps the sender chat of an anonymous admin', () => {

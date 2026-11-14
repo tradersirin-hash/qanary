@@ -56,9 +56,10 @@ const MAX_ARGS = 4;
 
 /**
  * The part of an update Watch acts on, or null for anything else:
- * - { kind: 'command', chatId, chatType, fromId, senderChat, messageId, command, args, addressed } for a message
- *   that starts with a command. /cmd@other_bot gives null; command names are lower-cased; `addressed` is true for
- *   /cmd@this_bot.
+ * - { kind: 'command', chatId, chatType, fromId, senderChat, messageId, command, args, addressed, target } for a
+ *   message that starts with a command. Command names are lower-cased. `target` is the lower-cased bot username of
+ *   /cmd@bot (else null) and `addressed` says whether there was one. With `botUsername` given, /cmd@another_bot
+ *   gives null; without it (not known yet), the caller compares `target` itself (commands.mjs does).
  * - { kind: 'membership', chatId, chatType, status } for the bot's own membership (my_chat_member): 'left' or
  *   'kicked' mean it was removed or blocked.
  * - { kind: 'migrate', chatId, toChatId } when a group became a supergroup under a new chat id.
@@ -77,7 +78,7 @@ export function parseUpdate(update, botUsername) {
   const match = COMMAND.exec(text);
   if (!match) return null;
   const [head, name, target] = match;
-  if (target && (!botUsername || target.toLowerCase() !== String(botUsername).toLowerCase())) return null;
+  if (target && botUsername && target.toLowerCase() !== String(botUsername).toLowerCase()) return null;
   return {
     kind: 'command',
     chatId: m.chat.id,
@@ -88,6 +89,7 @@ export function parseUpdate(update, botUsername) {
     command: name.toLowerCase(),
     args: text.slice(head.length).trim().split(/\s+/).filter(Boolean).slice(0, MAX_ARGS),
     addressed: Boolean(target),
+    target: target ? target.toLowerCase() : null,
   };
 }
 

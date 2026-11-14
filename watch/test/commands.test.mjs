@@ -261,6 +261,15 @@ describe('groups', () => {
     assert.equal(w.textOf(await w.send('/roll')), REPLIES.unknown(), 'in a private chat');
   });
 
+  it('without a username from the caller, compares /cmd@bot with the one getMe stored', async () => {
+    const w = await world({ open: true });
+    const deps = (at) => ({ ...w.deps(at), botUsername: undefined });
+    assert.equal(await handleUpdate(message(`/id@${BOT_USERNAME}`, inGroup(55)), deps(NOW)), null, 'unknown username: nothing is answered');
+    await store.setMeta(w.db, { bot_username: BOT_USERNAME });
+    assert.equal((await handleUpdate(message(`/id@${BOT_USERNAME.toUpperCase()}`, inGroup(55)), deps(NOW + 61000))).text, REPLIES.id(GROUP));
+    assert.equal(await handleUpdate(message('/id@another_test_bot', inGroup(55)), deps(NOW + 122000)), null);
+  });
+
   it('deletes a chat\'s data when the bot is removed or blocked, and moves it when the group migrates', async () => {
     const w = await world({ open: true });
     await w.send(`/watch ${addr('p1')}`);
