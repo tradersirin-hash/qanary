@@ -1,0 +1,176 @@
+# Qanary Watch
+
+Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint or a Squads v4 multisig changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free while in beta.
+
+Status: version 0.1, built for a closed beta and not deployed yet. `/watch` works for the admin chat and for chats that open the invite link; the public opening is planned after 2026-12-05.
+
+## What Watch follows
+
+Send `/watch <address>` with one of these:
+
+| You send | Watch reads | It reports |
+|---|---|---|
+| An upgradeable program id | The program's ProgramData account | Program redeployed, ProgramData resized, upgrade authority changed or removed, program closed or moved to loader v4 |
+| A loader-v4 program id | The program account | Program redeployed, upgrade authority changed, program status changed (a finalized program is no longer read) |
+| A mint (Token or Token-2022) | The mint's base fields | Mint or freeze authority changed or removed, mint closed. Supply changes never alert. Token-2022 extension authorities are not followed in v0.1; Scan shows them. |
+| A Squads v4 multisig | The multisig account | Threshold, time lock, members added or removed, member permissions, config authority, rent collector, multisig closed |
+| A wallet | The account itself | Account created, closed, owner changed, size or executable flag changed. Signing activity is not read in v0.1. |
+| `canary` | The devnet canary | See [The canary](#the-canary) |
+
+When a new authority is a program-derived address, Watch names its controller when the address is vault 0, 1, 2 or 3 of a Squads v4 multisig that a chat already watches. A chat that watches a program then also hears about changes to that multisig, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`.
+
+Watch does not follow nonce accounts, programs of the immutable BPF loaders, builtin programs, token accounts, SPL Token multisigs (it shows their m of n), Squads v3 multisigs or accounts of other programs. It answers what it found and links to Scan instead.
+
+## Evidence levels
+
+Every fact line of an alert ends with one of these:
+
+| Level | Meaning |
+|---|---|
+| verified on-chain | Read from the account itself at a finalized slot, or derived from it (a Squads vault address is derived from its multisig) |
+| inferred from history | Read from recent transactions rather than from an account (not used by v0.1 alerts) |
+| not identified | Watch could not tell who controls the address |
+| not read | The read failed or did not decode; this appears in `/list` and admin notices, never in an alert |
+
+Watch states facts and their level. It does not rate what it reports.
+
+Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority".
+
+## What Watch reads
+
+- Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads multisigs (bytes 0 to 4096).
+- Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`solana-rpc.publicnode.com`, then `api.mainnet-beta.solana.com`) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
+- The devnet canary on the public devnet RPC, and the same accounts on Helius devnet to confirm a change of status.
+- Telegram updates of two kinds: commands sent to the bot, and the bot's own membership in a chat. In groups, privacy mode stays on, so Watch sees commands and not the conversation.
+
+Watch never writes to the chain and holds no Solana key.
+
+## What Watch stores
+
+In D1:
+
+- for each chat: its id and type (private, group, supergroup), whether it redeemed the beta invite, and its command counters;
+- the addresses each chat follows, when it started, and the links between a watched program or mint and its multisig;
+- for each followed address: the account bytes Watch compares (with balances and counters zeroed), the slot of the last change and the authority;
+- verified Squads vault addresses;
+- messages waiting to be sent, deleted once sent, and after 24 hours or 5 failed attempts in any case;
+- counters and settings (the lease of the minute tick, Helius credits used today, the canary's last reading).
+
+Watch does not store names, usernames or message text other than its own queued messages. Its logs hold counts, setting names and error names, never addresses, URLs, tokens or message text.
+
+## Deleting your data
+
+- `/unwatch <address>` stops one watch; `/unwatch all` and `/stop` delete everything Watch keeps about the chat.
+- Removing the bot from a group, or blocking it in a private chat, deletes the chat's data the same way.
+- Once a day (00:05 UTC) Watch deletes addresses nobody follows, messages older than 24 hours, and chat rows with no watches, no redeemed invite and no command for a day.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/watch <address>` or `/watch canary` | Follows an address, or the devnet canary |
+| `/unwatch <address>`, `/unwatch canary`, `/unwatch all` | Stops following |
+| `/list` | What the chat follows, with key facts and the slot of the last change |
+| `/canary` | The canary's current status |
+| `/stop` | Deletes the chat's watches and data |
+| `/id` | The chat's id |
+| `/help` | What Watch reads, the evidence levels, limits, latency and what it stores |
+| `/start w_<address>`, `/start canary`, `/start beta_<code>` | Deep links: watch an address, watch the canary, or redeem the beta invite |
+
+In a group, `/watch`, `/unwatch` and `/stop` need a chat admin (an anonymous admin counts), and `/command@otherbot` is ignored.
+
+Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and credits, chats, outbox, the invite link), `/open` and `/close` (the beta gate), `/pause` and `/resume` (ticks read and send nothing while paused).
+
+## Limits
+
+| Limit | Default | Setting |
+|---|---|---|
+| Addresses per chat | 20, of them at most 5 wallets; multisigs followed through a program do not count | `MAX_WATCHES_PER_CHAT`, `MAX_WALLETS_PER_CHAT` |
+| `/watch` per chat | 30 per UTC day | `ADDS_PER_CHAT_PER_DAY` |
+| Commands per chat | 10 per minute | `COMMANDS_PER_CHAT_PER_MIN` |
+| Addresses in all | 2,000, of them at most 300 wallets | `MAX_SUBJECTS`, `MAX_WALLETS` |
+| New `/watch` reads in all | 300 per UTC day, then "Watch is at capacity today" | `ONBOARDING_PER_DAY` |
+| Messages sent per minute | 12, and one per chat | `OUTBOX_PER_TICK` |
+| Webhook request body | 64 KB | `WEBHOOK_MAX_BYTES` |
+
+## Latency
+
+- The tick runs every minute and reads finalized state, which trails the newest slot by about 13 seconds.
+- With up to about 600 programs, mints and wallets, every address is read every minute. With more, Watch reads a share of them each minute and a full pass takes 2, 4 or more minutes (the stride). The stride also doubles while mainnet reads go to the public RPCs.
+- An alert goes out in the tick that finds the change. A chat that already has a message waiting gets the next one a minute later, and a busy minute (more than 12 chats to tell) spreads over the next ones.
+- A change that is undone between two reads is not seen. Cloudflare can skip a scheduled run, and a change to the schedule takes up to 15 minutes to apply.
+- Watch reports changes after they execute. It does not read proposals.
+
+## The canary
+
+`/watch canary` follows the devnet canary that the [bounty page](https://qanary.xyz/bounty) describes: the canary account, its honeypot key and the bounty program. Watch reads the three in one call every minute and the honeypot key's transactions every 10 minutes, and computes the status with the GitHub watchdog's own logic (`app/scripts/watchdog-logic.mjs`). A change of status counts once Helius devnet reads the same as the public devnet RPC.
+
+| Event | Public channel | `/watch canary` chats | Admin chat |
+|---|---|---|---|
+| Tripped flag set | never | yes | a ready-to-post draft, the text of section 4 of `docs/canary-runbook.md`, to post by hand |
+| Canary key signed a transaction | never | yes | a ready-to-post draft, to post by hand |
+| Honeypot below its recorded baseline | never | yes | yes, with "send check_honeypot from /bounty" |
+| More transactions than Watch reads (history gap) | never | no | yes |
+| Canary account not read on 2 reads in a row, or reads failing | never | no | yes |
+| The two providers disagree for 3 reads | never | no | yes |
+| Back to alive, bounty program redeployed or its authority changed | never | yes | no |
+| Daily status at 12:00 UTC, while the canary reads alive on both providers | one silent line | no | no; a held line is reported to the admin |
+
+Every canary message to the channel or to `/watch canary` chats says "devnet" and "unaudited research", and links to the bounty page and the devnet explorer, not to Scan, which reads mainnet. The admin's draft is the runbook's text with the cluster filled in; Watch never posts it. Watch holds no fee-payer key; the GitHub watchdog keeps sending `check_honeypot`.
+
+## How a tick spends the free plan
+
+Each minute's tick has at most 45 of the 50 subrequests Cloudflare allows per invocation, counting D1, RPC and Bot API calls alike. In order of priority: the lease and the reads from D1 (1), the canary (1, up to 6 with its history and a second provider's confirmation), the polled addresses (up to `MAX_POLL_CALLS`, 8 by default, plus 2 retries on the public RPC), the chats to tell and the commit (2), the messages (up to 12) and their acknowledgement (1), then retention, the daily webhook check and the self-registration with what is left. An idle tick writes one D1 row and spends one D1 call, one RPC call for the canary, and one per 100 programs, mints or wallets and per 50 multisigs it reads.
+
+Helius credits are counted per UTC day; at `DAILY_CREDIT_CAP` (15,000) mainnet reads move to the public RPCs until 00:00 UTC, and the admin chat is told.
+
+## Setup
+
+These are the steps to bring Watch up, in order. Nobody needs wrangler on their own computer: the deploy runs in GitHub Actions.
+
+1. **Bot.** In Telegram, send BotFather `/newbot` and pick a name and a username. Keep the token for step 7. Leave privacy mode on. Watch sets its commands and descriptions itself.
+2. **Channel.** Create the public channel for the daily canary line. Add the bot as an admin with the "Post messages" permission and nothing else. Note the channel's `@handle`.
+3. **Cloudflare.** Create a free account without a payment card. Pick a workers.dev subdomain that is not a personal name. Under Storage & Databases, D1, create a database named `qanary-watch` and copy its `database_id` (it is not a secret).
+4. **Deploy token.** In Cloudflare, create an API token from the "Edit Cloudflare Workers" template, add Account, D1, Edit, and limit it to this account. In GitHub, Settings, Environments, create `watch-production` with the deployment branches `mainnet-prep` and `main`, and add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If the repository is private on GitHub Free, where environments are not available, add the two as repository secrets instead.
+5. **Helius.** Create an API key named "watch" without a domain restriction. If Scan's `VITE_SOLANA_RPC` is a Helius key on the same account, restrict that key to the qanary.xyz domains. Check that the account has no payment card and no autoscaling. Without a Helius key Watch still runs, on the public RPCs, with half the read rate and no second provider for the canary.
+6. **Deploy.** Put the `database_id` into `watch/wrangler.toml` in place of `D1_DATABASE_ID_PLACEHOLDER`, and the channel's `@handle` into `CANARY_CHANNEL`. Commit and push to `mainnet-prep`. CI and the Watch deploy workflow run. Until the secrets of step 7 are set, the Worker answers 503 and its tick does nothing.
+7. **Secrets.** In Cloudflare, Workers & Pages, `qanary-watch`, Settings, Variables and Secrets, add `TELEGRAM_BOT_TOKEN`, `HELIUS_API_KEY` and `WEBHOOK_URL` = `https://qanary-watch.<subdomain>.workers.dev/telegram`. Secrets stay in place across deploys.
+8. **Registration.** Within about a minute the Worker calls `getMe`, `setWebhook` (with a secret derived from the bot token, the update kinds `message` and `my_chat_member`, and at most 10 connections), `setMyCommands`, `setMyDescription` and `setMyShortDescription`. `https://qanary-watch.<subdomain>.workers.dev/health` then shows the time of the latest tick.
+9. **Admin and testers.** Send the bot `/id` in a private chat, and add the number it answers as the secret `ADMIN_CHAT_ID`. Send `/stats` for the invite link, then `/watch canary` and `/watch <a public program id>`. Share the invite link with the testers.
+
+For 48 hours after the launch, watch the Worker's Cron Events and CPU time, and the D1 and Helius usage, and adjust `MAX_POLL_CALLS` from what `/stats` shows. Raise it toward 13 when CPU p99 stays under 5 ms; lower it above 7 ms.
+
+If the bot token ever leaks, revoke it in BotFather and set the new one as `TELEGRAM_BOT_TOKEN`: the webhook secret and the beta invite code are derived from the token and change with it, and the next tick registers the webhook again. A daily `getWebhookInfo` check tells the admin chat when the webhook URL was changed elsewhere, and sets it back.
+
+## Configuration
+
+Secrets (Cloudflare dashboard): `TELEGRAM_BOT_TOKEN` and `WEBHOOK_URL` (both required), `HELIUS_API_KEY` (optional), `ADMIN_CHAT_ID` (optional until `/id` gives it), `TELEGRAM_WEBHOOK_SECRET` (optional; replaces the secret derived from the token).
+
+Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
+
+## Development
+
+Watch has no runtime dependency. The Worker and the authority engine it shares with the site (`app/src/lib/authority/`, plus `app/scripts/watchdog-logic.mjs`) use Web APIs that Cloudflare Workers, browsers and Node 22 all provide, through relative imports. wrangler is a dev dependency for the deploy job alone.
+
+```sh
+node --test "watch/test/**/*.test.mjs"   # from the repository root; Node 22, nothing to install
+node watch/scripts/check-imports.mjs     # everything the Worker loads: relative .mjs imports, no node:*, Buffer or process
+node watch/scripts/check-text.mjs        # message templates and this README state facts without rating them
+node watch/scripts/record-fixtures.mjs   # re-records the public accounts the tests replay (read-only RPC)
+```
+
+The tests run the Worker against a D1 shim on `node:sqlite`, recorded public RPC replies named by role and a fake Bot API, and never use the network. `WATCH_UPDATE_SNAPSHOTS=1` rewrites the message snapshot.
+
+| File | Role |
+|---|---|
+| `src/index.mjs` | The Worker: the webhook, `/health` and the minute tick |
+| `src/config.mjs` | Settings from the env |
+| `src/budget.mjs` | The subrequest budget and the stride |
+| `src/rpc.mjs` | Helius and public RPC endpoints, fallback and credits |
+| `src/store.mjs` | The D1 schema, the lease, queries and retention |
+| `src/telegram.mjs` | The webhook, its secret and the Bot API |
+| `src/commands.mjs` | Commands, limits and the beta gate |
+| `src/resolve.mjs` | What `/watch` finds at an address |
+| `src/poll.mjs`, `src/detectors.mjs` | Reading followed addresses and comparing them |
+| `src/canary.mjs` | The devnet canary |
+| `src/messages.mjs`, `src/outbox.mjs` | Message texts, digests and sending |
