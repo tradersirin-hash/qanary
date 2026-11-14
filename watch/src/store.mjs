@@ -1,0 +1,558 @@
+// Watch's state in D1: the schema and its migrations, the tick lease, the queries of commands and ticks, and
+// retention. Every function takes the D1 binding and spends one D1 call (one subrequest) unless it says otherwise:
+// reads and writes that belong together go in one batch(), which D1 runs as one transaction.
+//
+// Stored: chat ids and types, the addresses chats follow, timestamps and counters. Not stored: names, usernames or
+// message text other than Watch's own queued messages, which the outbox deletes once sent (or after 24 h).
+
+export const SCHEMA_VERSION = 1;
+
+/** The tick lease: a tick takes it with a conditional UPDATE and lets it expire; it is never released, so an idle
+ *  tick writes one row. meta.lease − LEASE_MS is the start of the latest tick. */
+export const LEASE_MS = 55000;
+
+const DAY_MS = 86400000;
+const OUTBOX_MAX_AGE_MS = DAY_MS;
+const OUTBOX_MAX_ATTEMPTS = 5;
+const CONTROLLER_MAX_AGE_MS = 7 * DAY_MS;
+const BUCKETS = 64;
+
+const SCHEMA_V1 = [
+  'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID',
+  `CREATE TABLE IF NOT EXISTS chats (chat_id INTEGER PRIMARY KEY, type TEXT NOT NULL, beta INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL, rl_minute INTEGER NOT NULL DEFAULT 0, rl_count INTEGER NOT NULL DEFAULT 0,
+    add_day INTEGER NOT NULL DEFAULT 0, add_count INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS subjects (
+    address TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('program','program_v4','mint','squads_v4','wallet')),
+    poll_address TEXT NOT NULL,
+    slice TEXT NOT NULL CHECK (slice IN ('head','full')),
+    bucket INTEGER NOT NULL,
+    fp TEXT,
+    slot INTEGER,
+    misses INTEGER NOT NULL DEFAULT 0,
+    authority TEXT,
+    act_cursor TEXT, act_checked_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL) WITHOUT ROWID`,
+  'CREATE INDEX IF NOT EXISTS subjects_bucket ON subjects(bucket)',
+  'CREATE INDEX IF NOT EXISTS subjects_authority ON subjects(authority)',
+  'CREATE INDEX IF NOT EXISTS subjects_wallet_due ON subjects(kind, act_checked_at)',
+  `CREATE TABLE IF NOT EXISTS watches (chat_id INTEGER NOT NULL, subject TEXT NOT NULL, created_at INTEGER NOT NULL,
+    PRIMARY KEY (chat_id, subject)) WITHOUT ROWID`,
+  'CREATE INDEX IF NOT EXISTS watches_subject ON watches(subject)',
+  `CREATE TABLE IF NOT EXISTS follows (from_subject TEXT NOT NULL, to_subject TEXT NOT NULL, role TEXT NOT NULL,
+    PRIMARY KEY (from_subject, to_subject)) WITHOUT ROWID`,
+  'CREATE INDEX IF NOT EXISTS follows_to ON follows(to_subject)',
+  `CREATE TABLE IF NOT EXISTS controllers (
+    address TEXT PRIMARY KEY,
+    level TEXT NOT NULL CHECK (level IN ('verified','inferred','not_identified','pending')),
+    multisig TEXT, vault_index INTEGER,
+    detail TEXT,
+    related TEXT, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, checked_at INTEGER) WITHOUT ROWID`,
+  'CREATE INDEX IF NOT EXISTS controllers_due ON controllers(level, next_at)',
+  'CREATE INDEX IF NOT EXISTS controllers_multisig ON controllers(multisig)',
+  `CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL, text TEXT NOT NULL,
+    silent INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, not_before INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0)`,
+  'CREATE INDEX IF NOT EXISTS outbox_due ON outbox(not_before, id)',
+];
+
+/** Statements that take the schema from version n − 1 to n. */
+const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1 });
+
+/** meta rows every later query relies on. */
+const META_DEFAULTS = Object.freeze({ lease: '0', open: '0', paused: '0', count_head: '0', count_full: '0', count_wallets: '0', onboard_day: '0', onboard_count: '0' });
+
+export const isMissingTable = (e) => /no such table/i.test(String(e?.message ?? e));
+
+export const dayOf = (now) => Math.floor(now / DAY_MS);
+export const minuteOf = (now) => Math.floor(now / 60000);
+
+const metaValue = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+const upsertMeta = (db, k, v) => db.prepare('INSERT INTO meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, metaValue(v));
+
+/** Creates or upgrades the schema to SCHEMA_VERSION in one transaction; true if it changed anything. Run it when a
+ *  query fails with "no such table" or meta.schema_version is behind. A newer schema is left alone. */
+export async function migrate(db) {
+  let version = 0;
+  try {
+    version = Number((await db.prepare("SELECT v FROM meta WHERE k = 'schema_version'").first('v')) ?? 0);
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+  if (!(version < SCHEMA_VERSION)) return false;
+  const statements = [];
+  for (let v = version + 1; v <= SCHEMA_VERSION; v++) statements.push(...MIGRATIONS[v].map((sql) => db.prepare(sql)));
+  for (const [k, v] of Object.entries(META_DEFAULTS)) statements.push(db.prepare('INSERT OR IGNORE INTO meta (k, v) VALUES (?1, ?2)').bind(k, v));
+  statements.push(upsertMeta(db, 'schema_version', String(SCHEMA_VERSION)));
+  await db.batch(statements);
+  return true;
+}
+
+/** Runs `fn(db)`; if it fails on a missing table, migrates and runs it once more. */
+export async function withSchema(db, fn) {
+  try {
+    return await fn(db);
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+    await migrate(db);
+    return fn(db);
+  }
+}
+
+/** A random bucket in 0..63, so that addresses with a common prefix do not land in the same minute. */
+export function randomBucket() {
+  return crypto.getRandomValues(new Uint8Array(1))[0] % BUCKETS;
+}
+
+/** The start of the latest tick in ms, from meta.lease (0 before any tick). */
+export function lastTickFrom(meta) {
+  const lease = Number(meta?.lease ?? 0);
+  return lease > 0 ? lease - LEASE_MS : 0;
+}
+
+const rowsOf = (result) => result?.results ?? [];
+const metaObject = (rows) => Object.fromEntries(rows.map((r) => [r.k, r.v]));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tick
+
+/** The due outbox rows: the oldest row of each chat, if it is due, oldest chats first, so a chat's messages keep
+ *  their order and no chat gets two in one tick. */
+const OUTBOX_DUE = `SELECT o.id, o.chat_id, o.text, o.silent, o.created_at, o.attempts FROM outbox o
+  JOIN (SELECT chat_id, MIN(id) AS id FROM outbox GROUP BY chat_id) f ON f.id = o.id
+  WHERE o.not_before <= ?1 ORDER BY o.id LIMIT ?2`;
+
+/**
+ * Takes the lease and loads what a tick needs, in one batch:
+ * { leased, meta, subjects, outboxDue, resolverDue, walletDue, stale }.
+ * - leased is false while another tick holds the lease; the tick should then stop (the reads still ran).
+ * - subjects are the rows in `buckets`; outboxDue holds at most `outboxLimit` rows, one per chat.
+ * - resolverDue and walletDue are the next phase-2 job rows, or null.
+ * - stale is true when meta.schema_version is behind SCHEMA_VERSION (run migrate).
+ * Throws "no such table" before the first migration (see withSchema).
+ */
+export async function beginTick(db, { now, buckets, outboxLimit = 12 }) {
+  const [lease, meta, subjects, outbox, resolver, wallet] = await db.batch([
+    db.prepare("UPDATE meta SET v = ?1 WHERE k = 'lease' AND CAST(v AS INTEGER) < ?2 RETURNING v").bind(String(now + LEASE_MS), now),
+    db.prepare('SELECT k, v FROM meta'),
+    db.prepare(`SELECT address, kind, poll_address, slice, bucket, fp, slot, misses, authority FROM subjects
+      WHERE bucket IN (SELECT value FROM json_each(?1)) ORDER BY address`).bind(JSON.stringify(buckets)),
+    db.prepare(OUTBOX_DUE).bind(now, outboxLimit),
+    db.prepare("SELECT address, related, attempts FROM controllers WHERE level = 'pending' AND next_at <= ?1 ORDER BY next_at LIMIT 1").bind(now),
+    db.prepare("SELECT address, act_cursor, act_checked_at FROM subjects WHERE kind = 'wallet' ORDER BY act_checked_at LIMIT 1"),
+  ]);
+  const m = metaObject(rowsOf(meta));
+  return {
+    leased: rowsOf(lease).length === 1,
+    meta: m,
+    subjects: rowsOf(subjects),
+    outboxDue: rowsOf(outbox),
+    resolverDue: rowsOf(resolver)[0] ?? null,
+    walletDue: rowsOf(wallet)[0] ?? null,
+    stale: Number(m.schema_version ?? 0) < SCHEMA_VERSION,
+  };
+}
+
+/**
+ * The chats to tell about events on `subjects`: [{ chatId, subject, via? }]. A chat that watches a subject directly
+ * gets it without `via`; a chat that watches a program or mint with a follows edge to the subject gets it with
+ * `via` set to that program or mint (one row per chat and subject; a direct watch wins).
+ */
+export async function watchersOf(db, subjects) {
+  if (!subjects.length) return [];
+  const { results } = await db
+    .prepare(`SELECT chat_id, subject, NULL AS via FROM watches WHERE subject IN (SELECT value FROM json_each(?1))
+      UNION ALL
+      SELECT w.chat_id, f.to_subject AS subject, f.from_subject AS via FROM follows f JOIN watches w ON w.subject = f.from_subject
+      WHERE f.to_subject IN (SELECT value FROM json_each(?1))
+      ORDER BY 1, 2, 3`)
+    .bind(JSON.stringify([...new Set(subjects)]))
+    .all();
+  const out = new Map();
+  for (const r of results) {
+    const key = `${r.chat_id}|${r.subject}`;
+    const prev = out.get(key);
+    if (!prev || (prev.via && !r.via)) out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via } : { chatId: r.chat_id, subject: r.subject });
+  }
+  return [...out.values()];
+}
+
+const SUBJECT_COLUMNS = Object.freeze(['fp', 'slot', 'misses', 'authority', 'kind', 'poll_address', 'slice', 'bucket', 'act_cursor', 'act_checked_at']);
+
+/** Statements for one subject update: { address, fp?, slot?, misses?, authority?, kind?, poll_address?, slice?,
+ *  bucket?, act_cursor?, act_checked_at?, follows?: [{ role, to }] }. A field left undefined keeps its value; a
+ *  follows entry replaces the edge of that role (to: null removes it). */
+function subjectUpdateStatements(db, u) {
+  const statements = [];
+  const cols = SUBJECT_COLUMNS.filter((c) => u[c] !== undefined);
+  if (cols.length) {
+    const sets = cols.map((c, i) => `${c} = ?${i + 2}`).join(', ');
+    statements.push(db.prepare(`UPDATE subjects SET ${sets} WHERE address = ?1`).bind(u.address, ...cols.map((c) => u[c])));
+  }
+  for (const f of u.follows ?? []) {
+    statements.push(db.prepare('DELETE FROM follows WHERE from_subject = ?1 AND role = ?2').bind(u.address, f.role));
+    if (f.to) statements.push(db.prepare('INSERT OR IGNORE INTO follows (from_subject, to_subject, role) VALUES (?1, ?2, ?3)').bind(u.address, f.to, f.role));
+  }
+  return statements;
+}
+
+/** Inserts or updates a controller row. A verified row is never turned back into another level: a Squads vault is
+ *  a pure function of its multisig and index. */
+function upsertController(db, c, now) {
+  return db
+    .prepare(`INSERT INTO controllers (address, level, multisig, vault_index, detail, related, attempts, next_at, checked_at)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+      ON CONFLICT(address) DO UPDATE SET level = excluded.level, multisig = excluded.multisig, vault_index = excluded.vault_index,
+        detail = excluded.detail, related = excluded.related, attempts = excluded.attempts, next_at = excluded.next_at,
+        checked_at = excluded.checked_at
+      WHERE controllers.level <> 'verified' OR excluded.level = 'verified'`)
+    .bind(
+      c.address,
+      c.level,
+      c.multisig ?? null,
+      c.vault_index ?? null,
+      c.detail === undefined || c.detail === null ? null : metaValue(c.detail),
+      c.related === undefined || c.related === null ? null : metaValue(c.related),
+      c.attempts ?? 0,
+      c.next_at ?? 0,
+      c.checked_at ?? now,
+    );
+}
+
+const insertOutbox = (db, row, now) =>
+  db.prepare('INSERT INTO outbox (chat_id, text, silent, created_at, not_before) VALUES (?1, ?2, ?3, ?4, ?5)').bind(row.chatId, row.text, row.silent ? 1 : 0, now, row.notBefore ?? 0);
+
+/**
+ * Writes a tick's results in one batch, so new fingerprints and the alerts about them commit together (or not at
+ * all): subjectUpdates (see subjectUpdateStatements), outboxRows [{ chatId, text, silent? }], controllerUpdates
+ * [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?, checked_at? }] and meta
+ * { key: value } (objects are stored as JSON). Spends no D1 call when there is nothing to write.
+ */
+export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], meta = {}, now = Date.now() } = {}) {
+  const statements = [
+    ...subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u)),
+    ...outboxRows.map((r) => insertOutbox(db, r, now)),
+    ...controllerUpdates.map((c) => upsertController(db, c, now)),
+    ...Object.entries(meta).map(([k, v]) => upsertMeta(db, k, v)),
+  ];
+  if (!statements.length) return { statements: 0 };
+  await db.batch(statements);
+  return { statements: statements.length };
+}
+
+/** Rows to queue outside a tick (an admin notice, a command's follow-up), in one batch. */
+export async function enqueue(db, rows, now) {
+  if (!rows.length) return;
+  await db.batch(rows.map((r) => insertOutbox(db, r, now)));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Chats: deletion and moves
+
+/** Statements that adjust meta's subject counts by the rows of `subjects` matching `where` (sign '+' or '-'). */
+function countStatements(db, where, params, sign) {
+  return [
+    ['count_head', "slice = 'head'"],
+    ['count_full', "slice = 'full'"],
+    ['count_wallets', "kind = 'wallet'"],
+  ].map(([k, cond]) =>
+    db
+      .prepare(`UPDATE meta SET v = CAST(MAX(0, CAST(v AS INTEGER) ${sign} (SELECT COUNT(*) FROM subjects WHERE ${cond} AND ${where})) AS TEXT) WHERE k = '${k}'`)
+      .bind(...params),
+  );
+}
+
+/** Everything about one chat: its watches, queued messages and chat row; follows edges and subjects that no other
+ *  chat needs any more. */
+function deleteChatStatements(db, chatId) {
+  const orphan = `address IN (SELECT subject FROM watches WHERE chat_id = ?1)
+    AND NOT EXISTS (SELECT 1 FROM watches w WHERE w.subject = subjects.address AND w.chat_id <> ?1)
+    AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.to_subject = subjects.address)`;
+  return [
+    db
+      .prepare(`DELETE FROM follows WHERE from_subject IN (SELECT subject FROM watches WHERE chat_id = ?1)
+        AND NOT EXISTS (SELECT 1 FROM watches w WHERE w.subject = follows.from_subject AND w.chat_id <> ?1)`)
+      .bind(chatId),
+    ...countStatements(db, orphan, [chatId], '-'),
+    db.prepare(`DELETE FROM subjects WHERE ${orphan}`).bind(chatId),
+    db.prepare('DELETE FROM watches WHERE chat_id = ?1').bind(chatId),
+    db.prepare('DELETE FROM outbox WHERE chat_id = ?1').bind(chatId),
+    db.prepare('DELETE FROM chats WHERE chat_id = ?1').bind(chatId),
+  ];
+}
+
+/** Moves a chat's rows to a new chat id (a group that became a supergroup). */
+function moveChatStatements(db, from, to) {
+  return [
+    db.prepare(`INSERT OR IGNORE INTO chats (chat_id, type, beta, created_at, add_day, add_count)
+      SELECT ?2, 'supergroup', beta, created_at, add_day, add_count FROM chats WHERE chat_id = ?1`).bind(from, to),
+    db.prepare('UPDATE OR IGNORE watches SET chat_id = ?2 WHERE chat_id = ?1').bind(from, to),
+    db.prepare('DELETE FROM watches WHERE chat_id = ?1').bind(from),
+    db.prepare('UPDATE outbox SET chat_id = ?2 WHERE chat_id = ?1').bind(from, to),
+    db.prepare('DELETE FROM chats WHERE chat_id = ?1').bind(from),
+  ];
+}
+
+/** Deletes everything Watch keeps about a chat (kick, block, /stop, /unwatch all). */
+export async function deleteChat(db, chatId) {
+  await db.batch(deleteChatStatements(db, chatId));
+}
+
+export async function moveChat(db, from, to) {
+  await db.batch(moveChatStatements(db, from, to));
+}
+
+/**
+ * Applies a flush: deletes `sent` and `dropped` rows, reschedules `retry` [{ id, notBefore, count = true }] (count
+ * false for flood control, which is not the message's fault), drops rows that reached 5 attempts, deletes the data
+ * of `dropChats` and moves `moveChats` [{ from, to }]. One batch; nothing when there is nothing to do.
+ */
+export async function ackOutbox(db, { sent = [], dropped = [], retry = [], dropChats = [], moveChats = [] } = {}) {
+  const statements = [];
+  const gone = [...sent, ...dropped];
+  if (gone.length) statements.push(db.prepare('DELETE FROM outbox WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(gone)));
+  for (const r of retry) statements.push(db.prepare('UPDATE outbox SET not_before = ?2, attempts = attempts + ?3 WHERE id = ?1').bind(r.id, r.notBefore, r.count === false ? 0 : 1));
+  if (retry.some((r) => r.count !== false)) statements.push(db.prepare('DELETE FROM outbox WHERE attempts >= ?1').bind(OUTBOX_MAX_ATTEMPTS));
+  for (const c of new Set(dropChats)) statements.push(...deleteChatStatements(db, c));
+  for (const m of moveChats) statements.push(...moveChatStatements(db, m.from, m.to));
+  if (statements.length) await db.batch(statements);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Commands
+
+const rateStatement = (db, chatId, type, now) =>
+  db
+    .prepare(`INSERT INTO chats (chat_id, type, created_at, rl_minute, rl_count) VALUES (?1, ?2, ?3, ?4, 1)
+      ON CONFLICT(chat_id) DO UPDATE SET
+        rl_count = CASE WHEN chats.rl_minute = excluded.rl_minute THEN chats.rl_count + 1 ELSE 1 END,
+        rl_minute = excluded.rl_minute, type = excluded.type
+      RETURNING rl_count`)
+    .bind(chatId, type || 'private', now, minuteOf(now));
+
+/** Counts a command for the chat's per-minute limit and says whether it is within `limit` (UPDATE … RETURNING).
+ *  It creates the chat row if needed. */
+export async function rateLimit(db, chatId, now, { type = 'private', limit = 10 } = {}) {
+  const count = await rateStatement(db, chatId, type, now).first('rl_count');
+  return count <= limit;
+}
+
+const COMMAND_META = ['open', 'paused', 'onboard_day', 'onboard_count', 'count_head', 'count_full', 'count_wallets', 'bot_username', 'canary'];
+
+/**
+ * One batch for a command: counts it against the per-minute limit (creating the chat row) and reads what the
+ * command may need. Returns { count, meta, chat, watchCount, walletCount, watching, subjectKind }:
+ * - count: commands this minute, this one included;
+ * - meta: open, paused, onboarding and subject counts, bot_username, canary;
+ * - watchCount and walletCount: the chat's watches, canary aside, and how many of them are wallets;
+ * - watching / subjectKind: for `subject`, whether the chat watches it and the kind it is polled as (null if no
+ *   subjects row).
+ */
+export async function commandContext(db, { chatId, type, now, subject = null }) {
+  const statements = [
+    rateStatement(db, chatId, type, now),
+    db.prepare('SELECT k, v FROM meta WHERE k IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(COMMAND_META)),
+    db.prepare('SELECT beta, add_day, add_count FROM chats WHERE chat_id = ?1').bind(chatId),
+    db
+      .prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(s.kind = 'wallet'), 0) AS wallets FROM watches w
+        LEFT JOIN subjects s ON s.address = w.subject WHERE w.chat_id = ?1 AND w.subject <> 'canary'`)
+      .bind(chatId),
+  ];
+  if (subject !== null) {
+    statements.push(db.prepare('SELECT 1 AS yes FROM watches WHERE chat_id = ?1 AND subject = ?2').bind(chatId, subject));
+    statements.push(db.prepare('SELECT kind FROM subjects WHERE address = ?1').bind(subject));
+  }
+  const [rate, meta, chat, counts, watching, kind] = await db.batch(statements);
+  return {
+    count: rowsOf(rate)[0]?.rl_count ?? 1,
+    meta: metaObject(rowsOf(meta)),
+    chat: rowsOf(chat)[0] ?? null,
+    watchCount: rowsOf(counts)[0]?.total ?? 0,
+    walletCount: rowsOf(counts)[0]?.wallets ?? 0,
+    watching: subject !== null && rowsOf(watching).length > 0,
+    subjectKind: subject !== null ? (rowsOf(kind)[0]?.kind ?? null) : null,
+  };
+}
+
+/** The chat's /watch count for the UTC day and the global onboarding count: both count every /watch that reads
+ *  the chain, whatever the outcome. */
+function attemptStatements(db, chatId, now) {
+  const day = dayOf(now);
+  return [
+    db.prepare('UPDATE chats SET add_count = CASE WHEN add_day = ?2 THEN add_count + 1 ELSE 1 END, add_day = ?2 WHERE chat_id = ?1').bind(chatId, day),
+    db
+      .prepare(`UPDATE meta SET v = CASE WHEN (SELECT v FROM meta WHERE k = 'onboard_day') = ?1 THEN CAST(CAST(v AS INTEGER) + 1 AS TEXT) ELSE '1' END
+        WHERE k = 'onboard_count'`)
+      .bind(String(day)),
+    upsertMeta(db, 'onboard_day', String(day)),
+  ];
+}
+
+/** Counts a /watch that read the chain but added nothing. */
+export async function countAttempt(db, chatId, now) {
+  await db.batch(attemptStatements(db, chatId, now));
+}
+
+/**
+ * Adds `subject` to the chat's watches, in one batch. extras:
+ * - now, type: the time and the chat type (for a new chat row);
+ * - row: the subjects row for a new address { kind, poll_address, slice, fp, slot, authority, bucket? }; an address
+ *   that is already a subject keeps its row (and its fingerprint, so a change since then is still reported); omit
+ *   it for 'canary';
+ * - controllers: controller rows to upsert (for a Squads v4 multisig: its vaults 0–3, level 'verified');
+ * - follows: explicit edges [{ from, to, role }];
+ * - countAttempt: whether this /watch counts against the daily limits (default true).
+ * For a Squads v4 multisig, programs whose upgrade authority is one of its verified vaults get a follows edge to
+ * it; for a program, an authority that is a verified vault of a watched multisig links the two.
+ * Returns { added } (false when the chat already watched it).
+ */
+export async function addWatch(db, chatId, subject, extras = {}) {
+  const { now = Date.now(), type = 'private', row = null, controllers = [], follows = [] } = extras;
+  const statements = [db.prepare('INSERT OR IGNORE INTO chats (chat_id, type, created_at) VALUES (?1, ?2, ?3)').bind(chatId, type, now)];
+  if (extras.countAttempt !== false) statements.push(...attemptStatements(db, chatId, now));
+  if (row) {
+    const absent = 'NOT EXISTS (SELECT 1 FROM subjects WHERE address = ?1)';
+    statements.push(db.prepare(`UPDATE meta SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = ?2 AND ${absent}`).bind(subject, row.slice === 'full' ? 'count_full' : 'count_head'));
+    if (row.kind === 'wallet') statements.push(db.prepare(`UPDATE meta SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'count_wallets' AND ${absent}`).bind(subject));
+    statements.push(
+      db
+        .prepare(`INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, created_at)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?9) ON CONFLICT(address) DO NOTHING`)
+        .bind(subject, row.kind, row.poll_address ?? subject, row.slice, row.bucket ?? randomBucket(), row.fp ?? null, row.slot ?? null, row.authority ?? null, now),
+    );
+  }
+  statements.push(...controllers.map((c) => upsertController(db, c, now)));
+  if (row?.kind === 'squads_v4') {
+    statements.push(
+      db
+        .prepare(`INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
+          SELECT s.address, ?1, 'upgrade' FROM subjects s JOIN controllers c ON c.address = s.authority
+          WHERE c.level = 'verified' AND c.multisig = ?1 AND s.kind IN ('program', 'program_v4')`)
+        .bind(subject),
+    );
+  }
+  if (row && (row.kind === 'program' || row.kind === 'program_v4') && row.authority) {
+    statements.push(
+      db
+        .prepare(`INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
+          SELECT ?1, c.multisig, 'upgrade' FROM controllers c JOIN subjects m ON m.address = c.multisig
+          WHERE c.address = ?2 AND c.level = 'verified'`)
+        .bind(subject, row.authority),
+    );
+  }
+  for (const f of follows) statements.push(db.prepare('INSERT OR IGNORE INTO follows (from_subject, to_subject, role) VALUES (?1, ?2, ?3)').bind(f.from, f.to, f.role));
+  statements.push(db.prepare('INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING RETURNING subject').bind(chatId, subject, now));
+  const results = await db.batch(statements);
+  return { added: rowsOf(results.at(-1)).length === 1 };
+}
+
+/**
+ * Removes one watch ('all' deletes the chat's data, as /stop). When no chat watches the subject any more, its
+ * follows edges go, and so does its subjects row unless a follows edge still points at it. Returns { removed }.
+ */
+export async function removeWatch(db, chatId, subject) {
+  if (subject === 'all') {
+    await deleteChat(db, chatId);
+    return { removed: true };
+  }
+  const orphan = `address = ?2 AND NOT EXISTS (SELECT 1 FROM watches w WHERE w.subject = subjects.address)
+    AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.to_subject = subjects.address)`;
+  const results = await db.batch([
+    db.prepare('DELETE FROM watches WHERE chat_id = ?1 AND subject = ?2 RETURNING subject').bind(chatId, subject),
+    db.prepare('DELETE FROM follows WHERE from_subject = ?1 AND NOT EXISTS (SELECT 1 FROM watches WHERE subject = ?1)').bind(subject),
+    ...countStatements(db, orphan, [chatId, subject], '-'),
+    db.prepare(`DELETE FROM subjects WHERE ${orphan}`).bind(chatId, subject),
+  ]);
+  return { removed: rowsOf(results[0]).length === 1 };
+}
+
+/**
+ * What the chat follows, for /list (no RPC): { watches, followed }.
+ * - watches: [{ subject, created_at, kind, fp, slot, misses }] in the order they were added ('canary' has no kind);
+ * - followed: subjects the chat follows through a watched program [{ subject, via, kind, fp, slot, misses }].
+ */
+export async function listWatches(db, chatId) {
+  const [watches, followed] = await db.batch([
+    db.prepare(`SELECT w.subject, w.created_at, s.kind, s.fp, s.slot, s.misses FROM watches w
+      LEFT JOIN subjects s ON s.address = w.subject WHERE w.chat_id = ?1 ORDER BY w.created_at, w.subject`).bind(chatId),
+    db
+      .prepare(`SELECT f.to_subject AS subject, MIN(f.from_subject) AS via, s.kind, s.fp, s.slot, s.misses FROM follows f
+        JOIN watches w ON w.subject = f.from_subject AND w.chat_id = ?1
+        LEFT JOIN subjects s ON s.address = f.to_subject
+        WHERE f.to_subject NOT IN (SELECT subject FROM watches WHERE chat_id = ?1)
+        GROUP BY f.to_subject ORDER BY f.to_subject`)
+      .bind(chatId),
+  ]);
+  return { watches: rowsOf(watches), followed: rowsOf(followed) };
+}
+
+/** Marks the chat as having redeemed the beta invite. */
+export async function redeemBeta(db, chatId, type, now) {
+  await db.prepare('INSERT INTO chats (chat_id, type, created_at, beta) VALUES (?1, ?2, ?3, 1) ON CONFLICT(chat_id) DO UPDATE SET beta = 1').bind(chatId, type || 'private', now).run();
+}
+
+export async function getMeta(db, keys) {
+  const { results } = await db.prepare('SELECT k, v FROM meta WHERE k IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(keys)).all();
+  return metaObject(results);
+}
+
+/** Sets meta keys (objects are stored as JSON), in one batch. */
+export async function setMeta(db, entries) {
+  const list = Object.entries(entries);
+  if (list.length) await db.batch(list.map(([k, v]) => upsertMeta(db, k, v)));
+}
+
+/** Numbers for the admin's /stats: subjects by kind, chats, beta chats, watches, the outbox and all of meta. */
+export async function statsSnapshot(db) {
+  const [kinds, chats, watches, outbox, controllers, meta] = await db.batch([
+    db.prepare('SELECT kind, COUNT(*) AS n FROM subjects GROUP BY kind ORDER BY kind'),
+    db.prepare('SELECT COUNT(*) AS chats, COALESCE(SUM(beta), 0) AS beta FROM chats'),
+    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(subject = 'canary'), 0) AS canary FROM watches"),
+    db.prepare('SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM outbox'),
+    db.prepare('SELECT level, COUNT(*) AS n FROM controllers GROUP BY level ORDER BY level'),
+    db.prepare('SELECT k, v FROM meta'),
+  ]);
+  return {
+    subjects: Object.fromEntries(rowsOf(kinds).map((r) => [r.kind, r.n])),
+    chats: rowsOf(chats)[0]?.chats ?? 0,
+    betaChats: rowsOf(chats)[0]?.beta ?? 0,
+    watches: rowsOf(watches)[0]?.n ?? 0,
+    canaryWatches: rowsOf(watches)[0]?.canary ?? 0,
+    outbox: rowsOf(outbox)[0]?.n ?? 0,
+    outboxOldest: rowsOf(outbox)[0]?.oldest ?? null,
+    controllers: Object.fromEntries(rowsOf(controllers).map((r) => [r.level, r.n])),
+    meta: metaObject(rowsOf(meta)),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Retention (daily; D1 has no TTL)
+
+/**
+ * The daily clean-up, in one batch:
+ * - outbox rows older than 24 h or with 5 or more attempts;
+ * - follows edges from subjects nobody watches, then subjects with no watches and no inbound follows;
+ * - controller rows that are not_identified or inferred and older than 7 days: re-queued as pending when a subject
+ *   still names them as its authority, else deleted (verified rows stay);
+ * - chat rows with no watches, no redeemed invite and no command for a day;
+ * - the subject counts in meta, recounted.
+ */
+export async function runRetention(db, now) {
+  const oldController = "level IN ('not_identified', 'inferred') AND COALESCE(checked_at, 0) < ?1";
+  await db.batch([
+    db.prepare('DELETE FROM outbox WHERE created_at < ?1 OR attempts >= ?2').bind(now - OUTBOX_MAX_AGE_MS, OUTBOX_MAX_ATTEMPTS),
+    db.prepare('DELETE FROM follows WHERE from_subject NOT IN (SELECT subject FROM watches)'),
+    db.prepare('DELETE FROM subjects WHERE address NOT IN (SELECT subject FROM watches) AND address NOT IN (SELECT to_subject FROM follows)'),
+    db
+      .prepare(`UPDATE controllers SET level = 'pending', attempts = 0, next_at = ?2
+        WHERE ${oldController} AND address IN (SELECT authority FROM subjects WHERE authority IS NOT NULL)`)
+      .bind(now - CONTROLLER_MAX_AGE_MS, now),
+    db.prepare(`DELETE FROM controllers WHERE ${oldController}`).bind(now - CONTROLLER_MAX_AGE_MS),
+    db.prepare('DELETE FROM chats WHERE beta = 0 AND rl_minute < ?1 AND chat_id NOT IN (SELECT chat_id FROM watches)').bind(minuteOf(now) - 1440),
+    db.prepare("UPDATE meta SET v = (SELECT CAST(COUNT(*) AS TEXT) FROM subjects WHERE slice = 'head') WHERE k = 'count_head'"),
+    db.prepare("UPDATE meta SET v = (SELECT CAST(COUNT(*) AS TEXT) FROM subjects WHERE slice = 'full') WHERE k = 'count_full'"),
+    db.prepare("UPDATE meta SET v = (SELECT CAST(COUNT(*) AS TEXT) FROM subjects WHERE kind = 'wallet') WHERE k = 'count_wallets'"),
+    upsertMeta(db, 'retention_day', String(dayOf(now))),
+  ]);
+}
