@@ -1,0 +1,42 @@
+# Qanary Watch: a Cloudflare Worker on the free plan. No nodejs_compat: the Worker uses Web APIs only.
+name = "qanary-watch"
+main = "src/index.mjs"
+# Not after the workerd that wrangler 4.156.0 ships (1.20261023.1).
+compatibility_date = "2026-10-20"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qanary-watch"
+# The D1 database id is not a secret. Until it replaces the placeholder below, the deploy job skips the deploy
+# (it looks for the exact string D1_DATABASE_ID_PLACEHOLDER).
+database_id = "D1_DATABASE_ID_PLACEHOLDER"
+
+# Secrets are set in the dashboard and survive a deploy: TELEGRAM_BOT_TOKEN, WEBHOOK_URL, HELIUS_API_KEY (optional:
+# without it Watch reads the public RPCs), ADMIN_CHAT_ID (optional until /id gives it) and TELEGRAM_WEBHOOK_SECRET
+# (optional: it overrides the secret derived from the bot token).
+[vars]
+SCAN_BASE = "https://qanary.xyz/#a="
+BOUNTY_PAGE = "https://qanary.xyz/bounty"
+MAINNET_PUBLIC_RPC = "https://solana-rpc.publicnode.com"
+MAINNET_PUBLIC_RPC_2 = "https://api.mainnet-beta.solana.com"
+DEVNET_PUBLIC_RPC = "https://api.devnet.solana.com"
+# The public channel's @handle. While it is the placeholder, Watch posts nothing to a channel.
+CANARY_CHANNEL = "@<handle>"
+CANARY_CLUSTERS = "devnet"
+MAX_POLL_CALLS = "8"
+DAILY_CREDIT_CAP = "15000"
+MAX_SUBJECTS = "2000"
+MAX_WALLETS = "300"
+MAX_WATCHES_PER_CHAT = "20"
+MAX_WALLETS_PER_CHAT = "5"
+ADDS_PER_CHAT_PER_DAY = "30"
+COMMANDS_PER_CHAT_PER_MIN = "10"
+ONBOARDING_PER_DAY = "300"
+OUTBOX_PER_TICK = "12"
+CANARY_HISTORY_EVERY_MIN = "10"
+CHANNEL_DAILY_UTC_HOUR = "12"

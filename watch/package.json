@@ -1,0 +1,14 @@
+{
+  "name": "qanary-watch",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.mjs\"",
+    "check": "node scripts/check-imports.mjs && node scripts/check-text.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.156.0"
+  }
+}

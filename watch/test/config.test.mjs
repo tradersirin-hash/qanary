@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { DEFAULT_LIMITS, loadConfig, missingSettings } from '../src/config.mjs';
+import { blockNetwork } from './helpers/fake-fetch.mjs';
+
+blockNetwork();
+
+const TOKEN = '1234567890:TEST_token_for_watch_unit_tests_0000';
+const DB = { prepare() {} };
+const base = { TELEGRAM_BOT_TOKEN: TOKEN, WEBHOOK_URL: 'https://watch.example.test/telegram', DB };
+
+/** wrangler.toml with LF line ends (a Windows checkout may have CRLF). */
+const readWrangler = () => readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+/** The [vars] of wrangler.toml, read with a regex (every value there is a quoted string). */
+function wranglerVars() {
+  const toml = readWrangler();
+  const vars = toml.slice(toml.indexOf('[vars]'));
+  return Object.fromEntries([...vars.matchAll(/^([A-Z0-9_]+) = "([^"]*)"$/gm)].map((m) => [m[1], m[2]]));
+}
+
+describe('loadConfig', () => {
+  it('returns null and names what is missing, never a value', () => {
+    assert.equal(loadConfig({}), null);
+    assert.deepEqual(missingSettings({}), ['TELEGRAM_BOT_TOKEN', 'WEBHOOK_URL', 'DB']);
+    assert.deepEqual(missingSettings({ ...base, TELEGRAM_BOT_TOKEN: 'not-a-token' }), ['TELEGRAM_BOT_TOKEN']);
+    assert.deepEqual(missingSettings({ ...base, WEBHOOK_URL: 'http://plain.example/telegram' }), ['WEBHOOK_URL']);
+    assert.equal(loadConfig({ ...base, DB: undefined }), null);
+  });
+
+  it('reads the public RPCs when there is no Helius key, and has no second canary provider then', () => {
+    const c = loadConfig({ ...base, ...wranglerVars() });
+    assert.equal(c.heliusKey, null);
+    assert.deepEqual(c.mainnet, ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com']);
+    assert.deepEqual(c.devnet, { primary: 'https://api.devnet.solana.com', confirm: null });
+  });
+
+  it('builds both Helius URLs from HELIUS_API_KEY, Helius first on mainnet', () => {
+    const c = loadConfig({ ...base, ...wranglerVars(), HELIUS_API_KEY: 'test-key/with?chars' });
+    assert.deepEqual(c.mainnet, ['https://mainnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars', 'https://solana-rpc.publicnode.com']);
+    assert.equal(c.devnet.primary, 'https://api.devnet.solana.com');
+    assert.equal(c.devnet.confirm, 'https://devnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars');
+  });
+
+  it('takes the wrangler.toml vars as the defaults say, and treats the channel placeholder as no channel', () => {
+    const c = loadConfig({ ...base, ...wranglerVars() });
+    assert.deepEqual(c.limits, DEFAULT_LIMITS);
+    assert.equal(c.channel, null);
+    assert.deepEqual(c.canaryClusters, ['devnet']);
+    assert.equal(c.scanBase, 'https://qanary.xyz/#a=');
+    assert.equal(c.bountyPage, 'https://qanary.xyz/bounty');
+    assert.equal(c.adminChatId, null);
+    assert.equal(loadConfig({ ...base, CANARY_CHANNEL: '@qanary_canary' }).channel, '@qanary_canary');
+  });
+
+  it('parses ADMIN_CHAT_ID, the secret override and the limits, falling back on bad values', () => {
+    const c = loadConfig({ ...base, ADMIN_CHAT_ID: '-1001234', TELEGRAM_WEBHOOK_SECRET: 'bad secret!', MAX_POLL_CALLS: '13', OUTBOX_PER_TICK: 'many', MAX_SUBJECTS: '-5' });
+    assert.equal(c.adminChatId, -1001234);
+    assert.equal(c.webhookSecretOverride, null);
+    assert.equal(c.limits.maxPollCalls, 13);
+    assert.equal(c.limits.outboxPerTick, 12);
+    assert.equal(c.limits.maxSubjects, 2000);
+    assert.equal(loadConfig({ ...base, TELEGRAM_WEBHOOK_SECRET: 'ok_secret-1' }).webhookSecretOverride, 'ok_secret-1');
+    assert.equal(loadConfig({ ...base, ADMIN_CHAT_ID: '12ab' }).adminChatId, null);
+  });
+
+  it('wrangler.toml keeps the D1 placeholder that the deploy job looks for, a 1-minute cron and no nodejs_compat', () => {
+    const toml = readWrangler();
+    assert.match(toml, /^database_id = "D1_DATABASE_ID_PLACEHOLDER"$/m);
+    assert.match(toml, /^database_name = "qanary-watch"$/m);
+    assert.match(toml, /^crons = \["\* \* \* \* \*"\]$/m);
+    assert.match(toml, /^compatibility_date = "2026-10-20"$/m);
+    assert.doesNotMatch(toml, /^compatibility_flags/m);
+  });
+});
