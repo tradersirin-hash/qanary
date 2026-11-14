@@ -1,0 +1,110 @@
+name: Watch deploy
+
+# Deploys Qanary Watch (watch/) to Cloudflare Workers when a push to mainnet-prep touches Watch or the code it loads
+# (the authority engine and the watchdog logic). The engine's vitest suite and Watch's own checks and tests run
+# first. Until the Cloudflare secrets are set and watch/wrangler.toml holds the D1 database_id instead of
+# D1_DATABASE_ID_PLACEHOLDER, the deploy job skips its deploy steps and the run stays green. There is no
+# workflow_dispatch: it needs the file on the default branch, which stays frozen until the December merge.
+on:
+  push:
+    branches: [mainnet-prep] # becomes [main] after the December merge
+    paths:
+      - 'watch/**'
+      - 'app/src/lib/authority/**'
+      - 'app/scripts/watchdog-logic.mjs'
+      - '.github/workflows/watch-deploy.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-deploy
+  cancel-in-progress: false
+
+jobs:
+  # The authority engine and the watchdog logic that Watch imports, with the app's locked dev dependencies
+  # (app/.npmrc sets ignore-scripts).
+  engine:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx --no-install vitest run src/lib/authority scripts/watchdog-logic.test.mjs
+
+  # Watch's checks and tests, with nothing installed.
+  watch:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: watch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - run: node scripts/check-imports.mjs
+      - run: node scripts/check-text.mjs
+      - run: node --test "test/**/*.test.mjs"
+
+  deploy:
+    needs: [engine, watch]
+    runs-on: ubuntu-24.04
+    # Deployment branches: mainnet-prep and main. On a private repository without GitHub environments, set the two
+    # secrets as repository secrets instead; the branch filter above still limits when this runs.
+    environment: watch-production
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: watch
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Names what is still missing (never a value) and skips the steps below until nothing is.
+      - name: Check that the deploy is set up
+        id: setup
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if grep -q 'D1_DATABASE_ID_PLACEHOLDER' wrangler.toml; then missing="$missing database_id"; fi
+          if [ -n "$missing" ]; then
+            echo "::notice title=Watch deploy skipped::Not set yet:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: watch/package-lock.json
+      # wrangler 4.156.0 and its dependencies from watch/package-lock.json; watch/.npmrc sets ignore-scripts.
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm ci
+      # Bundles without uploading, so a bundling problem stops the run before anything is deployed.
+      - if: steps.setup.outputs.ready == 'true'
+        run: npx --no-install wrangler deploy --dry-run --outdir "$RUNNER_TEMP/bundle"
+      - if: steps.setup.outputs.ready == 'true'
+        run: npx --no-install wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
