@@ -255,6 +255,9 @@ describe('callApi', () => {
       [telegramErrors.chatNotFound(), { ok: false, status: 400, gone: true }],
       [telegramErrors.migrated(-1005), { ok: false, status: 400, migrateTo: -1005 }],
       [telegramErrors.badRequest(), { ok: false, status: 400, error: '400' }],
+      // A group admin who restricts the bot, for a raid lockdown say, does not remove it: the send is retried.
+      [telegramErrors.badRequest('have no rights to send a message'), { ok: false, status: 400, error: '400' }],
+      [telegramErrors.badRequest('not enough rights to send text messages to the chat'), { ok: false, status: 400, error: '400' }],
       [telegramErrors.server(), { ok: false, status: 502, error: '502' }],
     ];
     for (const [reply, expected] of cases) {

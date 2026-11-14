@@ -147,4 +147,19 @@ describe('outbox through D1 and the Bot API', () => {
     assert.equal(db.peek('SELECT COUNT(*) AS n FROM watches WHERE chat_id = 30')[0].n, 0, 'the blocked chat is gone');
     assert.equal(db.peek('SELECT COUNT(*) AS n FROM subjects')[0].n, 0);
   });
+
+  it('keeps the watches of a group that restricted the bot, and retries the message', async () => {
+    const db = await freshDb();
+    const config = testConfig(db);
+    const GROUP = -1001234567;
+    await store.addWatch(db, GROUP, A.program, { now: NOW, type: 'supergroup', row: { kind: 'program', poll_address: A.programData, slice: 'head', fp: 'x', slot: 1, authority: null } });
+    await store.enqueue(db, [{ chatId: GROUP, text: 'to the group' }], NOW - 5000);
+    const fetch = createFakeFetch([telegramRoute({ sendMessage: () => telegramErrors.badRequest('have no rights to send a message') })]);
+    const { outboxDue } = await store.beginTick(db, { now: NOW, buckets: [] });
+    const result = await flush(outboxDue, createApi(config, undefined, { fetch }), testBudget(), { now: NOW });
+    assert.deepEqual(result.dropChats, []);
+    await store.ackOutbox(db, result);
+    assert.equal(db.peek('SELECT COUNT(*) AS n FROM watches WHERE chat_id = ?1', GROUP)[0].n, 1, 'the watch stays');
+    assert.deepEqual(db.peek('SELECT text, not_before, attempts FROM outbox'), [{ text: 'to the group', not_before: NOW + 60000, attempts: 1 }]);
+  });
 });

@@ -116,13 +116,17 @@ export function webhookSettings(config, secret) {
   return { url: config.webhookUrl, secret_token: secret, allowed_updates: [...ALLOWED_UPDATES], max_connections: 10 };
 }
 
-const GONE = /chat not found|bot was blocked|bot was kicked|user is deactivated|bot is not a member|PEER_ID_INVALID|have no rights to send/i;
+/** 400 descriptions that mean the chat is gone for the bot, as a 403 does. A missing right to send ("have no rights
+ *  to send a message", "not enough rights to send ...") is not one of them: a group admin can restrict the bot for a
+ *  while, so that send is retried like any other error. */
+const GONE = /chat not found|bot was blocked|bot was kicked|user is deactivated|bot is not a member|PEER_ID_INVALID/i;
 
 /**
  * Calls a Bot API method and sorts the reply:
  * - { ok: true, result }
  * - { ok: false, status: 429, retryAfter } (seconds; flood control: stop sending for now)
- * - { ok: false, status, gone: true } for 403 and "chat not found" and the like: the chat's data should go
+ * - { ok: false, status, gone: true } for 403 and "chat not found" and the like: the chat's data should go (a
+ *   missing right to send in a group is not gone: it is retried)
  * - { ok: false, status, migrateTo } when a group moved to a supergroup id
  * - { ok: false, status, error } otherwise ('timeout', 'network', 'refused', 'budget' or the HTTP status)
  * `budget.take('telegram')` is asked first when a budget is given. `description` is Telegram's text, for tests; logs
