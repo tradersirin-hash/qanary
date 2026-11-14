@@ -35,6 +35,19 @@ export function rpcMode(meta, config, now) {
 }
 
 /**
+ * The Helius credits a tick adds to today's count (store.commitTick's `credits`), so that an idle tick still writes
+ * only its lease row: a tick that writes anyway adds what it spent; an idle tick adds nothing, except every 10th
+ * minute, when it adds 10 times what it spent, since the idle ticks before it read the same buckets' worth. The
+ * count can run a little high (a writing tick inside the 10 minutes is counted twice), never far low; the webhook's
+ * /watch reads are counted exactly (store.recordCredits).
+ */
+export function creditsToCommit(used, { minute, writing = false }) {
+  if (!(used > 0)) return 0;
+  if (minute % 10 === 0) return used * 10;
+  return writing ? used : 0;
+}
+
+/**
  * The RPC sides of one invocation.
  * - mainnet: { getMultiple(addrs, { dataSlice, keep }), signatures(addr, { until, limit, keep }),
  *   transaction(sig, { keep }) }, with the fallback and the slot-lag check (a reply below max_slot − 150 is tried on

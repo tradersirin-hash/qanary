@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BudgetError, createBudget } from '../src/budget.mjs';
-import { BACKOFF_MS, createChain } from '../src/rpc.mjs';
+import { BACKOFF_MS, createChain, creditsToCommit } from '../src/rpc.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
 import { createCluster, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
 import { addr, testConfig } from './helpers/world.mjs';
@@ -163,5 +163,18 @@ describe('createChain on devnet', () => {
     assert.deepEqual(await chain.devnet.transaction('s2'), { slot: 4 });
     assert.deepEqual(devnet.calls.at(-1)[1][1], { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 1 });
     assert.equal(await chain.devnet.transaction('unknown'), null);
+  });
+});
+
+describe('creditsToCommit', () => {
+  it('lets an idle tick write no credit row, and catches up every 10th minute', () => {
+    assert.equal(creditsToCommit(2, { minute: 12341 }), 0);
+    assert.equal(creditsToCommit(2, { minute: 12341, writing: true }), 2);
+    assert.equal(creditsToCommit(2, { minute: 12340 }), 20);
+    assert.equal(creditsToCommit(0, { minute: 12340 }), 0);
+    // Over a day of idle ticks at 2 calls each the count is exact.
+    let total = 0;
+    for (let minute = 0; minute < 1440; minute++) total += creditsToCommit(2, { minute });
+    assert.equal(total, 2880);
   });
 });

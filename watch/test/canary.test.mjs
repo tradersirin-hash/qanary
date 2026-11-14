@@ -192,6 +192,9 @@ describe('the canary tick', () => {
     assert.match(t.admin[0].text, /Draft for the channel and X: canary signed \(devnet\)/);
     assert.deepEqual(t.channel, []);
     assert.ok(w.confirm.calls.some(([m, p]) => m === 'getTransaction' && p[0] === fresh.signature), 'the second provider read the transaction');
+    // The busiest canary tick: the read, the history page, a pending transaction, and the confirmation (trio and
+    // transaction), within the plan's 1 + 3 + 2.
+    assert.deepEqual(t.budget.spent(), { rpc: 5 });
     // A recorded transaction as it is (the key only mentioned) is not a signature.
     const plain = { ...HISTORY.signatures[2], signature: `${HISTORY.signatures[2].signature.slice(0, -4)}BBBB` };
     w.both((c) => {
