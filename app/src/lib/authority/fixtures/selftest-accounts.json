@@ -1,0 +1,328 @@
+{
+  "note": "Raw mainnet accounts of the public addresses that readiness.mjs --self-test names, from getMultipleAccounts (base64, finalized). data is base64 of the slice read (null: the whole account). Written by app/scripts/record-authority-fixtures.mjs; on-chain settings can change after recorded_at.",
+  "recorded_at": "2026-11-14",
+  "rpc": "https://solana-rpc.publicnode.com",
+  "accounts": {
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 240130698,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAACfxkLHTr5i4znFMROjK3/n4/EXLjl+sQgLv+BENl903"
+    },
+    "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoader2111111111111111111111111111111111",
+      "executable": true,
+      "lamports": 3388612899,
+      "space": 105032,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "f0VMRgIBAQAAAAAAAAAAAAMA9wABAAAAyFQAAAAAAABAAAAAAAAAAAiYAQAAAAAA"
+    },
+    "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 33141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAAIRMohNu7QFIhSZnG4DdIQLFGAqjMqCcvme5zoE+LQAr"
+    },
+    "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 70228638,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAAL4zkcMPRYarxgednZ3r504XyexzY/JuY/2bbqm+blYz"
+    },
+    "GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 1141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAAJzrViXn2t7xB6nyCoEi9n63GlN+HqjRd5n6GFdyJbLV"
+    },
+    "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 90141464,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAADJQKNh1vTLv8bCRxj3bG45epF6oEAwQLIGGj0FOrxk+"
+    },
+    "Vau1t6sLNxnzB7ZDsef8TLbPLfyZMYXH8WTNqUdm9g8": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 1141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAAHhYmFDLMwWEfruljs3+94/7ljS6Ox2r6xQaWtEJd+I3"
+    },
+    "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 1141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAACnO+ROuRbMWlAy5yIychdZ03Qa1qdU6wrCMKYZI0pRW"
+    },
+    "Ccip842gzYHhvdDkSyi2YVCoAWPbYJoApMFzSxQroE9C": {
+      "role": "program",
+      "slot": 469123483,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 1141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 48
+      },
+      "data": "AgAAADNq7gCVk7mVC3pzWzLv0EGm3yfYVeZC6nO7rzuqhlLY"
+    },
+    "3gvYRKWyXRR9xKWe1ZjPhLY5ZJRN7KDB4rFZFGoJfFk2": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 759682820,
+      "space": 108645,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAICiABkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf0VMRgIBAQAAAAAAAAAAAAMABwEBAAAAKAgAAAAAAABAAAAAAA=="
+    },
+    "9uSbGW1y9H5Av6H5TKxQ1wnFApSq2t3oEpfF2YfjDQGA": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 53268311040,
+      "space": 10485760,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAHmohRsAAAAAAe2KAyz2sSxYZ1SbqX4ZAaGyRsTPFkrNy7+tAU2nA+anf0VMRgIBAQAAAAAAAAAAAAMA9wABAAAAIFAYAAAAAABAAAAAAA=="
+    },
+    "DoU57AYuPFu2QU514RktNPG22QhApEjnKxnBcu4BHDTY": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 7021520120,
+      "space": 1382061,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAHehchsAAAAAAY9KBgiCO529rJN9XsfA8RU/FfmJWlcY1hPbRCD8HISff0VMRgIBAQAAAAAAAAAAAAMABwEBAAAAgNAEAAAAAABAAAAAAA=="
+    },
+    "BZYjZ2ZbtAawP9WPt5yXszcoMWTvNFFX4AMbnDojtSGL": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 6705747320,
+      "space": 1319901,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAETl7RsAAAAAAfFYq6+HZD8vBzW38eCazDUIKMhzuxSuNwuHNpY7WaNFf0VMRgIBAQAAAAAAAAAAAAMA9wABAAAAEOsGAAAAAABAAAAAAA=="
+    },
+    "4PQH9YmfuKrVyZaibkLYpJZPv2FPaybhq2GAuBcWMSBf": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 13986196560,
+      "space": 2009383,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAFl+0xkAAAAAATx1WO+3A7MF9kBCF1KZa7xjmDEuWNqMLa+WoTPa7GR3f0VMRgIBAQAAAAAAAAAAAAMA9wABAAAA4McNAAAAAABAAAAAAA=="
+    },
+    "96nH6npzmaAWpmraLaN2F55h27TMEtJrsjo881dCc2Dt": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 6019543920,
+      "space": 864749,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAMDH5xMAAAAAAUUePdUNO3uFNgRcK3rC7CWUc+vCWuO8vh++sX1S+8e+f0VMRgIBAQAAAAAAAAAAAAMA9wABAAAA0HACAAAAAABAAAAAAA=="
+    },
+    "3pCmHYrm5vyitCA1xQmgCm86V7ZgKNX17XXgcCohbvTo": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 5132004720,
+      "space": 737229,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAChz/hgAAAAAAYaLDFb820/iPeLVZL320YGnJcJr5fm1NPgIvrUN2B3Gf0VMRgIBAQAAAAAAAAAAAAMABwEBAAAAICAHAAAAAABAAAAAAA=="
+    },
+    "4TiMyw3HEBuKRVQEC5pkCUQknmhEMRTvMFoL5K9urvEB": {
+      "role": "program_data",
+      "slot": 469123484,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 36491648880,
+      "space": 5242925,
+      "slice": {
+        "offset": 0,
+        "length": 82
+      },
+      "data": "AwAAAOlBBRkAAAAAAeq4wK4FEVgAkDzt/xQonlQZSNAoVwXOZXt8YNxmPuk+f0VMRgIBAQAAAAAAAAAAAAMA9wABAAAAWHkGAAAAAABAAAAAAA=="
+    },
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
+      "role": "mint",
+      "slot": 469123485,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 561474659986,
+      "space": 82,
+      "slice": null,
+      "data": "AQAAAJj+huiNm+Lqi8HMpIeLKYjCQPUrhCS/tA7Rot3LXhmbmFM/vlmrIAAGAQEAAABicKqKWcWUBbRShshncubNEm6bil06OFNtN/e0FOi2Zw=="
+    },
+    "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": {
+      "role": "mint",
+      "slot": 469123485,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 3826303234,
+      "space": 82,
+      "slice": null,
+      "data": "AQAAAFTlniTAUaihSnsel5fw4Szfp0kCFmUxlaalEqbxZmArROHxxGCrGwAJAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT": {
+      "role": "mint",
+      "slot": 469123485,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 1461600,
+      "space": 82,
+      "slice": null,
+      "data": "AQAAADqtK+YWdHfy/Ghk9WI+N5GqLyXLy1IHogL/PDg73Def+8Vd8k9x2wMJAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG": {
+      "role": "spl_multisig",
+      "slot": 469123485,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 55633622,
+      "space": 355,
+      "slice": null,
+      "data": "AgQBLPbkMyvhlW/NY/UMLCX4IA6DrDDRu5UmhitYZDqPNOyik5PMhjOpmmazSFqVh/Vv5h31XQ8tqe3MRsGpxFSTNgL8blIMCOkM9KO2ir4ZvJZgoXYZrZ/GsNfoJa2EBe7g+3xHeFhsNO5/G3sQykquyPazZClsPm6dZL4Ig2wqHi0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar": {
+      "role": "spl_multisig",
+      "slot": 469123485,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 16361680,
+      "space": 355,
+      "slice": null,
+      "data": "AgQBj3k+MN0UzDQyerBJ6uO0Yvxb2F4gK1ODmR9Bvh1FuKh2PX4D8tcWavPnxWaeYuQdyVDGLNX0SwM/uQdtzuMopNJcfBVeMdoga//wzFhe1gzNwdINlto5j0p9FC2+7Vu3Rx0Dao6xJQ5z2prdkBPMRhzvqHQv7MkOOxUovEiolBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM": {
+      "role": "squads_v4",
+      "slot": 469123486,
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "executable": false,
+      "lamports": 4565760,
+      "space": 528,
+      "slice": null,
+      "data": "4HR5ukShT+yyBRoVziLhCh0ZlMGpLx2VfbewY8zP7P9h1MzqLX8BxgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQCAUQEAcAAAAAAAAABVAAAAAAAAAAD/CgAAAEWZeNr5K8c7XHHVVASKYqlzkgNHqH0N359qzY2F14pJB1gP8787lBRxU0mAtqbErU4eKLDNKlqWB2614kO21JNrB2ZI2TqqDKMtbHftP68+Y8jX4+QrYFJxgE9wmAW5dgC2B3IBBszp0RXwCcHy44w7hZhARuCUJcQkGNoHg6rJY1xtB5gIeU+Nzt+MlTg75ISEf2AKdc0EYVSNSXH05NVHIz7sB5nGELRVZFpArkXqxlyqND1yBgcsAIIP2a/c9cmp7dl2B67KcaUO4A4CnBDZs0xrJvJOfXe5gXu3Oyw4E/adTSj6B7YQVU3nSnvyHyDv25WaL0D45VZFChfMYvjUQ+8YApEOB+DV5Sh7cq+3MHCi0Y6AzmPM1NULKq425NEn9u0dqhL9B/pdckzvwpLMQ37m4R/Dtq/9jysBUQigEZAHI+4n7Oq2BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "5rD6j4PWHJLdCuiR8Nc5eyRcuRNS5ZyCBXqTmWV36xHg": {
+      "role": "squads_v4",
+      "slot": 469123486,
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "executable": false,
+      "lamports": 4336080,
+      "space": 495,
+      "slice": null,
+      "data": "4HR5ukShT+w1DOiArOvgeLzswuYZJtYLB1+auCmdglcO/B/1cOXg+QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgDAqAAADwAAAAAAAAAOAAAAAAAAAAD9CgAAABObDKHyFoNme1mpnlq2ECSQ6V8L+zx+HIY5HHDdJ7CGBzMxgETLi7a1OlMPl7DarDZhs1dgn+g8k88knP+DiKk7BzocGAmx9hteKMbUBYDpxepa7r3605o6gYshFlzIksgAB2qs51zPNfwxau22z5IcERR+5Im3kMf8AiumusL+ZZ1MB4iEqo2gIJh1JCt0P1FUPtP8Y8VkB+DqK7UirraTYpziB8t7VTjazz0hGz7heukEY4SXXZgLFA1rPKZZexJ0tYKqB9QsDNyEwLcuO7TyFB/u5HQPBNgnPLORs4f/aFv9Qx4uB9fOEdB/2J65JQnDLsIy6Ls8FbbcCOI01gn7IbtYT0oEB+LIAIrv19g7UXic0+k0Iiy0rn+5uM8qEzI9+73skjwTB+smaWwPCahsOEdQ96zEGGY8bfykXJiywUofLkoUlbScBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ": {
+      "role": "squads_v3",
+      "slot": 469123487,
+      "owner": "SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu",
+      "executable": false,
+      "lamports": 2630880,
+      "space": 250,
+      "slice": null,
+      "data": "RnYJbP7XH3gEAAEAGwAAAAUAAAD9ZMWHsVekzA88V7qlNZ5Q/OLyqWMg0khg1O9PiE0KvFkABgAAACS9qwtJlNaZfURS3se0lnWlaKKxBaA8Sfw2zWqVa86DTFyNc426OROpMmTAuHx972ayquv7BORpoCigOC4FCBtn++liVntGdHCZtlvYqotMi4y+U7n5DvweZudLidjQtoOSxGC753oDxpO5XxcYVRDTFd7esTFVMQ827waCvQqK1l5HaxOJmia8uTF2UUqU3UGEQJ+XTO9JU9ox7uvDEjXsNCAo0HdveZCq2SWD/dsSJPlmK4IaV0gMF0q4xMbUTg=="
+    },
+    "magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed": {
+      "role": "coral_multisig",
+      "slot": 469123488,
+      "owner": "msigmtwzgXJHj2ext4XJjCDmpbcMuufFb5cHuwg6Xdt",
+      "executable": false,
+      "lamports": 6632880,
+      "space": 825,
+      "slice": null,
+      "data": "4HR5ukShT+wNAAAAa1Y09sy89Lzydy8G0GXp4AkLfSuiY13iv8oiI7rXT5Uk1dz1+v/NoHUMouHBpE6dSWLHj82IN/aJD1R1uRZoLq94Erew5MPzyQFtS2yJqnCc4CgTbscdZSTrmdbfyBhwq6WhhsMStmP68sR+I38GLzJZplQyYahnZ/3xsmcR/AlQDfg0K+06fV/ahebbPXm4G9kYs25KbWFQPqXYy36/RZKlkx87Gw/N9KG3SXmuDcDkwB4509kFm9/IspE3egNebDtfKzaM4fZjPRe2nhdYdyZcw65rI9Y5iANP3epL4TjGMiVc5PXc8cIb9UeM1dOsa59aFI3p1EytC/qdgJjG3ZZcACCTi+yToGlT38pqPih6qA+KtszslhjUUl0oaRQH4iSH27V1qLfA7OMudff8gd1dfyO4fmQHNP9VI+m1IkZY8CaCN9kiKOLGb2H0cyBme8GoEJ8gRMVwSPM2Qn5U1SKvETqmpyblytCLcltKe1Vuuuh0DMPTnN1H3z3QKqYESfOv6E8sbK3nigXtYf7FSABixk/m2c5R+5SzEU2nolwGAAAAAAAAAP0BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb": {
+      "role": "stake_pool",
+      "slot": 469123488,
+      "owner": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+      "executable": false,
+      "lamports": 2719416388,
+      "space": 611,
+      "slice": null,
+      "data": "AUUePdUNO3uFNgRcK3rC7CWUc+vCWuO8vh++sX1S+8e+eXhXwruGsaac0PTcoWwisNzj3eyWuEBcCPHEcDrQj9NUtd6+o5sz4PHc+gqPYiqVuLTrluhPL6HjF2cPHpbB2P0j4HUJut3t/bUWqQuRl7tQR0MlXQ43xf9dzookHu3EMZ6naP7fZEyKrpuOIYit0GvFUPv3Fsgiuc5jx3g9lS4f/NFB6YMsrxCtkXSVyg8nG1spPNRwJ+pzcAftQOs5oL12jyijo7L7UvNaWKfli1lcRMd47QEs9xqm+cI2cAxkJwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpQ6PKYHpIJABE4fHEYKsbAD0EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADoAwAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6AMAAAAAAAABAAAAAAAAAADdBBNoQ6sbAARobbQTRyQAAwAAAAAAAAEAAAAAAAAAAPdO5G5V4RQApItSanmLFgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    }
+  }
+}
