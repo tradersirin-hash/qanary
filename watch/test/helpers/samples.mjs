@@ -104,6 +104,8 @@ export const EVENTS = {
   canarySigned: [{ type: 'canary_signed', subject: 'canary', cluster: 'devnet', slot: 420000500, confirmed: true, signature: A.signature, signatureSlot: 420000400 }],
   canaryDrainedSubscriber: [{ type: 'canary_drained', subject: 'canary', cluster: 'devnet', slot: 420000500, confirmed: true, balance: 999995000, baseline: 1000000000 }],
   canaryDrainedAdmin: [{ type: 'canary_drained', subject: 'canary', cluster: 'devnet', slot: 420000500, confirmed: true, balance: 999995000, baseline: 1000000000 }, { admin: true }],
+  canaryDrainedSingle: [{ type: 'canary_drained', subject: 'canary', cluster: 'devnet', slot: 420000500, confirmed: false, single: true, balance: 999995000, baseline: 1000000000 }, { admin: true }],
+  canaryAliveSingle: [{ type: 'canary_alive', subject: 'canary', cluster: 'devnet', slot: 420000500, confirmed: false, single: true }, { admin: true }],
   canaryGap: [{ type: 'canary_history_gap', subject: 'canary', cluster: 'devnet', slot: 420000500 }],
   canaryAlive: [{ type: 'canary_alive', subject: 'canary', cluster: 'devnet', slot: 420000500, confirmed: true }],
   canaryMissing: [{ type: 'canary_missing', subject: 'canary', cluster: 'devnet', slot: 420000500, strikes: 2 }, { admin: true }],
@@ -124,6 +126,7 @@ export function renderAll() {
   out['canary.draftTrippedDrop'] = m.canaryDraft(EVENTS.canaryTrippedDrop[0]);
   out['canary.draftTrippedClaim'] = m.canaryDraft(EVENTS.canaryTrippedClaim[0]);
   out['canary.draftSigned'] = m.canaryDraft(EVENTS.canarySigned[0]);
+  out['canary.draftTrippedSingle'] = m.canaryDraft({ ...EVENTS.canaryTrippedClaim[0], confirmed: false, single: true });
   out['canary.statusUnread'] = m.canaryStatusReply(null);
   out['canary.statusAliveSurplus'] = m.canaryStatusReply(CANARY_STATE);
   out['canary.statusWatching'] = m.canaryStatusReply({ ...CANARY_STATE, balance: '1000000000' }, { watching: true });
@@ -162,6 +165,7 @@ export function renderAll() {
   out['admin.canaryReadFailed'] = m.adminNotice({ code: 'canary_read_failed', cluster: 'devnet', failures: 5 });
   out['admin.canaryDailyHeld'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'drained', date: '2026-11-23' });
   out['admin.canaryDailyUnconfirmed'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'unconfirmed', date: '2026-11-24' });
+  out['admin.canaryDailyNoSecond'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'no_second_provider', date: '2026-11-25' });
   out['admin.webhookDriftUrl'] = m.adminNotice({ code: 'webhook_drift', url: true, updates: false });
   out['admin.webhookDriftBoth'] = m.adminNotice({ code: 'webhook_drift', url: true, updates: true });
   out['admin.webhookError'] = m.adminNotice({ code: 'webhook_error', at: Date.UTC(2026, 10, 20, 11, 58), message: 'Wrong response from the webhook: 503 Service Unavailable', pending: 4 });

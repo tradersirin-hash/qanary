@@ -304,6 +304,23 @@ Read at slot 420000500 (finalized).
 Unaudited research on devnet. https://qanary.xyz/bounty
 Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 
+=== event.canaryDrainedSingle
+<b>Canary (devnet): the honeypot is below its recorded baseline</b>
+Honeypot 0.999995 SOL is below its recorded baseline 1 SOL (verified on-chain). The tripped flag is not set yet; check_honeypot, which anyone can send, sets it.
+Send check_honeypot from /bounty now: https://qanary.xyz/bounty
+Read at slot 420000500 (finalized).
+Read on the public devnet RPC alone: Watch has no second provider (HELIUS_API_KEY is not set), so subscribers were not told.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryAliveSingle
+<b>Canary (devnet): status alive</b>
+Tripped flag not set; honeypot at or above its recorded baseline (verified on-chain)
+Read at slot 420000500 (finalized).
+Read on the public devnet RPC alone: Watch has no second provider (HELIUS_API_KEY is not set), so subscribers were not told.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
 === event.canaryGap
 <b>Canary (devnet): not every transaction was read</b>
 More transactions mention the canary key than Watch reads; a signature by the key is not ruled out (not identified).
@@ -396,6 +413,17 @@ What it means: someone produced a valid signature for an Ed25519 key whose priva
 Qanary Vault users: move funds only with post-quantum signatures, and not into an Ed25519 wallet. If wallet access is on, turn it off with a post-quantum signature.
 Record: &lt;issue link&gt;</pre>
 
+=== canary.draftTrippedSingle
+<b>Draft for the channel and X: canary tripped (devnet)</b>
+Watch has not posted this and will not. Check it on a second source as runbook section 2 describes, fill in what is in angle brackets, then post it by hand.
+Read on the public devnet RPC alone: Watch has no second provider (HELIUS_API_KEY is not set), so subscribers were not told.
+Find the transaction at slot 420000000 on the canary account: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+<pre>Qanary canary (devnet): the canary flag tripped, by a bounty claim.
+Transaction: &lt;explorer link&gt;, slot 420000000.
+What it means: someone produced a valid signature for an Ed25519 key whose private key nobody knows. Treat Ed25519 keys as broken.
+Qanary Vault users: move funds only with post-quantum signatures, and not into an Ed25519 wallet.
+Record: &lt;issue link&gt;</pre>
+
 === canary.statusUnread
 <b>Canary (devnet)</b>
 Watch has not read the canary yet. Try again in a minute.
@@ -416,7 +444,7 @@ Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRj
 Tripped flag not set; honeypot at or above its recorded baseline (verified on-chain at slot 420000500)
 Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1 SOL, recorded baseline 1 SOL (verified on-chain)
 Bounty program: last deployed at slot 410000000 (verified on-chain)
-Watch sends this chat every change of the canary status.
+Watch sends this chat the canary's status changes once two providers read the same (the tripped flag set, a signature by the canary key, the honeypot below or back at its baseline) and changes to the bounty program.
 Unaudited research on devnet. https://qanary.xyz/bounty
 Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 
@@ -632,6 +660,12 @@ Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRj
 === admin.canaryDailyUnconfirmed
 <b>Canary (devnet): channel line held for 2026-11-24</b>
 Watch did not post today's status line to the channel, because the two providers did not agree on the status. Runbook section 4 says what may be posted, and by hand.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== admin.canaryDailyNoSecond
+<b>Canary (devnet): channel line held for 2026-11-25</b>
+Watch did not post today's status line to the channel, because there is no second provider to confirm the status (HELIUS_API_KEY is not set). Runbook section 4 says what may be posted, and by hand.
 Unaudited research on devnet. https://qanary.xyz/bounty
 Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 

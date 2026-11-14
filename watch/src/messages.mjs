@@ -299,7 +299,8 @@ export function renderEvent(event, recipient = {}, links) {
 // ---------------------------------------------------------------------------------------------------------------
 // Canary
 //
-// Canary events: { type, cluster = 'devnet', slot, confirmed } plus, by type:
+// Canary events: { type, cluster = 'devnet', slot, confirmed, single? } plus, by type (single: read on one provider,
+// since there is no second one; only the admin gets such a message, and it says so):
 // - canary_tripped: { trippedSlot, claimer (null for all-zero bytes), balance, baseline } (lamports)
 // - canary_signed: { signature, signatureSlot }
 // - canary_drained: { balance, baseline }; canary_alive, canary_history_gap: nothing more
@@ -314,8 +315,16 @@ function canaryFooter(cluster, links, explorer) {
 }
 
 const agree = (e) => (e.confirmed ? '; two providers agree' : '');
+const SINGLE_NOTE = 'Read on the public devnet RPC alone: Watch has no second provider (HELIUS_API_KEY is not set), so subscribers were not told.';
 
 function canaryLines(e, recipient, links) {
+  const lines = canaryBody(e, recipient, links);
+  if (!e.single || !recipient.admin) return lines;
+  const at = lines.findIndex((l) => l.startsWith('Unaudited research'));
+  return at === -1 ? [...lines, SINGLE_NOTE] : [...lines.slice(0, at), SINGLE_NOTE, ...lines.slice(at)];
+}
+
+function canaryBody(e, recipient, links) {
   const cluster = e.cluster ?? 'devnet';
   const title = (what) => `<b>Canary (${escapeHtml(cluster)}): ${what}</b>`;
   const accountLink = explorerUrl('address', CANARY.account, cluster, links);
@@ -399,7 +408,9 @@ const STATUS_TEXT = Object.freeze({
 export function canaryStatusReply(state, { cluster = 'devnet', watching = false } = {}, links) {
   const head = `<b>Canary (${escapeHtml(cluster)})</b>`;
   const footer = canaryFooter(cluster, links, explorerUrl('address', CANARY.account, cluster, links));
-  const note = watching ? ['Watch sends this chat every change of the canary status.'] : [];
+  const note = watching
+    ? ["Watch sends this chat the canary's status changes once two providers read the same (the tripped flag set, a signature by the canary key, the honeypot below or back at its baseline) and changes to the bounty program."]
+    : [];
   if (!state || state.slot === undefined || state.slot === null) return [head, 'Watch has not read the canary yet. Try again in a minute.', ...note, ...footer].join('\n');
   const at = `(${EVIDENCE_TEXT.verified} at slot ${num(state.slot)})`;
   const lines = [head];
@@ -482,6 +493,7 @@ export function canaryDraft(event, links) {
   const lines = [
     `<b>Draft for the channel and X: canary ${signed ? 'signed' : 'tripped'} (${escapeHtml(cluster)})</b>`,
     'Watch has not posted this and will not. Check it on a second source as runbook section 2 describes, fill in what is in angle brackets, then post it by hand.',
+    ...(event.single ? [SINGLE_NOTE] : []),
   ];
   if (!signed) lines.push(`Find the transaction at slot ${num(event.trippedSlot)} on the canary account: ${escapeHtml(explorerUrl('address', CANARY.account, cluster, links))}`);
   return [...lines, `<pre>${escapeHtml(text)}</pre>`].join('\n');
@@ -765,8 +777,8 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
  * - rpc_cap: { used, cap }; rpc_backoff: { until } (ms); rpc_refused: { status, until } (rpc.mjs: mainnet reads
  *   moved to the public RPCs);
  * - canary_read_failed: { cluster, failures } (the canary read failed that many times in a row);
- * - canary_daily_held: { cluster, status, date } (today's channel line was not posted: the status is not alive, or
- *   the two providers did not agree on it);
+ * - canary_daily_held: { cluster, status, date } (today's channel line was not posted: the status is not alive, the
+ *   two providers did not agree on it ('unconfirmed'), or there is no second provider ('no_second_provider'));
  * - webhook_drift: { url, updates } (index.mjs: the daily getWebhookInfo check found a webhook URL other than
  *   WEBHOOK_URL, or other update kinds; Watch registers the webhook again);
  * - webhook_error: { at (ms), message, pending } (getWebhookInfo reported a delivery error in the last 24 h).
@@ -805,7 +817,12 @@ export function adminNotice(notice, links) {
     }
     case 'canary_daily_held': {
       const cluster = notice.cluster ?? 'devnet';
-      const why = notice.status === 'unconfirmed' ? 'the two providers did not agree on the status' : `the status is ${escapeHtml(notice.status)}`;
+      const why =
+        notice.status === 'unconfirmed'
+          ? 'the two providers did not agree on the status'
+          : notice.status === 'no_second_provider'
+            ? 'there is no second provider to confirm the status (HELIUS_API_KEY is not set)'
+            : `the status is ${escapeHtml(notice.status)}`;
       return [
         `<b>Canary (${escapeHtml(cluster)}): channel line held for ${escapeHtml(notice.date)}</b>`,
         `Watch did not post today's status line to the channel, because ${why}. Runbook section 4 says what may be posted, and by hand.`,

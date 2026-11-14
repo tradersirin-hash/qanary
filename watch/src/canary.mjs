@@ -9,11 +9,13 @@
 // - tripped, signed: subscribers (/watch canary) get the alert; the admin gets the runbook's ready-to-post draft
 //   after the two providers agree, and posts it by hand.
 // - drained: subscribers and the admin, the admin copy with "send check_honeypot from /bounty".
-// - history_gap, missing, read failures, two providers that disagree, a held channel line: the admin only.
+// - history_gap, missing, read failures, two providers that disagree, a held channel line: the admin only. A
+//   history gap is not a status subscribers are told about, so it does not tell them "alive" either.
 // - back to alive, bounty program redeployed or its authority changed: subscribers only.
 // - surplus: nowhere; /canary shows it.
-// A status change counts only once the second provider (Helius devnet) reads the same; without a Helius key there
-// is no second provider, and the alerts then say "verified on-chain" without "two providers agree".
+// A status change counts only once the second provider (Helius devnet) reads the same. Without a Helius key there is
+// no second provider (runbook: two independent sources before anything goes out): a change of status then goes to
+// the admin chat alone, saying so, and the daily channel line is held.
 
 import { decodeCanary, honeypotCheck, signedBy, watchStatus } from '../../app/scripts/watchdog-logic.mjs';
 import { LOADER_UPGRADEABLE } from '../../app/src/lib/authority/constants.mjs';
@@ -41,6 +43,9 @@ export const UNCONFIRMED_TICKS = 3;
 export const READ_FAILURES_NOTICE = 5;
 /** Subrequests the confirmation and history reads leave for the rest of the tick. */
 export const CANARY_KEEP = 15;
+/** The daily line's "Last signature by the canary key: none read in the last 24 h" is verified on-chain only when
+ *  Watch read the key's history without a break for this long, most recently within 2 history intervals. */
+export const COVERAGE_MS = 24 * HOUR_MS;
 
 const CLUSTER = 'devnet';
 const SUBSCRIBER_EVENT = Object.freeze({ tripped: 'canary_tripped', signed: 'canary_signed', drained: 'canary_drained', alive: 'canary_alive' });
@@ -91,22 +96,35 @@ export function statusOf(reading, { signed, gap }) {
 }
 
 const isReadError = (e) => e instanceof RpcError || e instanceof BudgetError;
+/** Marks a gap in what Watch read of the key's history: the status reads history_gap for WINDOW_MS, and the history
+ *  covered without a break starts again now. */
+const gapAt = (s, now) => {
+  s.gap_at = now;
+  s.gap_until = now + WINDOW_MS;
+  s.history_since = now;
+};
 const dateOf = (now) => new Date(now).toISOString().slice(0, 10);
 const hourOf = (now) => new Date(now).getUTCHours();
 const persistent = (s) => JSON.stringify({ ...s, slot: undefined });
 
-/** Reads the canary key's new signatures (every Nth tick) and up to 2 pending transactions (every tick). */
+/**
+ * Reads the canary key's new signatures (every Nth tick) and up to 2 pending transactions (every tick). It keeps
+ * what the daily line needs to say how much of the history was read: history_since (the start of the stretch read
+ * without a break: the first read, which only sets the cursor, or the latest gap) and history_read_at (the latest
+ * signatures read that succeeded).
+ */
 async function readHistory(s, chain, { now, historyDue, keep }) {
   if (historyDue) {
     try {
       const entries = await chain.devnet.signatures(CANARY.honeypot, { until: s.sig_cursor ?? null, limit: HISTORY_LIMIT, keep });
+      s.history_read_at = now;
       if (!s.history_started) {
         // The first run only sets the cursor; the GitHub watchdog covers the backlog.
         s.history_started = true;
+        s.history_since = now;
         s.sig_cursor = entries[0]?.signature ?? null;
       } else if (entries.length >= HISTORY_LIMIT) {
-        s.gap_at = now;
-        s.gap_until = now + WINDOW_MS;
+        gapAt(s, now);
         s.sig_cursor = entries[0].signature;
       } else if (entries.length) {
         const known = new Set(s.pending.map((p) => p.sig));
@@ -114,8 +132,7 @@ async function readHistory(s, chain, { now, historyDue, keep }) {
         s.pending = [...s.pending, ...fresh];
         if (s.pending.length > PENDING_MAX) {
           s.pending = s.pending.slice(-PENDING_MAX);
-          s.gap_at = now;
-          s.gap_until = now + WINDOW_MS;
+          gapAt(s, now);
         }
         s.sig_cursor = entries[0].signature;
       }
@@ -142,10 +159,8 @@ async function readHistory(s, chain, { now, historyDue, keep }) {
       continue;
     }
     if (!tx) {
-      if (p.tries + 1 >= PENDING_TRIES) {
-        s.gap_at = now;
-        s.gap_until = now + WINDOW_MS;
-      } else keepPending.push({ ...p, tries: p.tries + 1 });
+      if (p.tries + 1 >= PENDING_TRIES) gapAt(s, now);
+      else keepPending.push({ ...p, tries: p.tries + 1 });
       continue;
     }
     if (signedBy(tx, CANARY.honeypot)) {
@@ -257,12 +272,14 @@ export async function canaryTick(state, { chain, config, now, minute = Math.floo
     return finish(primary);
   }
 
-  // 6. A change of status counts once the second provider agrees.
+  // 6. A change of status counts once the second provider agrees. Without one (no Helius key) it counts at once,
+  //    but only the admin hears of it.
+  const single = !chain.devnetConfirm;
   let agreed = primary === s.status;
   let both = false;
   if (!agreed) {
-    const second = chain.devnetConfirm ? await confirmStatus(chain, s, primary, flags, keep) : primary;
-    both = Boolean(chain.devnetConfirm) && second === primary;
+    const second = single ? primary : await confirmStatus(chain, s, primary, flags, keep);
+    both = !single && second === primary;
     if (second === 'wait') {
       // Not read this tick: neither an agreement nor a disagreement.
     } else if (second === primary) {
@@ -283,37 +300,49 @@ export async function canaryTick(state, { chain, config, now, minute = Math.floo
   }
   return finish(agreed ? primary : null);
 
-  /** Sends what a confirmed status change calls for. */
+  /**
+   * Sends what a confirmed status change calls for. posted_status is what subscribers were told last: a history gap
+   * is not told to them (and does not tell them "alive"), and with a single provider they are told nothing.
+   */
   function apply(status, agree) {
     s.status = status;
-    const sub = status === 'history_gap' ? 'alive' : status;
-    if (sub !== s.posted_status) {
-      events.push(event(SUBSCRIBER_EVENT[sub], subscriberFields(sub, agree)));
-      s.posted_status = sub;
+    if (!single && status !== 'history_gap' && status !== s.posted_status) {
+      events.push(event(SUBSCRIBER_EVENT[status], subscriberFields(status, agree)));
+      s.posted_status = status;
     }
     if (status !== s.admin_status) {
       if (status === 'tripped') admin(canaryDraft(event('canary_tripped', subscriberFields('tripped', agree)), links));
       else if (status === 'signed') admin(canaryDraft(event('canary_signed', subscriberFields('signed', agree)), links));
       else if (status === 'drained') admin(canaryAlert(event('canary_drained', subscriberFields('drained', agree)), { admin: true }, links));
       else if (status === 'history_gap') admin(canaryAlert(event('canary_history_gap', { confirmed: agree }), { admin: true }, links));
+      else if (status === 'alive' && single) admin(canaryAlert(event('canary_alive', subscriberFields('alive', agree)), { admin: true }, links));
       s.admin_status = status;
     }
   }
 
   function subscriberFields(status, agree) {
+    const one = single ? { single: true } : {};
     switch (status) {
       case 'tripped':
-        return { confirmed: agree, trippedSlot: s.trippedSlot, claimer: s.claimer, balance: s.balance, baseline: s.baseline };
+        return { confirmed: agree, ...one, trippedSlot: s.trippedSlot, claimer: s.claimer, balance: s.balance, baseline: s.baseline };
       case 'signed':
-        return { confirmed: agree, signature: s.signed_sig, signatureSlot: s.signed_slot };
+        return { confirmed: agree, ...one, signature: s.signed_sig, signatureSlot: s.signed_slot };
       case 'drained':
-        return { confirmed: agree, balance: s.balance, baseline: s.baseline };
+        return { confirmed: agree, ...one, balance: s.balance, baseline: s.baseline };
       default:
-        return { confirmed: agree };
+        return { confirmed: agree, ...one };
     }
   }
 
-  /** The daily channel line, once the hour has come: posted only while alive on both providers, else held. */
+  /** Whether Watch read every transaction that mentions the canary key in the last 24 h: history read without a
+   *  break since at least 24 h ago, most recently within two history intervals, and nothing left unread. */
+  function historyCovered() {
+    const fresh = 2 * config.limits.canaryHistoryEveryMin * 60000;
+    return Number.isFinite(s.history_since) && s.history_since <= now - COVERAGE_MS && (s.history_read_at ?? 0) >= now - fresh && (s.pending ?? []).length === 0;
+  }
+
+  /** The daily channel line, once the hour has come: posted only while alive on both providers, else held (also
+   *  without a second provider). Its signature line is verified on-chain only when historyCovered(). */
   async function finish(agreedStatus) {
     const hour = config.limits.channelDailyUtcHour;
     const today = dateOf(now);
@@ -329,15 +358,12 @@ export async function canaryTick(state, { chain, config, now, minute = Math.floo
     const unsettled = () => (hourOf(now) > hour ? hold('unconfirmed') : done());
     if (agreedStatus === null) return unsettled();
     if (agreedStatus !== 'alive') return hold(agreedStatus);
-    let agree = false;
-    if (chain.devnetConfirm) {
-      const second = both ? 'alive' : await confirmStatus(chain, s, 'alive', flags, keep);
-      if (second !== 'alive') return unsettled();
-      agree = true;
-    }
+    if (single) return hold('no_second_provider');
+    const second = both ? 'alive' : await confirmStatus(chain, s, 'alive', flags, keep);
+    if (second !== 'alive') return unsettled();
     s.daily_day = today;
     const text = canaryDailyLine(
-      { date: today, cluster: CLUSTER, tripped: false, confirmed: agree, balance: s.balance, baseline: s.baseline, lastSignature: null, signatureLevel: 'verified', deploySlot: s.pd_slot },
+      { date: today, cluster: CLUSTER, tripped: false, confirmed: true, balance: s.balance, baseline: s.baseline, lastSignature: null, signatureLevel: historyCovered() ? 'verified' : 'not_identified', deploySlot: s.pd_slot },
       links,
     );
     direct.push({ chatId: config.channel, text, silent: true });

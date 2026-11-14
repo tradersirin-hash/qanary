@@ -105,18 +105,20 @@ Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and c
 
 ## The canary
 
-`/watch canary` follows the devnet canary that the [bounty page](https://qanary.xyz/bounty) describes: the canary account, its honeypot key and the bounty program. Watch reads the three in one call every minute and the honeypot key's transactions every 10 minutes, and computes the status with the GitHub watchdog's own logic (`app/scripts/watchdog-logic.mjs`). A change of status counts once Helius devnet reads the same as the public devnet RPC.
+`/watch canary` follows the devnet canary that the [bounty page](https://qanary.xyz/bounty) describes: the canary account, its honeypot key and the bounty program. Watch reads the three in one call every minute and the honeypot key's transactions every 10 minutes, and computes the status with the GitHub watchdog's own logic (`app/scripts/watchdog-logic.mjs`). A change of status counts once Helius devnet reads the same as the public devnet RPC. Without a Helius key there is no second provider: a change of status then goes to the admin chat alone, saying so, and the daily channel line is held.
 
 | Event | Public channel | `/watch canary` chats | Admin chat |
 |---|---|---|---|
 | Tripped flag set | never | yes | a ready-to-post draft, the text of section 4 of `docs/canary-runbook.md`, to post by hand |
 | Canary key signed a transaction | never | yes | a ready-to-post draft, to post by hand |
 | Honeypot below its recorded baseline | never | yes | yes, with "send check_honeypot from /bounty" |
-| More transactions than Watch reads (history gap) | never | no | yes |
+| More transactions than Watch reads (history gap) | never | no (and no "alive" while it lasts) | yes |
 | Canary account not read on 2 reads in a row, or reads failing | never | no | yes |
 | The two providers disagree for 3 reads | never | no | yes |
 | Back to alive, bounty program redeployed or its authority changed | never | yes | no |
 | Daily status at 12:00 UTC, while the canary reads alive on both providers | one silent line | no | no; a held line is reported to the admin |
+
+The daily line's "Last signature by the canary key: none read in the last 24 h" reads "verified on-chain" when Watch has read the key's history without a break for the last 24 hours, most recently within 20 minutes, with no transaction left unread; otherwise it reads "not identified". After a deploy, the opening history read just sets the cursor, so the line of that day says "not identified".
 
 Every canary message to the channel or to `/watch canary` chats says "devnet" and "unaudited research", and links to the bounty page and the devnet explorer, not to Scan, which reads mainnet. The admin's draft is the runbook's text with the cluster filled in; Watch never posts it. Watch holds no fee-payer key; the GitHub watchdog keeps sending `check_honeypot`.
 
@@ -134,7 +136,7 @@ These are the steps to bring Watch up, in order. Nobody needs wrangler on their 
 2. **Channel.** Create the public channel for the daily canary line. Add the bot as an admin with the "Post messages" permission and nothing else. Note the channel's `@handle`.
 3. **Cloudflare.** Create a free account without a payment card. Pick a workers.dev subdomain that is not a personal name. Under Storage & Databases, D1, create a database named `qanary-watch` and copy its `database_id` (it is not a secret).
 4. **Deploy token.** In Cloudflare, create an API token from the "Edit Cloudflare Workers" template, add Account, D1, Edit, and limit it to this account. In GitHub, Settings, Environments, create `watch-production` with the deployment branches `mainnet-prep` and `main`, and add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If the repository is private on GitHub Free, where environments are not available, add the two as repository secrets instead.
-5. **Helius.** Create an API key named "watch" without a domain restriction. If Scan's `VITE_SOLANA_RPC` is a Helius key on the same account, restrict that key to the qanary.xyz domains. Check that the account has no payment card and no autoscaling. Without a Helius key Watch still runs, on the public RPCs, with half the read rate and no second provider for the canary.
+5. **Helius.** Create an API key named "watch" without a domain restriction. If Scan's `VITE_SOLANA_RPC` is a Helius key on the same account, restrict that key to the qanary.xyz domains. Check that the account has no payment card and no autoscaling. Without a Helius key Watch still runs, on the public RPCs, with half the read rate and no second provider for the canary: canary status changes then go to the admin chat alone, and the daily channel line is held.
 6. **Deploy.** Put the `database_id` into `watch/wrangler.toml` in place of `D1_DATABASE_ID_PLACEHOLDER`, and the channel's `@handle` into `CANARY_CHANNEL`. Commit and push to `mainnet-prep`. CI and the Watch deploy workflow run. Until the secrets of step 7 are set, the Worker answers 503 and its tick does nothing.
 7. **Secrets.** In Cloudflare, Workers & Pages, `qanary-watch`, Settings, Variables and Secrets, add `TELEGRAM_BOT_TOKEN`, `HELIUS_API_KEY` and `WEBHOOK_URL` = `https://qanary-watch.<subdomain>.workers.dev/telegram`. Secrets stay in place across deploys.
 8. **Registration.** Within about a minute the Worker calls `getMe`, `setWebhook` (with a secret derived from the bot token, the update kinds `message` and `my_chat_member`, and at most 10 connections), `setMyCommands`, `setMyDescription` and `setMyShortDescription`. `https://qanary-watch.<subdomain>.workers.dev/health` then shows the time of the latest tick.

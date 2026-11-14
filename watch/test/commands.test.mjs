@@ -164,7 +164,7 @@ describe('/watch and /unwatch', () => {
     await store.setMeta(w.db, { canary: { status: 'alive', slot: 5, balance: '1000000000', baseline: '1000000000', pd_slot: 4 } });
     const r = await w.send('/watch canary');
     assert.match(r.text, /^<b>Canary \(devnet\)<\/b>\nTripped flag not set/);
-    assert.match(r.text, /Watch sends this chat every change of the canary status\./);
+    assert.match(r.text, /Watch sends this chat the canary's status changes once two providers read the same \(the tripped flag set, a signature by the canary key, the honeypot below or back at its baseline\) and changes to the bounty program\./);
     assert.equal(w.textOf(await w.send('/watch canary')), REPLIES.canaryAlready());
     assert.deepEqual(w.identified, []);
     assert.equal(w.textOf(await w.send('/unwatch canary')), REPLIES.removed('canary'));

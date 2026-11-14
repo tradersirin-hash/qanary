@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { decodeCanary } from '../../app/scripts/watchdog-logic.mjs';
 import { SYSTEM_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { createBudget } from '../src/budget.mjs';
-import { canaryTick, decodeCanaryDetails, HISTORY_LIMIT, PENDING_TRIES, READ_FAILURES_NOTICE, UNCONFIRMED_TICKS } from '../src/canary.mjs';
+import { canaryTick, decodeCanaryDetails, HISTORY_LIMIT, PENDING_TRIES, READ_FAILURES_NOTICE, UNCONFIRMED_TICKS, WINDOW_MS } from '../src/canary.mjs';
 import { CANARY, canaryStatusReply } from '../src/messages.mjs';
 import { createChain } from '../src/rpc.mjs';
 import { patch } from './helpers/accounts.mjs';
@@ -270,13 +270,56 @@ describe('the canary tick', () => {
     assert.deepEqual(paid.events.map((e) => e.type), ['canary_drained']);
   });
 
-  it('without a Helius key there is no second provider: changes go out at once, without "two providers agree"', async () => {
+  it('without a Helius key there is no second provider: a change of status goes to the admin alone, saying so', async () => {
     const w = await started({ key: false });
     w.setAccount(CANARY.honeypot, lamports(1), [w.primary]);
     const t = await w.run();
-    assert.deepEqual(t.events.map((e) => [e.type, e.confirmed]), [['canary_drained', false]]);
+    assert.equal(t.state.status, 'drained');
+    assert.deepEqual(t.events, [], 'subscribers hear nothing read on one provider');
+    assert.equal(t.admin.length, 1);
+    assert.match(t.admin[0].text, /^<b>Canary \(devnet\): the honeypot is below its recorded baseline<\/b>/);
     assert.doesNotMatch(t.admin[0].text, /two providers agree/);
+    assert.match(t.admin[0].text, /Read on the public devnet RPC alone: Watch has no second provider \(HELIUS_API_KEY is not set\), so subscribers were not told\./);
     assert.equal(w.confirm.calls.length, 0);
+    w.setAccount(CANARY.honeypot, lamports(300000000), [w.primary]);
+    const back = await w.run(MORNING + 60000);
+    assert.deepEqual(back.events, []);
+    assert.equal(back.admin.length, 1, 'the admin hears it is back');
+    assert.match(back.admin[0].text, /^<b>Canary \(devnet\): status alive<\/b>[\s\S]*so subscribers were not told\./);
+    // A tripped flag: the draft, marked as read on one provider, and nothing for subscribers.
+    w.setAccount(CANARY.account, (a) => patch(a, 8, [1]), [w.primary]);
+    const tripped = await w.run(MORNING + 120000);
+    assert.deepEqual(tripped.events, []);
+    assert.match(tripped.admin[0].text, /^<b>Draft for the channel and X: canary tripped \(devnet\)<\/b>\nWatch has not posted this and will not\.[^\n]*\nRead on the public devnet RPC alone/);
+  });
+
+  it('tells subscribers nothing about a history gap, not even "alive", and nothing more than the truth once it ends', async () => {
+    const w = await started();
+    const ten = Date.UTC(2026, 10, 20, 9, 10, 0);
+    await w.run(ten);
+    const recorded = HISTORY.signatures[1].signature;
+    const fresh = { ...HISTORY.signatures[1], signature: `${recorded.slice(0, -4)}CCCC`, slot: 522019800 };
+    w.both((c) => {
+      c.signatures[CANARY.honeypot].unshift(fresh);
+      c.transactions[fresh.signature] = { ...signedVariant(recorded), slot: 522019800 };
+    });
+    const signedAt = ten + 600000;
+    assert.deepEqual((await w.run(signedAt)).events.map((e) => e.type), ['canary_signed']);
+    // Ten minutes later the key is flooded: a gap that outlasts the signature's window.
+    const flood = Array.from({ length: HISTORY_LIMIT }, (_, i) => ({ signature: `${'7'.repeat(60)}${String(i).padStart(4, 'A')}`, slot: 522020000 + i }));
+    w.both((c) => c.signatures[CANARY.honeypot].unshift(...flood));
+    const floodAt = signedAt + 600000;
+    const flooded = await w.run(floodAt);
+    assert.equal(flooded.state.status, 'signed');
+    // The signature's window ends while the gap's still runs: the status is history_gap.
+    const gap = await w.run(signedAt + WINDOW_MS + 60000, { minute: 1 });
+    assert.equal(gap.state.status, 'history_gap');
+    assert.deepEqual(gap.events, [], 'subscribers are not told "alive" while a signature is not ruled out');
+    assert.equal(gap.state.posted_status, 'signed');
+    assert.match(gap.admin[0].text, /^<b>Canary \(devnet\): not every transaction was read<\/b>/);
+    const alive = await w.run(floodAt + WINDOW_MS + 60000, { minute: 1 });
+    assert.equal(alive.state.status, 'alive');
+    assert.deepEqual(alive.events.map((e) => e.type), ['canary_alive']);
   });
 
   it('tells subscribers when the bounty program is redeployed or its authority changes', async () => {
@@ -350,6 +393,42 @@ describe('the daily channel line', () => {
   it('is not posted without a channel', async () => {
     const w = await started({ channel: false });
     assert.deepEqual((await w.run(NOON)).direct, []);
+  });
+
+  it('is held without a second provider, and the admin told why', async () => {
+    const w = await started({ key: false });
+    const t = await w.run(NOON);
+    assert.deepEqual(t.channel, []);
+    assert.equal(t.admin.length, 1);
+    assert.match(t.admin[0].text, /because there is no second provider to confirm the status \(HELIUS_API_KEY is not set\)\./);
+    assert.deepEqual((await w.run(NOON + 60000)).direct, [], 'once a day');
+  });
+
+  const signatureLine = (t) => t.channel[0].text.split('\n').find((l) => l.startsWith('Last signature by the canary key'));
+
+  it('says "none read in the last 24 h" as verified on-chain only after 24 h of history read without a break', async () => {
+    const w = await started(); // the first history read, at 09:00, only set the cursor
+    const today = await w.run(NOON);
+    assert.equal(signatureLine(today), 'Last signature by the canary key: none read in the last 24 h (not identified)', 'three hours of history, not 24');
+    const tomorrow = await w.run(NOON + 86400000);
+    assert.equal(signatureLine(tomorrow), 'Last signature by the canary key: none read in the last 24 h (verified on-chain)');
+  });
+
+  it('says "not identified" while the history reads fail or a transaction is left unread', async () => {
+    const failing = await started();
+    failing.primary.hook = (method) => (method === 'getSignaturesForAddress' ? RPC_ERRORS.server() : null);
+    for (let h = 0; h < 25; h++) await failing.run(MORNING + h * 3600000 + 540000, { minute: 0 });
+    const day = await failing.run(NOON + 86400000);
+    assert.equal(day.state.status, 'alive');
+    assert.equal(signatureLine(day), 'Last signature by the canary key: none read in the last 24 h (not identified)');
+
+    const unread = await started();
+    await unread.run(NOON + 86400000 - 3600000, { minute: 0 });
+    const ghost = { signature: '8'.repeat(84), slot: 522019950 };
+    unread.both((c) => c.signatures[CANARY.honeypot].unshift(ghost));
+    const t = await unread.run(NOON + 86400000);
+    assert.equal(t.state.pending.length, 1);
+    assert.equal(signatureLine(t), 'Last signature by the canary key: none read in the last 24 h (not identified)');
   });
 });
 
