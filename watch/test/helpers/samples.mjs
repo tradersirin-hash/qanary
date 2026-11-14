@@ -47,6 +47,7 @@ export const EVENTS = {
   resized: [{ type: 'program_resized', subject: A.program, slot: SLOT, loader: 'upgradeable', size: [1200000, 1250000], deploySlot: 379999999 }],
   redeployedV4: [{ type: 'program_redeployed', subject: A.program, slot: SLOT, loader: 'loader_v4', deploySlot: [1, 2], authority: { address: A.vault, kind: 'pda' } }],
   upgradeToVault: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.vault, kind: 'pda', controller: vaultController } }],
+  upgradeToUnfollowedVault: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.vault, kind: 'pda', controller: { type: 'squads_v4_vault', vault_index: 0, multisig: A.multisig, followed: false } } }],
   upgradeToUnknownPda: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.unknownPda, kind: 'pda', controller: { type: 'not_identified' } } }],
   mintToSplMultisig: [{ type: 'mint_authority_changed', subject: A.mint, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 1 }, after: { address: A.splMultisig, kind: splSummary } }],
   freezeToKey: [{ type: 'freeze_authority_changed', subject: A.mint, slot: SLOT, before: { address: A.key1, slot: 2 }, after: { address: A.key2 } }],

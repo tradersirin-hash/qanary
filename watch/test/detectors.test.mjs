@@ -473,6 +473,38 @@ describe('describeEvents', () => {
     assert.match(renderEvent(results[3].events[0]), /Controller of <code>[^<]+<\/code>: Squads v4 vault 0 of /);
   });
 
+  it('names a vault of a multisig nobody watches any more, adds no follows edge to it, and says how to follow it', async () => {
+    const db = await freshDb();
+    const ms = at('squads_v4_multisig');
+    const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
+    const VAULT = addr('vault-0', 'pda');
+    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await store.removeWatch(db, 1, msAddress);
+    const s = subject('program', programData({ authority: KEY_A }));
+    await store.addWatch(db, 2, s.address, { now: 1, row: s });
+    const results = [diff(s, read(programData({ authority: VAULT })))];
+    await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db, budget: createBudget() });
+    const e = results[0].events[0];
+    assert.deepEqual(e.after.controller, { type: 'squads_v4_vault', vault_index: 0, multisig: msAddress, followed: false });
+    assert.deepEqual(results[0].update.follows, [{ role: 'upgrade', to: null }]);
+    assert.match(renderEvent(e), new RegExp(`Watch does not follow <code>${msAddress}</code> now\\. To hear about its members, threshold and time lock, send /watch <code>${msAddress}</code>\\.`));
+    await store.commitTick(db, { subjectUpdates: [results[0].update], now: 2 });
+    assert.deepEqual((await store.listWatches(db, 2)).followed, [], '/list shows no multisig that Watch does not read');
+  });
+
+  it('reads an SPL Token multisig of the other token program as a plain address, since only its own program honors it', async () => {
+    const MINT = addr('mint-cross');
+    const CROSS = addr('cross-program-multisig');
+    const s = subject('mint', mint({ mintAuthority: KEY_A }), { address: MINT });
+    const other = splMultisig({ m: 2, signers: [addr('cross-1'), addr('cross-2'), addr('cross-3')], owner: TOKEN_2022_PROGRAM });
+    const results = [diff(s, read(mint({ mintAuthority: CROSS })))];
+    await describeEvents(results, { subjects: [s], chain: stubChain(new Map([[CROSS, other]])), db: null, budget: createBudget() });
+    assert.equal(results[0].events[0].after.kind, 'single_key', 'a Token mint ignores a Token-2022 multisig: the address is a key');
+    const same = [diff(s, read(mint({ mintAuthority: CROSS })))];
+    await describeEvents(same, { subjects: [s], chain: stubChain(new Map([[CROSS, { ...other, owner: s.fp.split(':')[0] }]])), db: null, budget: createBudget() });
+    assert.equal(same[0].events[0].after.kind.type, 'spl_token');
+  });
+
   it('says "not identified" for any other program-derived authority and drops the old edge', async () => {
     const db = await freshDb();
     const s = subject('program', programData({ authority: KEY_A }));

@@ -9,7 +9,7 @@ import { baselineReply, refusalReply } from '../src/messages.mjs';
 import { identifyAddress, makeIdentify, UnreadableError } from '../src/resolve.mjs';
 import { createChain } from '../src/rpc.mjs';
 import * as store from '../src/store.mjs';
-import { bufferAccount, loaderV4, programAccount, programData, splMultisig, squadsV4, systemAccount, token2022Mint, tokenAccount } from './helpers/accounts.mjs';
+import { bufferAccount, loaderV4, mint, programAccount, programData, splMultisig, squadsV4, systemAccount, token2022Mint, tokenAccount } from './helpers/accounts.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
 import { addressOf, createCluster, recordedAccounts, rpcRoute } from './helpers/fake-rpc.mjs';
 import { ADMIN_CHAT, addr, freshDb, testConfig } from './helpers/world.mjs';
@@ -48,10 +48,14 @@ const extra = {
   badProgramData: [addr('bad-program-data', 'pda'), { ...programData({ authority: addr('k'), length: 30 }), space: 30 }],
   finalizedV4: [addr('finalized-v4'), loaderV4({ authority: addr('next-version'), status: 'finalized' })],
   squadsProposal: [addr('squads-proposal'), { owner: SQUADS_V4, executable: false, lamports: 1, space: 120, bytes: new Uint8Array(120).fill(3) }],
+  crossMint: [addr('cross-mint'), mint({ mintAuthority: addr('cross-multisig') })],
+  crossMultisig: [addr('cross-multisig'), splMultisig({ m: 2, signers: [addr('cross-signer-1'), addr('cross-signer-2'), addr('cross-signer-3')], owner: TOKEN_2022_PROGRAM })],
+  vaultMint: [addr('vault-mint'), mint({ mintAuthority: addr('orphan-vault', 'pda'), freezeAuthority: addr('orphan-vault', 'pda') })],
   // A Token-2022 mint whose mint authority is a Token-2022 multisig and whose freeze authority is a key.
   t22Mint: [addr('t22-mint'), token2022Mint({ mintAuthority: addr('t22-multisig'), freezeAuthority: addr('t22-freeze') })],
   t22Multisig: [addr('t22-multisig'), splMultisig({ m: 2, signers: [addr('t22-signer-1'), addr('t22-signer-2'), addr('t22-signer-3')], owner: TOKEN_2022_PROGRAM })],
   t22Freeze: [addr('t22-freeze'), systemAccount()],
+  orphanVault: [addr('orphan-vault', 'pda'), null],
 };
 
 /** The recorded mainnet accounts, the devnet loader-v4 program and the hand-built ones, behind the public RPCs. */
@@ -178,6 +182,23 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.equal(t22.baselineFacts.mintAuthority.kind.type, 'spl_token');
     assert.equal(t22.baselineFacts.freezeAuthority.kind, 'single_key');
     assert.match(baselineReply({ address: t22.subject.address, kind: 'mint' }, t22.baselineFacts), /Token-2022 extension authorities are not followed by Watch v0\.1; Scan shows them\./);
+  });
+
+  it('a mint whose authority is an SPL Token multisig of the other token program: a plain address, since only its own program honors it', async () => {
+    const w = await setup();
+    const facts = (await w.identify(extra.crossMint[0])).result.baselineFacts;
+    assert.equal(facts.tokenProgram, 'token');
+    assert.deepEqual(facts.mintAuthority, { address: extra.crossMultisig[0], kind: 'single_key' });
+  });
+
+  it('a mint whose authorities are vaults of a multisig nobody watches: named, not linked, with the hint to watch it', async () => {
+    const w = await setup();
+    const MS = addr('orphan-multisig');
+    await store.commitTick(w.db, { controllerUpdates: [{ address: extra.orphanVault[0], level: 'verified', multisig: MS, vault_index: 2 }], now: NOW });
+    const { subject, baselineFacts } = (await w.identify(extra.vaultMint[0])).result;
+    assert.deepEqual(baselineFacts.mintAuthority.controller, { type: 'squads_v4_vault', vault_index: 2, multisig: MS, followed: false });
+    assert.equal(subject.follows, undefined, 'no edge to a multisig Watch does not read');
+    assert.match(baselineReply({ address: subject.address, kind: 'mint' }, baselineFacts), new RegExp(`Watch does not follow <code>${MS}</code> now\\.`));
   });
 
   it('a loader-v4 program is followed unless finalized', async () => {

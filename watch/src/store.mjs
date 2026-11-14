@@ -200,20 +200,21 @@ export async function watchersOf(db, subjects) {
 }
 
 /**
- * The verified Squads v4 vaults among `addresses`: Map(address → { multisig, vaultIndex, multisigFp }), where
- * multisigFp is the multisig's stored fingerprint (null when it is not a subject), so its members can be described
- * without a read. One D1 call; none for an empty list.
+ * The verified Squads v4 vaults among `addresses`: Map(address → { multisig, vaultIndex, multisigFp, followed }),
+ * where multisigFp is the multisig's stored fingerprint, so its members can be described without a read, and
+ * followed says whether the multisig is a subject at all (verified vault rows outlive it). One D1 call; none for an
+ * empty list.
  */
 export async function vaultControllers(db, addresses) {
   const list = [...new Set(addresses.filter(Boolean))];
   if (!list.length) return new Map();
   const { results } = await db
-    .prepare(`SELECT c.address, c.multisig, c.vault_index, s.fp AS multisig_fp FROM controllers c
+    .prepare(`SELECT c.address, c.multisig, c.vault_index, s.fp AS multisig_fp, s.address AS multisig_subject FROM controllers c
       LEFT JOIN subjects s ON s.address = c.multisig AND s.kind = 'squads_v4'
       WHERE c.level = 'verified' AND c.multisig IS NOT NULL AND c.address IN (SELECT value FROM json_each(?1))`)
     .bind(JSON.stringify(list))
     .all();
-  return new Map(results.map((r) => [r.address, { multisig: r.multisig, vaultIndex: r.vault_index, multisigFp: r.multisig_fp ?? null }]));
+  return new Map(results.map((r) => [r.address, { multisig: r.multisig, vaultIndex: r.vault_index, multisigFp: r.multisig_fp ?? null, followed: r.multisig_subject !== null && r.multisig_subject !== undefined }]));
 }
 
 /** Programs whose stored upgrade authority is one of `vaults` (the addresses of vaults 0..n of one multisig):

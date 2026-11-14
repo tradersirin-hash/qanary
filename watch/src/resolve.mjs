@@ -42,19 +42,20 @@ const refuse = (code, extra = {}) => ({ refusal: { code, ...extra } });
 
 /**
  * An authority as messages.mjs shows it ({ address, kind, controller? }), with the vault lookup for a
- * program-derived address: a verified vault of a watched Squads v4 multisig, or "not identified".
- * `account` is the authority's own account when it was read (mint and freeze authorities).
+ * program-derived address: a verified vault of a Squads v4 multisig (followed: false when no chat watches the
+ * multisig), or "not identified". `account` is the authority's own account when it was read (mint and freeze
+ * authorities), and `tokenProgram` the mint's owner: an SPL Token multisig counts only under the mint's own program.
  */
-async function describe(address, db, { account } = {}) {
+async function describe(address, db, { account, tokenProgram } = {}) {
   if (!address) return null;
-  const multisig = account && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
+  const multisig = account && account.owner === tokenProgram && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
   if (multisig?.initialized) return { address, kind: splSummary(multisig) };
   const kind = keyKind(address);
   if (kind !== 'pda') return { address, kind };
   const vault = (await vaultControllers(db, [address])).get(address);
   if (!vault) return { address, kind, controller: { type: 'not_identified' } };
   const facts = decodeFingerprint('squads_v4', vault.multisigFp);
-  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(facts ? squadsSummary(facts) : {}) };
+  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(vault.followed ? {} : { followed: false }), ...(facts ? squadsSummary(facts) : {}) };
   return { address, kind, controller };
 }
 
@@ -113,13 +114,13 @@ async function token(address, account, slot, chain, db, keep) {
     const read = await chain.mainnet.getMultiple(authorities, { dataSlice: MULTISIG_SLICE, keep });
     authorities.forEach((a, i) => accounts.set(a, read.accounts[i]));
   }
-  const mintAuthority = await describe(mint.mintAuthority, db, { account: accounts.get(mint.mintAuthority) });
-  const freezeAuthority = await describe(mint.freezeAuthority, db, { account: accounts.get(mint.freezeAuthority) });
+  const mintAuthority = await describe(mint.mintAuthority, db, { account: accounts.get(mint.mintAuthority), tokenProgram: account.owner });
+  const freezeAuthority = await describe(mint.freezeAuthority, db, { account: accounts.get(mint.freezeAuthority), tokenProgram: account.owner });
   const follows = [
     ['mint', mintAuthority],
     ['freeze', freezeAuthority],
   ]
-    .filter(([, a]) => a?.controller?.type === 'squads_v4_vault')
+    .filter(([, a]) => a?.controller?.type === 'squads_v4_vault' && a.controller.followed !== false)
     .map(([role, a]) => ({ from: address, to: a.controller.multisig, role }));
   return {
     subject: { address, kind: 'mint', poll_address: address, slice: 'head', fp: fingerprint('mint', account), slot, authority: null, ...(follows.length ? { follows } : {}) },

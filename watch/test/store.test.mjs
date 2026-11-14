@@ -131,8 +131,8 @@ describe('credits and vault lookups', () => {
     await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow(VAULT1) });
     const found = await store.vaultControllers(db, [VAULT0, VAULT1, addr('not-a-vault', 'pda'), null]);
     assert.deepEqual([...found.entries()].sort((x, y) => x[1].vaultIndex - y[1].vaultIndex), [
-      [VAULT0, { multisig: MULTISIG, vaultIndex: 0, multisigFp: 'fp-ms' }],
-      [VAULT1, { multisig: MULTISIG, vaultIndex: 1, multisigFp: 'fp-ms' }],
+      [VAULT0, { multisig: MULTISIG, vaultIndex: 0, multisigFp: 'fp-ms', followed: true }],
+      [VAULT1, { multisig: MULTISIG, vaultIndex: 1, multisigFp: 'fp-ms', followed: true }],
     ]);
     assert.deepEqual(await store.programsWithAuthority(db, [VAULT0, VAULT1]), [{ program: PROGRAM, authority: VAULT1 }]);
     const calls = db.calls;
@@ -242,8 +242,10 @@ describe('follows and fan-out', () => {
 
   it('no link to a multisig nobody watches, even with its vault rows kept', async () => {
     await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    assert.equal((await store.vaultControllers(db, [VAULT0])).get(VAULT0).followed, true);
     await store.removeWatch(db, 20, MULTISIG);
     assert.equal(count(db, 'controllers'), 2, 'verified vault rows stay');
+    assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, vaultIndex: 0, multisigFp: null, followed: false });
     await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
     assert.equal(count(db, 'follows'), 0);
   });

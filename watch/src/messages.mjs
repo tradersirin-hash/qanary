@@ -57,8 +57,9 @@ const LATENCY = 'Watch reads finalized state about once a minute and reports cha
 // - address: base58, or null for no authority;
 // - kind: what keyFacts takes: 'single_key' | 'pda' | 'burned', or splMultisigSummary(...) for an SPL Token multisig
 //   (keyKind(address) is used when it is left out);
-// - controller, for a program-derived address only: { type: 'squads_v4_vault', vault_index, multisig,
-//   ...summarizeSquadsV4(d) } (the summary is optional) or { type: 'not_identified' }.
+// - controller, for a program-derived address only: { type: 'squads_v4_vault', vault_index, multisig, followed?,
+//   ...summarizeSquadsV4(d) } (the summary is optional; followed: false when no chat watches the multisig) or
+//   { type: 'not_identified' }.
 
 const authorityKind = (a) => a.kind ?? keyKind(a.address);
 const authorityText = (a) => (a?.address ? `${code(a.address)}, ${factText(keyFacts(authorityKind(a)))}` : 'no authority');
@@ -67,6 +68,7 @@ const NOT_IDENTIFIED_HINT = 'If you know the Squads multisig, send /watch &lt;mu
 function vaultLines(c, prefix) {
   const lines = [`${prefix}Squads v4 vault ${c.vault_index} of ${code(c.multisig)} (${EVIDENCE_TEXT.verified}: derived from ${code(c.multisig)})`];
   if (Number.isInteger(c.threshold)) lines.push(`${code(c.multisig)}: ${factText(squadsFacts(c))} ${VERIFIED}`);
+  if (c.followed === false) lines.push(`Watch does not follow ${code(c.multisig)} now. To hear about its members, threshold and time lock, send /watch ${code(c.multisig)}.`);
   return lines;
 }
 

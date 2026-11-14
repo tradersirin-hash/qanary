@@ -53,7 +53,7 @@ describe('templates', () => {
   });
 
   it('end every fact line of an alert with its evidence level', () => {
-    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Account: |You follow |Read at slot |Scan: |Watch now reads |A finalized |A retracted |Controller of .*: not identified\. If you know)/;
+    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Account: |You follow |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |Controller of .*: not identified\. If you know)/;
     let recreated = 0;
     for (const [name, [event]] of Object.entries(EVENTS)) {
       if (event.type.startsWith('canary_')) continue;

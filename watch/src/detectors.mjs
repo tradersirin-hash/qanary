@@ -340,6 +340,8 @@ export function diff(subject, reading) {
 // Describing authorities
 
 const ROLE_OF = Object.freeze({ upgrade: 'upgrade', mint: 'mint', freeze: 'freeze' });
+/** The owner a fingerprint records (the mint's token program, for a mint). */
+const ownerOf = (fp) => (typeof fp === 'string' && fp.includes(':') ? fp.slice(0, fp.indexOf(':')) : null);
 
 /** The authorities an event sets, by follows role: [{ role, auth }], where auth is the event's Authority object (it
  *  gets a key kind and, for a program-derived address, a controller) or null for none. */
@@ -408,9 +410,10 @@ export function splSummary({ m, signers }, kindOf = keyKind) {
   return { type: 'spl_token', m, n: signers.length, signers: list, exposed_signers: keys, keys_alone_reach_threshold: keys >= m };
 }
 
-/** A Squads v4 vault controller for alerts: the vault and, when the curve budget allows, its multisig's summary. */
+/** A Squads v4 vault controller for alerts: the vault and, when the curve budget allows, its multisig's summary.
+ *  followed: false when Watch does not read the multisig (no chat watches it), so no follows edge goes to it. */
 function vaultController(vault, kinds) {
-  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig };
+  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(vault.followed === false ? { followed: false } : {}) };
   const facts = decodeFingerprint('squads_v4', vault.multisigFp);
   if (!facts) return controller;
   const keys = [...facts.members.map((m) => m.key), facts.configAuthority].filter(Boolean);
@@ -425,10 +428,12 @@ function vaultController(vault, kinds) {
  *   re-targeted to the program account; otherwise → closed).
  * - Key kinds of the authorities and added Squads members that the alerts name (curve checks, at most 40 a tick).
  * - Mint and freeze authorities: one read of the new authorities ({0, 355}), since an SPL Token multisig sits at an
- *   address on the curve; its m of n and signer kinds are shown.
- * - Program-derived authorities: one D1 read of the verified Squads vaults (store.vaultControllers). A vault adds
- *   a follows edge to its multisig; any other new authority, or none, removes the edge of that role (a program that
- *   moved to loader v4 included). A closed program loses its edge too.
+ *   address on the curve; its m of n and signer kinds are shown when the multisig belongs to the mint's own token
+ *   program (the only one that honors it; another program's multisig is a plain address to it).
+ * - Program-derived authorities: one D1 read of the verified Squads vaults (store.vaultControllers). A vault of a
+ *   multisig that Watch reads adds a follows edge to it; any other new authority, or none, removes the edge of that
+ *   role (a program that moved to loader v4 included), and a vault of a multisig nobody watches gets the hint to
+ *   watch it. A closed program loses its edge too.
  * deps: { subjects (by address or a list), chain, db, budget, keep } (keep: subrequests to leave for later steps).
  * Returns { deferred: number }.
  */
@@ -522,7 +527,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
   for (const { r, role, auth } of changes) {
     if (r.deferred) continue;
     const account = tokenAccounts.get(auth.address);
-    const multisig = account && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
+    const multisig = account && account.owner === ownerOf(r.update.fp) && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
     if (multisig?.initialized) {
       if (!kinds.reserve(multisig.signers)) {
         defer(r);
@@ -532,7 +537,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
     }
     const vault = auth.kind === 'pda' ? vaults.get(auth.address) : null;
     if (auth.kind === 'pda') auth.controller = vault ? vaultController(vault, kinds) : { type: 'not_identified' };
-    follow(r, role, vault ? vault.multisig : null);
+    follow(r, role, vault?.followed ? vault.multisig : null);
   }
   return { deferred };
 }
