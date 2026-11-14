@@ -1,0 +1,11 @@
+{
+  "update_id": 900000002,
+  "message": {
+    "message_id": 12,
+    "from": { "id": 4343, "is_bot": false, "first_name": "Member" },
+    "chat": { "id": -1001234567890, "title": "Test group", "type": "supergroup" },
+    "date": 1795176000,
+    "text": "/watch@qanary_watch_test_bot $ADDRESS",
+    "entities": [{ "offset": 0, "length": 29, "type": "bot_command" }]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "update_id": 900000005,
+  "my_chat_member": {
+    "chat": { "id": 4242, "first_name": "Tester", "type": "private" },
+    "from": { "id": 4242, "is_bot": false, "first_name": "Tester" },
+    "date": 1795176000,
+    "old_chat_member": { "user": { "id": 7000000001, "is_bot": true, "first_name": "Watch", "username": "qanary_watch_test_bot" }, "status": "member" },
+    "new_chat_member": { "user": { "id": 7000000001, "is_bot": true, "first_name": "Watch", "username": "qanary_watch_test_bot" }, "status": "kicked", "until_date": 0 }
+  }
+}

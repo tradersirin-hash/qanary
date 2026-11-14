@@ -1,0 +1,12 @@
+{
+  "update_id": 900000004,
+  "message": {
+    "message_id": 14,
+    "from": { "id": 1087968824, "is_bot": true, "first_name": "Group", "username": "GroupAnonymousBot" },
+    "sender_chat": { "id": -1001234567890, "title": "Test group", "type": "supergroup" },
+    "chat": { "id": -1001234567890, "title": "Test group", "type": "supergroup" },
+    "date": 1795176000,
+    "text": "/unwatch all",
+    "entities": [{ "offset": 0, "length": 8, "type": "bot_command" }]
+  }
+}

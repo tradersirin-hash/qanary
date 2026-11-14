@@ -1,0 +1,10 @@
+{
+  "update_id": 900000006,
+  "my_chat_member": {
+    "chat": { "id": -1001234567890, "title": "Test group", "type": "supergroup" },
+    "from": { "id": 4343, "is_bot": false, "first_name": "Member" },
+    "date": 1795176000,
+    "old_chat_member": { "user": { "id": 7000000001, "is_bot": true, "first_name": "Watch", "username": "qanary_watch_test_bot" }, "status": "left" },
+    "new_chat_member": { "user": { "id": 7000000001, "is_bot": true, "first_name": "Watch", "username": "qanary_watch_test_bot" }, "status": "member" }
+  }
+}

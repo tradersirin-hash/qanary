@@ -1,0 +1,11 @@
+{
+  "update_id": 900000008,
+  "edited_message": {
+    "message_id": 11,
+    "from": { "id": 4242, "is_bot": false, "first_name": "Tester" },
+    "chat": { "id": 4242, "first_name": "Tester", "type": "private" },
+    "date": 1795176000,
+    "edit_date": 1795176010,
+    "text": "/stop"
+  }
+}
