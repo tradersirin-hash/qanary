@@ -228,7 +228,7 @@ describe('follows and fan-out', () => {
     assert.deepEqual(
       watchers.sort((a, b) => a.chatId - b.chatId),
       [
-        { chatId: 10, subject: MULTISIG, via: PROGRAM },
+        { chatId: 10, subject: MULTISIG, via: PROGRAM, viaKind: 'program' },
         { chatId: 20, subject: MULTISIG },
       ],
     );
@@ -326,7 +326,7 @@ describe('commitTick', () => {
   it('spends no call when there is nothing to write', async () => {
     const db = await freshDb();
     const calls = db.calls;
-    assert.deepEqual(await store.commitTick(db, { now: NOW }), { statements: 0 });
+    assert.deepEqual(await store.commitTick(db, { now: NOW }), { statements: 0, outbox: [] });
     assert.equal(db.calls, calls);
   });
 });

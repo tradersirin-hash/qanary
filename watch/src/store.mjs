@@ -134,11 +134,12 @@ const SUBJECTS_DUE = `WITH RECURSIVE st(s) AS (SELECT MAX(1, MIN(${BUCKETS}, COA
 
 /**
  * Takes the lease and loads what a tick needs, in one batch:
- * { leased, meta, subjects, outboxDue, resolverDue, walletDue, stale }.
+ * { leased, meta, subjects, outboxDue, queuedChats, resolverDue, walletDue, stale }.
  * - leased is false while another tick holds the lease; the tick should then stop (the reads still ran).
  * - subjects are the rows in `buckets`, or, given `minute` instead, in the buckets due at that minute with the
  *   stride in meta.stride (see SUBJECTS_DUE; budget.bucketsFor gives the same set).
- * - outboxDue holds at most `outboxLimit` rows, one per chat.
+ * - outboxDue holds at most `outboxLimit` rows, one per chat; queuedChats lists every chat with a queued row, due or
+ *   not, so a message queued later in the tick is sent at once only to a chat that has nothing waiting.
  * - resolverDue and walletDue are the next phase-2 job rows, or null.
  * - stale is true when meta.schema_version is behind SCHEMA_VERSION (run migrate).
  * Throws "no such table" before the first migration (see withSchema).
@@ -147,11 +148,12 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
   const subjectsQuery = buckets
     ? db.prepare(`SELECT ${SUBJECT_FIELDS} FROM subjects WHERE bucket IN (SELECT value FROM json_each(?1)) ORDER BY address`).bind(JSON.stringify(buckets))
     : db.prepare(SUBJECTS_DUE).bind(minute ?? minuteOf(now));
-  const [lease, meta, subjects, outbox, resolver, wallet] = await db.batch([
+  const [lease, meta, subjects, outbox, queued, resolver, wallet] = await db.batch([
     db.prepare("UPDATE meta SET v = ?1 WHERE k = 'lease' AND CAST(v AS INTEGER) < ?2 RETURNING v").bind(String(now + LEASE_MS), now),
     db.prepare('SELECT k, v FROM meta'),
     subjectsQuery,
     db.prepare(OUTBOX_DUE).bind(now, outboxLimit),
+    db.prepare('SELECT chat_id FROM outbox GROUP BY chat_id'),
     db.prepare("SELECT address, related, attempts FROM controllers WHERE level = 'pending' AND next_at <= ?1 ORDER BY next_at LIMIT 1").bind(now),
     db.prepare("SELECT address, act_cursor, act_checked_at FROM subjects WHERE kind = 'wallet' ORDER BY act_checked_at LIMIT 1"),
   ]);
@@ -161,6 +163,7 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
     meta: m,
     subjects: rowsOf(subjects),
     outboxDue: rowsOf(outbox),
+    queuedChats: rowsOf(queued).map((r) => r.chat_id),
     resolverDue: rowsOf(resolver)[0] ?? null,
     walletDue: rowsOf(wallet)[0] ?? null,
     stale: Number(m.schema_version ?? 0) < SCHEMA_VERSION,
@@ -168,16 +171,17 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
 }
 
 /**
- * The chats to tell about events on `subjects`: [{ chatId, subject, via? }]. A chat that watches a subject directly
- * gets it without `via`; a chat that watches a program or mint with a follows edge to the subject gets it with
- * `via` set to that program or mint (one row per chat and subject; a direct watch wins).
+ * The chats to tell about events on `subjects`: [{ chatId, subject, via?, viaKind? }]. A chat that watches a subject
+ * directly gets it without `via`; a chat that watches a program or mint with a follows edge to the subject gets it
+ * with `via` set to that program or mint and `viaKind` 'program' (an upgrade edge) or 'mint' (a mint or freeze
+ * edge), one row per chat and subject; a direct watch wins.
  */
 export async function watchersOf(db, subjects) {
   if (!subjects.length) return [];
   const { results } = await db
-    .prepare(`SELECT chat_id, subject, NULL AS via FROM watches WHERE subject IN (SELECT value FROM json_each(?1))
+    .prepare(`SELECT chat_id, subject, NULL AS via, NULL AS role FROM watches WHERE subject IN (SELECT value FROM json_each(?1))
       UNION ALL
-      SELECT w.chat_id, f.to_subject AS subject, f.from_subject AS via FROM follows f JOIN watches w ON w.subject = f.from_subject
+      SELECT w.chat_id, f.to_subject AS subject, f.from_subject AS via, f.role FROM follows f JOIN watches w ON w.subject = f.from_subject
       WHERE f.to_subject IN (SELECT value FROM json_each(?1))
       ORDER BY 1, 2, 3`)
     .bind(JSON.stringify([...new Set(subjects)]))
@@ -186,7 +190,9 @@ export async function watchersOf(db, subjects) {
   for (const r of results) {
     const key = `${r.chat_id}|${r.subject}`;
     const prev = out.get(key);
-    if (!prev || (prev.via && !r.via)) out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via } : { chatId: r.chat_id, subject: r.subject });
+    if (!prev || (prev.via && !r.via)) {
+      out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via, viaKind: r.role === 'upgrade' ? 'program' : 'mint' } : { chatId: r.chat_id, subject: r.subject });
+    }
   }
   return [...out.values()];
 }
@@ -262,8 +268,10 @@ function upsertController(db, c, now) {
     );
 }
 
-const insertOutbox = (db, row, now) =>
-  db.prepare('INSERT INTO outbox (chat_id, text, silent, created_at, not_before) VALUES (?1, ?2, ?3, ?4, ?5)').bind(row.chatId, row.text, row.silent ? 1 : 0, now, row.notBefore ?? 0);
+const insertOutbox = (db, row, now, { returning = false } = {}) =>
+  db
+    .prepare(`INSERT INTO outbox (chat_id, text, silent, created_at, not_before) VALUES (?1, ?2, ?3, ?4, ?5)${returning ? ' RETURNING id' : ''}`)
+    .bind(row.chatId, row.text, row.silent ? 1 : 0, now, row.notBefore ?? 0);
 
 /**
  * Statements that add `used` Helius credits to today's count: meta.rpc_credits restarts at `used` when meta.rpc_day
@@ -293,19 +301,30 @@ export async function recordCredits(db, used, now) {
  * all): subjectUpdates (see subjectUpdateStatements), outboxRows [{ chatId, text, silent? }], controllerUpdates
  * [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?, checked_at? }], meta
  * { key: value } (objects are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
- * D1 call when there is nothing to write.
+ * D1 call when there is nothing to write. Returns { statements, outbox }, where outbox holds the queued rows the way
+ * beginTick's outboxDue shows them ({ id, chat_id, text, silent, created_at, attempts }), so the tick can send them
+ * at once.
  */
 export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], meta = {}, credits = 0, now = Date.now() } = {}) {
+  const before = subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u));
   const statements = [
-    ...subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u)),
-    ...outboxRows.map((r) => insertOutbox(db, r, now)),
+    ...before,
+    ...outboxRows.map((r) => insertOutbox(db, r, now, { returning: true })),
     ...controllerUpdates.map((c) => upsertController(db, c, now)),
     ...Object.entries(meta).map(([k, v]) => upsertMeta(db, k, v)),
     ...creditStatements(db, credits, now),
   ];
-  if (!statements.length) return { statements: 0 };
-  await db.batch(statements);
-  return { statements: statements.length };
+  if (!statements.length) return { statements: 0, outbox: [] };
+  const results = await db.batch(statements);
+  const outbox = outboxRows.map((r, i) => ({
+    id: rowsOf(results[before.length + i])[0]?.id ?? null,
+    chat_id: r.chatId,
+    text: r.text,
+    silent: r.silent ? 1 : 0,
+    created_at: now,
+    attempts: 0,
+  }));
+  return { statements: statements.length, outbox };
 }
 
 /** Rows to queue outside a tick (an admin notice, a command's follow-up), in one batch. */

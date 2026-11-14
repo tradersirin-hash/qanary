@@ -385,7 +385,7 @@ describe('admin commands', () => {
     assert.match(r.text, /^<b>Now watching<\/b> Squads v4 multisig/);
     assert.deepEqual(w.db.peek('SELECT from_subject, to_subject FROM follows'), [{ from_subject: prog, to_subject: ms }]);
     assert.deepEqual(await store.watchersOf(w.db, [ms]), [
-      { chatId: 1, subject: ms, via: prog },
+      { chatId: 1, subject: ms, via: prog, viaKind: 'program' },
       { chatId: 2, subject: ms },
     ]);
   });
