@@ -1,0 +1,78 @@
+// The PDAs that readiness.mjs's --self-test confirmed by hand on 2026-11-07, derived offline.
+import { describe, expect, it } from 'vitest';
+import { getProgramDerivedAddress } from '@solana/kit';
+import { CORAL_MULTISIG, SQUADS_V4 } from './constants.mjs';
+import { addressBytes, derivedIndexFinder, findProgramAddress } from './keys.mjs';
+import { v3AuthorityPda, v4VaultPda } from './squads.mjs';
+
+const STAKE_POOL_PROGRAM = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
+const GOVERNANCE_FORK = 'GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf';
+const BOUNTY_PROGRAM = 'HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV';
+const CANARY = 'DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q';
+
+describe('self-test PDAs', () => {
+  it('Squads v4 vault 0 of two multisigs', async () => {
+    expect(await v4VaultPda('6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM', 0)).toBe('GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW');
+    expect(await v4VaultPda('5rD6j4PWHJLdCuiR8Nc5eyRcuRNS5ZyCBXqTmWV36xHg', 0)).toBe('A4CcB3kdi3w4fJgAim4sdN8DvadZnN4R4PPbECQqz6j7');
+  });
+
+  it('Squads v3 authority index 1', async () => {
+    expect(await v3AuthorityPda('BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ', 1)).toBe('AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz');
+  });
+
+  it('the Coral multisig signer [multisig]', async () => {
+    const [pda] = await findProgramAddress([addressBytes('magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed')], CORAL_MULTISIG);
+    expect(pda).toBe('551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp');
+  });
+
+  it('the stake pool withdraw authority [pool, "withdraw"]', async () => {
+    const [pda] = await findProgramAddress([addressBytes('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb'), 'withdraw'], STAKE_POOL_PROGRAM);
+    expect(pda).toBe('6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS');
+  });
+
+  it('the SPL Governance native treasury ["native-treasury", governance]', async () => {
+    const [pda] = await findProgramAddress(['native-treasury', addressBytes('6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF')], GOVERNANCE_FORK);
+    expect(pda).toBe('HF7gCq7BMB6cFfhharTGGm31sqDdpmvLTgF4WEoW8y9n');
+  });
+
+  it('the bounty canary ["canary"], as kit derives it', async () => {
+    expect(await findProgramAddress(['canary'], BOUNTY_PROGRAM)).toEqual([CANARY, 255]);
+    expect((await getProgramDerivedAddress({ programAddress: BOUNTY_PROGRAM, seeds: ['canary'] }))[0]).toBe(CANARY);
+  });
+});
+
+describe('derivedIndexFinder', () => {
+  const multisig = '6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM';
+
+  it('finds a vault index within maxIndex (inclusive) and reuses its derivations', async () => {
+    const cache = new Map();
+    let derivations = 0;
+    const derive = (i) => {
+      derivations++;
+      return v4VaultPda(multisig, i);
+    };
+    const find = derivedIndexFinder({ maxIndex: 3, cache });
+    expect(await find(`v4:${multisig}`, derive, 'GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW')).toBe(0);
+    expect(derivations).toBe(1);
+    const vault2 = await v4VaultPda(multisig, 2);
+    expect(await find(`v4:${multisig}`, derive, vault2)).toBe(2);
+    expect(derivations).toBe(3);
+    // Not among vaults 0..3: every index is tried once, and a second search derives nothing new.
+    expect(await find(`v4:${multisig}`, derive, SQUADS_V4)).toBe(-1);
+    expect(derivations).toBe(4);
+    expect(await find(`v4:${multisig}`, derive, SQUADS_V4)).toBe(-1);
+    expect(derivations).toBe(4);
+    expect(cache.get(`v4:${multisig}`)).toHaveLength(4);
+  });
+
+  it('keeps each finder\'s derivations to itself unless a cache is shared', async () => {
+    let derivations = 0;
+    const derive = async (i) => {
+      derivations++;
+      return `pda${i}`;
+    };
+    await derivedIndexFinder({ maxIndex: 1 })('k', derive, 'pda1');
+    await derivedIndexFinder({ maxIndex: 1 })('k', derive, 'pda1');
+    expect(derivations).toBe(4);
+  });
+});
