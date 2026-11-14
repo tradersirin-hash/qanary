@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { textProblems } from '../scripts/check-text.mjs';
+import * as m from '../src/messages.mjs';
+import { blockNetwork } from './helpers/fake-fetch.mjs';
+import { A, EVENTS, renderAll } from './helpers/samples.mjs';
+
+blockNetwork();
+
+const SNAPSHOT = new URL('./fixtures/messages.snapshot.txt', import.meta.url);
+const lf = (s) => s.replace(/\r\n/g, '\n');
+const rendered = renderAll();
+const snapshotText = () => Object.entries(rendered).map(([name, text]) => `=== ${name}\n${text}\n`).join('\n');
+
+const EVIDENCE = /\((?:verified on-chain|inferred from history|not identified|not read)(?:[ :,;][^()]*(?:\([^()]*\)[^()]*)*)?\)\.?$/;
+
+describe('templates', () => {
+  it('match the snapshot (WATCH_UPDATE_SNAPSHOTS=1 rewrites it)', () => {
+    if (process.env.WATCH_UPDATE_SNAPSHOTS === '1') writeFileSync(SNAPSHOT, snapshotText());
+    assert.equal(snapshotText(), lf(readFileSync(SNAPSHOT, 'utf8')));
+  });
+
+  it('hold no rating words, claims or emoji', () => {
+    for (const [name, text] of Object.entries(rendered)) {
+      // The runbook draft is the founder's own text; check-text's allowlist covers its two fixed phrases.
+      assert.deepEqual(textProblems(name, text.replace(/<[^>]+>/g, ' ')), [], name);
+    }
+  });
+
+  it('fit one Telegram message and close every tag on the line that opens it', () => {
+    for (const [name, text] of Object.entries(rendered)) {
+      assert.ok(text.length <= m.MAX_MESSAGE, name);
+      const lines = name.startsWith('canary.draft') ? [text] : text.split('\n');
+      for (const line of lines) {
+        for (const tag of ['b', 'code', 'pre']) {
+          const opened = line.split(`<${tag}>`).length - 1;
+          const closed = line.split(`</${tag}>`).length - 1;
+          assert.equal(opened, closed, `${name}: <${tag}> in ${line}`);
+        }
+        assert.doesNotMatch(line.replace(/<\/?(?:b|code|pre)>/g, ''), /<|>/, `${name}: a raw < or > in ${line}`);
+      }
+    }
+  });
+
+  it('end every alert with the read slot and the Scan link of its subject', () => {
+    for (const [name, [event]] of Object.entries(EVENTS)) {
+      if (event.type.startsWith('canary_')) continue;
+      const lines = rendered[`event.${name}`].split('\n');
+      assert.equal(lines.at(-2), `Read at slot ${event.slot} (finalized).`, name);
+      assert.equal(lines.at(-1), `Scan: https://qanary.xyz/#a=${event.subject}`, name);
+    }
+  });
+
+  it('end every fact line of an alert with its evidence level', () => {
+    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Account: |You follow |Read at slot |Scan: |Watch now reads |A finalized |A retracted |Controller of .*: not identified\. If you know)/;
+    for (const [name, [event]] of Object.entries(EVENTS)) {
+      if (event.type.startsWith('canary_')) continue;
+      for (const line of rendered[`event.${name}`].split('\n')) {
+        if (notFacts.test(line)) continue;
+        assert.match(line, EVIDENCE, `${name}: ${line}`);
+      }
+    }
+  });
+
+  it('say "not read" only to the admin and in /list or /canary, never in an alert', () => {
+    for (const [name, text] of Object.entries(rendered)) {
+      if (!name.startsWith('event.') || name === 'event.canaryMissing') continue;
+      assert.doesNotMatch(text, /not read/, name);
+    }
+  });
+
+  it('send canary messages to the bounty page and the devnet explorer, never to Scan, and say devnet and unaudited', () => {
+    for (const [name, text] of Object.entries(rendered)) {
+      if (!name.startsWith('event.canary') && !name.startsWith('canary.')) continue;
+      assert.doesNotMatch(text, /qanary\.xyz\/#a=/, name);
+      assert.match(text, /devnet/, name);
+      if (!name.startsWith('canary.draft')) assert.match(text, /Unaudited research on devnet\. https:\/\/qanary\.xyz\/bounty/, name);
+      if (name.startsWith('event.')) assert.match(text, /^Explorer: https:\/\/explorer\.solana\.com\/(address|tx)\/[1-9A-HJ-NP-Za-km-z]+\?cluster=devnet$/m, name);
+    }
+  });
+
+  it('add the admin extras of a drained canary to the admin copy only', () => {
+    assert.match(rendered['event.canaryDrainedAdmin'], /Send check_honeypot from \/bounty now/);
+    assert.doesNotMatch(rendered['event.canaryDrainedSubscriber'], /Send check_honeypot/);
+  });
+
+  it('say through which program a chat follows a multisig', () => {
+    assert.match(rendered['event.squadsViaProgram'], new RegExp(`^You follow this multisig through program <code>${A.program}</code>\\.$`, 'm'));
+  });
+
+  it('escape every dynamic value', () => {
+    const hostile = '<i>x</i>&"';
+    const texts = [
+      m.renderEvent({ type: 'program_status_changed', subject: A.program, slot: 1, status: ['deployed', hostile] }),
+      m.refusalReply(hostile, A.program),
+      m.refusalReply({ code: 'immutable_program', loader: hostile }, A.program),
+      m.canaryDailyLine({ date: hostile, cluster: 'devnet', balance: 1, baseline: 1, deploySlot: 1 }),
+      m.canaryAlert({ type: 'canary_unconfirmed', cluster: 'devnet', slot: 1, primary: hostile, confirm: 'alive' }),
+      m.listReply({ watches: [{ subject: A.program, kind: 'program_v4', fp: 'x', slot: 1 }] }, () => ({ status: hostile, deploySlot: 1, authority: null })),
+    ];
+    for (const text of texts) {
+      assert.doesNotMatch(text, /<i>|"/, text);
+      assert.match(text, /&lt;i&gt;x&lt;\/i&gt;&amp;&quot;/, text);
+    }
+  });
+
+  it('refuse an event type without a template', () => {
+    assert.throws(() => m.renderEvent({ type: 'program_painted', subject: A.program, slot: 1 }), /no template/);
+    assert.throws(() => m.baselineReply({ address: A.program, kind: 'stake' }, {}), /no baseline template/);
+  });
+
+  it('format lamports as SOL without float errors', () => {
+    assert.equal(m.formatSol(0), '0');
+    assert.equal(m.formatSol(5000), '0.000005');
+    assert.equal(m.formatSol('1500000000'), '1.5');
+    assert.equal(m.formatSol(18446744073709551615n), '18446744073.709551615');
+    assert.equal(m.formatSol(-1), '-0.000000001');
+  });
+});
+
+describe('the canary draft', () => {
+  /** The post template of docs/canary-runbook.md section 4 and its "what was observed" texts. */
+  function runbook() {
+    const doc = lf(readFileSync(new URL('../../docs/canary-runbook.md', import.meta.url), 'utf8'));
+    const section = doc.slice(doc.indexOf('## 4. Communicate'), doc.indexOf('## 5.'));
+    const template = section.match(/```text\n([\s\S]*?)\n```/)[1];
+    const quoted = (label) => [...section.matchAll(new RegExp(`^- \`${label}\`: (.*)$`, 'gm'))][0][1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+    return { template, tripped: quoted('tripped'), signed: quoted('signed') };
+  }
+
+  const fill = (template, { observed, link, slot, signed }) =>
+    template
+      .replace('<cluster>', 'devnet')
+      .replace('<what was observed>', observed)
+      .replace('<explorer link>', link)
+      .replace('<slot>', String(slot))
+      .replace(/<signed only: ([^>]*)>/, signed ? ' $1' : '');
+
+  it('is the runbook text, filled in, for each status', () => {
+    const r = runbook();
+    const link = 'https://explorer.solana.com/tx/abc?cluster=devnet';
+    assert.equal(m.canaryDraftText({ status: 'tripped', claimer: A.claimer, transactionLink: link, slot: 7 }), fill(r.template, { observed: r.tripped[0], link, slot: 7, signed: false }));
+    assert.equal(m.canaryDraftText({ status: 'tripped', claimer: null, transactionLink: link, slot: 7 }), fill(r.template, { observed: r.tripped[1], link, slot: 7, signed: false }));
+    assert.equal(m.canaryDraftText({ status: 'signed', transactionLink: link, slot: 8 }), fill(r.template, { observed: r.signed[0], link, slot: 8, signed: true }));
+    assert.equal(m.canaryDraftText({ status: 'tripped', slot: 9 }), fill(r.template, { observed: r.tripped[1], link: '<explorer link>', slot: 9, signed: false }));
+  });
+
+  it('goes to the admin as a draft that Watch never posts, escaped inside <pre>', () => {
+    const draft = rendered['canary.draftSigned'];
+    assert.match(draft, /^<b>Draft for the channel and X: canary signed \(devnet\)<\/b>\nWatch has not posted this and will not\./);
+    assert.match(draft, /<pre>Qanary canary \(devnet\): the canary key signed a transaction\./);
+    assert.match(draft, /Record: &lt;issue link&gt;<\/pre>$/);
+    assert.match(draft, new RegExp(`Transaction: https://explorer\\.solana\\.com/tx/${A.signature}\\?cluster=devnet, slot 420000400\\.`));
+  });
+});
+
+describe('digest', () => {
+  it('packs blocks into as few messages as fit, never splitting one that fits', () => {
+    const block = (i) => `<b>Block ${i}</b>\n${'x'.repeat(480)}\nRead at slot ${i} (finalized).`;
+    const blocks = Array.from({ length: 30 }, (_, i) => block(i));
+    const out = m.digest(blocks);
+    assert.ok(out.length > 1);
+    for (const text of out) assert.ok(text.length <= m.MAX_MESSAGE);
+    for (const b of blocks) assert.equal(out.filter((t) => t.includes(b)).length, 1, 'each block whole, in one message');
+    assert.deepEqual(out.join('\n\n'), blocks.join('\n\n'));
+  });
+
+  it('splits a block longer than a message at line breaks, and cuts a line longer than a message', () => {
+    const lines = Array.from({ length: 200 }, (_, i) => `line ${i} <code>${'a'.repeat(40)}</code>`);
+    const out = m.digest([lines.join('\n')]);
+    for (const text of out) {
+      assert.ok(text.length <= m.MAX_MESSAGE);
+      assert.equal(text.split('<code>').length, text.split('</code>').length);
+    }
+    assert.deepEqual(out.join('\n').split('\n'), lines);
+
+    const huge = `<b>${'&amp;'.repeat(1000)}</b>`;
+    const cut = m.digest([huge]);
+    assert.ok(cut.length >= 2);
+    for (const text of cut) {
+      assert.ok(text.length <= m.MAX_MESSAGE);
+      assert.doesNotMatch(text, /<b>|<\/b>/);
+      assert.match(text, /^(?:&amp;)+$/, 'no entity is cut in half');
+    }
+  });
+
+  it('returns nothing for nothing', () => {
+    assert.deepEqual(m.digest([]), []);
+  });
+});

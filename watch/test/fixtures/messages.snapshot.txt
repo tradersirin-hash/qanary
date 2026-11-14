@@ -1,0 +1,680 @@
+=== event.redeployed
+<b>Program redeployed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Last-deployed slot: 370000000 → 379999999 (verified on-chain)
+ProgramData size: 1200000 → 1250000 bytes (verified on-chain)
+Upgrade authority unchanged: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.redeployedV4
+<b>Program redeployed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Last-deployed slot: 1 → 2 (verified on-chain)
+Upgrade authority unchanged: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.upgradeToVault
+<b>Upgrade authority changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+<code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.upgradeToUnknownPda
+<b>Upgrade authority changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the Squads multisig, send /watch &lt;multisig&gt;.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.mintToSplMultisig
+<b>Mint authority changed</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 1)
+After: <code>FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS</code>, SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.freezeToKey
+<b>Freeze authority changed</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 2)
+After: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.upgradeRemoved
+<b>Upgrade authority removed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain, slot 3)
+Now: no authority; the program can no longer be upgraded (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.mintRemoved
+<b>Mint authority removed</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 4)
+Now: no mint authority; no more tokens can be minted (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.freezeRemoved
+<b>Freeze authority removed</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Before: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Now: no freeze authority; no token account of this mint can be frozen or thawed (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.programClosed
+<b>Program closed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Its ProgramData account <code>B4PqXxMPq8chqFyGBWQXjLqLyGnS5XVMHV3t3LDpKMfo</code> no longer exists, and the program account is not owned by loader v4 (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.movedToV4
+<b>Program moved to loader v4</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Its ProgramData account <code>B4PqXxMPq8chqFyGBWQXjLqLyGnS5XVMHV3t3LDpKMfo</code> no longer exists; the program account is now owned by loader v4 (verified on-chain)
+Status: deployed (verified on-chain)
+Authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Watch now reads it as a loader-v4 program.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.statusFinalized
+<b>Program status changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Status: deployed → finalized (verified on-chain)
+A finalized program has no authority and can no longer be changed; Watch stops reading it.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.statusRetracted
+<b>Program status changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Status: deployed → retracted (verified on-chain)
+A retracted program cannot be invoked until it is deployed again.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.mintClosed
+<b>Mint account closed</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+The mint account no longer exists (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.squadsChanged
+<b>Squads multisig changed</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Threshold: 3 of 6 → 3 of 7 (verified on-chain)
+Time lock: 86400 s → 0 s (verified on-chain)
+Added: <code>FzTyhRoPLugR1uMPye2bjD4CiEjmmoSB9gotpAqaLRFL</code>, one Ed25519 key; can initiate, vote, execute (verified on-chain)
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a program-derived address; can vote (verified on-chain)
+Removed: <code>HtTNKbq8e31A9q2SEJJxS5hQN5PRTmq9tX9GtXv7AzZu</code> (verified on-chain)
+Permissions of <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>: vote → initiate, vote, execute (verified on-chain)
+Permissions of <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>: initiate → none (verified on-chain)
+Config authority: none → <code>3zAa6Lr3r4aoFC5u36XuwZyBr2uoeXGJECQLHnhoZgJd</code>, which can change members, threshold and time lock without a member vote (verified on-chain)
+Rent collector: none → <code>Cy895zZAgTiTQfDY9cZUtNbBPyAyXfLSh6PfuvYsdmr6</code> (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.squadsConfigRemoved
+<b>Squads multisig changed</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Threshold: 2 of 5 → 3 of 5 (verified on-chain)
+Config authority: <code>3zAa6Lr3r4aoFC5u36XuwZyBr2uoeXGJECQLHnhoZgJd</code> → none; config changes now need a member vote (verified on-chain)
+Rent collector: <code>Cy895zZAgTiTQfDY9cZUtNbBPyAyXfLSh6PfuvYsdmr6</code> → none (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.squadsViaProgram
+<b>Squads multisig changed</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Time lock: 0 s → 3600 s (verified on-chain)
+You follow this multisig through program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.squadsClosed
+<b>Squads multisig closed</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+The multisig account no longer exists (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.walletCreated
+<b>Account created</b>
+Account: <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
+Created: owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes of data (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC
+
+=== event.walletClosed
+<b>Account closed</b>
+Account: <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
+The account no longer exists (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC
+
+=== event.walletOwner
+<b>Account owner changed</b>
+Account: <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
+Owner: <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code> → <code>4PjxU493g9K1UnN9ewBZCxb8rrtKLZNYWwFPgcuuR3Dr</code> (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC
+
+=== event.walletChanged
+<b>Account changed</b>
+Account: <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
+Data size: 0 → 165 bytes (verified on-chain)
+Executable: no → yes (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC
+
+=== event.canaryTrippedClaim
+<b>Canary (devnet): the tripped flag is set</b>
+Tripped at slot 420000000; claimer <code>4eJsENZs3hdWtL95TRWVN2Yowazv2QiVGFbEp3nqwbdi</code> (verified on-chain at slot 420000500; two providers agree)
+Honeypot: 0 SOL, recorded baseline 1 SOL (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryTrippedDrop
+<b>Canary (devnet): the tripped flag is set</b>
+Tripped at slot 420000000; no claimer, so a honeypot drop tripped it (verified on-chain at slot 420000500; two providers agree)
+Honeypot: 0.000005 SOL, recorded baseline 1 SOL (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canarySigned
+<b>Canary (devnet): the canary key signed a transaction</b>
+The canary key signed transaction <code>55555555555555555555KxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxzzzzzzzzzzzzzzzzzzzzzzzzzzzz</code> at slot 420000400 (verified on-chain: signer list; two providers agree). The program does not take a signature as proof yet, so the flag is not set.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/tx/55555555555555555555KxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxzzzzzzzzzzzzzzzzzzzzzzzzzzzz?cluster=devnet
+
+=== event.canaryDrainedSubscriber
+<b>Canary (devnet): the honeypot is below its recorded baseline</b>
+Honeypot 0.999995 SOL is below its recorded baseline 1 SOL (verified on-chain; two providers agree). The tripped flag is not set yet; check_honeypot, which anyone can send, sets it.
+Read at slot 420000500 (finalized).
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryDrainedAdmin
+<b>Canary (devnet): the honeypot is below its recorded baseline</b>
+Honeypot 0.999995 SOL is below its recorded baseline 1 SOL (verified on-chain; two providers agree). The tripped flag is not set yet; check_honeypot, which anyone can send, sets it.
+Send check_honeypot from /bounty now: https://qanary.xyz/bounty
+Read at slot 420000500 (finalized).
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryGap
+<b>Canary (devnet): not every transaction was read</b>
+More transactions mention the canary key than Watch reads; a signature by the key is not ruled out (not identified).
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ?cluster=devnet
+
+=== event.canaryAlive
+<b>Canary (devnet): status alive</b>
+Tripped flag not set; honeypot at or above its recorded baseline (verified on-chain)
+Read at slot 420000500 (finalized).
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryMissing
+<b>Canary (devnet): account not read</b>
+The canary account could not be read, or was not owned by the bounty program, on 2 consecutive reads (not read). Nothing was sent to subscribers; check the cluster and the program as runbook section 2 describes.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryUnconfirmed
+<b>Canary (devnet): the two providers disagree</b>
+The public RPC reads tripped and the second provider reads alive after 3 reads (not identified). Nothing was sent to subscribers or the channel.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== event.canaryProgramRedeployed
+<b>Canary (devnet): bounty program redeployed</b>
+Program <code>HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV</code>: last-deployed slot 410000000 → 420000100 (verified on-chain)
+Read at slot 420000500 (finalized).
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV?cluster=devnet
+
+=== event.canaryProgramAuthority
+<b>Canary (devnet): bounty program upgrade authority changed</b>
+Program <code>HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV</code>: upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code> → none (verified on-chain)
+Read at slot 420000500 (finalized).
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV?cluster=devnet
+
+=== canary.daily
+<b>Canary status, 2026-11-20 UTC</b> (devnet)
+Tripped flag: not set (verified on-chain; two providers agree)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1 SOL, recorded baseline 1 SOL (verified on-chain)
+Last signature by the canary key: none read in the last 24 h (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+
+=== canary.dailyTripped
+<b>Canary status, 2026-11-21 UTC</b> (devnet)
+Tripped flag: set at slot 420000000 (verified on-chain; two providers agree)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 0 SOL, recorded baseline 1 SOL (verified on-chain)
+Last signature by the canary key: <code>55555555555555555555KxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxzzzzzzzzzzzzzzzzzzzzzzzzzzzz</code> at slot 420000400 (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+
+=== canary.dailyGap
+<b>Canary status, 2026-11-22 UTC</b> (devnet)
+Tripped flag: not set (verified on-chain)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 0.000000001 SOL, recorded baseline 0.000000001 SOL (verified on-chain)
+Last signature by the canary key: none read in the last 24 h (not identified)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+
+=== canary.draftTrippedDrop
+<b>Draft for the channel and X: canary tripped (devnet)</b>
+Watch has not posted this and will not. Check it on a second source as runbook section 2 describes, fill in what is in angle brackets, then post it by hand.
+Find the transaction at slot 420000000 on the canary account: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+<pre>Qanary canary (devnet): the canary flag tripped, after its honeypot fell below its baseline.
+Transaction: &lt;explorer link&gt;, slot 420000000.
+What it means: someone produced a valid signature for an Ed25519 key whose private key nobody knows. Treat Ed25519 keys as broken.
+Qanary Vault users: move funds only with post-quantum signatures, and not into an Ed25519 wallet.
+Record: &lt;issue link&gt;</pre>
+
+=== canary.draftTrippedClaim
+<b>Draft for the channel and X: canary tripped (devnet)</b>
+Watch has not posted this and will not. Check it on a second source as runbook section 2 describes, fill in what is in angle brackets, then post it by hand.
+Find the transaction at slot 420000000 on the canary account: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+<pre>Qanary canary (devnet): the canary flag tripped, by a bounty claim.
+Transaction: &lt;explorer link&gt;, slot 420000000.
+What it means: someone produced a valid signature for an Ed25519 key whose private key nobody knows. Treat Ed25519 keys as broken.
+Qanary Vault users: move funds only with post-quantum signatures, and not into an Ed25519 wallet.
+Record: &lt;issue link&gt;</pre>
+
+=== canary.draftSigned
+<b>Draft for the channel and X: canary signed (devnet)</b>
+Watch has not posted this and will not. Check it on a second source as runbook section 2 describes, fill in what is in angle brackets, then post it by hand.
+<pre>Qanary canary (devnet): the canary key signed a transaction. The program cannot record a signature as proof yet, so the on-chain flag is not tripped.
+Transaction: https://explorer.solana.com/tx/55555555555555555555KxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxzzzzzzzzzzzzzzzzzzzzzzzzzzzz?cluster=devnet, slot 420000400.
+What it means: someone produced a valid signature for an Ed25519 key whose private key nobody knows. Treat Ed25519 keys as broken.
+Qanary Vault users: move funds only with post-quantum signatures, and not into an Ed25519 wallet. If wallet access is on, turn it off with a post-quantum signature.
+Record: &lt;issue link&gt;</pre>
+
+=== canary.statusUnread
+<b>Canary (devnet)</b>
+Watch has not read the canary yet. Try again in a minute.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusAliveSurplus
+<b>Canary (devnet)</b>
+Tripped flag not set; honeypot at or above its recorded baseline (verified on-chain at slot 420000500)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1.25 SOL, recorded baseline 1 SOL (verified on-chain)
+Surplus: 0.25 SOL above the baseline; the next check_honeypot raises the baseline to the balance (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusWatching
+<b>Canary (devnet)</b>
+Tripped flag not set; honeypot at or above its recorded baseline (verified on-chain at slot 420000500)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1 SOL, recorded baseline 1 SOL (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Watch sends this chat every change of the canary status.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusTripped
+<b>Canary (devnet)</b>
+Tripped flag set at slot 420000000; no claimer (verified on-chain at slot 420000500)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 0 SOL, recorded baseline 1 SOL (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusSigned
+<b>Canary (devnet)</b>
+The canary key signed transaction <code>55555555555555555555KxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxKxzzzzzzzzzzzzzzzzzzzzzzzzzzzz</code> at slot 420000400 (verified on-chain: signer list). The flag is not set.
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1.25 SOL, recorded baseline 1 SOL (verified on-chain)
+Surplus: 0.25 SOL above the baseline; the next check_honeypot raises the baseline to the balance (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusDrained
+<b>Canary (devnet)</b>
+Honeypot below its recorded baseline; the tripped flag is not set yet (verified on-chain at slot 420000500)
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 0.000005 SOL, recorded baseline 1 SOL (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusGap
+<b>Canary (devnet)</b>
+More transactions mention the canary key than Watch reads; a signature by the key is not ruled out (not identified).
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1.25 SOL, recorded baseline 1 SOL (verified on-chain)
+Surplus: 0.25 SOL above the baseline; the next check_honeypot raises the baseline to the balance (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== canary.statusMissing
+<b>Canary (devnet)</b>
+The canary account was not read on the latest reads (not read).
+Honeypot <code>4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ</code>: 1.25 SOL, recorded baseline 1 SOL (verified on-chain)
+Surplus: 0.25 SOL above the baseline; the next check_honeypot raises the baseline to the balance (verified on-chain)
+Bounty program: last deployed at slot 410000000 (verified on-chain)
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== baseline.programVault
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
+Last deployed at slot 379999999 (verified on-chain)
+Upgrade authority: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+<code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== baseline.programUnknownPda
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
+Last deployed at slot 379999999 (verified on-chain)
+Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller: not identified. If you know the Squads multisig, send /watch &lt;multisig&gt;.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== baseline.programKey
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
+Last deployed at slot 1 (verified on-chain)
+Upgrade authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== baseline.programImmutable
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
+Last deployed at slot 1 (verified on-chain)
+Upgrade authority: none; the program can no longer be upgraded (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== baseline.programV4
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (loader v4)
+Last deployed at slot 5 (verified on-chain)
+Status: deployed (verified on-chain)
+Upgrade authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== baseline.mint2022
+<b>Now watching</b> mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code> (Token-2022)
+Mint authority: <code>FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS</code>, SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys (verified on-chain)
+Freeze authority: none; no token account of this mint can be frozen or thawed (verified on-chain)
+Token-2022 extension authorities are not followed by Watch v0.1; Scan shows them.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== baseline.mintToken
+<b>Now watching</b> mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code> (Token)
+Mint authority: none; no more tokens can be minted (verified on-chain)
+Freeze authority: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== baseline.squads
+<b>Now watching</b> Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, config authority <code>3zAa6Lr3r4aoFC5u36XuwZyBr2uoeXGJECQLHnhoZgJd</code> (one Ed25519 key (the address is its public key)), which can change members, threshold and time lock without a member vote (verified on-chain)
+Rent collector: none (verified on-chain)
+Vaults 0 to 3: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>, <code>7BEZBtn5JQccCMzXpreijpZEY6Gyxcw8YyFFojJgZUi7</code>, <code>7gnHrsXhTPCqoj5Ty8Wv2Pzqan8AKjvV6yRurTf6Db82</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: its upgrade authority is vault 0 of this multisig, so its watchers now follow this multisig too (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== baseline.walletExists
+<b>Now watching</b> account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
+Owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes of data (verified on-chain)
+Watch reports when the account is created or closed, or when its owner or size changes; it does not read its transactions in this version.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC
+
+=== baseline.walletAbsent
+<b>Now watching</b> account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
+No account exists at this address yet (verified on-chain)
+Watch reports when the account is created or closed, or when its owner or size changes; it does not read its transactions in this version.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC
+
+=== refusal.nonce
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a nonce account; Watch does not follow nonce accounts (verified on-chain)
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== refusal.builtin
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a builtin program, changed by validator releases and feature activation, not by a key (verified on-chain)
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== refusal.finalized_v4
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a finalized loader-v4 program: no authority can change this program (verified on-chain)
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== refusal.program_data
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a ProgramData account. Send the program id instead: /watch &lt;program id&gt;.
+
+=== refusal.buffer
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a program buffer account. Send the program id instead: /watch &lt;program id&gt;.
+
+=== refusal.not_followed
+Watch v0.1 does not follow accounts owned by <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>. Scan shows what it can read.
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== refusal.nothing
+Nothing for Watch to follow at this address.
+
+=== refusal.immutable
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a program of BPF loader 2, which has no upgrade instruction: no key can change it (verified on-chain)
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== refusal.tokenAccount
+<code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code> is a token account; Watch follows mints. Its mint is <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>: send /watch <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>.
+
+=== refusal.splMultisig
+<code>FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS</code> is an SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys (verified on-chain). Watch follows the mints it controls: send /watch &lt;mint&gt;.
+Scan: https://qanary.xyz/#a=FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS
+
+=== refusal.text
+Not &lt;followed&gt; &amp; co
+
+=== list.empty
+This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.
+
+=== list.mixed
+<b>This chat follows 6 addresses</b> and the canary
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; last change seen at slot 379999999 (verified on-chain)
+Mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>: mint authority none; freeze authority <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
+Account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>: owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes; last change seen at slot 5 (verified on-chain)
+Program (loader v4) <code>84TFrDWD4rVJcvYxHfPzLejym3fqwjYocv9DBJRrgKYm</code>: not read
+Mint <code>2ZeUFdzrJSmuAAxfDSm9LZ6cemHN3abfdLeQjC7vAo48</code>: not read
+Account <code>3ZWSMrR9Mh3v1e4BWLAgyKGjWvk6Cud5cmJBZqhcPEwp</code>: no account at this address; last change seen at slot 11 (verified on-chain)
+Canary (devnet): /canary shows its status
+
+<b>Followed through a watched program</b>
+Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; last change seen at slot 7 (verified on-chain)
+
+Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;address&gt;
+
+=== help
+<b>Qanary Watch</b>
+Watch reads public Solana accounts and tells this chat when the authority over a program, mint or Squads v4 multisig changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.
+
+/watch &lt;address&gt;: follow a program id, a mint, a Squads v4 multisig or a wallet
+/watch canary: follow the devnet canary
+/unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following
+/list: what this chat follows
+/canary: the canary status
+/stop: delete this chat's watches and data
+/id: this chat's id
+
+Every fact line ends with its evidence level:
+verified on-chain: read from the account itself at a finalized slot;
+inferred from history: read from recent transactions, not from an account;
+not identified: Watch could not tell who controls the address.
+
+Limits: 20 addresses per chat, 5 of them wallets; 30 /watch per chat per UTC day; 10 commands per minute.
+Latency: Watch reads finalized state about once a minute. With many addresses a full pass takes a few minutes; a change that is undone between two reads is not seen, and a scheduled read can be skipped.
+In a group, /watch, /unwatch and /stop need a chat admin.
+Free while in beta.
+Stored: this chat's id and type, the addresses it follows, timestamps and counters. Not stored: names, usernames or message text. /stop deletes this chat's data; removing the bot or blocking it does too.
+
+=== reply.welcome
+<b>Qanary Watch</b>
+Watch tells this chat when the authority over a Solana program, mint or Squads v4 multisig changes, with the evidence level of every fact.
+Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.
+Watch is in a closed beta: /watch needs the invite link.
+
+=== reply.closedBeta
+Watch is in a closed beta: /watch needs the invite link. Without one, try again once the beta ends.
+
+=== reply.inviteAccepted
+Invite accepted. This chat can now use /watch.
+
+=== reply.inviteInvalid
+This invite code is not valid.
+
+=== reply.inviteNotNeeded
+Watch is open to every chat; no invite is needed.
+
+=== reply.usageWatch
+Send /watch &lt;address&gt; with a program id, a mint, a Squads v4 multisig or a wallet address, or /watch canary.
+
+=== reply.usageUnwatch
+Send /unwatch &lt;address&gt;, /unwatch canary or /unwatch all.
+
+=== reply.nothing
+Nothing for Watch to follow at this address.
+
+=== reply.alreadyWatching
+This chat already watches <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>. /list shows what it follows.
+
+=== reply.limitWatches
+This chat follows 20 addresses, the most Watch allows per chat. Send /unwatch &lt;address&gt; to make room.
+
+=== reply.limitWallets
+This chat follows 20 wallets, the most Watch allows per chat. Send /unwatch &lt;address&gt; to make room.
+
+=== reply.limitDaily
+This chat has sent 20 /watch requests today, the most Watch allows per UTC day. Try again after 00:00 UTC.
+
+=== reply.capacityToday
+Watch is at capacity today; try again after 00:00 UTC.
+
+=== reply.capacityTotal
+Watch follows as many addresses as it can for now; try again later.
+
+=== reply.readFailed
+Watch could not read this address just now. Try again in a few minutes.
+
+=== reply.paused
+Watch is paused for maintenance; /watch works again once it resumes.
+
+=== reply.groupAdmin
+In a group, /watch, /unwatch and /stop need a chat admin.
+
+=== reply.removed
+Stopped watching <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>.
+
+=== reply.notWatching
+This chat does not watch <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>.
+
+=== reply.stopped
+Watch deleted this chat's watches and queued messages. Send /start to begin again.
+
+=== reply.canaryAlready
+This chat already follows the canary. /canary shows its status.
+
+=== reply.tooMany
+Too many commands from this chat; wait a minute.
+
+=== reply.unknown
+Unknown command. /help lists the commands Watch understands.
+
+=== reply.id
+This chat's id is <code>-1001234567890</code>.
+
+=== reply.opened
+Watch is open: /watch works in every chat.
+
+=== reply.closed
+Watch is closed again: /watch needs the beta invite.
+
+=== reply.pausedNow
+Watch is paused: ticks read nothing and send nothing, and /watch waits. /resume restarts them.
+
+=== reply.resumed
+Watch resumed.
+
+=== reply.welcomeOpen
+<b>Qanary Watch</b>
+Watch tells this chat when the authority over a Solana program, mint or Squads v4 multisig changes, with the evidence level of every fact.
+Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.
+
+=== reply.removedCanary
+Stopped watching the canary.
+
+=== stats
+<b>Watch stats</b>
+Subjects: 48 (program 12, program_v4 0, mint 30, squads_v4 2, wallet 4); counts head 46, full 2, wallets 4
+Stride: 1; calls per tick: 1 (cap 8)
+RPC: mode helius; Helius credits today 2210 of 15000
+Chats: 9 (6 redeemed the invite); watches: 51 (3 on the canary)
+Outbox: 2 queued, oldest from 2026-11-20T11:59:00.000Z
+Controllers: verified 8
+Onboarding today: 4 of 300
+Gate: closed beta; running
+Last error: none
+Invite: https://t.me/qanary_watch_test_bot?start=beta_0123456789abcdef
+
+=== statsBare
+<b>Watch stats</b>
+Subjects: 0 (program 0, program_v4 0, mint 0, squads_v4 0, wallet 0); counts head 0, full 0, wallets 0
+Stride: not recorded yet; calls per tick: not recorded yet (cap ?)
+RPC: mode not recorded yet; Helius credits today 0 of ?
+Chats: 0 (0 redeemed the invite); watches: 0 (0 on the canary)
+Outbox: 0 queued
+Controllers: none
+Onboarding today: 0 of ?
+Gate: closed beta; running
+Last error: none
+Invite: the bot username is not known yet (getMe runs with the next tick).
+
+=== botCommands
+/watch: Follow a program, mint, Squads v4 multisig or wallet
+/list: Show what this chat follows
+/unwatch: Stop following an address, the canary, or all
+/canary: Show the devnet canary status
+/help: What Watch reads, evidence levels, limits, data kept
+/stop: Delete this chat's watches and data
+/id: Show this chat's id
+
+=== botDescription
+Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or Squads v4 multisig changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.
+
+=== botShortDescription
+Reports authority changes of Solana programs, mints and Squads multisigs, with evidence levels.
