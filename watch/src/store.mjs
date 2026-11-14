@@ -40,8 +40,10 @@ const SCHEMA_V1 = [
   `CREATE TABLE IF NOT EXISTS watches (chat_id INTEGER NOT NULL, subject TEXT NOT NULL, created_at INTEGER NOT NULL,
     PRIMARY KEY (chat_id, subject)) WITHOUT ROWID`,
   'CREATE INDEX IF NOT EXISTS watches_subject ON watches(subject)',
+  // One edge per role: a mint whose mint and freeze authorities are vaults of the same multisig keeps both, so a
+  // change of one role leaves the other's edge in place.
   `CREATE TABLE IF NOT EXISTS follows (from_subject TEXT NOT NULL, to_subject TEXT NOT NULL, role TEXT NOT NULL,
-    PRIMARY KEY (from_subject, to_subject)) WITHOUT ROWID`,
+    PRIMARY KEY (from_subject, to_subject, role)) WITHOUT ROWID`,
   'CREATE INDEX IF NOT EXISTS follows_to ON follows(to_subject)',
   `CREATE TABLE IF NOT EXISTS controllers (
     address TEXT PRIMARY KEY,

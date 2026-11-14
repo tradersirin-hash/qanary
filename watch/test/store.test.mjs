@@ -274,6 +274,15 @@ describe('follows and fan-out', () => {
     await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: PROGRAM, authority: VAULT1, follows: [{ role: 'upgrade', to: MULTISIG }] }] });
     assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG, role: 'upgrade' }]);
   });
+
+  it('keeps one edge per role: a mint whose two authorities are vaults of one multisig keeps the other when one changes', async () => {
+    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await store.addWatch(db, 10, MINT, { now: NOW, row: mintRow(), follows: ['mint', 'freeze'].map((role) => ({ from: MINT, to: MULTISIG, role })) });
+    assert.deepEqual(db.peek('SELECT role FROM follows ORDER BY role').map((r) => r.role), ['freeze', 'mint']);
+    await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: MINT, fp: 'fp-mint-2', follows: [{ role: 'mint', to: null }] }] });
+    assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: MINT, to_subject: MULTISIG, role: 'freeze' }]);
+    assert.deepEqual(await store.watchersOf(db, [MULTISIG]), [{ chatId: 10, subject: MULTISIG, via: MINT, viaKind: 'mint' }, { chatId: 20, subject: MULTISIG }]);
+  });
 });
 
 describe('commitTick', () => {

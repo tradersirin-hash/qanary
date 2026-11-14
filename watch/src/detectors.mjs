@@ -148,6 +148,10 @@ export function holdsNoProgramData(account) {
 }
 
 const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', wallet: 'wallet_closed' });
+/** Follows edges that go when a subject has no authority any more (closed, or a finalized loader-v4 program): no
+ *  multisig controls it then, so its watchers stop hearing about one through it. */
+const noEdges = (...roles) => roles.map((role) => ({ role, to: null }));
+const EDGES_OF = Object.freeze({ program: ['upgrade'], program_v4: ['upgrade'], mint: ['mint', 'freeze'] });
 const spaceChanged = (b, a) => b.space !== null && a.space !== null && b.space !== a.space;
 const isProgram = (kind) => kind === 'program' || kind === 'program_v4';
 
@@ -258,7 +262,7 @@ export function diff(subject, reading) {
     if (good === NO_ACCOUNT) return clear ? { ...out, update: { address, fp: NO_ACCOUNT, misses: 0 } } : out;
     if (misses + 1 < MISSES_TO_CLOSE) return { ...out, update: { address, misses: misses + 1 } };
     if (kind === 'program') return { ...out, gone: true };
-    const update = { address, fp: NO_ACCOUNT, slot, misses: 0, ...(kind === 'program_v4' ? { authority: null } : {}) };
+    const update = { address, fp: NO_ACCOUNT, slot, misses: 0, ...(kind === 'program_v4' ? { authority: null } : {}), ...(EDGES_OF[kind] ? { follows: noEdges(...EDGES_OF[kind]) } : {}) };
     return { ...out, update, events: [{ type: CLOSED_EVENT[kind], subject: address, slot }] };
   }
 
@@ -270,7 +274,10 @@ export function diff(subject, reading) {
   const after = decodeFingerprint(kind, fp);
   if (!after) return notRead('undecodable');
   const update = { address, fp, slot, misses: 0, ...(isProgram(kind) ? { authority: after.authority ?? null } : {}) };
-  if (kind === 'program_v4' && after.status === 'finalized') update.bucket = NOT_POLLED;
+  if (kind === 'program_v4' && after.status === 'finalized') {
+    update.bucket = NOT_POLLED;
+    update.follows = noEdges('upgrade');
+  }
   const baseline = { ...out, update };
   if (good === null) return baseline;
   if (good === NO_ACCOUNT) {
@@ -288,7 +295,16 @@ export function diff(subject, reading) {
 // Describing authorities
 
 const ROLE_OF = Object.freeze({ upgrade: 'upgrade', mint: 'mint', freeze: 'freeze' });
-const roleOf = (type) => ROLE_OF[type.split('_')[0]] ?? null;
+
+/** The authorities an event sets, by follows role: [{ role, auth }], where auth is the event's Authority object (it
+ *  gets a key kind and, for a program-derived address, a controller) or null for none. */
+function newAuthorities(e) {
+  const role = ROLE_OF[e.type.split('_')[0]];
+  if (role && e.type.endsWith('_authority_changed')) return [{ role, auth: e.after }];
+  if (role && e.type.endsWith('_authority_removed')) return [{ role, auth: null }];
+  if (e.type === 'program_moved_to_loader_v4') return [{ role: 'upgrade', auth: e.authority ?? null }];
+  return [];
+}
 
 /** Key kinds with a per-tick memo; a check that the curve budget cannot pay for throws BudgetError. */
 function kindMemo(budget) {
@@ -361,7 +377,8 @@ function vaultController(vault, kinds) {
  * - Mint and freeze authorities: one read of the new authorities ({0, 355}), since an SPL Token multisig sits at an
  *   address on the curve; its m of n and signer kinds are shown.
  * - Program-derived authorities: one D1 read of the verified Squads vaults (store.vaultControllers). A vault adds
- *   a follows edge to its multisig; any other new authority removes the edge of that role.
+ *   a follows edge to its multisig; any other new authority, or none, removes the edge of that role (a program that
+ *   moved to loader v4 included). A closed program loses its edge too.
  * deps: { subjects (by address or a list), chain, db, budget, keep } (keep: subrequests to leave for later steps).
  * Returns { deferred: number }.
  */
@@ -396,7 +413,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
         if (v4.status === 'finalized') r.update.bucket = NOT_POLLED;
         r.events = [{ type: 'program_moved_to_loader_v4', subject: r.address, slot: read.slot, programData: subject?.poll_address ?? null, status: v4.status, authority: v4.authority ? { address: v4.authority } : null }];
       } else {
-        r.update = { address: r.address, fp: NO_ACCOUNT, slot: read.slot, misses: 0, authority: null };
+        r.update = { address: r.address, fp: NO_ACCOUNT, slot: read.slot, misses: 0, authority: null, follows: noEdges('upgrade') };
         r.events = [{ type: 'program_closed', subject: r.address, slot: read.slot, programData: subject?.poll_address ?? null }];
       }
     });
@@ -419,16 +436,19 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
   }
 
   // 3. New authorities that need a read (token roles) or a vault lookup (program-derived addresses).
+  const follow = (r, role, to) => {
+    r.update.follows = [...(r.update.follows ?? []), { role, to }];
+  };
   const changes = [];
   for (const r of live) {
     for (const e of r.events) {
-      const role = roleOf(e.type);
-      if (!role) continue;
-      if (e.type.endsWith('_authority_removed')) r.update.follows = [...(r.update.follows ?? []), { role, to: null }];
-      if (e.type.endsWith('_authority_changed')) changes.push({ r, e, role });
+      for (const { role, auth } of newAuthorities(e)) {
+        if (auth?.address) changes.push({ r, e, role, auth });
+        else follow(r, role, null);
+      }
     }
   }
-  const tokenReads = [...new Set(changes.filter((c) => c.role !== 'upgrade' && c.e.after.kind !== 'burned').map((c) => c.e.after.address))];
+  const tokenReads = [...new Set(changes.filter((c) => c.role !== 'upgrade' && c.auth.kind !== 'burned').map((c) => c.auth.address))];
   let tokenAccounts = new Map();
   if (tokenReads.length) {
     try {
@@ -436,32 +456,32 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
       tokenAccounts = new Map(tokenReads.map((a, i) => [a, read.accounts[i]]));
     } catch (e) {
       if (!(e instanceof BudgetError) && !(e instanceof RpcError)) throw e;
-      for (const c of changes) if (tokenReads.includes(c.e.after.address)) defer(c.r);
+      for (const c of changes) if (tokenReads.includes(c.auth.address)) defer(c.r);
     }
   }
-  const pdas = [...new Set(changes.filter((c) => !c.r.deferred && c.e.after.kind === 'pda').map((c) => c.e.after.address))];
+  const pdas = [...new Set(changes.filter((c) => !c.r.deferred && c.auth.kind === 'pda').map((c) => c.auth.address))];
   let vaults = new Map();
   if (pdas.length) {
     if (budget && !budget.take('d1', 1, { keep })) {
-      for (const c of changes) if (pdas.includes(c.e.after.address)) defer(c.r);
+      for (const c of changes) if (pdas.includes(c.auth.address)) defer(c.r);
     } else {
       vaults = await vaultControllers(db, pdas);
     }
   }
-  for (const { r, e, role } of changes) {
+  for (const { r, role, auth } of changes) {
     if (r.deferred) continue;
-    const account = tokenAccounts.get(e.after.address);
+    const account = tokenAccounts.get(auth.address);
     const multisig = account && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
     if (multisig?.initialized) {
       if (!kinds.reserve(multisig.signers)) {
         defer(r);
         continue;
       }
-      e.after.kind = splSummary(multisig, kinds.of);
+      auth.kind = splSummary(multisig, kinds.of);
     }
-    const vault = e.after.kind === 'pda' ? vaults.get(e.after.address) : null;
-    if (e.after.kind === 'pda') e.after.controller = vault ? vaultController(vault, kinds) : { type: 'not_identified' };
-    r.update.follows = [...(r.update.follows ?? []), { role, to: vault ? vault.multisig : null }];
+    const vault = auth.kind === 'pda' ? vaults.get(auth.address) : null;
+    if (auth.kind === 'pda') auth.controller = vault ? vaultController(vault, kinds) : { type: 'not_identified' };
+    follow(r, role, vault ? vault.multisig : null);
   }
   return { deferred };
 }

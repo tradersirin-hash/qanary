@@ -227,12 +227,13 @@ describe('diff: loader-v4 programs', () => {
     assert.deepEqual(types(r), ['program_status_changed']);
     assert.equal(r.update.bucket, NOT_POLLED);
     assert.equal(r.update.authority, null);
+    assert.deepEqual(r.update.follows, [{ role: 'upgrade', to: null }], 'a finalized program has no authority, so no multisig controls it');
   });
 
   it('reports a closed program account after 2 reads, without a ProgramData line', () => {
     const r = diff({ ...s(), misses: 1 }, read(null));
     assert.deepEqual(r.events, [{ type: 'program_closed', subject: PROGRAM, slot: LATER }]);
-    assert.deepEqual(r.update, { address: PROGRAM, fp: '-', slot: LATER, misses: 0, authority: null });
+    assert.deepEqual(r.update, { address: PROGRAM, fp: '-', slot: LATER, misses: 0, authority: null, follows: [{ role: 'upgrade', to: null }] });
     assert.match(renderEvent(r.events[0]), /The program account no longer exists \(verified on-chain: 2 consecutive reads\)/);
   });
 });
@@ -364,9 +365,9 @@ describe('describeEvents', () => {
     assert.equal(chain.calls.length, 1);
     assert.deepEqual(chain.calls[0].addrs, [moved.address, closed.address]);
     assert.deepEqual(results[0].events, [{ type: 'program_moved_to_loader_v4', subject: moved.address, slot: LATER + 5, programData: moved.poll_address, status: 'deployed', authority: { address: KEY_B, kind: 'single_key' } }]);
-    assert.deepEqual(results[0].update, { address: moved.address, kind: 'program_v4', poll_address: moved.address, slice: 'head', fp: fingerprint('program_v4', v4), slot: LATER + 5, misses: 0, authority: KEY_B });
+    assert.deepEqual(results[0].update, { address: moved.address, kind: 'program_v4', poll_address: moved.address, slice: 'head', fp: fingerprint('program_v4', v4), slot: LATER + 5, misses: 0, authority: KEY_B, follows: [{ role: 'upgrade', to: null }] });
     assert.deepEqual(results[1].events, [{ type: 'program_closed', subject: closed.address, slot: LATER + 5, programData: closed.poll_address }]);
-    assert.deepEqual(results[1].update, { address: closed.address, fp: '-', slot: LATER + 5, misses: 0, authority: null });
+    assert.deepEqual(results[1].update, { address: closed.address, fp: '-', slot: LATER + 5, misses: 0, authority: null, follows: [{ role: 'upgrade', to: null }] });
   });
 
   it('finds the move to loader v4 behind a ProgramData address that someone funded after the move', async () => {
@@ -402,6 +403,40 @@ describe('describeEvents', () => {
     const text = renderEvent(e);
     assert.match(text, /Controller of <code>[^<]+<\/code>: Squads v4 vault 0 of <code>6hhB/);
     assert.match(text, /5 of 10 members \(10 can vote; 10 are Ed25519 keys\), time lock 86400 s, no config authority \(verified on-chain\)/);
+  });
+
+  it('drops the follows edges of a program or mint that is closed or finalized, and keeps the edge of a program that moved to loader v4 under the same vault', async () => {
+    const db = await freshDb();
+    const ms = at('squads_v4_multisig');
+    const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
+    const VAULT = addr('vault-0', 'pda');
+    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    const finalized = subject('program_v4', loaderV4({ authority: VAULT }), { address: addr('edge-finalized'), authority: VAULT });
+    const v4Closed = subject('program_v4', loaderV4({ authority: VAULT }), { address: addr('edge-v4-closed'), authority: VAULT, misses: 1 });
+    const closed = subject('program', programData({ authority: VAULT }), { address: addr('edge-closed'), poll_address: addr('edge-closed-pd', 'pda'), authority: VAULT, misses: 1 });
+    const moved = subject('program', programData({ authority: VAULT }), { address: addr('edge-moved'), poll_address: addr('edge-moved-pd', 'pda'), authority: VAULT, misses: 1 });
+    const mintS = subject('mint', mint({ mintAuthority: VAULT, freezeAuthority: VAULT }), { address: addr('edge-mint'), misses: 1 });
+    const all = [finalized, v4Closed, closed, moved, mintS];
+    for (const s of all) {
+      const follows = s.kind === 'mint' ? ['mint', 'freeze'].map((role) => ({ from: s.address, to: msAddress, role })) : [];
+      await store.addWatch(db, 2, s.address, { now: 1, row: s, follows });
+    }
+    const edges = () => db.peek('SELECT from_subject, role FROM follows WHERE to_subject = ?1 ORDER BY from_subject, role', msAddress);
+    assert.equal(edges().length, 6, 'four programs and two mint roles follow the multisig');
+    const results = [
+      diff(finalized, read(loaderV4({ authority: VAULT, status: 'finalized' }))),
+      diff(v4Closed, read(null)),
+      diff(closed, read(null)),
+      diff(moved, read(null)),
+      diff(mintS, read(null)),
+    ];
+    const chain = stubChain(new Map([[closed.address, programAccount(closed.poll_address)], [moved.address, loaderV4({ authority: VAULT })]]));
+    await describeEvents(results, { subjects: all, chain, db, budget: createBudget() });
+    assert.deepEqual(results.map(types), [['program_status_changed'], ['program_closed'], ['program_closed'], ['program_moved_to_loader_v4'], ['mint_closed']]);
+    await store.commitTick(db, { subjectUpdates: results.map((r) => r.update), now: 2 });
+    assert.deepEqual(edges(), [{ from_subject: moved.address, role: 'upgrade' }], 'only the moved program, whose loader-v4 authority is still the vault');
+    assert.deepEqual(await store.watchersOf(db, [msAddress]), [{ chatId: 1, subject: msAddress }, { chatId: 2, subject: msAddress, via: moved.address, viaKind: 'program' }]);
+    assert.match(renderEvent(results[3].events[0]), /Controller of <code>[^<]+<\/code>: Squads v4 vault 0 of /);
   });
 
   it('says "not identified" for any other program-derived authority and drops the old edge', async () => {

@@ -203,7 +203,7 @@ function eventBody(e) {
     case 'program_moved_to_loader_v4': {
       const lines = [label, `Its ProgramData account ${code(e.programData)} no longer exists; the program account is now owned by loader v4 ${VERIFIED}`];
       if (e.status) lines.push(`Status: ${escapeHtml(e.status)} ${VERIFIED}`);
-      if (e.authority !== undefined) lines.push(`Authority: ${authorityText(e.authority)} ${VERIFIED}`);
+      if (e.authority !== undefined) lines.push(`Authority: ${authorityText(e.authority)} ${VERIFIED}`, ...controllerLines(e.authority, { of: e.authority?.address }));
       lines.push('Watch now reads it as a loader-v4 program.');
       return lines;
     }
