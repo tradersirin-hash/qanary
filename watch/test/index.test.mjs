@@ -317,6 +317,40 @@ describe('ticks end to end', () => {
     assert.deepEqual(w.sent.map((s) => s.chat_id).sort(), [501, 502]);
   });
 
+  it('fans a change out to 100 chats a tick, commits it once, and lets a later change wait its turn', async () => {
+    const w = await watching();
+    await w.tick(T0);
+    // 250 more chats watch the multisig; chat 9999 starts after the change and is not told of it.
+    for (let chat = 1; chat <= 250; chat++) await store.addWatch(w.db, chat, MULTISIG, { now: T0, countAttempt: false });
+    changeThreshold(w);
+    const t1 = await w.tick(T0 + MIN);
+    assert.equal(t1.events, 1);
+    assert.equal(t1.queued, 100, 'chats 1 to 100');
+    assert.deepEqual(w.db.peek('SELECT after_chat FROM fanout'), [{ after_chat: 100 }]);
+    await store.addWatch(w.db, 9999, MULTISIG, { now: T0 + MIN + 1, countAttempt: false });
+    changeThreshold(w); // a second change, while the first still has chats to reach
+    const t2 = await w.tick(T0 + 2 * MIN);
+    assert.equal(t2.events, 1, 'the first change is not found again; this is the second');
+    assert.equal(t2.queued, 100, 'chats 101 to 200, for the first change');
+    assert.equal(w.count('fanout'), 2);
+    const t3 = await w.tick(T0 + 3 * MIN);
+    assert.equal(t3.queued, 52, 'chats 201 to 250, 501 (through the program) and 502');
+    assert.equal(w.count('fanout'), 1, 'the first change has reached every chat');
+    await w.tick(T0 + 4 * MIN);
+    await w.tick(T0 + 5 * MIN);
+    await w.tick(T0 + 6 * MIN);
+    assert.equal(w.count('fanout'), 0);
+    const rows = w.db.peek('SELECT chat_id, COUNT(*) AS n FROM outbox GROUP BY chat_id');
+    const queued = new Map(rows.map((r) => [r.chat_id, r.n]));
+    for (const s of w.sent) queued.set(s.chat_id, (queued.get(s.chat_id) ?? 0) + 1);
+    for (let chat = 1; chat <= 250; chat++) assert.equal(queued.get(chat), 2, `chat ${chat}: each change once`);
+    assert.equal(queued.get(9999), 1, 'the second change alone');
+    assert.equal(queued.get(501), 2);
+    const texts501 = [...w.db.peek('SELECT text FROM outbox WHERE chat_id = 501').map((r) => r.text), ...w.sent.filter((s) => s.chat_id === 501).map((s) => s.text)];
+    assert.equal(texts501.length, 2);
+    for (const text of texts501) assert.ok(text.includes(`You follow this multisig through program <code>${PROGRAM}</code>.`));
+  });
+
   it('a chat with a message waiting gets the new one after it, in order', async () => {
     const w = await watching();
     await w.tick(T0);

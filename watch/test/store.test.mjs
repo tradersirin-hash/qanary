@@ -30,7 +30,7 @@ describe('migrations', () => {
     const db = createD1();
     assert.equal(await store.migrate(db), true);
     const tables = db.peek("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name);
-    assert.deepEqual(tables, ['chats', 'controllers', 'follows', 'meta', 'outbox', 'subjects', 'watches']);
+    assert.deepEqual(tables, ['chats', 'controllers', 'fanout', 'follows', 'meta', 'outbox', 'subjects', 'watches']);
     const m = meta(db);
     assert.equal(m.schema_version, '1');
     assert.equal(m.lease, '0');
@@ -248,6 +248,20 @@ describe('follows and fan-out', () => {
     assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, vaultIndex: 0, multisigFp: null, followed: false });
     await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
     assert.equal(count(db, 'follows'), 0);
+  });
+
+  it('pages the chats to tell by chat id, with what is left after a page, and can leave out later watches', async () => {
+    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    for (const chat of [-1003, 5, 20, 30]) await store.addWatch(db, chat, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await store.addWatch(db, 40, MULTISIG, { now: NOW + 60000 });
+    const first = await store.watchersPage(db, [MULTISIG], { limit: 3 });
+    assert.deepEqual(first.watchers.map((w) => w.chatId), [-1003, 5, 10]);
+    assert.deepEqual(first.watchers[2], { chatId: 10, subject: MULTISIG, via: PROGRAM, viaKind: 'program' });
+    assert.deepEqual([first.lastChat, first.more], [10, true]);
+    const rest = await store.watchersPage(db, [MULTISIG], { afterChat: first.lastChat, limit: 3, createdBefore: NOW });
+    assert.deepEqual(rest.watchers.map((w) => w.chatId), [20, 30], 'chat 40 started watching after the change');
+    assert.deepEqual([rest.lastChat, rest.more], [30, false]);
+    assert.equal((await store.watchersOf(db, [MULTISIG])).length, 6, 'watchersOf is the whole list');
   });
 
   it('a direct watch wins over a follows edge for the same chat', async () => {

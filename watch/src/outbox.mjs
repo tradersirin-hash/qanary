@@ -7,6 +7,14 @@ import { sendParams } from './telegram.mjs';
 const MINUTE_MS = 60000;
 const MAX_AGE_MS = 86400000;
 
+/** Chats one tick fans an alert out to. Rendering, the commit batch and its JSON grow with the chats, and a tick has
+ *  10 ms of CPU: past this, the alert waits in the fanout table and later ticks go on to the next chats. Sending is
+ *  slower still (OUTBOX_PER_TICK a minute), so this delays nobody. */
+export const FANOUT_CHATS = 100;
+
+/** Events as fanout-table JSON: bigints (deploy slots) become strings, which the templates print the same way. */
+export const eventsJson = (events) => JSON.stringify(events, (k, v) => (typeof v === 'bigint' ? v.toString() : v));
+
 /**
  * Outbox rows for a tick's events: [{ chatId, text, silent: false }], one digest per chat (more than one row only
  * when the digest is longer than a Telegram message). `watchers` is store.watchersOf(): a chat that follows a

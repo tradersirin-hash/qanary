@@ -9,8 +9,9 @@
 //      messages for this tick; a tick that loses the lease, or finds Watch paused, stops there;
 //   2. the devnet canary (canary.mjs) and the due subjects (poll.mjs), side by side, on the RPC endpoints that
 //      rpc.createChain picks (Helius while the daily credit cap and the backoff allow, the public RPCs otherwise);
-//   3. the chats to tell (one D1 call, when there are events), then one batch with the new fingerprints, the queued
-//      messages, the RPC mode, the stride and the Helius credits, so an alert is queued exactly once;
+//   3. the chats to tell, at most FANOUT_CHATS of them (one D1 call, when there are events or an alert that still
+//      has chats to reach), then one batch with the new fingerprints, the queued messages, what is left to fan out,
+//      the RPC mode, the stride and the Helius credits, so an alert is queued exactly once;
 //   4. the due messages, those just queued included, at most OUTBOX_PER_TICK and one per chat, and their
 //      acknowledgement;
 //   5. with what is left: retention once a day after 00:05 UTC, the daily getWebhookInfo check, and the
@@ -30,7 +31,7 @@ import { handleUpdate } from './commands.mjs';
 import { loadConfig, missingSettings } from './config.mjs';
 import { decodeFingerprint } from './detectors.mjs';
 import { adminNotice, BOT_COMMANDS, BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION } from './messages.mjs';
-import { fanOut, flush } from './outbox.mjs';
+import { eventsJson, FANOUT_CHATS, fanOut, flush } from './outbox.mjs';
 import { pollTick } from './poll.mjs';
 import { makeIdentify } from './resolve.mjs';
 import { createChain, creditsToCommit } from './rpc.mjs';
@@ -192,16 +193,31 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
     pollTick({ subjects: begun.subjects, chain, budget, db, maxCalls: limits.maxPollCalls, rotate: minute }),
   ]);
 
-  // 3. The chats to tell, and one batch with everything the tick learned.
+  // 3. The chats to tell, at most FANOUT_CHATS a tick, and one batch with everything the tick learned. An alert with
+  //    more chats than that keeps its events in the fanout table, and later ticks reach the next chats, oldest alert
+  //    first; while one waits there, this tick's events queue behind it.
   const events = [...polled.events, ...canary.events];
-  let watchers = [];
-  if (events.length) {
+  const pending = begun.fanoutDue;
+  const fanouts = [];
+  let fanoutUpdate = null;
+  let fanned = [];
+  const page = async (list, afterChat, createdBefore) => {
     d1();
-    watchers = await store.watchersOf(db, [...new Set(events.map((e) => e.subject))]);
+    const p = await store.watchersPage(db, [...new Set(list.map((e) => e.subject))], { afterChat, limit: FANOUT_CHATS, createdBefore });
+    fanned = fanOut(list, p.watchers, { links });
+    return p;
+  };
+  if (pending) {
+    if (events.length) fanouts.push({ events: eventsJson(events), afterChat: null, createdAt: now });
+    const p = await page(JSON.parse(pending.events), pending.after_chat, pending.created_at);
+    fanoutUpdate = p.more ? { id: pending.id, afterChat: p.lastChat } : { id: pending.id, done: true };
+  } else if (events.length) {
+    const p = await page(events, null, null);
+    if (p.more) fanouts.push({ events: eventsJson(events), afterChat: p.lastChat, createdAt: now });
   }
   const credits = chain.credits();
   const notices = [...polled.notices, ...chain.notices().map((n) => (n.code === 'rpc_cap' ? { ...n, used: credits.usedToday, cap: limits.dailyCreditCap } : n))];
-  const outboxRows = [...fanOut(events, watchers, { links }), ...canary.direct, ...adminRows(config, notices, links)];
+  const outboxRows = [...fanned, ...canary.direct, ...adminRows(config, notices, links)];
   const tenth = minute % 10 === 0;
   const metaUpdates = { ...chain.metaUpdates({ includeSlot: tenth }) };
   const canaryText = JSON.stringify(canary.state);
@@ -210,7 +226,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   const stride = String(nextStride({ counts, maxPollCalls: limits.maxPollCalls, mode: credits.mode }));
   if (stride !== (meta.stride ?? '1')) metaUpdates.stride = stride;
   if (tenth && String(polled.stats.calls) !== meta.calls_per_tick) metaUpdates.calls_per_tick = String(polled.stats.calls);
-  const writing = polled.subjectUpdates.length > 0 || outboxRows.length > 0 || Object.keys(metaUpdates).length > 0;
+  const writing = polled.subjectUpdates.length > 0 || outboxRows.length > 0 || fanouts.length > 0 || fanoutUpdate !== null || Object.keys(metaUpdates).length > 0;
   // The claimed rows of beginTick wait out the claim if this tick stops here; nothing new is written.
   if (clock() - started > COMMIT_BY_MS) return summary('late', { subjects: begun.subjects.length, events: events.length });
   // One new message per chat that has nothing waiting goes out in this tick: it is queued claimed, like outboxDue.
@@ -226,6 +242,8 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   const committed = await store.commitTick(db, {
     subjectUpdates: polled.subjectUpdates,
     outboxRows,
+    fanouts,
+    fanoutUpdate,
     meta: metaUpdates,
     credits: creditsToCommit(credits.used, { minute, writing }),
     now,
@@ -282,6 +300,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
     deferred: polled.stats.deferred,
     events: events.length,
     queued: outboxRows.length + lateRows.length,
+    fanout: fanouts.length + (fanoutUpdate && !fanoutUpdate.done ? 1 : 0),
     sent: delivery.sent.length,
     canary: canary.state?.status ?? null,
     mode: chain.credits().mode,

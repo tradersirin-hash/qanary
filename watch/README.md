@@ -99,7 +99,7 @@ Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and c
 
 - The tick runs every minute and reads finalized state, which trails the newest slot by about 13 seconds.
 - With up to about 600 programs, mints and wallets, every address is read every minute. With more, Watch reads a share of them each minute and a full pass takes 2, 4 or more minutes (the stride). The stride also doubles while mainnet reads go to the public RPCs.
-- An alert goes out in the tick that finds the change. A chat that already has a message waiting gets the next one a minute later, and a busy minute (more than 12 chats to tell) spreads over the next ones.
+- An alert goes out in the tick that finds the change. A chat that already has a message waiting gets the next one a minute later, and a busy minute (more than 12 chats to tell) spreads over the next ones. An alert for more than 100 chats is queued for 100 chats a minute, and a later alert waits until the earlier one has reached every chat.
 - A change that is undone between two reads is not seen. Cloudflare can skip a scheduled run, and a change to the schedule takes up to 15 minutes to apply.
 - Watch reports changes after they execute. It does not read proposals.
 

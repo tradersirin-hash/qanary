@@ -62,6 +62,9 @@ const SCHEMA_V1 = [
     silent INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, not_before INTEGER NOT NULL DEFAULT 0,
     attempts INTEGER NOT NULL DEFAULT 0)`,
   'CREATE INDEX IF NOT EXISTS outbox_due ON outbox(not_before, id)',
+  // Alerts that still have chats to reach: one tick fans out to at most FANOUT_CHATS chats (outbox.mjs); the
+  // events (JSON) wait here with the last chat reached (after_chat, NULL for none yet), oldest first.
+  'CREATE TABLE IF NOT EXISTS fanout (id INTEGER PRIMARY KEY, events TEXT NOT NULL, after_chat INTEGER, created_at INTEGER NOT NULL)',
 ];
 
 /** Statements that take the schema from version n − 1 to n. */
@@ -145,13 +148,14 @@ const SUBJECTS_DUE = `WITH RECURSIVE st(s) AS (SELECT MAX(1, MIN(${BUCKETS}, COA
 
 /**
  * Takes the lease and loads what a tick needs, in one batch:
- * { leased, meta, subjects, outboxDue, queuedChats, resolverDue, walletDue, stale }.
+ * { leased, meta, subjects, outboxDue, queuedChats, fanoutDue, resolverDue, walletDue, stale }.
  * - leased is false while another tick holds the lease; the tick should then stop (the reads still ran).
  * - subjects are the rows in `buckets`, or, given `minute` instead, in the buckets due at that minute with the
  *   stride in meta.stride (see SUBJECTS_DUE; budget.bucketsFor gives the same set).
  * - outboxDue holds at most `outboxLimit` rows, one per chat, claimed for this tick (see OUTBOX_CLAIM; nothing when
  *   the lease was lost or Watch is paused); queuedChats lists every chat with a queued row, due or not, so a message
  *   queued later in the tick is sent at once only to a chat that has nothing waiting.
+ * - fanoutDue is the oldest alert that still has chats to reach ({ id, events, after_chat, created_at }), or null.
  * - resolverDue and walletDue are the next phase-2 job rows, or null.
  * - stale is true when meta.schema_version is behind SCHEMA_VERSION (run migrate).
  * Throws "no such table" before the first migration (see withSchema).
@@ -161,12 +165,13 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
     ? db.prepare(`SELECT ${SUBJECT_FIELDS} FROM subjects WHERE bucket IN (SELECT value FROM json_each(?1)) ORDER BY address`).bind(JSON.stringify(buckets))
     : db.prepare(SUBJECTS_DUE).bind(minute ?? minuteOf(now));
   const leaseValue = String(now + LEASE_MS);
-  const [lease, meta, subjects, outbox, queued, resolver, wallet] = await db.batch([
+  const [lease, meta, subjects, outbox, queued, fanout, resolver, wallet] = await db.batch([
     db.prepare("UPDATE meta SET v = ?1 WHERE k = 'lease' AND CAST(v AS INTEGER) < ?2 RETURNING v").bind(leaseValue, now),
     db.prepare('SELECT k, v FROM meta'),
     subjectsQuery,
     db.prepare(OUTBOX_CLAIM).bind(now, outboxLimit, now + CLAIM_MS, leaseValue),
     db.prepare('SELECT chat_id FROM outbox GROUP BY chat_id'),
+    db.prepare('SELECT id, events, after_chat, created_at FROM fanout ORDER BY id LIMIT 1'),
     db.prepare("SELECT address, related, attempts FROM controllers WHERE level = 'pending' AND next_at <= ?1 ORDER BY next_at LIMIT 1").bind(now),
     db.prepare("SELECT address, act_cursor, act_checked_at FROM subjects WHERE kind = 'wallet' ORDER BY act_checked_at LIMIT 1"),
   ]);
@@ -177,6 +182,7 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
     subjects: rowsOf(subjects),
     outboxDue: rowsOf(outbox).sort((a, b) => a.id - b.id),
     queuedChats: rowsOf(queued).map((r) => r.chat_id),
+    fanoutDue: rowsOf(fanout)[0] ?? null,
     resolverDue: rowsOf(resolver)[0] ?? null,
     walletDue: rowsOf(wallet)[0] ?? null,
     stale: Number(m.schema_version ?? 0) < SCHEMA_VERSION,
@@ -190,24 +196,41 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
  * edge), one row per chat and subject; a direct watch wins.
  */
 export async function watchersOf(db, subjects) {
-  if (!subjects.length) return [];
+  return (await watchersPage(db, subjects)).watchers;
+}
+
+/**
+ * One page of watchersOf, by chat id: { watchers, lastChat, more } for at most `limit` chats with an id above
+ * `afterChat` (null: from the lowest), whose watch started at or before `createdBefore` (null: any). lastChat is the
+ * highest chat id on the page; more says whether chats are left after it. One D1 call; none for no subjects.
+ */
+export async function watchersPage(db, subjects, { afterChat = null, limit = null, createdBefore = null } = {}) {
+  if (!subjects.length) return { watchers: [], lastChat: null, more: false };
   const { results } = await db
-    .prepare(`SELECT chat_id, subject, NULL AS via, NULL AS role FROM watches WHERE subject IN (SELECT value FROM json_each(?1))
-      UNION ALL
-      SELECT w.chat_id, f.to_subject AS subject, f.from_subject AS via, f.role FROM follows f JOIN watches w ON w.subject = f.from_subject
-      WHERE f.to_subject IN (SELECT value FROM json_each(?1))
-      ORDER BY 1, 2, 3`)
-    .bind(JSON.stringify([...new Set(subjects)]))
+    .prepare(`WITH r AS (
+        SELECT chat_id, subject, NULL AS via, NULL AS role FROM watches
+          WHERE subject IN (SELECT value FROM json_each(?1)) AND (?4 IS NULL OR created_at <= ?4)
+        UNION ALL
+        SELECT w.chat_id, f.to_subject AS subject, f.from_subject AS via, f.role FROM follows f JOIN watches w ON w.subject = f.from_subject
+          WHERE f.to_subject IN (SELECT value FROM json_each(?1)) AND (?4 IS NULL OR w.created_at <= ?4)),
+      c AS (SELECT DISTINCT chat_id FROM r WHERE ?2 IS NULL OR chat_id > ?2 ORDER BY chat_id LIMIT ?3)
+      SELECT r.chat_id, r.subject, r.via, r.role FROM r JOIN c ON c.chat_id = r.chat_id ORDER BY 1, 2, 3`)
+    .bind(JSON.stringify([...new Set(subjects)]), afterChat, limit === null ? -1 : limit + 1, createdBefore)
     .all();
+  const chats = [...new Set(results.map((r) => r.chat_id))];
+  const more = limit !== null && chats.length > limit;
+  const kept = more ? new Set(chats.slice(0, limit)) : null;
   const out = new Map();
   for (const r of results) {
+    if (kept && !kept.has(r.chat_id)) continue;
     const key = `${r.chat_id}|${r.subject}`;
     const prev = out.get(key);
     if (!prev || (prev.via && !r.via)) {
       out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via, viaKind: r.role === 'upgrade' ? 'program' : 'mint' } : { chatId: r.chat_id, subject: r.subject });
     }
   }
-  return [...out.values()];
+  const watchers = [...out.values()];
+  return { watchers, lastChat: watchers.length ? watchers.at(-1).chatId : null, more };
 }
 
 /**
@@ -312,20 +335,26 @@ export async function recordCredits(db, used, now) {
 
 /**
  * Writes a tick's results in one batch, so new fingerprints and the alerts about them commit together (or not at
- * all): subjectUpdates (see subjectUpdateStatements), outboxRows [{ chatId, text, silent? }], controllerUpdates
- * [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?, checked_at? }], meta
- * { key: value } (objects are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
+ * all): subjectUpdates (see subjectUpdateStatements), outboxRows [{ chatId, text, silent?, notBefore? }],
+ * controllerUpdates [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?,
+ * checked_at? }], fanouts (alerts still to fan out: [{ events (JSON text), afterChat, createdAt }]), fanoutUpdate
+ * ({ id, afterChat } to move an alert's cursor on, or { id, done: true } to delete it), meta { key: value } (objects
+ * are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
  * D1 call when there is nothing to write. Returns { statements, outbox }, where outbox holds the queued rows the way
  * beginTick's outboxDue shows them ({ id, chat_id, text, silent, created_at, attempts, not_before }), so the tick can
  * send them at once (a row the tick sends at once is queued with notBefore = now + CLAIM_MS, claimed like
  * outboxDue's).
  */
-export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], meta = {}, credits = 0, now = Date.now() } = {}) {
+export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], fanouts = [], fanoutUpdate = null, meta = {}, credits = 0, now = Date.now() } = {}) {
   const before = subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u));
+  const fanoutStatements = fanouts.map((f) => db.prepare('INSERT INTO fanout (events, after_chat, created_at) VALUES (?1, ?2, ?3)').bind(f.events, f.afterChat ?? null, f.createdAt ?? now));
+  if (fanoutUpdate?.done) fanoutStatements.push(db.prepare('DELETE FROM fanout WHERE id = ?1').bind(fanoutUpdate.id));
+  else if (fanoutUpdate) fanoutStatements.push(db.prepare('UPDATE fanout SET after_chat = ?2 WHERE id = ?1').bind(fanoutUpdate.id, fanoutUpdate.afterChat));
   const statements = [
     ...before,
     ...outboxRows.map((r) => insertOutbox(db, r, now, { returning: true })),
     ...controllerUpdates.map((c) => upsertController(db, c, now)),
+    ...fanoutStatements,
     ...Object.entries(meta).map(([k, v]) => upsertMeta(db, k, v)),
     ...creditStatements(db, credits, now),
   ];
@@ -635,7 +664,8 @@ export async function statsSnapshot(db) {
 
 /**
  * The daily clean-up, in one batch:
- * - outbox rows older than 24 h or with 5 or more attempts;
+ * - outbox rows older than 24 h or with 5 or more attempts, and alerts that still had chats to reach after 24 h
+ *   (their messages would be dropped as too old);
  * - follows edges from subjects nobody watches, then subjects with no watches and no inbound follows;
  * - controller rows that are not_identified or inferred and older than 7 days: re-queued as pending when a subject
  *   still names them as its authority, else deleted (verified rows stay);
@@ -646,6 +676,7 @@ export async function runRetention(db, now) {
   const oldController = "level IN ('not_identified', 'inferred') AND COALESCE(checked_at, 0) < ?1";
   await db.batch([
     db.prepare('DELETE FROM outbox WHERE created_at < ?1 OR attempts >= ?2').bind(now - OUTBOX_MAX_AGE_MS, OUTBOX_MAX_ATTEMPTS),
+    db.prepare('DELETE FROM fanout WHERE created_at < ?1').bind(now - OUTBOX_MAX_AGE_MS),
     db.prepare('DELETE FROM follows WHERE from_subject NOT IN (SELECT subject FROM watches)'),
     db.prepare('DELETE FROM subjects WHERE address NOT IN (SELECT subject FROM watches) AND address NOT IN (SELECT to_subject FROM follows)'),
     db
