@@ -215,6 +215,8 @@ async function unwatch(env, arg) {
 async function admin(env) {
   const { cmd, deps, reply } = env;
   const { db, config } = deps;
+  // An admin chat that is a group: only its chat admins run admin commands.
+  if (!(await canChange(env))) return reply(REPLIES.unknown());
   switch (cmd.command) {
     case 'stats': {
       const snapshot = await store.statsSnapshot(db);

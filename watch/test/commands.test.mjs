@@ -332,6 +332,15 @@ describe('admin commands', () => {
     assert.equal(meta.paused, '0');
   });
 
+  it('in a group admin chat, answer its chat admins only', async () => {
+    const w = await world({ env: { ADMIN_CHAT_ID: String(GROUP) }, chatAdmins: [77] });
+    const inGroup = (fromId) => ({ chatId: GROUP, chatType: 'supergroup', fromId });
+    assert.equal(w.textOf(await w.send('/open', inGroup(55))), REPLIES.unknown());
+    assert.equal(w.db.peek("SELECT v FROM meta WHERE k = 'open'")[0].v, '0');
+    assert.equal(w.textOf(await w.send('/open', inGroup(77))), REPLIES.opened());
+    assert.equal(w.db.peek("SELECT v FROM meta WHERE k = 'open'")[0].v, '1');
+  });
+
   it('/stats gives the numbers and the invite link', async () => {
     const w = await world({ open: true });
     await w.send(`/watch ${addr('p1')}`);
