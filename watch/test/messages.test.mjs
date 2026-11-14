@@ -54,13 +54,16 @@ describe('templates', () => {
 
   it('end every fact line of an alert with its evidence level', () => {
     const notFacts = /^(<b>|Program: |Mint: |Multisig: |Account: |You follow |Read at slot |Scan: |Watch now reads |A finalized |A retracted |Controller of .*: not identified\. If you know)/;
+    let recreated = 0;
     for (const [name, [event]] of Object.entries(EVENTS)) {
       if (event.type.startsWith('canary_')) continue;
       for (const line of rendered[`event.${name}`].split('\n')) {
         if (notFacts.test(line)) continue;
         assert.match(line, EVIDENCE, `${name}: ${line}`);
       }
+      if (event.type.endsWith('_recreated')) recreated++;
     }
+    assert.equal(recreated, 6, 'the re-created mint and program samples are checked too');
   });
 
   it('say "not read" only to the admin and in /list or /canary, never in an alert', () => {

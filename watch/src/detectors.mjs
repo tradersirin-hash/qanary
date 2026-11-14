@@ -155,6 +155,34 @@ const EDGES_OF = Object.freeze({ program: ['upgrade'], program_v4: ['upgrade'], 
 const spaceChanged = (b, a) => b.space !== null && a.space !== null && b.space !== a.space;
 const isProgram = (kind) => kind === 'program' || kind === 'program_v4';
 
+const authorityOf = (address) => (address ? { address } : null);
+const tokenProgramOf = (owner) => (owner === TOKEN_2022_PROGRAM ? 'token_2022' : 'token');
+
+/**
+ * The event for a mint or a loader-v4 program whose account exists again after Watch reported it closed: it was
+ * created again at the same address, and the alert names what it holds now. Null for the other kinds, whose new
+ * baseline is set without an alert (wallets have wallet_created).
+ */
+function recreatedEvent(kind, address, slot, after, closedSlot) {
+  const base = { subject: address, slot, closedSlot };
+  if (kind === 'mint') return { ...base, type: 'mint_recreated', tokenProgram: tokenProgramOf(after.owner), mintAuthority: authorityOf(after.mintAuthority), freezeAuthority: authorityOf(after.freezeAuthority) };
+  if (kind === 'program_v4') return { ...base, type: 'program_recreated', loader: 'loader_v4', deploySlot: after.deploySlot, status: after.status, authority: authorityOf(after.authority) };
+  return null;
+}
+
+/**
+ * Why two reads of a mint can only be a close and a new initialization in between, or null: the token program
+ * changed (a token program never hands its account to another owner), the decimals changed (no instruction does
+ * that), or a Token-2022 mint (which can be closed) has an authority where it had none.
+ */
+function reinitialized(before, after) {
+  if (before.owner !== after.owner) return 'token_program';
+  if (before.decimals !== after.decimals) return 'decimals';
+  const appeared = (b, a) => b === null && a !== null;
+  if (after.owner === TOKEN_2022_PROGRAM && (appeared(before.mintAuthority, after.mintAuthority) || appeared(before.freezeAuthority, after.freezeAuthority))) return 'authority_appeared';
+  return null;
+}
+
 /** Authority events of one role, or null for none → key, which no instruction can do. */
 function authorityEvents(role, beforeAuth, afterAuth, base, beforeSlot) {
   if (beforeAuth === afterAuth) return [];
@@ -192,6 +220,22 @@ function compare(kind, subject, before, after, slot) {
       return auth === null ? null : [...events, ...auth];
     }
     case 'mint': {
+      const why = reinitialized(before, after);
+      if (why) {
+        return [
+          {
+            ...base,
+            type: 'mint_recreated',
+            why,
+            tokenProgram: tokenProgramOf(after.owner),
+            ...(why === 'token_program' ? { tokenPrograms: [tokenProgramOf(before.owner), tokenProgramOf(after.owner)] } : {}),
+            ...(why === 'decimals' ? { decimals: [before.decimals, after.decimals] } : {}),
+            before: { mintAuthority: before.mintAuthority, freezeAuthority: before.freezeAuthority, slot: beforeSlot },
+            mintAuthority: authorityOf(after.mintAuthority),
+            freezeAuthority: authorityOf(after.freezeAuthority),
+          },
+        ];
+      }
       const mint = authorityEvents('mint', before.mintAuthority, after.mintAuthority, base, beforeSlot);
       const freeze = authorityEvents('freeze', before.freezeAuthority, after.freezeAuthority, base, beforeSlot);
       return mint === null || freeze === null ? null : [...mint, ...freeze];
@@ -281,8 +325,9 @@ export function diff(subject, reading) {
   const baseline = { ...out, update };
   if (good === null) return baseline;
   if (good === NO_ACCOUNT) {
-    if (kind !== 'wallet') return baseline;
-    return { ...baseline, events: [{ type: 'wallet_created', subject: address, slot, owner: after.owner, space: after.space, executable: after.executable }] };
+    if (kind === 'wallet') return { ...baseline, events: [{ type: 'wallet_created', subject: address, slot, owner: after.owner, space: after.space, executable: after.executable }] };
+    const recreated = recreatedEvent(kind, address, slot, after, subject.slot ?? null);
+    return recreated ? { ...baseline, events: [recreated] } : baseline;
   }
   const before = decodeFingerprint(kind, good);
   if (!before) return baseline;
@@ -302,7 +347,8 @@ function newAuthorities(e) {
   const role = ROLE_OF[e.type.split('_')[0]];
   if (role && e.type.endsWith('_authority_changed')) return [{ role, auth: e.after }];
   if (role && e.type.endsWith('_authority_removed')) return [{ role, auth: null }];
-  if (e.type === 'program_moved_to_loader_v4') return [{ role: 'upgrade', auth: e.authority ?? null }];
+  if (e.type === 'program_moved_to_loader_v4' || e.type === 'program_recreated') return [{ role: 'upgrade', auth: e.authority ?? null }];
+  if (e.type === 'mint_recreated') return [{ role: 'mint', auth: e.mintAuthority }, { role: 'freeze', auth: e.freezeAuthority }];
   return [];
 }
 
@@ -332,6 +378,10 @@ function addressesToCheck(e) {
       return e.authority?.address ? [e.authority.address] : [];
     case 'squads_changed':
       return (e.added ?? []).map((m) => m.key);
+    case 'mint_recreated':
+    case 'program_recreated':
+    case 'program_moved_to_loader_v4':
+      return newAuthorities(e).map((s) => s.auth?.address).filter(Boolean);
     default:
       return [e.before?.address, e.after?.address].filter(Boolean);
   }
@@ -422,7 +472,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
   // 2. Key kinds, paid for per subject.
   const pending = results.filter((r) => r.events.length && !r.deferred);
   for (const r of pending) {
-    const addresses = r.events.flatMap((e) => (e.type === 'program_moved_to_loader_v4' ? [e.authority?.address].filter(Boolean) : addressesToCheck(e)));
+    const addresses = r.events.flatMap(addressesToCheck);
     if (!kinds.reserve(addresses)) defer(r);
   }
   const live = pending.filter((r) => !r.deferred);
@@ -431,6 +481,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
       if (e.before?.address) e.before.kind = kinds.of(e.before.address);
       if (e.after?.address) e.after.kind = kinds.of(e.after.address);
       if (e.authority?.address) e.authority.kind = kinds.of(e.authority.address);
+      for (const a of [e.mintAuthority, e.freezeAuthority]) if (a?.address) a.kind = kinds.of(a.address);
       for (const m of e.added ?? []) m.kind = kinds.of(m.key);
     }
   }

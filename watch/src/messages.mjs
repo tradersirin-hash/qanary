@@ -96,6 +96,11 @@ const ROLE = Object.freeze({
 // - program_resized: { loader, size: [before, after], deploySlot } (the size changed, the deploy slot did not)
 // - upgrade_ | mint_ | freeze_authority_changed: { before: Authority & { slot }, after: Authority }
 // - upgrade_ | mint_ | freeze_authority_removed: { before: Authority & { slot } }
+// - mint_recreated: { tokenProgram: 'token' | 'token_2022', mintAuthority: Authority | null, freezeAuthority:
+//   Authority | null } and either closedSlot (Watch reported the mint closed at that slot) or why: 'token_program'
+//   (with tokenPrograms: [b, a]) | 'decimals' (with decimals: [b, a]) | 'authority_appeared', with before:
+//   { mintAuthority, freezeAuthority, slot } (addresses or null): a close and a new initialization between two reads
+// - program_recreated: { closedSlot, loader: 'loader_v4', deploySlot, status, authority: Authority | null }
 // - program_closed: { programData } (null or left out for a loader-v4 program, which has none);
 //   program_moved_to_loader_v4: { programData, authority?, status? }
 // - program_status_changed: { status: [before, after] } (loader v4: retracted, deployed, finalized)
@@ -120,6 +125,8 @@ export const TITLES = Object.freeze({
   program_moved_to_loader_v4: 'Program moved to loader v4',
   program_status_changed: 'Program status changed',
   mint_closed: 'Mint account closed',
+  mint_recreated: 'Mint account re-created',
+  program_recreated: 'Program re-created',
   squads_changed: 'Squads multisig changed',
   squads_closed: 'Squads multisig closed',
   wallet_created: 'Account created',
@@ -132,6 +139,29 @@ const SUBJECT_LABEL = Object.freeze({ program: 'Program', mint: 'Mint', squads: 
 const subjectGroup = (type) => (type.startsWith('mint_') || type.startsWith('freeze_') ? 'mint' : type.startsWith('squads_') ? 'squads' : type.startsWith('wallet_') ? 'wallet' : 'program');
 const roleOf = (type) => (type.startsWith('mint_') ? 'mint' : type.startsWith('freeze_') ? 'freeze' : 'upgrade');
 const TWO_READS = `(${EVIDENCE_TEXT.verified}: 2 consecutive reads)`;
+const TOKEN_PROGRAM_NAME = Object.freeze({ token: 'Token', token_2022: 'Token-2022' });
+const tokenName = (p) => TOKEN_PROGRAM_NAME[p] ?? 'Token';
+
+/** "Mint authority: <code>B</code>, one Ed25519 key (verified on-chain)" and its controller lines, or the role's
+ *  "none" line. `of` names the address in the controller line, as alerts do. */
+function roleLines(role, auth, { of = false } = {}) {
+  if (!auth?.address) return [`${ROLE[role].name}: none; ${ROLE[role].means} ${VERIFIED}`];
+  return [`${ROLE[role].name}: ${authorityText(auth)} ${VERIFIED}`, ...controllerLines(auth, of ? { of: auth.address } : {})];
+}
+
+/** Why a mint read twice can only have been closed and initialized again (detectors.mjs). */
+function reinitText(e) {
+  switch (e.why) {
+    case 'token_program':
+      return `its token program changed, ${tokenName(e.tokenPrograms?.[0])} → ${tokenName(e.tokenPrograms?.[1])}`;
+    case 'decimals':
+      return `its decimals changed, ${arrow(e.decimals ?? ['?', '?'])}`;
+    default:
+      return 'an authority appeared where there was none, which no instruction but a new initialization can do';
+  }
+}
+
+const closedLine = (slot) => `Closed: no account${slot !== null && slot !== undefined ? ` at slot ${num(slot)}` : ''} ${TWO_READS}`;
 const arrow = (pair, show = num) => `${show(pair[0])} → ${show(pair[1])}`;
 
 const MEMBER_KIND = Object.freeze({ single_key: 'one Ed25519 key', pda: 'a program-derived address', burned: 'a small-order address' });
@@ -215,6 +245,23 @@ function eventBody(e) {
     }
     case 'mint_closed':
       return [label, `The mint account no longer exists ${TWO_READS}`];
+    case 'mint_recreated': {
+      const lines = [label];
+      if (e.why) lines.push(`Closed and created again since slot ${num(e.before?.slot ?? '?')}: ${reinitText(e)} ${VERIFIED}`);
+      else lines.push(closedLine(e.closedSlot), `Created again: a ${tokenName(e.tokenProgram)} mint ${VERIFIED}`);
+      lines.push(...roleLines('mint', e.mintAuthority, { of: true }), ...roleLines('freeze', e.freezeAuthority, { of: true }));
+      if (e.before) {
+        const b = e.before;
+        const at = b.slot !== undefined && b.slot !== null ? `(${EVIDENCE_TEXT.verified}, slot ${num(b.slot)})` : VERIFIED;
+        lines.push(`Before: mint authority ${orNone(b.mintAuthority)}; freeze authority ${orNone(b.freezeAuthority)} ${at}`);
+      }
+      return lines;
+    }
+    case 'program_recreated': {
+      const lines = [label, closedLine(e.closedSlot), `Created again: a loader-v4 program, last deployed at slot ${num(e.deploySlot)}, status ${escapeHtml(e.status)} ${VERIFIED}`, ...roleLines('upgrade', e.authority, { of: true })];
+      if (e.status === 'finalized') lines.push('A finalized program has no authority and can no longer be changed; Watch stops reading it.');
+      return lines;
+    }
     case 'squads_changed':
       return [label, ...squadsLines(e)];
     case 'squads_closed':
@@ -455,8 +502,7 @@ export function baselineReply(subject, facts, links) {
   const f = { ...subject, ...facts };
   const a = f.address;
   const lines = [];
-  const authorityLines = (role, auth) =>
-    auth?.address ? [`${ROLE[role].name}: ${authorityText(auth)} ${VERIFIED}`, ...controllerLines(auth)] : [`${ROLE[role].name}: none; ${ROLE[role].means} ${VERIFIED}`];
+  const authorityLines = (role, auth) => roleLines(role, auth);
   switch (f.kind) {
     case 'program':
       lines.push(`<b>Now watching</b> program ${code(a)} (upgradeable loader)`, `Last deployed at slot ${num(f.deploySlot)} ${VERIFIED}`, ...authorityLines('upgrade', f.authority));

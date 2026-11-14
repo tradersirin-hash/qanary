@@ -129,6 +129,68 @@ The mint account no longer exists (verified on-chain: 2 consecutive reads)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
 
+=== event.mintRecreated
+<b>Mint account re-created</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Closed: no account at slot 379990000 (verified on-chain: 2 consecutive reads)
+Created again: a Token-2022 mint (verified on-chain)
+Mint authority: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+<code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
+Freeze authority: none; no token account of this mint can be frozen or thawed (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.mintReinitialized
+<b>Mint account re-created</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Closed and created again since slot 379000000: an authority appeared where there was none, which no instruction but a new initialization can do (verified on-chain)
+Mint authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Freeze authority: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Before: mint authority none; freeze authority <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain, slot 379000000)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.mintReinitializedDecimals
+<b>Mint account re-created</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Closed and created again since slot 5: its decimals changed, 6 → 9 (verified on-chain)
+Mint authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Freeze authority: none; no token account of this mint can be frozen or thawed (verified on-chain)
+Before: mint authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; freeze authority none (verified on-chain, slot 5)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.mintReinitializedProgram
+<b>Mint account re-created</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Closed and created again since slot 5: its token program changed, Token-2022 → Token (verified on-chain)
+Mint authority: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Freeze authority: none; no token account of this mint can be frozen or thawed (verified on-chain)
+Before: mint authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; freeze authority none (verified on-chain, slot 5)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.programRecreated
+<b>Program re-created</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Closed: no account at slot 379990000 (verified on-chain: 2 consecutive reads)
+Created again: a loader-v4 program, last deployed at slot 380000100, status deployed (verified on-chain)
+Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the Squads multisig, send /watch &lt;multisig&gt;.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.programRecreatedFinalized
+<b>Program re-created</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Closed: no account at slot 379990000 (verified on-chain: 2 consecutive reads)
+Created again: a loader-v4 program, last deployed at slot 380000100, status finalized (verified on-chain)
+Upgrade authority: none; the program can no longer be upgraded (verified on-chain)
+A finalized program has no authority and can no longer be changed; Watch stops reading it.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
 === event.squadsChanged
 <b>Squads multisig changed</b>
 Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>

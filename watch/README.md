@@ -10,9 +10,9 @@ Send `/watch <address>` with one of these:
 
 | You send | Watch reads | It reports |
 |---|---|---|
-| An upgradeable program id | The program's ProgramData account | Program redeployed, ProgramData resized, upgrade authority changed or removed, program closed or moved to loader v4 |
-| A loader-v4 program id | The program account | Program redeployed, upgrade authority changed, program status changed (a finalized program is no longer read) |
-| A mint (Token or Token-2022) | The mint's base fields | Mint or freeze authority changed or removed, mint closed. Supply changes never alert. Token-2022 extension authorities are not followed in v0.1; Scan shows them. |
+| An upgradeable program id | The program's ProgramData account | Program redeployed, ProgramData resized, upgrade authority changed or removed, program closed or moved to loader v4 (also when someone funds the emptied ProgramData address afterwards) |
+| A loader-v4 program id | The program account | Program redeployed, upgrade authority changed, program status changed (a finalized program is no longer read), program closed, program created again at the same address |
+| A mint (Token or Token-2022) | The mint's base fields | Mint or freeze authority changed or removed, mint closed, mint created again at the same address (also when the close and the new initialization fall between two reads). Supply changes never alert. Token-2022 extension authorities are not followed in v0.1; Scan shows them. |
 | A Squads v4 multisig | The multisig account | Threshold, time lock, members added or removed, member permissions, config authority, rent collector, multisig closed |
 | A wallet | The account itself | Account created, closed, owner changed, size or executable flag changed. Signing activity is not read in v0.1. |
 | `canary` | The devnet canary | See [The canary](#the-canary) |

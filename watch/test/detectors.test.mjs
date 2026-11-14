@@ -230,6 +230,16 @@ describe('diff: loader-v4 programs', () => {
     assert.deepEqual(r.update.follows, [{ role: 'upgrade', to: null }], 'a finalized program has no authority, so no multisig controls it');
   });
 
+  it('reports a program created again after Watch reported it closed', () => {
+    const closed = { ...s(), fp: '-', authority: null };
+    const r = diff(closed, read(loaderV4({ slot: 70n, authority: KEY_B, status: 'deployed' })));
+    assert.deepEqual(r.events, [{ type: 'program_recreated', subject: PROGRAM, slot: LATER, closedSlot: SLOT, loader: 'loader_v4', deploySlot: 70n, status: 'deployed', authority: { address: KEY_B } }]);
+    assert.equal(r.update.authority, KEY_B);
+    const finalized = diff(closed, read(loaderV4({ slot: 70n, authority: KEY_B, status: 'finalized' })));
+    assert.equal(finalized.events[0].authority, null);
+    assert.equal(finalized.update.bucket, NOT_POLLED);
+  });
+
   it('reports a closed program account after 2 reads, without a ProgramData line', () => {
     const r = diff({ ...s(), misses: 1 }, read(null));
     assert.deepEqual(r.events, [{ type: 'program_closed', subject: PROGRAM, slot: LATER }]);
@@ -257,10 +267,34 @@ describe('diff: mints', () => {
     assert.deepEqual(types(diff(s(), read(mint({ mintAuthority: null, freezeAuthority: KEY_A })))), ['mint_authority_removed', 'freeze_authority_changed']);
   });
 
-  it('reports a closed mint after 2 reads, and refuses an authority that appears as not read', () => {
+  it('reports a closed mint after 2 reads, and refuses an authority that appears on a Token mint as not read', () => {
     assert.deepEqual(types(diff({ ...s(), misses: 1 }, read(null))), ['mint_closed']);
     const appeared = diff(subject('mint', mint({ mintAuthority: KEY_A }), { address: MINT }), read(mint({ mintAuthority: KEY_A, freezeAuthority: KEY_B })));
-    assert.deepEqual(appeared.notRead, { reason: 'authority_appeared' });
+    assert.deepEqual(appeared.notRead, { reason: 'authority_appeared' }, 'a Token mint cannot be closed, so nothing explains it');
+  });
+
+  it('reports a mint created again after Watch reported it closed, with the authorities it holds now', () => {
+    const closed = { ...subject('mint', null, { address: MINT }), fp: '-', slot: SLOT };
+    const r = diff(closed, read(mint({ mintAuthority: KEY_B, freezeAuthority: null, owner: TOKEN_2022_PROGRAM })));
+    assert.deepEqual(r.events, [{ type: 'mint_recreated', subject: MINT, slot: LATER, closedSlot: SLOT, tokenProgram: 'token_2022', mintAuthority: { address: KEY_B }, freezeAuthority: null }]);
+    assert.equal(r.update.fp, fingerprint('mint', mint({ mintAuthority: KEY_B, owner: TOKEN_2022_PROGRAM })));
+    assert.match(renderEvent({ ...r.events[0], mintAuthority: { address: KEY_B, kind: 'single_key' } }), /^<b>Mint account re-created<\/b>\nMint: <code>[^<]+<\/code>\nClosed: no account at slot 400000000 \(verified on-chain: 2 consecutive reads\)\nCreated again: a Token-2022 mint \(verified on-chain\)\nMint authority: <code>/);
+  });
+
+  it('reports a Token-2022 mint closed and initialized again between two reads, and keeps reading it afterwards', () => {
+    const t22 = (fields) => mint({ owner: TOKEN_2022_PROGRAM, ...fields });
+    const s22 = subject('mint', t22({}), { address: MINT });
+    const r = diff(s22, read(t22({ mintAuthority: KEY_B })));
+    assert.equal(r.notRead, undefined, 'not a change no instruction can make: close and initialize can');
+    assert.deepEqual(r.events, [
+      { type: 'mint_recreated', subject: MINT, slot: LATER, why: 'authority_appeared', tokenProgram: 'token_2022', before: { mintAuthority: null, freezeAuthority: null, slot: SLOT }, mintAuthority: { address: KEY_B }, freezeAuthority: null },
+    ]);
+    const next = diff({ ...s22, fp: r.update.fp, slot: LATER }, read(t22({ mintAuthority: KEY_A }), LATER + 10));
+    assert.deepEqual(types(next), ['mint_authority_changed'], 'later changes are reported as usual');
+    // A new token program or new decimals can only come from a new initialization too.
+    assert.equal(diff(s(), read(mint({ mintAuthority: KEY_A, freezeAuthority: KEY_B, owner: TOKEN_2022_PROGRAM }))).events[0].why, 'token_program');
+    const decimals = diff(s(), read(mint({ mintAuthority: KEY_A, freezeAuthority: KEY_B, decimals: 9 }))).events[0];
+    assert.deepEqual([decimals.type, decimals.why, decimals.decimals], ['mint_recreated', 'decimals', [6, 9]]);
   });
 });
 
@@ -467,6 +501,23 @@ describe('describeEvents', () => {
     assert.equal(f.after.kind, 'single_key');
     assert.deepEqual(results[0].update.follows, [{ role: 'mint', to: null }, { role: 'freeze', to: null }]);
     assert.match(renderEvent(m), /SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys \(verified on-chain\)/);
+  });
+
+  it('describes the authorities of a re-created mint, and links a vault of a watched multisig', async () => {
+    const db = await freshDb();
+    const ms = at('squads_v4_multisig');
+    const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
+    const VAULT = addr('vault-0', 'pda');
+    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    const MINT = addr('mint-recreated');
+    const closed = { ...subject('mint', null, { address: MINT }), fp: '-' };
+    const results = [diff(closed, read(mint({ mintAuthority: VAULT, freezeAuthority: KEY_A, owner: TOKEN_2022_PROGRAM })))];
+    const chain = stubChain(new Map([[VAULT, null], [KEY_A, systemAccount()]]));
+    await describeEvents(results, { subjects: [closed], chain, db, budget: createBudget() });
+    const e = results[0].events[0];
+    assert.equal(e.mintAuthority.controller.type, 'squads_v4_vault');
+    assert.equal(e.freezeAuthority.kind, 'single_key');
+    assert.deepEqual(results[0].update.follows, [{ role: 'mint', to: msAddress }, { role: 'freeze', to: null }]);
   });
 
   it('gives added Squads members their key kinds', async () => {

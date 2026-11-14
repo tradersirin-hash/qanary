@@ -59,6 +59,23 @@ export const EVENTS = {
   statusFinalized: [{ type: 'program_status_changed', subject: A.program, slot: SLOT, status: ['deployed', 'finalized'] }],
   statusRetracted: [{ type: 'program_status_changed', subject: A.program, slot: SLOT, status: ['deployed', 'retracted'] }],
   mintClosed: [{ type: 'mint_closed', subject: A.mint, slot: SLOT }],
+  mintRecreated: [{ type: 'mint_recreated', subject: A.mint, slot: SLOT, closedSlot: 379990000, tokenProgram: 'token_2022', mintAuthority: { address: A.vault, kind: 'pda', controller: vaultController }, freezeAuthority: null }],
+  mintReinitialized: [
+    {
+      type: 'mint_recreated',
+      subject: A.mint,
+      slot: SLOT,
+      why: 'authority_appeared',
+      tokenProgram: 'token_2022',
+      before: { mintAuthority: null, freezeAuthority: A.key2, slot: 379000000 },
+      mintAuthority: { address: A.key1, kind: 'single_key' },
+      freezeAuthority: { address: A.key2, kind: 'single_key' },
+    },
+  ],
+  mintReinitializedDecimals: [{ type: 'mint_recreated', subject: A.mint, slot: SLOT, why: 'decimals', decimals: [6, 9], tokenProgram: 'token', before: { mintAuthority: A.key1, freezeAuthority: null, slot: 5 }, mintAuthority: { address: A.key1, kind: 'single_key' }, freezeAuthority: null }],
+  mintReinitializedProgram: [{ type: 'mint_recreated', subject: A.mint, slot: SLOT, why: 'token_program', tokenPrograms: ['token_2022', 'token'], tokenProgram: 'token', before: { mintAuthority: A.key1, freezeAuthority: null, slot: 5 }, mintAuthority: { address: A.key2, kind: 'single_key' }, freezeAuthority: null }],
+  programRecreated: [{ type: 'program_recreated', subject: A.program, slot: SLOT, closedSlot: 379990000, loader: 'loader_v4', deploySlot: 380000100, status: 'deployed', authority: { address: A.unknownPda, kind: 'pda', controller: { type: 'not_identified' } } }],
+  programRecreatedFinalized: [{ type: 'program_recreated', subject: A.program, slot: SLOT, closedSlot: 379990000, loader: 'loader_v4', deploySlot: 380000100, status: 'finalized', authority: null }],
   squadsChanged: [
     {
       type: 'squads_changed',
