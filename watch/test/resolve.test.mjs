@@ -42,6 +42,8 @@ const extra = {
   systemWithData: [addr('system-data'), systemAccount({ space: 10 })],
   closedProgram: [addr('closed-program'), programAccount(addr('closed-program-data', 'pda'))],
   closedProgramData: [addr('closed-program-data', 'pda'), null],
+  fundedProgram: [addr('funded-program'), programAccount(addr('funded-program-data', 'pda'))],
+  fundedProgramData: [addr('funded-program-data', 'pda'), systemAccount({ lamports: 890880 })],
   badProgram: [addr('bad-program'), programAccount(addr('bad-program-data', 'pda'))],
   badProgramData: [addr('bad-program-data', 'pda'), { ...programData({ authority: addr('k'), length: 30 }), space: 30 }],
   finalizedV4: [addr('finalized-v4'), loaderV4({ authority: addr('next-version'), status: 'finalized' })],
@@ -203,6 +205,7 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.deepEqual(await refusal(role('multisig_other_program')), { code: 'not_followed', owner: CORAL_MULTISIG });
     assert.deepEqual(await refusal(extra.squadsProposal[0]), { code: 'not_followed', owner: SQUADS_V4 });
     assert.deepEqual(await refusal(extra.closedProgram[0]), { code: 'closed_program', programData: extra.closedProgramData[0] });
+    assert.deepEqual(await refusal(extra.fundedProgram[0]), { code: 'closed_program', programData: extra.fundedProgramData[0] }, 'a closed ProgramData address funded since');
     const spl = await refusal(role('spl_multisig'));
     assert.equal(spl.code, 'spl_multisig');
     assert.equal(spl.summary.m, 2);

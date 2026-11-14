@@ -129,6 +129,24 @@ export function decodeFingerprint(kind, fp) {
 const SQUADS_DISC = hexToBytes(DISC.squadsV4Multisig);
 const squadsDiscriminator = (account) => account.owner === SQUADS_V4 && account.bytes?.length >= 8 && SQUADS_DISC.every((b, i) => account.bytes[i] === b);
 
+/** UpgradeableLoaderState tags: 0 uninitialized, 1 buffer, 2 program, 3 ProgramData. */
+const PROGRAM_DATA_TAG = 3;
+
+/**
+ * Whether an account read at a ProgramData address holds no ProgramData at all: another owner, no data, or a loader
+ * tag below 3. Closing a program, or moving it to loader v4, empties its ProgramData, and anyone can then send the
+ * address lamports, which leaves a System account (or an uninitialized loader account, which can even be made a
+ * buffer) that nobody can sign for, since the address is a PDA. Such a read counts as no account, so the close or the
+ * move is still found. A tag-3 account too short to decode, or a tag above 3, stays "did not decode".
+ */
+export function holdsNoProgramData(account) {
+  if (!account || account.owner !== LOADER_UPGRADEABLE) return true;
+  const b = account.bytes ?? new Uint8Array(0);
+  if (account.space === 0 || b.length === 0) return true;
+  if (b.length < 4) return false;
+  return ((b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0) < PROGRAM_DATA_TAG;
+}
+
 const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', wallet: 'wallet_closed' });
 const spaceChanged = (b, a) => b.space !== null && a.space !== null && b.space !== a.space;
 const isProgram = (kind) => kind === 'program' || kind === 'program_v4';
@@ -213,8 +231,9 @@ function compare(kind, subject, before, after, slot) {
  * - update: the subjects columns to write (store.commitTick), or null when nothing changed;
  * - events: alerts, before describeEvents adds key kinds and controllers;
  * - skipped: 'error' (no reading) or 'stale' (a reply below the slot of the stored fingerprint);
- * - gone: a ProgramData account missing on 2 consecutive reads; the program account decides between "closed" and
- *   "moved to loader v4" (see describeEvents);
+ * - gone: a ProgramData account missing on 2 consecutive reads (an account that holds no ProgramData counts as
+ *   missing, see holdsNoProgramData); the program account decides between "closed" and "moved to loader v4" (see
+ *   describeEvents);
  * - notRead: { reason } when the read did not decode ('undecodable') or showed an authority where there was none
  *   ('authority_appeared'): no alert, '!' marks the fingerprint, and the admin gets one notice.
  * A reply is accepted only at or above the slot of the stored fingerprint; an account must be missing on 2
@@ -232,8 +251,9 @@ export function diff(subject, reading) {
   const good = marked ? stored.slice(1) || null : stored;
   const misses = subject.misses ?? 0;
   const clear = marked || misses > 0;
+  const account = kind === 'program' && reading.account && holdsNoProgramData(reading.account) ? null : reading.account;
 
-  if (!reading.account) {
+  if (!account) {
     if (good === null) return { ...out, update: { address, fp: NO_ACCOUNT, slot, misses: 0 } };
     if (good === NO_ACCOUNT) return clear ? { ...out, update: { address, fp: NO_ACCOUNT, misses: 0 } } : out;
     if (misses + 1 < MISSES_TO_CLOSE) return { ...out, update: { address, misses: misses + 1 } };
@@ -244,8 +264,8 @@ export function diff(subject, reading) {
 
   const notRead = (reason) => (marked ? (misses ? { ...out, update: { address, misses: 0 } } : out) : { ...out, update: { address, fp: NOT_READ + (good ?? ''), misses: 0 }, notRead: { reason } });
   // The fingerprint zeroes the Squads discriminator, so it is checked on the bytes read.
-  if (kind === 'squads_v4' && !squadsDiscriminator(reading.account)) return notRead('undecodable');
-  const fp = fingerprint(kind, reading.account);
+  if (kind === 'squads_v4' && !squadsDiscriminator(account)) return notRead('undecodable');
+  const fp = fingerprint(kind, account);
   if (fp === good) return clear ? { ...out, update: { address, fp, misses: 0 } } : out;
   const after = decodeFingerprint(kind, fp);
   if (!after) return notRead('undecodable');

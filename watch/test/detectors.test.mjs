@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { LOADER_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { LOADER_UPGRADEABLE, LOADER_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { summarizeSquadsV4, decodeSquadsV4 } from '../../app/src/lib/authority/squads.mjs';
 import { splMultisigSummary, decodeSplMultisig } from '../../app/src/lib/authority/token.mjs';
 import { BudgetError, createBudget } from '../src/budget.mjs';
@@ -162,6 +162,23 @@ describe('diff: upgradeable programs', () => {
     assert.equal(back.events[0].before.address, KEY_A);
     const same = diff(marked, read(before));
     assert.deepEqual(same.update, { address: PROGRAM, fp: s.fp, misses: 0 }, 'the mark clears without an alert');
+  });
+
+  it('counts a ProgramData address that holds no ProgramData (a funded System account, an empty or uninitialized loader account, a buffer) as missing', () => {
+    const s = subject('program', before);
+    const funded = systemAccount({ lamports: 890880 });
+    const uninitialized = programData({ tag: 0, length: 4, space: 200000 });
+    const empty = { owner: LOADER_UPGRADEABLE, executable: false, lamports: 890880, space: 0, bytes: new Uint8Array(0) };
+    const buffer = programData({ tag: 1, length: 37, space: 200000 });
+    for (const account of [funded, uninitialized, empty, buffer]) {
+      const once = diff(s, read(account));
+      assert.deepEqual(once.update, { address: PROGRAM, misses: 1 }, 'the first read counts as a miss');
+      assert.equal(once.notRead, undefined);
+      const twice = diff({ ...s, misses: 1 }, read(account));
+      assert.equal(twice.gone, true, 'the second read sends it to the program-account check');
+    }
+    // Once reported closed, such an account stays "no account", without a notice.
+    assert.deepEqual(diff({ ...s, fp: '-' }, read(funded)), { address: PROGRAM, update: null, events: [] });
   });
 
   it('needs 2 consecutive reads without ProgramData before it looks at the program account', () => {
@@ -350,6 +367,19 @@ describe('describeEvents', () => {
     assert.deepEqual(results[0].update, { address: moved.address, kind: 'program_v4', poll_address: moved.address, slice: 'head', fp: fingerprint('program_v4', v4), slot: LATER + 5, misses: 0, authority: KEY_B });
     assert.deepEqual(results[1].events, [{ type: 'program_closed', subject: closed.address, slot: LATER + 5, programData: closed.poll_address }]);
     assert.deepEqual(results[1].update, { address: closed.address, fp: '-', slot: LATER + 5, misses: 0, authority: null });
+  });
+
+  it('finds the move to loader v4 behind a ProgramData address that someone funded after the move', async () => {
+    const s = subject('program', programData({ authority: KEY_A }), { address: addr('migrated'), poll_address: addr('migrated-pd', 'pda') });
+    const funded = systemAccount({ lamports: 890880 });
+    const first = diff(s, read(funded));
+    assert.deepEqual(first.update, { address: s.address, misses: 1 });
+    const results = [diff({ ...s, misses: 1 }, read(funded))];
+    const v4 = loaderV4({ authority: KEY_A, status: 'deployed' });
+    await describeEvents(results, { subjects: [s], chain: stubChain(new Map([[s.address, v4]])), db: null, budget: createBudget() });
+    assert.deepEqual(types(results[0]), ['program_moved_to_loader_v4']);
+    assert.equal(results[0].update.kind, 'program_v4');
+    assert.equal(results[0].update.poll_address, s.address, 'the subject is re-targeted, so later loader-v4 changes are seen');
   });
 
   it('identifies a new upgrade authority that is a verified vault of a watched multisig, and adds the follows edge', async () => {

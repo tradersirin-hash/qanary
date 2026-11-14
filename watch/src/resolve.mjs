@@ -4,7 +4,7 @@
 // Dispatch on the first read ({0, 170} bytes, finalized):
 // - no account, or a System account without data → wallet; a System account of 80 bytes → a nonce account;
 // - upgradeable loader: a program → its ProgramData (read 2) → 'program'; ProgramData or a buffer → "send the
-//   program id"; a program whose ProgramData is gone → closed;
+//   program id"; a program whose ProgramData is gone, or holds no ProgramData any more → closed;
 // - loader v4 → 'program_v4', unless finalized; BPF loader 1 or 2 → no key can change it; native loader → builtin;
 // - token programs: a mint → its authorities (read 2: an SPL Token multisig sits at an address on the curve, so
 //   each authority is read whatever its key kind); a token account or an SPL Token multisig → a hint;
@@ -18,7 +18,7 @@ import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKin
 import { decodeSquadsV4, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeMintBase, decodeSplMultisig, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { createBudget, DATA_SLICES } from './budget.mjs';
-import { decodeFingerprint, fingerprint, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
+import { decodeFingerprint, fingerprint, holdsNoProgramData, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
 import { createChain, RPC_META_KEYS } from './rpc.mjs';
 import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from './store.mjs';
 
@@ -73,7 +73,8 @@ async function upgradeable(address, account, chain, db, keep) {
   if (!program) return refuse('nothing');
   const read = await chain.mainnet.getMultiple([program.programData], { dataSlice: DATA_SLICES.head, keep });
   const pd = read.accounts[0];
-  if (!pd) return refuse('closed_program', { programData: program.programData });
+  // A closed program's ProgramData address can hold a System account (someone sent it lamports since): still closed.
+  if (!pd || holdsNoProgramData(pd)) return refuse('closed_program', { programData: program.programData });
   const decoded = pd.owner === LOADER_UPGRADEABLE ? decodeProgramData(pd.bytes) : null;
   if (!decoded) throw new UnreadableError('ProgramData');
   const authority = await describe(decoded.authority, db);
