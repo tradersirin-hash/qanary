@@ -1,0 +1,221 @@
+{
+  "note": "Public mainnet accounts by role, from getMultipleAccounts (base64, finalized). data is base64 of the slice read; absent: no account. Written by watch/scripts/record-fixtures.mjs; on-chain settings can change after recorded_at.",
+  "recorded_at": "2026-11-14",
+  "cluster": "mainnet",
+  "rpc": "https://solana-rpc.publicnode.com",
+  "accounts": {
+    "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD": {
+      "role": "program_vault_authority",
+      "slot": 469143507,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 33141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "AgAAAIRMohNu7QFIhSZnG4DdIQLFGAqjMqCcvme5zoE+LQAr"
+    },
+    "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS": {
+      "role": "program_vault_authority_2",
+      "slot": 469143507,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 1141440,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "AgAAACnO+ROuRbMWlAy5yIychdZ03Qa1qdU6wrCMKYZI0pRW"
+    },
+    "Feat1YXHhH6t1juaWF74WLcfv4XoNocjXA6sPWHNgAse": {
+      "role": "immutable_loader_program",
+      "slot": 469143507,
+      "owner": "BPFLoader2111111111111111111111111111111111",
+      "executable": true,
+      "lamports": 1332533760,
+      "space": 191328,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "f0VMRgIBAQAAAAAAAAAAAAMA9wABAAAAgLQAAAAAAABAAAAAAAAAAGDoAgAAAAAAAAAAAEAAOAADAEAADAALAAEAAAAFAAAA6AAAAAAAAADoAAAAAAAAAOgAAAAAAAAAYH4CAAAAAABgfgIAAAAAAAAQAAAAAAAAAQAAAAQAAABgfwIAAAAAAGB/AgAAAAAAYH8CAAAAAAD8JAAAAAAAAPwkAAAAAAAAABA="
+    },
+    "ZkE1Gama1Proof11111111111111111111111111111": {
+      "role": "builtin_program",
+      "slot": 469143507,
+      "owner": "NativeLoader1111111111111111111111111111111",
+      "executable": true,
+      "lamports": 1,
+      "space": 24,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "emtfZWxnYW1hbF9wcm9vZl9wcm9ncmFt"
+    },
+    "BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ": {
+      "role": "squads_v3_multisig",
+      "slot": 469143507,
+      "owner": "SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu",
+      "executable": false,
+      "lamports": 2630880,
+      "space": 250,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "RnYJbP7XH3gEAAEAGwAAAAUAAAD9ZMWHsVekzA88V7qlNZ5Q/OLyqWMg0khg1O9PiE0KvFkABgAAACS9qwtJlNaZfURS3se0lnWlaKKxBaA8Sfw2zWqVa86DTFyNc426OROpMmTAuHx972ayquv7BORpoCigOC4FCBtn++liVntGdHCZtlvYqotMi4y+U7n5DvweZudLidjQtoOSxGC753oDxpO5XxcYVRA="
+    },
+    "magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed": {
+      "role": "multisig_other_program",
+      "slot": 469143507,
+      "owner": "msigmtwzgXJHj2ext4XJjCDmpbcMuufFb5cHuwg6Xdt",
+      "executable": false,
+      "lamports": 6632880,
+      "space": 825,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "4HR5ukShT+wNAAAAa1Y09sy89Lzydy8G0GXp4AkLfSuiY13iv8oiI7rXT5Uk1dz1+v/NoHUMouHBpE6dSWLHj82IN/aJD1R1uRZoLq94Erew5MPzyQFtS2yJqnCc4CgTbscdZSTrmdbfyBhwq6WhhsMStmP68sR+I38GLzJZplQyYahnZ/3xsmcR/AlQDfg0K+06fV/ahebbPXm4G9kYs25KbWFQPqXYy34="
+    },
+    "6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM": {
+      "role": "squads_v4_multisig",
+      "slot": 469143508,
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "executable": false,
+      "lamports": 4565760,
+      "space": 528,
+      "slice": {
+        "offset": 0,
+        "length": 4096
+      },
+      "data": "4HR5ukShT+yyBRoVziLhCh0ZlMGpLx2VfbewY8zP7P9h1MzqLX8BxgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQCAUQEAcAAAAAAAAABVAAAAAAAAAAD/CgAAAEWZeNr5K8c7XHHVVASKYqlzkgNHqH0N359qzY2F14pJB1gP8787lBRxU0mAtqbErU4eKLDNKlqWB2614kO21JNrB2ZI2TqqDKMtbHftP68+Y8jX4+QrYFJxgE9wmAW5dgC2B3IBBszp0RXwCcHy44w7hZhARuCUJcQkGNoHg6rJY1xtB5gIeU+Nzt+MlTg75ISEf2AKdc0EYVSNSXH05NVHIz7sB5nGELRVZFpArkXqxlyqND1yBgcsAIIP2a/c9cmp7dl2B67KcaUO4A4CnBDZs0xrJvJOfXe5gXu3Oyw4E/adTSj6B7YQVU3nSnvyHyDv25WaL0D45VZFChfMYvjUQ+8YApEOB+DV5Sh7cq+3MHCi0Y6AzmPM1NULKq425NEn9u0dqhL9B/pdckzvwpLMQ37m4R/Dtq/9jysBUQigEZAHI+4n7Oq2BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "5rD6j4PWHJLdCuiR8Nc5eyRcuRNS5ZyCBXqTmWV36xHg": {
+      "role": "squads_v4_multisig_2",
+      "slot": 469143508,
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "executable": false,
+      "lamports": 4336080,
+      "space": 495,
+      "slice": {
+        "offset": 0,
+        "length": 4096
+      },
+      "data": "4HR5ukShT+w1DOiArOvgeLzswuYZJtYLB1+auCmdglcO/B/1cOXg+QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgDAqAAADwAAAAAAAAAOAAAAAAAAAAD9CgAAABObDKHyFoNme1mpnlq2ECSQ6V8L+zx+HIY5HHDdJ7CGBzMxgETLi7a1OlMPl7DarDZhs1dgn+g8k88knP+DiKk7BzocGAmx9hteKMbUBYDpxepa7r3605o6gYshFlzIksgAB2qs51zPNfwxau22z5IcERR+5Im3kMf8AiumusL+ZZ1MB4iEqo2gIJh1JCt0P1FUPtP8Y8VkB+DqK7UirraTYpziB8t7VTjazz0hGz7heukEY4SXXZgLFA1rPKZZexJ0tYKqB9QsDNyEwLcuO7TyFB/u5HQPBNgnPLORs4f/aFv9Qx4uB9fOEdB/2J65JQnDLsIy6Ls8FbbcCOI01gn7IbtYT0oEB+LIAIrv19g7UXic0+k0Iiy0rn+5uM8qEzI9+73skjwTB+smaWwPCahsOEdQ96zEGGY8bfykXJiywUofLkoUlbScBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
+      "role": "mint_spl_multisig_authorities",
+      "slot": 469143509,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 561474659986,
+      "space": 82,
+      "slice": {
+        "offset": 0,
+        "length": 355
+      },
+      "data": "AQAAAJj+huiNm+Lqi8HMpIeLKYjCQPUrhCS/tA7Rot3LXhmb9VNnpIOqIAAGAQEAAABicKqKWcWUBbRShshncubNEm6bil06OFNtN/e0FOi2Zw=="
+    },
+    "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG": {
+      "role": "spl_multisig",
+      "slot": 469143509,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 55633622,
+      "space": 355,
+      "slice": {
+        "offset": 0,
+        "length": 355
+      },
+      "data": "AgQBLPbkMyvhlW/NY/UMLCX4IA6DrDDRu5UmhitYZDqPNOyik5PMhjOpmmazSFqVh/Vv5h31XQ8tqe3MRsGpxFSTNgL8blIMCOkM9KO2ir4ZvJZgoXYZrZ/GsNfoJa2EBe7g+3xHeFhsNO5/G3sQykquyPazZClsPm6dZL4Ig2wqHi0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar": {
+      "role": "spl_multisig_2",
+      "slot": 469143509,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 16361680,
+      "space": 355,
+      "slice": {
+        "offset": 0,
+        "length": 355
+      },
+      "data": "AgQBj3k+MN0UzDQyerBJ6uO0Yvxb2F4gK1ODmR9Bvh1FuKh2PX4D8tcWavPnxWaeYuQdyVDGLNX0SwM/uQdtzuMopNJcfBVeMdoga//wzFhe1gzNwdINlto5j0p9FC2+7Vu3Rx0Dao6xJQ5z2prdkBPMRhzvqHQv7MkOOxUovEiolBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT": {
+      "role": "mint_pda_authority",
+      "slot": 469143509,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "lamports": 1461600,
+      "space": 82,
+      "slice": {
+        "offset": 0,
+        "length": 355
+      },
+      "data": "AQAAADqtK+YWdHfy/Ghk9WI+N5GqLyXLy1IHogL/PDg73Def+8Vd8k9x2wMJAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    "4x3oQtX4MhjTKGBeXDZbtTSLZ9cUWo5waN2UChAuthtS": {
+      "role": "pda_mint_authority",
+      "slot": 469143509,
+      "owner": "9S6fwN8gZsr3ikUH38QWPDbLzyJTYcQd5GtrEWzoS2y9",
+      "executable": false,
+      "lamports": 2137720,
+      "space": 179,
+      "slice": {
+        "offset": 0,
+        "length": 355
+      },
+      "data": "MmFZgGMPaxvoAwAAAAAAALXSWvgf3UfiP8UcuSnyv/Phv2rWTfd9PlI6IoAj5z5sBt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKlarXbaUUtuHc8RA36QTaw9N19SXJ+6/LGVB7eJB9jBi/7Iui0tDzj/+pqGxat1GeSNi8760UScfG40M3XDQWyEMQAByLotLQ84//qahsWrdRnkjYvO+tFEnHxuNDN1w0FshDE="
+    },
+    "9uSbGW1y9H5Av6H5TKxQ1wnFApSq2t3oEpfF2YfjDQGA": {
+      "role": "program_data_vault_authority",
+      "slot": 469143510,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 53268311040,
+      "space": 10485760,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "AwAAAHmohRsAAAAAAe2KAyz2sSxYZ1SbqX4ZAaGyRsTPFkrNy7+tAU2nA+anf0VMRgIBAQAAAAAAAAAAAAMA9wABAAAAIFAYAAAAAABAAAAAAAAAAFCoJQAAAAAAAAAAAEAAOAAEAEAACgAJAAEAAAAFAAAAIAEAAAAAAAAgAQAAAAAAACABAAAAAAAAWMkgAAAAAABYySAAAAAAAAAQAAAAAAAAAQAAAAY="
+    },
+    "3pCmHYrm5vyitCA1xQmgCm86V7ZgKNX17XXgcCohbvTo": {
+      "role": "program_data_vault_authority_2",
+      "slot": 469143510,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 5132004720,
+      "space": 737229,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "AwAAAChz/hgAAAAAAYaLDFb820/iPeLVZL320YGnJcJr5fm1NPgIvrUN2B3Gf0VMRgIBAQAAAAAAAAAAAAMABwEBAAAAICAHAAAAAABAAAAAAAAAACg9CwAAAAAAAAAAAEAAOAAEAEAACQAIAAEAAAAFAAAAIAEAAAAAAAAgAQAAAAAAACABAAAAAAAAKCAKAAAAAAAoIAoAAAAAAAAQAAAAAAAAAQAAAAY="
+    },
+    "5ggs2vd1csz74YMCzxesmcUEd3ycYFKAW6kfyttVYwBv": {
+      "role": "wallet_system_account",
+      "slot": 469143510,
+      "owner": "11111111111111111111111111111111",
+      "executable": false,
+      "lamports": 20505455887,
+      "space": 0,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": ""
+    },
+    "8y28b1W6xCgzDexUp7rRB78veCcBKgxceDVdmwimHBdz": {
+      "role": "no_account",
+      "slot": 469143510,
+      "absent": true
+    }
+  }
+}
