@@ -84,8 +84,16 @@ function world({ env = {}, helius = true, heliusHook = null, telegram = {} } = {
     { meter },
   );
   let clock = T0;
+  let step = 0;
   const logs = [];
   const worker = createWorker({ fetch, clock: () => clock, log: (code, data) => logs.push({ code, ...data }) });
+  // The Worker's clock moves on across I/O: `step` ms per Bot API call, and advance() for a slow RPC.
+  let beforeSend = null;
+  handlers.sendMessage = ((send) => async (p) => {
+    clock += step;
+    if (beforeSend) await beforeSend(p);
+    return send(p);
+  })(handlers.sendMessage);
   const w = {
     db,
     meter,
@@ -100,6 +108,17 @@ function world({ env = {}, helius = true, heliusHook = null, telegram = {} } = {
     tick(at) {
       clock = at;
       return worker.scheduled({ scheduledTime: at, cron: '* * * * *' }, w.env, {});
+    },
+    /** Makes each Bot API send take `ms` of the Worker's clock. */
+    slowSends(ms) {
+      step = ms;
+    },
+    advance(ms) {
+      clock += ms;
+    },
+    /** Runs `fn` before each Bot API send (null: none). */
+    onSend(fn) {
+      beforeSend = fn;
     },
     request(path, init = {}) {
       return worker.fetch(new Request(`https://watch.example.test${path}`, init), w.env, {});
@@ -245,6 +264,57 @@ describe('ticks end to end', () => {
     const late = await w.tick(T0 + 30000);
     assert.equal(late.status, 'lease_lost');
     assert.equal((await w.tick(T0 + MIN)).status, 'ok');
+  });
+
+  it('stops sending at its deadline and leaves the rest to the next tick, each message sent once', async () => {
+    const w = world();
+    await store.migrate(w.db);
+    await store.enqueue(w.db, Array.from({ length: 12 }, (_, i) => ({ chatId: 9000 + i, text: `queued ${i}` })), T0 - MIN);
+    w.slowSends(5000);
+    const t = await w.tick(T0);
+    assert.equal(t.sent, 8, 'sends started at 0 to 35 s; none at 40 s');
+    assert.equal(t.registered, null, 'no late job after the deadline');
+    w.slowSends(0);
+    await w.tick(T0 + MIN);
+    const chats = w.sent.filter((s) => s.chat_id >= 9000).map((s) => s.chat_id);
+    assert.equal(chats.length, 12);
+    assert.equal(new Set(chats).size, 12, 'nothing sent twice');
+  });
+
+  it('a tick that overlaps a slow one does not send what the slow one claimed', async () => {
+    const w = world();
+    await store.migrate(w.db);
+    await store.enqueue(w.db, Array.from({ length: 12 }, (_, i) => ({ chatId: 9100 + i, text: `queued ${i}` })), T0 - MIN);
+    // Tick A's first send hangs until a whole tick B has run, B starting after A's lease ran out.
+    let overlap = null;
+    w.onSend(async () => {
+      w.onSend(null);
+      overlap = await w.tick(T0 + 60000);
+    });
+    const a = await w.tick(T0);
+    assert.equal(overlap.status, 'ok', 'B took the expired lease');
+    assert.equal(overlap.sent, 0, 'B found every due row claimed by A');
+    assert.equal(a.sent, 1, 'A then saw its deadline pass, and released the rest');
+    await w.tick(T0 + 2 * MIN);
+    const chats = w.sent.filter((s) => s.chat_id >= 9100).map((s) => s.chat_id);
+    assert.equal(chats.length, 12);
+    assert.equal(new Set(chats).size, 12, 'nothing sent twice');
+  });
+
+  it('a tick whose reads run past its commit time commits nothing, and the next tick finds the change', async () => {
+    let slowRpc = false;
+    const w = await watching({ heliusHook: () => (slowRpc ? (w.advance(51000), null) : null) });
+    await w.tick(T0);
+    changeThreshold(w);
+    slowRpc = true;
+    const late = await w.tick(T0 + MIN);
+    assert.equal(late.status, 'late');
+    assert.deepEqual(w.sent, []);
+    assert.equal(w.count('outbox'), 0);
+    slowRpc = false;
+    const next = await w.tick(T0 + 2 * MIN);
+    assert.equal(next.events, 1);
+    assert.deepEqual(w.sent.map((s) => s.chat_id).sort(), [501, 502]);
   });
 
   it('a chat with a message waiting gets the new one after it, in order', async () => {

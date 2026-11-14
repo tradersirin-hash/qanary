@@ -104,7 +104,21 @@ describe('flush', () => {
     const result = await flush([row(1, 1, { created_at: NOW - 86400001 }), row(2, 2), row(3, 3), row(4, 4)], api, budget, { now: NOW });
     assert.deepEqual(result.dropped, [1]);
     assert.deepEqual(result.sent, [2, 3]);
+    assert.deepEqual(result.release, [4], 'the row it did not try is released for the next tick');
     assert.equal(api.calls.length, 2);
+  });
+
+  it('starts no send once the deadline has passed, and releases what it did not try', async () => {
+    let t = 0;
+    const api = fakeApi({
+      sendMessage: () => {
+        t += 15000;
+        return { ok: true };
+      },
+    });
+    const result = await flush([row(1, 1), row(2, 2), row(3, 3), row(4, 4)], api, testBudget(), { now: NOW, clock: () => t, deadline: 40000 });
+    assert.deepEqual(result.sent, [1, 2, 3], 'sends at 0, 15 and 30 s; none at 45 s');
+    assert.deepEqual(result.release, [4]);
   });
 });
 

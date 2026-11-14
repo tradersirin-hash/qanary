@@ -5,8 +5,8 @@
 //   503 and the tick returns at once, touching neither D1 nor the network.
 // - A tick works in order of priority, within one budget of 45 subrequests (budget.mjs; D1, RPC and Bot API calls
 //   alike):
-//   1. the lease and everything the tick reads from D1, in one batch (store.beginTick); a tick that loses the lease,
-//      or finds Watch paused, stops there;
+//   1. the lease and everything the tick reads from D1, in one batch (store.beginTick), which also claims the due
+//      messages for this tick; a tick that loses the lease, or finds Watch paused, stops there;
 //   2. the devnet canary (canary.mjs) and the due subjects (poll.mjs), side by side, on the RPC endpoints that
 //      rpc.createChain picks (Helius while the daily credit cap and the backoff allow, the public RPCs otherwise);
 //   3. the chats to tell (one D1 call, when there are events), then one batch with the new fingerprints, the queued
@@ -16,6 +16,9 @@
 //   5. with what is left: retention once a day after 00:05 UTC, the daily getWebhookInfo check, and the
 //      self-registration (getMe, setWebhook, setMyCommands, setMyDescription, setMyShortDescription) whenever the
 //      bot token, WEBHOOK_URL or the bot's texts change.
+// A tick keeps inside its 55 s lease: no RPC request, message or late job starts after TICK_WORK_MS (each has an
+// 8 s timeout), and the commit is skipped after COMMIT_BY_MS (the next tick finds the same changes). The clock is
+// the Worker's Date.now, which moves on across I/O.
 // An idle tick writes one D1 row (the lease) and spends one D1 call plus one RPC call per slice it reads.
 // Logs hold counts, setting names and error names, never addresses, URLs, tokens or message text.
 
@@ -42,6 +45,11 @@ export const REGISTER_RETRY_MS = 15 * 60000;
 export const REGISTER_COST = 6;
 /** Subrequests the daily webhook check needs: getWebhookInfo and the D1 write of the result. */
 export const CHECK_COST = 2;
+/** No RPC request, message or late job starts once this long has passed since the tick started: with the 8 s
+ *  timeouts, the tick's writes then land inside its lease (store.LEASE_MS). */
+export const TICK_WORK_MS = 40000;
+/** A tick that reaches its commit later than this skips it: another tick may hold the lease by the time it lands. */
+export const COMMIT_BY_MS = 50000;
 /** Raised when the registration calls change, so that every deployed Worker registers again. */
 const REGISTRATION_VERSION = 1;
 const DAY_MS = 86400000;
@@ -134,13 +142,16 @@ async function checkWebhook(config, api, now) {
 
 /**
  * One tick. config: loadConfig(env); now: the time (ms); minute: minutes since the epoch of the cron's scheduled
- * time; fetch: the Worker's fetch. Returns a summary of counts: { status: 'ok' | 'lease_lost' | 'paused' |
- * 'migrated', ... , spent (subrequests by kind), left, overdraft }. overdraft counts D1 calls a tick cannot skip
- * (the commit, the acknowledgement) that found the 45 spent; they still run, inside the 50 Workers allow, and the
- * tests keep it at 0.
+ * time; fetch: the Worker's fetch; clock: what measures the tick's own duration (Date.now). Returns a summary of
+ * counts: { status: 'ok' | 'lease_lost' | 'paused' | 'migrated' | 'late', ... , spent (subrequests by kind), left,
+ * overdraft }. overdraft counts D1 calls a tick cannot skip (the commit, the acknowledgement) that found the 45
+ * spent; they still run, inside the 50 Workers allow, and the tests keep it at 0.
  */
-export async function runTick(config, { now, minute = store.minuteOf(now), fetch, log = () => {} }) {
+export async function runTick(config, { now, minute = store.minuteOf(now), fetch, log = () => {}, clock = () => Date.now() }) {
   const { db, limits } = config;
+  const started = clock();
+  const deadline = started + TICK_WORK_MS;
+  const inTime = () => clock() < deadline;
   const budget = createBudget();
   let overdraft = 0;
   const d1 = () => {
@@ -175,7 +186,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   if (meta.paused === '1') return summary('paused');
 
   // 2. The canary and the due subjects.
-  const chain = createChain(config, budget, meta, { now, fetch });
+  const chain = createChain(config, budget, meta, { now, fetch, clock, deadline });
   const [canary, polled] = await Promise.all([
     canaryTick(parseJson(meta.canary), { chain, config, now, minute, budget }),
     pollTick({ subjects: begun.subjects, chain, budget, db, maxCalls: limits.maxPollCalls, rotate: minute }),
@@ -200,6 +211,18 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   if (stride !== (meta.stride ?? '1')) metaUpdates.stride = stride;
   if (tenth && String(polled.stats.calls) !== meta.calls_per_tick) metaUpdates.calls_per_tick = String(polled.stats.calls);
   const writing = polled.subjectUpdates.length > 0 || outboxRows.length > 0 || Object.keys(metaUpdates).length > 0;
+  // The claimed rows of beginTick wait out the claim if this tick stops here; nothing new is written.
+  if (clock() - started > COMMIT_BY_MS) return summary('late', { subjects: begun.subjects.length, events: events.length });
+  // One new message per chat that has nothing waiting goes out in this tick: it is queued claimed, like outboxDue.
+  const waiting = new Set(begun.queuedChats.map(String));
+  const claimUntil = now + store.CLAIM_MS;
+  const firstOf = new Set();
+  for (const r of outboxRows) {
+    const chat = String(r.chatId);
+    if (waiting.has(chat) || firstOf.has(chat)) continue;
+    firstOf.add(chat);
+    r.notBefore = claimUntil;
+  }
   const committed = await store.commitTick(db, {
     subjectUpdates: polled.subjectUpdates,
     outboxRows,
@@ -209,11 +232,10 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   });
   if (committed.statements) d1();
 
-  // 4. The due messages; one just queued goes out at once when its chat has nothing else waiting.
-  const waiting = new Set(begun.queuedChats.map(String));
-  const due = [...begun.outboxDue, ...committed.outbox.filter((r) => r.id !== null && !waiting.has(String(r.chat_id)))];
-  const delivery = await flush(due, createApi(config, undefined, { fetch }), reserve(budget, 1), { now, perTick: limits.outboxPerTick });
-  if (delivery.sent.length + delivery.dropped.length + delivery.retry.length + delivery.dropChats.length + delivery.moveChats.length) {
+  // 4. The due messages, and the ones just queued for chats with nothing else waiting.
+  const due = [...begun.outboxDue, ...committed.outbox.filter((r) => r.id !== null && r.not_before === claimUntil)];
+  const delivery = await flush(due, createApi(config, undefined, { fetch }), reserve(budget, 1), { now, perTick: limits.outboxPerTick, clock, deadline });
+  if (delivery.sent.length + delivery.dropped.length + delivery.retry.length + delivery.release.length + delivery.dropChats.length + delivery.moveChats.length) {
     d1();
     await store.ackOutbox(db, delivery);
   }
@@ -221,7 +243,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   // 5. Daily and rare jobs, with what is left.
   const jobs = { retention: false, checked: false, registered: null };
   const minuteOfDay = Math.floor((now % DAY_MS) / 60000);
-  if (meta.retention_day !== String(day) && minuteOfDay >= RETENTION_MINUTE && budget.left() >= 1) {
+  if (meta.retention_day !== String(day) && minuteOfDay >= RETENTION_MINUTE && budget.left() >= 1 && inTime()) {
     d1();
     await store.runRetention(db, now);
     jobs.retention = true;
@@ -231,7 +253,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   let registerDue = meta.webhook_fp !== fingerprint && now >= (Number(meta.register_retry_at) || 0);
   const lateMeta = {};
   const lateRows = [];
-  if (!registerDue && meta.webhook_checked_day !== String(day) && budget.left() >= CHECK_COST) {
+  if (!registerDue && meta.webhook_checked_day !== String(day) && budget.left() >= CHECK_COST && inTime()) {
     const check = await checkWebhook(config, createApi(config, reserve(budget, 1), { fetch }), now);
     if (check) {
       jobs.checked = true;
@@ -243,7 +265,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
       }
     }
   }
-  if (registerDue && budget.left() >= REGISTER_COST) {
+  if (registerDue && budget.left() >= REGISTER_COST && inTime()) {
     const r = await register(config, createApi(config, reserve(budget, 1), { fetch }), { secret, fingerprint, now });
     Object.assign(lateMeta, r.meta);
     jobs.registered = r.ok;
@@ -326,7 +348,7 @@ export function createWorker({ fetch: fetchImpl, clock = () => Date.now(), log =
       const scheduledTime = Number(controller?.scheduledTime);
       const minute = store.minuteOf(Number.isFinite(scheduledTime) && scheduledTime > 0 ? scheduledTime : now);
       try {
-        const result = await runTick(config, { now, minute, fetch, log });
+        const result = await runTick(config, { now, minute, fetch, log, clock });
         log('tick', result);
         return result;
       } catch (e) {

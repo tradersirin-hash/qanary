@@ -8,8 +8,13 @@
 export const SCHEMA_VERSION = 1;
 
 /** The tick lease: a tick takes it with a conditional UPDATE and lets it expire; it is never released, so an idle
- *  tick writes one row. meta.lease − LEASE_MS is the start of the latest tick. */
+ *  tick writes one row. meta.lease − LEASE_MS is the start of the latest tick. A tick ends its work inside the lease
+ *  (index.mjs keeps to a deadline), but a slow network can still make two ticks overlap, hence CLAIM_MS. */
 export const LEASE_MS = 55000;
+/** How long the outbox rows a tick is about to send stay out of every other tick's reach: a tick that overlaps a
+ *  slow one does not send them again. The tick acknowledges or releases them long before (a tick that dies lets the
+ *  claim run out). */
+export const CLAIM_MS = 2 * LEASE_MS;
 
 const DAY_MS = 86400000;
 const OUTBOX_MAX_AGE_MS = DAY_MS;
@@ -119,11 +124,15 @@ const metaObject = (rows) => Object.fromEntries(rows.map((r) => [r.k, r.v]));
 // ---------------------------------------------------------------------------------------------------------------
 // Tick
 
-/** The due outbox rows: the oldest row of each chat, if it is due, oldest chats first, so a chat's messages keep
- *  their order and no chat gets two in one tick. */
-const OUTBOX_DUE = `SELECT o.id, o.chat_id, o.text, o.silent, o.created_at, o.attempts FROM outbox o
-  JOIN (SELECT chat_id, MIN(id) AS id FROM outbox GROUP BY chat_id) f ON f.id = o.id
-  WHERE o.not_before <= ?1 ORDER BY o.id LIMIT ?2`;
+/** Claims the due outbox rows: the oldest row of each chat, if it is due, oldest chats first, so a chat's messages
+ *  keep their order and no chat gets two in one tick. A claimed row is due again at ?3 (now + CLAIM_MS), unless the
+ *  tick acknowledges or releases it first. Only the tick that took the lease (meta.lease = ?4) claims, and none while
+ *  Watch is paused. RETURNING gives no order; beginTick sorts by id. */
+const OUTBOX_CLAIM = `UPDATE outbox SET not_before = ?3 WHERE id IN (
+    SELECT o.id FROM outbox o JOIN (SELECT chat_id, MIN(id) AS id FROM outbox GROUP BY chat_id) f ON f.id = o.id
+    WHERE o.not_before <= ?1 ORDER BY o.id LIMIT ?2)
+  AND (SELECT v FROM meta WHERE k = 'lease') = ?4 AND COALESCE((SELECT v FROM meta WHERE k = 'paused'), '0') <> '1'
+  RETURNING id, chat_id, text, silent, created_at, attempts`;
 
 const SUBJECT_FIELDS = 'address, kind, poll_address, slice, bucket, fp, slot, misses, authority';
 
@@ -140,8 +149,9 @@ const SUBJECTS_DUE = `WITH RECURSIVE st(s) AS (SELECT MAX(1, MIN(${BUCKETS}, COA
  * - leased is false while another tick holds the lease; the tick should then stop (the reads still ran).
  * - subjects are the rows in `buckets`, or, given `minute` instead, in the buckets due at that minute with the
  *   stride in meta.stride (see SUBJECTS_DUE; budget.bucketsFor gives the same set).
- * - outboxDue holds at most `outboxLimit` rows, one per chat; queuedChats lists every chat with a queued row, due or
- *   not, so a message queued later in the tick is sent at once only to a chat that has nothing waiting.
+ * - outboxDue holds at most `outboxLimit` rows, one per chat, claimed for this tick (see OUTBOX_CLAIM; nothing when
+ *   the lease was lost or Watch is paused); queuedChats lists every chat with a queued row, due or not, so a message
+ *   queued later in the tick is sent at once only to a chat that has nothing waiting.
  * - resolverDue and walletDue are the next phase-2 job rows, or null.
  * - stale is true when meta.schema_version is behind SCHEMA_VERSION (run migrate).
  * Throws "no such table" before the first migration (see withSchema).
@@ -150,11 +160,12 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
   const subjectsQuery = buckets
     ? db.prepare(`SELECT ${SUBJECT_FIELDS} FROM subjects WHERE bucket IN (SELECT value FROM json_each(?1)) ORDER BY address`).bind(JSON.stringify(buckets))
     : db.prepare(SUBJECTS_DUE).bind(minute ?? minuteOf(now));
+  const leaseValue = String(now + LEASE_MS);
   const [lease, meta, subjects, outbox, queued, resolver, wallet] = await db.batch([
-    db.prepare("UPDATE meta SET v = ?1 WHERE k = 'lease' AND CAST(v AS INTEGER) < ?2 RETURNING v").bind(String(now + LEASE_MS), now),
+    db.prepare("UPDATE meta SET v = ?1 WHERE k = 'lease' AND CAST(v AS INTEGER) < ?2 RETURNING v").bind(leaseValue, now),
     db.prepare('SELECT k, v FROM meta'),
     subjectsQuery,
-    db.prepare(OUTBOX_DUE).bind(now, outboxLimit),
+    db.prepare(OUTBOX_CLAIM).bind(now, outboxLimit, now + CLAIM_MS, leaseValue),
     db.prepare('SELECT chat_id FROM outbox GROUP BY chat_id'),
     db.prepare("SELECT address, related, attempts FROM controllers WHERE level = 'pending' AND next_at <= ?1 ORDER BY next_at LIMIT 1").bind(now),
     db.prepare("SELECT address, act_cursor, act_checked_at FROM subjects WHERE kind = 'wallet' ORDER BY act_checked_at LIMIT 1"),
@@ -164,7 +175,7 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
     leased: rowsOf(lease).length === 1,
     meta: m,
     subjects: rowsOf(subjects),
-    outboxDue: rowsOf(outbox),
+    outboxDue: rowsOf(outbox).sort((a, b) => a.id - b.id),
     queuedChats: rowsOf(queued).map((r) => r.chat_id),
     resolverDue: rowsOf(resolver)[0] ?? null,
     walletDue: rowsOf(wallet)[0] ?? null,
@@ -305,8 +316,9 @@ export async function recordCredits(db, used, now) {
  * [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?, checked_at? }], meta
  * { key: value } (objects are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
  * D1 call when there is nothing to write. Returns { statements, outbox }, where outbox holds the queued rows the way
- * beginTick's outboxDue shows them ({ id, chat_id, text, silent, created_at, attempts }), so the tick can send them
- * at once.
+ * beginTick's outboxDue shows them ({ id, chat_id, text, silent, created_at, attempts, not_before }), so the tick can
+ * send them at once (a row the tick sends at once is queued with notBefore = now + CLAIM_MS, claimed like
+ * outboxDue's).
  */
 export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], meta = {}, credits = 0, now = Date.now() } = {}) {
   const before = subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u));
@@ -326,6 +338,7 @@ export async function commitTick(db, { subjectUpdates = [], outboxRows = [], con
     silent: r.silent ? 1 : 0,
     created_at: now,
     attempts: 0,
+    not_before: r.notBefore ?? 0,
   }));
   return { statements: statements.length, outbox };
 }
@@ -394,13 +407,15 @@ export async function moveChat(db, from, to) {
 
 /**
  * Applies a flush: deletes `sent` and `dropped` rows, reschedules `retry` [{ id, notBefore, count = true }] (count
- * false for flood control, which is not the message's fault), drops rows that reached 5 attempts, deletes the data
- * of `dropChats` and moves `moveChats` [{ from, to }]. One batch; nothing when there is nothing to do.
+ * false for flood control, which is not the message's fault), drops rows that reached 5 attempts, makes the claimed
+ * rows it did not try (`release`) due again, deletes the data of `dropChats` and moves `moveChats` [{ from, to }].
+ * One batch; nothing when there is nothing to do.
  */
-export async function ackOutbox(db, { sent = [], dropped = [], retry = [], dropChats = [], moveChats = [] } = {}) {
+export async function ackOutbox(db, { sent = [], dropped = [], retry = [], release = [], dropChats = [], moveChats = [] } = {}) {
   const statements = [];
   const gone = [...sent, ...dropped];
   if (gone.length) statements.push(db.prepare('DELETE FROM outbox WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(gone)));
+  if (release.length) statements.push(db.prepare('UPDATE outbox SET not_before = 0 WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(release)));
   for (const r of retry) statements.push(db.prepare('UPDATE outbox SET not_before = ?2, attempts = attempts + ?3 WHERE id = ?1').bind(r.id, r.notBefore, r.count === false ? 0 : 1));
   if (retry.some((r) => r.count !== false)) statements.push(db.prepare('DELETE FROM outbox WHERE attempts >= ?1').bind(OUTBOX_MAX_ATTEMPTS));
   for (const c of new Set(dropChats)) statements.push(...deleteChatStatements(db, c));

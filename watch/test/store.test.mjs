@@ -350,6 +350,29 @@ describe('outbox', () => {
     assert.deepEqual(outboxDue.map((r) => r.text), ['1a', '2a']);
   });
 
+  it('claims the rows a tick will send, so an overlapping tick does not send them again, until acknowledged or released', async () => {
+    const db = await freshDb();
+    await store.enqueue(db, [{ chatId: 1, text: '1a' }, { chatId: 2, text: '2a' }], NOW);
+    const a = await store.beginTick(db, { now: NOW, buckets: [] });
+    assert.deepEqual(a.outboxDue.map((r) => r.text), ['1a', '2a']);
+    assert.deepEqual(db.peek('SELECT not_before FROM outbox ORDER BY id').map((r) => r.not_before), [NOW + store.CLAIM_MS, NOW + store.CLAIM_MS]);
+    // The next minute's tick takes the expired lease while the first one is still sending.
+    const b = await store.beginTick(db, { now: NOW + 60000, buckets: [] });
+    assert.equal(b.leased, true);
+    assert.deepEqual(b.outboxDue, [], 'claimed by the slow tick');
+    await store.ackOutbox(db, { sent: [a.outboxDue[0].id], release: [a.outboxDue[1].id] });
+    const c = await store.beginTick(db, { now: NOW + 120000, buckets: [] });
+    assert.deepEqual(c.outboxDue.map((r) => r.text), ['2a'], 'a released row is due again');
+    // A tick that loses the lease claims nothing, and nothing is claimed while Watch is paused.
+    await store.ackOutbox(db, { release: [c.outboxDue[0].id] });
+    const lost = await store.beginTick(db, { now: NOW + 130000, buckets: [] });
+    assert.deepEqual([lost.leased, lost.outboxDue], [false, []]);
+    await store.setMeta(db, { paused: '1' });
+    const paused = await store.beginTick(db, { now: NOW + 240000, buckets: [] });
+    assert.deepEqual([paused.leased, paused.outboxDue], [true, []]);
+    assert.deepEqual(db.peek('SELECT not_before FROM outbox'), [{ not_before: 0 }]);
+  });
+
   it('keeps a chat\'s order while its oldest row waits', async () => {
     const db = await freshDb();
     await store.enqueue(db, [{ chatId: 1, text: '1a', notBefore: NOW + 60000 }, { chatId: 1, text: '1b' }], NOW);

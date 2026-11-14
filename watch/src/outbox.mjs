@@ -41,16 +41,18 @@ const backoffMs = (attempts) => MINUTE_MS * 2 ** Math.min(Math.max(0, attempts),
 
 /**
  * Sends due outbox rows (store.beginTick's outboxDue: { id, chat_id, text, silent, attempts, created_at }), at
- * most `perTick` and at most one per chat, in order, while `budget.take('telegram')` allows. `api(method, params)`
- * is telegram.createApi() without a budget. Returns what store.ackOutbox needs:
+ * most `perTick` and at most one per chat, in order, while `budget.take('telegram')` allows and, given `deadline`
+ * and `clock`, until clock() reaches the deadline. `api(method, params)` is telegram.createApi() without a budget.
+ * Returns what store.ackOutbox needs:
  * - sent: ids delivered; dropped: ids older than 24 h, not sent;
  * - retry: [{ id, notBefore, count }]: after a 429 the row waits retry_after and the tick stops sending (count
  *   false: flood control is not the message's fault); after another error it backs off and counts an attempt;
+ * - release: the ids it did not try, so their claim ends and the next tick sends them;
  * - dropChats: chats that blocked or removed the bot, or no longer exist (403, "chat not found");
  * - moveChats: [{ from, to }] for a group that became a supergroup (the row is sent there next tick).
  */
-export async function flush(rows, api, budget, { now = Date.now(), perTick = 12 } = {}) {
-  const result = { sent: [], dropped: [], retry: [], dropChats: [], moveChats: [] };
+export async function flush(rows, api, budget, { now = Date.now(), perTick = 12, deadline = Infinity, clock = () => Date.now() } = {}) {
+  const result = { sent: [], dropped: [], retry: [], release: [], dropChats: [], moveChats: [] };
   const seen = new Set();
   let sends = 0;
   for (const row of rows) {
@@ -61,7 +63,7 @@ export async function flush(rows, api, budget, { now = Date.now(), perTick = 12 
       result.dropped.push(row.id);
       continue;
     }
-    if (sends >= perTick || (budget && !budget.take('telegram'))) break;
+    if (sends >= perTick || (deadline !== Infinity && clock() >= deadline) || (budget && !budget.take('telegram'))) break;
     sends++;
     const reply = await api('sendMessage', sendParams(chatId, row.text, { silent: Boolean(row.silent) }));
     if (reply.ok) result.sent.push(row.id);
@@ -72,5 +74,7 @@ export async function flush(rows, api, budget, { now = Date.now(), perTick = 12 
     else if (reply.gone) result.dropChats.push(chatId);
     else result.retry.push({ id: row.id, notBefore: now + backoffMs(row.attempts ?? 0), count: true });
   }
+  const done = new Set([...result.sent, ...result.dropped, ...result.retry.map((r) => r.id)]);
+  result.release = rows.map((r) => r.id).filter((id) => id !== null && id !== undefined && !done.has(id));
   return result;
 }
