@@ -44,6 +44,7 @@ const SLOT = 380000123;
 /** Events by name: [event, recipient]. */
 export const EVENTS = {
   redeployed: [{ type: 'program_redeployed', subject: A.program, slot: SLOT, loader: 'upgradeable', deploySlot: [370000000, 379999999], size: [1200000, 1250000], authority: { address: A.key1, kind: 'single_key' } }],
+  resized: [{ type: 'program_resized', subject: A.program, slot: SLOT, loader: 'upgradeable', size: [1200000, 1250000], deploySlot: 379999999 }],
   redeployedV4: [{ type: 'program_redeployed', subject: A.program, slot: SLOT, loader: 'loader_v4', deploySlot: [1, 2], authority: { address: A.vault, kind: 'pda' } }],
   upgradeToVault: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.vault, kind: 'pda', controller: vaultController } }],
   upgradeToUnknownPda: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.unknownPda, kind: 'pda', controller: { type: 'not_identified' } } }],
@@ -53,6 +54,7 @@ export const EVENTS = {
   mintRemoved: [{ type: 'mint_authority_removed', subject: A.mint, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 4 } }],
   freezeRemoved: [{ type: 'freeze_authority_removed', subject: A.mint, slot: SLOT, before: { address: A.key2, kind: 'single_key' } }],
   programClosed: [{ type: 'program_closed', subject: A.program, slot: SLOT, programData: A.programData }],
+  programClosedV4: [{ type: 'program_closed', subject: A.program, slot: SLOT }],
   movedToV4: [{ type: 'program_moved_to_loader_v4', subject: A.program, slot: SLOT, programData: A.programData, status: 'deployed', authority: { address: A.key1, kind: 'single_key' } }],
   statusFinalized: [{ type: 'program_status_changed', subject: A.program, slot: SLOT, status: ['deployed', 'finalized'] }],
   statusRetracted: [{ type: 'program_status_changed', subject: A.program, slot: SLOT, status: ['deployed', 'retracted'] }],
@@ -132,6 +134,15 @@ export function renderAll() {
   out['refusal.tokenAccount'] = m.refusalReply({ code: 'token_account', mint: A.mint }, A.wallet);
   out['refusal.splMultisig'] = m.refusalReply({ code: 'spl_multisig', summary: splSummary }, A.splMultisig);
   out['refusal.text'] = m.refusalReply('Not <followed> & co', A.program);
+  out['refusal.closedProgram'] = m.refusalReply({ code: 'closed_program', programData: A.programData }, A.program);
+
+  out['admin.notReadUndecodable'] = m.adminNotice({ code: 'not_read', subject: A.multisig, kind: 'squads_v4', reason: 'undecodable' });
+  out['admin.notReadAppeared'] = m.adminNotice({ code: 'not_read', subject: A.program, kind: 'program', reason: 'authority_appeared' });
+  out['admin.rpcCap'] = m.adminNotice({ code: 'rpc_cap', used: 15000, cap: 15000 });
+  out['admin.rpcBackoff'] = m.adminNotice({ code: 'rpc_backoff', until: Date.UTC(2026, 10, 20, 13, 0) });
+  out['admin.canaryReadFailed'] = m.adminNotice({ code: 'canary_read_failed', cluster: 'devnet', failures: 5 });
+  out['admin.canaryDailyHeld'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'drained', date: '2026-11-23' });
+  out['admin.canaryDailyUnconfirmed'] = m.adminNotice({ code: 'canary_daily_held', cluster: 'devnet', status: 'unconfirmed', date: '2026-11-24' });
 
   const facts = {
     [A.program]: { deploySlot: 379999999, authority: A.key1 },

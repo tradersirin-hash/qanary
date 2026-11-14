@@ -93,9 +93,11 @@ const ROLE = Object.freeze({
 // finalized context slot of the read. Further fields by type:
 // - program_redeployed: { loader: 'upgradeable' | 'loader_v4', deploySlot: [before, after], size?: [before, after]
 //   (only when it changed), authority?: Authority (left out when the authority changed in the same read) }
+// - program_resized: { loader, size: [before, after], deploySlot } (the size changed, the deploy slot did not)
 // - upgrade_ | mint_ | freeze_authority_changed: { before: Authority & { slot }, after: Authority }
 // - upgrade_ | mint_ | freeze_authority_removed: { before: Authority & { slot } }
-// - program_closed: { programData }; program_moved_to_loader_v4: { programData, authority?, status? }
+// - program_closed: { programData } (null or left out for a loader-v4 program, which has none);
+//   program_moved_to_loader_v4: { programData, authority?, status? }
 // - program_status_changed: { status: [before, after] } (loader v4: retracted, deployed, finalized)
 // - mint_closed, squads_closed, wallet_closed: nothing more
 // - squads_changed: any of { threshold: [b, a], members: [b, a] (counts), timeLock: [b, a], added: [{ key, mask,
@@ -107,6 +109,7 @@ const ROLE = Object.freeze({
 
 export const TITLES = Object.freeze({
   program_redeployed: 'Program redeployed',
+  program_resized: 'Program resized',
   upgrade_authority_changed: 'Upgrade authority changed',
   upgrade_authority_removed: 'Upgrade authority removed',
   mint_authority_changed: 'Mint authority changed',
@@ -174,6 +177,12 @@ function eventBody(e) {
       if (e.authority?.address) lines.push(`Upgrade authority unchanged: ${authorityText(e.authority)} ${VERIFIED}`);
       return lines;
     }
+    case 'program_resized':
+      return [
+        label,
+        `${e.loader === 'loader_v4' ? 'Program' : 'ProgramData'} size: ${arrow(e.size)} bytes ${VERIFIED}`,
+        `Last-deployed slot unchanged: ${num(e.deploySlot)} ${VERIFIED}`,
+      ];
     case 'upgrade_authority_changed':
     case 'mint_authority_changed':
     case 'freeze_authority_changed': {
@@ -188,7 +197,9 @@ function eventBody(e) {
       return [label, `Before: ${authorityText(e.before)} ${at}`, `Now: ${role.none}; ${role.means} ${VERIFIED}`];
     }
     case 'program_closed':
-      return [label, `Its ProgramData account ${code(e.programData)} no longer exists, and the program account is not owned by loader v4 ${TWO_READS}`];
+      return e.programData
+        ? [label, `Its ProgramData account ${code(e.programData)} no longer exists, and the program account is not owned by loader v4 ${TWO_READS}`]
+        : [label, `The program account no longer exists ${TWO_READS}`];
     case 'program_moved_to_loader_v4': {
       const lines = [label, `Its ProgramData account ${code(e.programData)} no longer exists; the program account is now owned by loader v4 ${VERIFIED}`];
       if (e.status) lines.push(`Status: ${escapeHtml(e.status)} ${VERIFIED}`);
@@ -486,7 +497,8 @@ export function baselineReply(subject, facts, links) {
 /**
  * Why /watch follows nothing at an address. `refusal` is a code with details, as resolve.mjs returns it:
  * { code, ... } with code one of: nothing, nonce, immutable_program ({ loader }), builtin, finalized_v4,
- * program_data, buffer, token_account ({ mint? }), spl_multisig ({ summary }), not_followed ({ owner }).
+ * closed_program ({ programData }), program_data, buffer, token_account ({ mint? }), spl_multisig ({ summary }),
+ * not_followed ({ owner }).
  * A plain string is shown escaped.
  */
 export function refusalReply(refusal, address, links) {
@@ -502,6 +514,8 @@ export function refusalReply(refusal, address, links) {
       return `${a} is a builtin program, changed by validator releases and feature activation, not by a key ${VERIFIED}\n${scan}`;
     case 'finalized_v4':
       return `${a} is a finalized loader-v4 program: no authority can change this program ${VERIFIED}\n${scan}`;
+    case 'closed_program':
+      return `${a} is a closed program: its ProgramData account${refusal.programData ? ` ${code(refusal.programData)}` : ''} no longer exists, so no key can change it ${VERIFIED}\n${scan}`;
     case 'program_data':
       return `${a} is a ProgramData account. Send the program id instead: /watch &lt;program id&gt;.`;
     case 'buffer':
@@ -685,6 +699,65 @@ export function statsReply(snapshot, { inviteLink = null, limits = {} } = {}) {
   if (inviteLink) lines.push(`Invite: ${escapeHtml(inviteLink)}`);
   else lines.push('Invite: the bot username is not known yet (getMe runs with the next tick).');
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Admin notices
+
+const NOT_READ_REASON = Object.freeze({
+  undecodable: 'the account did not decode with the layout Watch reads',
+  authority_appeared: 'an authority appeared where there was none, which no instruction can do',
+});
+const NOTICE_KIND = Object.freeze({ program: 'Program', program_v4: 'Loader-v4 program', mint: 'Mint', squads_v4: 'Squads v4 multisig', wallet: 'Account' });
+const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', authority_appeared: 'A read showed a change no instruction can make' });
+
+/**
+ * A notice for the admin chat. notice: { code, ... }:
+ * - not_read: { subject, kind, reason: 'undecodable' | 'authority_appeared' } (detectors: no alert was sent);
+ * - rpc_cap: { used, cap }; rpc_backoff: { until } (ms) (rpc.mjs: mainnet reads moved to the public RPCs);
+ * - canary_read_failed: { cluster, failures } (the canary read failed that many times in a row);
+ * - canary_daily_held: { cluster, status, date } (today's channel line was not posted: the status is not alive, or
+ *   the two providers did not agree on it).
+ */
+export function adminNotice(notice, links) {
+  switch (notice.code) {
+    case 'not_read':
+      return [
+        `<b>${NOT_READ_TITLE[notice.reason] ?? NOT_READ_TITLE.undecodable}</b>`,
+        `${escapeHtml(NOTICE_KIND[notice.kind] ?? 'Address')} ${code(notice.subject)}: ${NOT_READ_REASON[notice.reason] ?? NOT_READ_REASON.undecodable} (${EVIDENCE_TEXT.not_read}).`,
+        'Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.',
+        scanLine(notice.subject, links),
+      ].join('\n');
+    case 'rpc_cap':
+      return [
+        '<b>Helius credit cap reached</b>',
+        `Watch counted ${num(notice.used ?? '?')} of ${num(notice.cap ?? '?')} Helius credits today (UTC). Mainnet reads go to the public RPCs until 00:00 UTC, and the stride doubles.`,
+      ].join('\n');
+    case 'rpc_backoff':
+      return [
+        '<b>Helius rate limit</b>',
+        `Helius answered with a rate limit (429 or -32005). Mainnet reads go to the public RPCs until ${escapeHtml(new Date(Number(notice.until ?? 0)).toISOString())}, and the stride doubles.`,
+      ].join('\n');
+    case 'canary_read_failed': {
+      const cluster = notice.cluster ?? 'devnet';
+      return [
+        `<b>Canary (${escapeHtml(cluster)}): reads failing</b>`,
+        `The canary read failed ${num(notice.failures)} times in a row (${EVIDENCE_TEXT.not_read}). Nothing was sent to subscribers; Watch keeps reading every minute.`,
+        ...canaryFooter(cluster, links, explorerUrl('address', CANARY.account, cluster, links)),
+      ].join('\n');
+    }
+    case 'canary_daily_held': {
+      const cluster = notice.cluster ?? 'devnet';
+      const why = notice.status === 'unconfirmed' ? 'the two providers did not agree on the status' : `the status is ${escapeHtml(notice.status)}`;
+      return [
+        `<b>Canary (${escapeHtml(cluster)}): channel line held for ${escapeHtml(notice.date)}</b>`,
+        `Watch did not post today's status line to the channel, because ${why}. Runbook section 4 says what may be posted, and by hand.`,
+        ...canaryFooter(cluster, links, explorerUrl('address', CANARY.account, cluster, links)),
+      ].join('\n');
+    }
+    default:
+      throw new TypeError(`no template for notice ${notice.code}`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

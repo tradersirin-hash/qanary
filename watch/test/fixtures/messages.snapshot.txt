@@ -7,6 +7,14 @@ Upgrade authority unchanged: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP<
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
+=== event.resized
+<b>Program resized</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+ProgramData size: 1200000 → 1250000 bytes (verified on-chain)
+Last-deployed slot unchanged: 379999999 (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
 === event.redeployedV4
 <b>Program redeployed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
@@ -78,6 +86,13 @@ Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
 <b>Program closed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Its ProgramData account <code>B4PqXxMPq8chqFyGBWQXjLqLyGnS5XVMHV3t3LDpKMfo</code> no longer exists, and the program account is not owned by loader v4 (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.programClosedV4
+<b>Program closed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+The program account no longer exists (verified on-chain: 2 consecutive reads)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
@@ -501,6 +516,48 @@ Scan: https://qanary.xyz/#a=FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS
 
 === refusal.text
 Not &lt;followed&gt; &amp; co
+
+=== refusal.closedProgram
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> is a closed program: its ProgramData account <code>B4PqXxMPq8chqFyGBWQXjLqLyGnS5XVMHV3t3LDpKMfo</code> no longer exists, so no key can change it (verified on-chain)
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== admin.notReadUndecodable
+<b>A read did not decode</b>
+Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: the account did not decode with the layout Watch reads (not read).
+Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== admin.notReadAppeared
+<b>A read showed a change no instruction can make</b>
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: an authority appeared where there was none, which no instruction can do (not read).
+Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== admin.rpcCap
+<b>Helius credit cap reached</b>
+Watch counted 15000 of 15000 Helius credits today (UTC). Mainnet reads go to the public RPCs until 00:00 UTC, and the stride doubles.
+
+=== admin.rpcBackoff
+<b>Helius rate limit</b>
+Helius answered with a rate limit (429 or -32005). Mainnet reads go to the public RPCs until 2026-11-20T13:00:00.000Z, and the stride doubles.
+
+=== admin.canaryReadFailed
+<b>Canary (devnet): reads failing</b>
+The canary read failed 5 times in a row (not read). Nothing was sent to subscribers; Watch keeps reading every minute.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== admin.canaryDailyHeld
+<b>Canary (devnet): channel line held for 2026-11-23</b>
+Watch did not post today's status line to the channel, because the status is drained. Runbook section 4 says what may be posted, and by hand.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
+
+=== admin.canaryDailyUnconfirmed
+<b>Canary (devnet): channel line held for 2026-11-24</b>
+Watch did not post today's status line to the channel, because the two providers did not agree on the status. Runbook section 4 says what may be posted, and by hand.
+Unaudited research on devnet. https://qanary.xyz/bounty
+Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 
 === list.empty
 This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.

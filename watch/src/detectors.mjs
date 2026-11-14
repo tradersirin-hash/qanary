@@ -1,0 +1,447 @@
+// What changed between two reads of a subject. A subject's fingerprint (subjects.fp) holds the bytes Watch compares,
+// with every byte that changes on ordinary use zeroed, so an idle read compares two strings and decodes nothing; the
+// "before" side of an alert is decoded from the stored fingerprint.
+//
+// Fingerprints:
+// - '-' when there is no account;
+// - wallet: `${owner}:${space}:${executable ? 1 : 0}` (lamports are left out);
+// - otherwise `${owner}:${space}:${base64 of the bytes up to the end of KEEP[kind], masked to KEEP[kind]}`;
+// - '!' + the last fingerprint that decoded, after a read that did not decode: /list then says "not read", no alert
+//   is sent, and the next read that decodes is compared with the state before the gap.
+//
+// diff() is pure. describeEvents() then adds what the alerts say about new authorities (key kinds, SPL Token
+// multisigs, verified Squads vaults), which costs curve checks, at most one RPC call and one D1 call per tick.
+
+import { DISC, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { base64ToBytes, hexToBytes, maskBytes } from '../../app/src/lib/authority/bytes.mjs';
+import { keyKind, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
+import { decodeLoaderV4, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP } from '../../app/src/lib/authority/program.mjs';
+import { RpcError } from '../../app/src/lib/authority/rpc.mjs';
+import { decodeSquadsV4Kept, SQUADS_PERMISSIONS, SQUADS_V4_KEEP } from '../../app/src/lib/authority/squads.mjs';
+import { decodeMintBase, decodeSplMultisig, MINT_KEEP, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
+import { BudgetError, takeCurves } from './budget.mjs';
+import { vaultControllers } from './store.mjs';
+
+export const KINDS = Object.freeze(['program', 'program_v4', 'mint', 'squads_v4', 'wallet']);
+/** Byte ranges each kind compares ([start, end), end may be Infinity). */
+export const KEEP = Object.freeze({ program: PROGRAMDATA_KEEP, program_v4: LOADER_V4_KEEP, mint: MINT_KEEP, squads_v4: SQUADS_V4_KEEP });
+export const NO_ACCOUNT = '-';
+export const NOT_READ = '!';
+/** Consecutive reads without an account before Watch reports the account closed. */
+export const MISSES_TO_CLOSE = 2;
+/** The bucket of a subject Watch no longer reads (a finalized loader-v4 program): no tick reads bucket -1. */
+export const NOT_POLLED = -1;
+/** The slice an SPL Token multisig needs: m, n, the flag and 11 signer slots. */
+export const MULTISIG_SLICE = Object.freeze({ offset: 0, length: 355 });
+
+/** Where each kind's kept bytes end (Infinity: the whole read). */
+const KEEP_END = Object.freeze(Object.fromEntries(Object.entries(KEEP).map(([kind, keep]) => [kind, Math.max(...keep.map(([, end]) => end))])));
+const spaceOf = (account) => (Number.isSafeInteger(account.space) ? account.space : '?');
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const CODES = Uint8Array.from(ALPHABET, (c) => c.charCodeAt(0));
+const PAD = 61; // '='
+
+/**
+ * Standard base64 (with padding) of bytes[0..end), with every byte outside `keep` zeroed: the same text as
+ * bytesToBase64(maskBytes(bytes.subarray(0, end), keep)) (detectors.test checks it), in a fraction of the time, since
+ * an idle tick computes one for every subject it reads. A single range from 0 needs no masked copy.
+ */
+export function maskedBase64(bytes, keep, end = bytes.length) {
+  const n = Math.min(bytes.length, end);
+  const b = keep.length === 1 && keep[0][0] <= 0 && keep[0][1] >= n ? bytes : maskBytes(bytes.subarray(0, n), keep);
+  const out = new Array(Math.ceil(n / 3) * 4);
+  let o = 0;
+  let i = 0;
+  for (; i + 2 < n; i += 3) {
+    const v = (b[i] << 16) | (b[i + 1] << 8) | b[i + 2];
+    out[o++] = CODES[v >> 18];
+    out[o++] = CODES[(v >> 12) & 63];
+    out[o++] = CODES[(v >> 6) & 63];
+    out[o++] = CODES[v & 63];
+  }
+  if (n - i > 0) {
+    const v = (b[i] << 16) | (n - i === 2 ? b[i + 1] << 8 : 0);
+    out[o++] = CODES[v >> 18];
+    out[o++] = CODES[(v >> 12) & 63];
+    out[o++] = n - i === 2 ? CODES[(v >> 6) & 63] : PAD;
+    out[o++] = PAD;
+  }
+  return String.fromCharCode.apply(null, out);
+}
+
+/** The fingerprint of an account read for a subject of `kind` (null account: '-'). */
+export function fingerprint(kind, account) {
+  if (!account) return NO_ACCOUNT;
+  if (kind === 'wallet') return `${account.owner}:${spaceOf(account)}:${account.executable ? 1 : 0}`;
+  const keep = KEEP[kind];
+  if (!keep) throw new TypeError(`no fingerprint for kind ${kind}`);
+  const bytes = account.bytes ?? new Uint8Array(0);
+  return `${account.owner}:${spaceOf(account)}:${maskedBase64(bytes, keep, KEEP_END[kind])}`;
+}
+
+/**
+ * The facts a fingerprint holds, or null when it does not decode (a '!' mark, a wrong owner, malformed bytes):
+ * - program: { owner, space, deploySlot, authority }; program_v4: { owner, space, deploySlot, authority, status,
+ *   nextVersion? }
+ * - mint: { owner, space, mintAuthority, freezeAuthority, decimals, initialized }
+ * - squads_v4: { owner, space, configAuthority, threshold, timeLockSeconds, rentCollector, bump, members }
+ * - wallet: { exists: false } for '-', else { exists: true, owner, space, executable }
+ * space is null when the RPC did not report it.
+ */
+export function decodeFingerprint(kind, fp) {
+  if (typeof fp !== 'string' || fp === '' || fp.startsWith(NOT_READ)) return null;
+  if (fp === NO_ACCOUNT) return kind === 'wallet' ? { exists: false } : null;
+  const parts = fp.split(':');
+  if (parts.length !== 3) return null;
+  const [owner, spaceText, data] = parts;
+  const space = /^\d+$/.test(spaceText) ? Number(spaceText) : null;
+  if (kind === 'wallet') return { exists: true, owner, space, executable: data === '1' };
+  let bytes;
+  try {
+    bytes = base64ToBytes(data);
+  } catch {
+    return null;
+  }
+  switch (kind) {
+    case 'program': {
+      const d = owner === LOADER_UPGRADEABLE ? decodeProgramData(bytes) : null;
+      return d && { owner, space, deploySlot: d.deploySlot, authority: d.authority };
+    }
+    case 'program_v4': {
+      const d = owner === LOADER_V4 ? decodeLoaderV4(bytes) : null;
+      return d && d.status !== 'unknown' ? { owner, space, ...d } : null;
+    }
+    case 'mint': {
+      const d = owner === TOKEN_PROGRAM || owner === TOKEN_2022_PROGRAM ? decodeMintBase(bytes) : null;
+      if (!d || !d.initialized) return null;
+      return { owner, space, mintAuthority: d.mintAuthority, freezeAuthority: d.freezeAuthority, decimals: d.decimals, initialized: d.initialized };
+    }
+    case 'squads_v4': {
+      const d = owner === SQUADS_V4 ? decodeSquadsV4Kept(bytes) : null;
+      return d && { owner, space, ...d };
+    }
+    default:
+      return null;
+  }
+}
+
+const SQUADS_DISC = hexToBytes(DISC.squadsV4Multisig);
+const squadsDiscriminator = (account) => account.owner === SQUADS_V4 && account.bytes?.length >= 8 && SQUADS_DISC.every((b, i) => account.bytes[i] === b);
+
+const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', wallet: 'wallet_closed' });
+const spaceChanged = (b, a) => b.space !== null && a.space !== null && b.space !== a.space;
+const isProgram = (kind) => kind === 'program' || kind === 'program_v4';
+
+/** Authority events of one role, or null for none → key, which no instruction can do. */
+function authorityEvents(role, beforeAuth, afterAuth, base, beforeSlot) {
+  if (beforeAuth === afterAuth) return [];
+  if (beforeAuth === null) return null;
+  const before = { address: beforeAuth, slot: beforeSlot };
+  return [afterAuth === null ? { ...base, type: `${role}_authority_removed`, before } : { ...base, type: `${role}_authority_changed`, before, after: { address: afterAuth } }];
+}
+
+/** Events between two decoded states of one subject, or null when the change is one no instruction can make. */
+function compare(kind, subject, before, after, slot) {
+  const base = { subject: subject.address, slot };
+  const beforeSlot = subject.slot ?? null;
+  switch (kind) {
+    case 'program':
+    case 'program_v4': {
+      const events = [];
+      const loader = kind === 'program' ? 'upgradeable' : 'loader_v4';
+      const sameAuthority = before.authority === after.authority && after.authority !== null;
+      if (before.deploySlot !== after.deploySlot) {
+        events.push({
+          ...base,
+          type: 'program_redeployed',
+          loader,
+          deploySlot: [before.deploySlot, after.deploySlot],
+          ...(spaceChanged(before, after) ? { size: [before.space, after.space] } : {}),
+          ...(sameAuthority ? { authority: { address: after.authority } } : {}),
+        });
+      } else if (spaceChanged(before, after)) {
+        events.push({ ...base, type: 'program_resized', loader, size: [before.space, after.space], deploySlot: after.deploySlot });
+      }
+      if (kind === 'program_v4' && before.status !== after.status) events.push({ ...base, type: 'program_status_changed', status: [before.status, after.status] });
+      // Finalizing clears the authority; the status event says so.
+      if (kind === 'program_v4' && after.status === 'finalized') return events;
+      const auth = authorityEvents('upgrade', before.authority, after.authority, base, beforeSlot);
+      return auth === null ? null : [...events, ...auth];
+    }
+    case 'mint': {
+      const mint = authorityEvents('mint', before.mintAuthority, after.mintAuthority, base, beforeSlot);
+      const freeze = authorityEvents('freeze', before.freezeAuthority, after.freezeAuthority, base, beforeSlot);
+      return mint === null || freeze === null ? null : [...mint, ...freeze];
+    }
+    case 'squads_v4': {
+      const e = { ...base, type: 'squads_changed' };
+      if (before.threshold !== after.threshold || before.members.length !== after.members.length) {
+        e.threshold = [before.threshold, after.threshold];
+        e.members = [before.members.length, after.members.length];
+      }
+      if (before.timeLockSeconds !== after.timeLockSeconds) e.timeLock = [before.timeLockSeconds, after.timeLockSeconds];
+      const was = new Map(before.members.map((m) => [m.key, m.mask]));
+      const now = new Map(after.members.map((m) => [m.key, m.mask]));
+      const added = after.members.filter((m) => !was.has(m.key)).map((m) => ({ key: m.key, mask: m.mask }));
+      const removed = before.members.filter((m) => !now.has(m.key)).map((m) => ({ key: m.key }));
+      const permissions = after.members.filter((m) => was.has(m.key) && was.get(m.key) !== m.mask).map((m) => ({ key: m.key, before: was.get(m.key), after: m.mask }));
+      if (added.length) e.added = added;
+      if (removed.length) e.removed = removed;
+      if (permissions.length) e.permissions = permissions;
+      if (before.configAuthority !== after.configAuthority) e.configAuthority = [before.configAuthority, after.configAuthority];
+      if (before.rentCollector !== after.rentCollector) e.rentCollector = [before.rentCollector, after.rentCollector];
+      return Object.keys(e).length > 3 ? [e] : [];
+    }
+    case 'wallet': {
+      const events = [];
+      if (before.owner !== after.owner) events.push({ ...base, type: 'wallet_owner_changed', owner: [before.owner, after.owner] });
+      const changed = {};
+      if (spaceChanged(before, after)) changed.space = [before.space, after.space];
+      if (before.executable !== after.executable) changed.executable = [before.executable, after.executable];
+      if (Object.keys(changed).length) events.push({ ...base, type: 'wallet_changed', ...changed });
+      return events;
+    }
+    default:
+      return [];
+  }
+}
+
+/**
+ * Compares a subjects row with this tick's reading ({ slot, account } or { error }) and returns
+ * { address, update, events, skipped?, gone?, notRead? }:
+ * - update: the subjects columns to write (store.commitTick), or null when nothing changed;
+ * - events: alerts, before describeEvents adds key kinds and controllers;
+ * - skipped: 'error' (no reading) or 'stale' (a reply below the slot of the stored fingerprint);
+ * - gone: a ProgramData account missing on 2 consecutive reads; the program account decides between "closed" and
+ *   "moved to loader v4" (see describeEvents);
+ * - notRead: { reason } when the read did not decode ('undecodable') or showed an authority where there was none
+ *   ('authority_appeared'): no alert, '!' marks the fingerprint, and the admin gets one notice.
+ * A reply is accepted only at or above the slot of the stored fingerprint; an account must be missing on 2
+ * consecutive reads before it counts as closed; the first read that decodes sets the baseline without alerts.
+ */
+export function diff(subject, reading) {
+  const address = subject.address;
+  const out = { address, update: null, events: [] };
+  if (!reading || reading.error || !('account' in reading)) return { ...out, skipped: 'error' };
+  const slot = reading.slot ?? null;
+  if (subject.slot !== null && subject.slot !== undefined && slot !== null && slot < subject.slot) return { ...out, skipped: 'stale' };
+  const { kind } = subject;
+  const stored = typeof subject.fp === 'string' ? subject.fp : null;
+  const marked = stored !== null && stored.startsWith(NOT_READ);
+  const good = marked ? stored.slice(1) || null : stored;
+  const misses = subject.misses ?? 0;
+  const clear = marked || misses > 0;
+
+  if (!reading.account) {
+    if (good === null) return { ...out, update: { address, fp: NO_ACCOUNT, slot, misses: 0 } };
+    if (good === NO_ACCOUNT) return clear ? { ...out, update: { address, fp: NO_ACCOUNT, misses: 0 } } : out;
+    if (misses + 1 < MISSES_TO_CLOSE) return { ...out, update: { address, misses: misses + 1 } };
+    if (kind === 'program') return { ...out, gone: true };
+    const update = { address, fp: NO_ACCOUNT, slot, misses: 0, ...(kind === 'program_v4' ? { authority: null } : {}) };
+    return { ...out, update, events: [{ type: CLOSED_EVENT[kind], subject: address, slot }] };
+  }
+
+  const notRead = (reason) => (marked ? (misses ? { ...out, update: { address, misses: 0 } } : out) : { ...out, update: { address, fp: NOT_READ + (good ?? ''), misses: 0 }, notRead: { reason } });
+  // The fingerprint zeroes the Squads discriminator, so it is checked on the bytes read.
+  if (kind === 'squads_v4' && !squadsDiscriminator(reading.account)) return notRead('undecodable');
+  const fp = fingerprint(kind, reading.account);
+  if (fp === good) return clear ? { ...out, update: { address, fp, misses: 0 } } : out;
+  const after = decodeFingerprint(kind, fp);
+  if (!after) return notRead('undecodable');
+  const update = { address, fp, slot, misses: 0, ...(isProgram(kind) ? { authority: after.authority ?? null } : {}) };
+  if (kind === 'program_v4' && after.status === 'finalized') update.bucket = NOT_POLLED;
+  const baseline = { ...out, update };
+  if (good === null) return baseline;
+  if (good === NO_ACCOUNT) {
+    if (kind !== 'wallet') return baseline;
+    return { ...baseline, events: [{ type: 'wallet_created', subject: address, slot, owner: after.owner, space: after.space, executable: after.executable }] };
+  }
+  const before = decodeFingerprint(kind, good);
+  if (!before) return baseline;
+  const events = compare(kind, subject, before, after, slot);
+  if (events === null) return notRead('authority_appeared');
+  return { ...baseline, events };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Describing authorities
+
+const ROLE_OF = Object.freeze({ upgrade: 'upgrade', mint: 'mint', freeze: 'freeze' });
+const roleOf = (type) => ROLE_OF[type.split('_')[0]] ?? null;
+
+/** Key kinds with a per-tick memo; a check that the curve budget cannot pay for throws BudgetError. */
+function kindMemo(budget) {
+  const memo = new Map();
+  const need = (addresses) => [...new Set(addresses.filter((a) => a && !memo.has(a) && !SMALL_ORDER.has(a)))].length;
+  return {
+    need,
+    /** Pays for the checks of `addresses` up front, or returns false without spending. */
+    reserve(addresses) {
+      const n = need(addresses);
+      return n === 0 || takeCurves(budget, n);
+    },
+    /** keyKind of an address reserved before (or small-order). */
+    of(address) {
+      if (!memo.has(address)) memo.set(address, keyKind(address));
+      return memo.get(address);
+    },
+  };
+}
+
+/** Addresses whose key kind an event's text needs. */
+function addressesToCheck(e) {
+  switch (e.type) {
+    case 'program_redeployed':
+      return e.authority?.address ? [e.authority.address] : [];
+    case 'squads_changed':
+      return (e.added ?? []).map((m) => m.key);
+    default:
+      return [e.before?.address, e.after?.address].filter(Boolean);
+  }
+}
+
+/** summarizeSquadsV4 with key kinds from the per-tick memo, so no key is checked twice. */
+export function squadsSummary(d, kindOf = keyKind) {
+  const member_kinds = { single_key: 0, pda: 0, burned: 0 };
+  for (const m of d.members) member_kinds[kindOf(m.key)]++;
+  return {
+    threshold: d.threshold,
+    time_lock_seconds: d.timeLockSeconds,
+    members: d.members.length,
+    voters: d.members.filter((m) => m.mask & SQUADS_PERMISSIONS.vote).length,
+    member_kinds,
+    config_authority: d.configAuthority === null ? null : { address: d.configAuthority, kind: kindOf(d.configAuthority) },
+  };
+}
+
+/** splMultisigSummary with key kinds from the per-tick memo. */
+export function splSummary({ m, signers }, kindOf = keyKind) {
+  const list = signers.map((s) => ({ address: s, kind: kindOf(s) }));
+  const keys = list.filter((s) => s.kind === 'single_key').length;
+  return { type: 'spl_token', m, n: signers.length, signers: list, exposed_signers: keys, keys_alone_reach_threshold: keys >= m };
+}
+
+/** A Squads v4 vault controller for alerts: the vault and, when the curve budget allows, its multisig's summary. */
+function vaultController(vault, kinds) {
+  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig };
+  const facts = decodeFingerprint('squads_v4', vault.multisigFp);
+  if (!facts) return controller;
+  const keys = [...facts.members.map((m) => m.key), facts.configAuthority].filter(Boolean);
+  if (!kinds.reserve(keys)) return controller;
+  return { ...controller, ...squadsSummary(facts, kinds.of) };
+}
+
+/**
+ * Completes this tick's diff results in place, in order of priority: what cannot be paid for from the budget is
+ * deferred (its update and events are dropped, so the next tick sees the same change again).
+ * - A ProgramData missing twice: one head read of the program accounts (owned by loader v4 → moved, the subject is
+ *   re-targeted to the program account; otherwise → closed).
+ * - Key kinds of the authorities and added Squads members that the alerts name (curve checks, at most 40 a tick).
+ * - Mint and freeze authorities: one read of the new authorities ({0, 355}), since an SPL Token multisig sits at an
+ *   address on the curve; its m of n and signer kinds are shown.
+ * - Program-derived authorities: one D1 read of the verified Squads vaults (store.vaultControllers). A vault adds
+ *   a follows edge to its multisig; any other new authority removes the edge of that role.
+ * deps: { subjects (by address or a list), chain, db, budget, keep } (keep: subrequests to leave for later steps).
+ * Returns { deferred: number }.
+ */
+export async function describeEvents(results, { subjects, chain, db, budget, keep = 0 }) {
+  const byAddress = subjects instanceof Map ? subjects : new Map((subjects ?? []).map((s) => [s.address, s]));
+  const kinds = kindMemo(budget);
+  let deferred = 0;
+  const defer = (r) => {
+    if (r.deferred) return;
+    r.deferred = true;
+    r.update = null;
+    r.events = [];
+    deferred++;
+  };
+
+  // 1. ProgramData gone twice: read the program accounts.
+  const gone = results.filter((r) => r.gone && !r.deferred);
+  if (gone.length) {
+    let read = null;
+    try {
+      read = await chain.mainnet.getMultiple(gone.map((r) => r.address), { dataSlice: { offset: 0, length: 82 }, keep });
+    } catch (e) {
+      if (!(e instanceof BudgetError) && !(e instanceof RpcError)) throw e;
+    }
+    gone.forEach((r, i) => {
+      if (!read) return defer(r);
+      const subject = byAddress.get(r.address);
+      const account = read.accounts[i];
+      const v4 = account && account.owner === LOADER_V4 ? decodeLoaderV4(account.bytes) : null;
+      if (v4 && v4.status !== 'unknown') {
+        r.update = { address: r.address, kind: 'program_v4', poll_address: r.address, slice: 'head', fp: fingerprint('program_v4', account), slot: read.slot, misses: 0, authority: v4.authority };
+        if (v4.status === 'finalized') r.update.bucket = NOT_POLLED;
+        r.events = [{ type: 'program_moved_to_loader_v4', subject: r.address, slot: read.slot, programData: subject?.poll_address ?? null, status: v4.status, authority: v4.authority ? { address: v4.authority } : null }];
+      } else {
+        r.update = { address: r.address, fp: NO_ACCOUNT, slot: read.slot, misses: 0, authority: null };
+        r.events = [{ type: 'program_closed', subject: r.address, slot: read.slot, programData: subject?.poll_address ?? null }];
+      }
+    });
+  }
+
+  // 2. Key kinds, paid for per subject.
+  const pending = results.filter((r) => r.events.length && !r.deferred);
+  for (const r of pending) {
+    const addresses = r.events.flatMap((e) => (e.type === 'program_moved_to_loader_v4' ? [e.authority?.address].filter(Boolean) : addressesToCheck(e)));
+    if (!kinds.reserve(addresses)) defer(r);
+  }
+  const live = pending.filter((r) => !r.deferred);
+  for (const r of live) {
+    for (const e of r.events) {
+      if (e.before?.address) e.before.kind = kinds.of(e.before.address);
+      if (e.after?.address) e.after.kind = kinds.of(e.after.address);
+      if (e.authority?.address) e.authority.kind = kinds.of(e.authority.address);
+      for (const m of e.added ?? []) m.kind = kinds.of(m.key);
+    }
+  }
+
+  // 3. New authorities that need a read (token roles) or a vault lookup (program-derived addresses).
+  const changes = [];
+  for (const r of live) {
+    for (const e of r.events) {
+      const role = roleOf(e.type);
+      if (!role) continue;
+      if (e.type.endsWith('_authority_removed')) r.update.follows = [...(r.update.follows ?? []), { role, to: null }];
+      if (e.type.endsWith('_authority_changed')) changes.push({ r, e, role });
+    }
+  }
+  const tokenReads = [...new Set(changes.filter((c) => c.role !== 'upgrade' && c.e.after.kind !== 'burned').map((c) => c.e.after.address))];
+  let tokenAccounts = new Map();
+  if (tokenReads.length) {
+    try {
+      const read = await chain.mainnet.getMultiple(tokenReads, { dataSlice: MULTISIG_SLICE, keep });
+      tokenAccounts = new Map(tokenReads.map((a, i) => [a, read.accounts[i]]));
+    } catch (e) {
+      if (!(e instanceof BudgetError) && !(e instanceof RpcError)) throw e;
+      for (const c of changes) if (tokenReads.includes(c.e.after.address)) defer(c.r);
+    }
+  }
+  const pdas = [...new Set(changes.filter((c) => !c.r.deferred && c.e.after.kind === 'pda').map((c) => c.e.after.address))];
+  let vaults = new Map();
+  if (pdas.length) {
+    if (budget && !budget.take('d1', 1, { keep })) {
+      for (const c of changes) if (pdas.includes(c.e.after.address)) defer(c.r);
+    } else {
+      vaults = await vaultControllers(db, pdas);
+    }
+  }
+  for (const { r, e, role } of changes) {
+    if (r.deferred) continue;
+    const account = tokenAccounts.get(e.after.address);
+    const multisig = account && tokenAccountType(account) === 'multisig' ? decodeSplMultisig(account.bytes) : null;
+    if (multisig?.initialized) {
+      if (!kinds.reserve(multisig.signers)) {
+        defer(r);
+        continue;
+      }
+      e.after.kind = splSummary(multisig, kinds.of);
+    }
+    const vault = e.after.kind === 'pda' ? vaults.get(e.after.address) : null;
+    if (e.after.kind === 'pda') e.after.controller = vault ? vaultController(vault, kinds) : { type: 'not_identified' };
+    r.update.follows = [...(r.update.follows ?? []), { role, to: vault ? vault.multisig : null }];
+  }
+  return { deferred };
+}
