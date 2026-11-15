@@ -4,6 +4,7 @@ import { getProgramDerivedAddress } from '@solana/kit';
 import { CORAL_MULTISIG, SQUADS_V4 } from './constants.mjs';
 import { addressBytes, derivedIndexFinder, findProgramAddress } from './keys.mjs';
 import { v3AuthorityPda, v4VaultPda } from './squads.mjs';
+import { coralSignerPda } from './coral.mjs';
 
 const STAKE_POOL_PROGRAM = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
 const GOVERNANCE_FORK = 'GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf';
@@ -20,9 +21,12 @@ describe('self-test PDAs', () => {
     expect(await v3AuthorityPda('BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ', 1)).toBe('AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz');
   });
 
-  it('the Coral multisig signer [multisig]', async () => {
-    const [pda] = await findProgramAddress([addressBytes('magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed')], CORAL_MULTISIG);
+  it('the Coral multisig signer [multisig, nonce]', async () => {
+    const ms = 'magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed';
+    const [pda, bump] = await findProgramAddress([addressBytes(ms)], CORAL_MULTISIG); // as readiness.mjs derives it
     expect(pda).toBe('551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp');
+    expect(await coralSignerPda(ms, bump)).toBe(pda);
+    expect((await getProgramDerivedAddress({ programAddress: CORAL_MULTISIG, seeds: [addressBytes(ms)] }))[0]).toBe(pda);
   });
 
   it('the stake pool withdraw authority [pool, "withdraw"]', async () => {

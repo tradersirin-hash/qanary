@@ -34,8 +34,8 @@ const RULES = [
 describe('engine neutrality', () => {
   const files = engineFiles();
 
-  it('finds the phase-1 modules', () => {
-    for (const name of ['constants.mjs', 'bytes.mjs', 'keys.mjs', 'program.mjs', 'token.mjs', 'squads.mjs', 'evidence.mjs', 'rpc.mjs', 'fixtures/vectors.mjs']) {
+  it('finds the engine modules', () => {
+    for (const name of ['constants.mjs', 'bytes.mjs', 'keys.mjs', 'program.mjs', 'token.mjs', 'squads.mjs', 'coral.mjs', 'evidence.mjs', 'rpc.mjs', 'fixtures/vectors.mjs']) {
       expect(files).toContain(name);
     }
   });

@@ -114,7 +114,12 @@ export function squadsV3Bytes({ threshold = 1, authorityIndex = 1, transactionIn
 }
 
 /** A Coral multisig account: the "account:Multisig" discriminator (the same as Squads v4) | owners Vec<Pubkey> |
- *  threshold u64 | nonce u8 | owner_set_seqno u32. */
-export function coralBytes({ owners = [], threshold = 1, nonce = 255, seqno = 0 } = {}) {
-  return concatBytes(hexToBytes(DISC.squadsV4Multisig), u32(owners.length), ...owners.map(pubkey), u64(threshold), u8(nonce), u32(seqno));
+ *  threshold u64 | nonce u8 | owner_set_seqno u32. `count` overrides the owner vector's length prefix, `disc` the
+ *  discriminator, and `size` pads the account with zeros, as Coral allocates room for more owners. */
+export function coralBytes({ owners = [], threshold = 1, nonce = 255, seqno = 0, count = owners.length, disc = DISC.squadsV4Multisig, size } = {}) {
+  const struct = concatBytes(hexToBytes(disc), u32(count), ...owners.map(pubkey), u64(threshold), u8(nonce), u32(seqno));
+  if (size === undefined) return struct;
+  const out = new Uint8Array(size);
+  out.set(struct);
+  return out;
 }
