@@ -9,7 +9,9 @@ import { base64ToBytes, maskBytes } from './bytes.mjs';
 import { addressBytes, addrAt, findProgramAddress, keyKind } from './keys.mjs';
 import { decodeProgramAccount, decodeProgramData, upgradeableKind } from './program.mjs';
 import { decodeMintBase, decodeSplMultisig, MINT_KEEP, splMultisigSummary, tokenAccountType } from './token.mjs';
-import { decodeSquadsV3, decodeSquadsV4, decodeSquadsV4Kept, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda } from './squads.mjs';
+import {
+  decodeSquadsV3, decodeSquadsV3Kept, decodeSquadsV4, decodeSquadsV4Kept, SQUADS_V3_KEEP, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda,
+} from './squads.mjs';
 import { keyFacts } from './evidence.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/selftest-accounts.json', import.meta.url), 'utf8'));
@@ -160,7 +162,20 @@ describe('multisigs', () => {
     expect(a.owner).toBe(SQUADS_V3);
     const d = decodeSquadsV3(a);
     expect(summarizeSquadsV3(d)).toMatchObject({ threshold: 4, members: 6 });
+    expect(d.authorityIndex).toBeGreaterThanOrEqual(1);
     expect(await v3AuthorityPda(ms, 1)).toBe(upgradeAuthority('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'));
+    expect(await v3AuthorityPda(ms, 1)).toBe('AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz');
+  });
+
+  it('the Squads v3 fingerprint ignores the transaction index and still decodes', () => {
+    const a = account('BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ');
+    const bumped = a.bytes.slice();
+    bumped[12]++; // transaction_index
+    expect(maskBytes(bumped, SQUADS_V3_KEEP)).toEqual(maskBytes(a.bytes, SQUADS_V3_KEEP));
+    const { transactionIndex: _t, ...rest } = decodeSquadsV3(a);
+    const kept = decodeSquadsV3Kept(maskBytes(a.bytes, SQUADS_V3_KEEP));
+    expect(kept).toEqual(rest);
+    expect(summarizeSquadsV3(kept)).toEqual(summarizeSquadsV3(decodeSquadsV3(a)));
   });
 
   it('a Coral multisig shares the Squads v4 discriminator and is refused by the Squads decoder', async () => {

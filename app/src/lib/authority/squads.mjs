@@ -1,4 +1,5 @@
-// Squads v4 and v3 multisig accounts, their summaries in readiness.mjs's row shape, and the vault and authority PDAs.
+// Squads v4 and v3 multisig accounts, their summaries in readiness.mjs's row shape, the bytes Watch compares for
+// each, and the vault and authority PDAs.
 // The decoders take { owner, bytes } and check the owner themselves: Coral's multisig account carries the same
 // discriminator as Squads v4, and only the owner program tells them apart.
 
@@ -103,6 +104,26 @@ export function decodeSquadsV3(account) {
     allowExternalExecute: bytes[53] === 1,
     keys: Array.from({ length: count }, (_, i) => addrAt(bytes, 58 + 32 * i)),
   };
+}
+
+/** Bytes Watch compares for a Squads v3 multisig: threshold and authority_index (8..12), then everything from
+ *  ms_change_index on (ms_change_index, bump, create_key, allow_external_execute, keys). transaction_index (12..16)
+ *  changes with every proposal, so it is zeroed; authority_index and ms_change_index change only when the multisig
+ *  runs one of its own config instructions. */
+export const SQUADS_V3_KEEP = Object.freeze([Object.freeze([8, 12]), Object.freeze([16, Infinity])]);
+
+/** Decodes Squads v3 bytes that maskBytes(bytes, SQUADS_V3_KEEP) produced, such as a stored Watch fingerprint. The
+ *  mask zeroes the discriminator and transaction_index, so transactionIndex is left out of the result; everything
+ *  Watch compares (threshold, authority index, change index, bump, create key, allow_external_execute, keys) is
+ *  decoded as decodeSquadsV3 does. Null for bytes decodeSquadsV3 would refuse. */
+export function decodeSquadsV3Kept(bytes) {
+  if (!isBytes(bytes) || bytes.length < 8) return null;
+  const copy = bytes.slice();
+  copy.set(hexToBytes(DISC.squadsV3Ms), 0);
+  const d = decodeSquadsV3({ owner: SQUADS_V3, bytes: copy });
+  if (!d) return null;
+  const { transactionIndex: _t, ...kept } = d;
+  return kept;
 }
 
 /** A decoded Squads v3 multisig in readiness.mjs's shape. v3 has no time lock. */

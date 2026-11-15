@@ -3,7 +3,9 @@ import { CORAL_MULTISIG, SQUADS_V3, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM
 import { base64ToBytes, bytesEqual, bytesToBase64, bytesToHex, concatBytes, hexToBytes, maskBytes, u16le, u32le, u32leBytes, u64le, utf8 } from './bytes.mjs';
 import { decodeBuffer, decodeLoaderV4, decodeProgramAccount, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP, upgradeableKind } from './program.mjs';
 import { decodeMintBase, decodeSplMultisig, MINT_KEEP, mintAuthorityFields, splMultisigFromParsed, splMultisigSummary, tokenAccountType } from './token.mjs';
-import { decodeSquadsV3, decodeSquadsV4, decodeSquadsV4Kept, permissionNames, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4 } from './squads.mjs';
+import {
+  decodeSquadsV3, decodeSquadsV3Kept, decodeSquadsV4, decodeSquadsV4Kept, permissionNames, SQUADS_V3_KEEP, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4,
+} from './squads.mjs';
 import { keyKind } from './keys.mjs';
 import {
   bufferBytes, coralBytes, key, KEYS, loaderV4Bytes, mintBytes, prng, programAccountBytes, programDataBytes, randomBytes, splMultisigBytes, squadsV3Bytes, squadsV4Bytes,
@@ -297,13 +299,41 @@ describe('Squads v3', () => {
     const full = squadsV3Bytes({ keys: [A, B] });
     for (let n = 0; n < full.length; n++) expect(decodeSquadsV3({ owner: SQUADS_V3, bytes: full.slice(0, n) })).toBeNull();
   });
+
+  it('masks transaction_index out of the fingerprint and keeps every other field', () => {
+    const base = { threshold: 2, authorityIndex: 3, msChangeIndex: 5, bump: 250, createKey: A, allowExternalExecute: 0, keys: [KEYS.singleKey, KEYS.pda, key(3)] };
+    const before = squadsV3Bytes({ ...base, transactionIndex: 10 });
+    const proposed = squadsV3Bytes({ ...base, transactionIndex: 11 });
+    expect(maskBytes(proposed, SQUADS_V3_KEEP)).toEqual(maskBytes(before, SQUADS_V3_KEEP));
+    const changes = [
+      { threshold: 3 }, { authorityIndex: 4 }, { msChangeIndex: 11 }, { bump: 249 }, { createKey: B }, { allowExternalExecute: 1 },
+      { keys: [KEYS.singleKey, KEYS.pda] }, { keys: [KEYS.singleKey, KEYS.pda, key(4)] },
+    ];
+    for (const change of changes) {
+      const changed = squadsV3Bytes({ ...base, transactionIndex: 11, ...change });
+      expect(maskBytes(changed, SQUADS_V3_KEEP), JSON.stringify(change)).not.toEqual(maskBytes(before, SQUADS_V3_KEEP));
+    }
+  });
+
+  it('decodes a masked fingerprint without the transaction index', () => {
+    const bytes = squadsV3Bytes({ threshold: 2, authorityIndex: 4, transactionIndex: 9, msChangeIndex: 2, bump: 250, createKey: A, allowExternalExecute: 1, keys: [A, B] });
+    const { transactionIndex: _t, ...kept } = decodeSquadsV3({ owner: SQUADS_V3, bytes });
+    expect(kept).toEqual({ threshold: 2, authorityIndex: 4, msChangeIndex: 2, bump: 250, createKey: A, allowExternalExecute: true, keys: [A, B] });
+    expect(decodeSquadsV3Kept(maskBytes(bytes, SQUADS_V3_KEEP))).toEqual(kept);
+    // The discriminator is written back before decoding, so unmasked bytes decode the same; the key vector must still fit.
+    expect(decodeSquadsV3Kept(bytes)).toEqual(kept);
+    const masked = maskBytes(bytes, SQUADS_V3_KEEP);
+    for (let n = 0; n < masked.length; n++) expect(decodeSquadsV3Kept(masked.slice(0, n))).toBeNull();
+    expect(decodeSquadsV3Kept(null)).toBeNull();
+    expect(decodeSquadsV3Kept([0, 0, 0, 0, 0, 0, 0, 0])).toBeNull();
+  });
 });
 
 describe('decoders on arbitrary input', () => {
   it('return null or a value and never throw', () => {
     const next = prng(42);
     const decoders = [
-      decodeProgramAccount, decodeProgramData, decodeBuffer, decodeLoaderV4, upgradeableKind, decodeMintBase, decodeSplMultisig, decodeSquadsV4Kept,
+      decodeProgramAccount, decodeProgramData, decodeBuffer, decodeLoaderV4, upgradeableKind, decodeMintBase, decodeSplMultisig, decodeSquadsV4Kept, decodeSquadsV3Kept,
       (b) => decodeSquadsV4({ owner: SQUADS_V4, bytes: b }), (b) => decodeSquadsV3({ owner: SQUADS_V3, bytes: b }),
       (b) => tokenAccountType({ owner: TOKEN_2022_PROGRAM, bytes: b }),
     ];
