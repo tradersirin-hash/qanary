@@ -678,6 +678,66 @@ Watch reads finalized state about once a minute and reports changes after they e
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 
+=== baseline.squadsV3
+<b>Now watching</b> Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
+4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
+Multisig change index 5; highest authority index 1; execution by keys that are not members: not allowed (verified on-chain)
+Authorities 1 to 4: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, <code>68nd213s4S7F8TNS4m6HqYsUhkf4ByG5pqpcscF8fYMt</code>, <code>G3qHjRJsqYSuXUAR3F3z9js9wHfYc6zQKgVmxfG7Zvmx</code>, <code>FTEdGf6efqCsiB2S3YiYS68xvBqufLvz8s2iP9MuCUkQ</code>; authority 0 is the multisig itself (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: its upgrade authority is authority 1 of this multisig, so its watchers now follow this multisig too (verified on-chain)
+Program <code>7UKU88BxxWJ8jvXJBCwNmS56toUWSJbaBdy4rdP3BJzn</code>: its upgrade authority is this multisig itself (authority 0), so its watchers now follow this multisig too (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
+
+=== baseline.squadsV3ManyAuthorities
+<b>Now watching</b> Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
+4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
+Multisig change index 40; highest authority index 7; execution by keys that are not members: allowed (verified on-chain)
+Authorities 1 to 4: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, <code>68nd213s4S7F8TNS4m6HqYsUhkf4ByG5pqpcscF8fYMt</code>, <code>G3qHjRJsqYSuXUAR3F3z9js9wHfYc6zQKgVmxfG7Zvmx</code>, <code>FTEdGf6efqCsiB2S3YiYS68xvBqufLvz8s2iP9MuCUkQ</code>; authority 0 is the multisig itself (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
+Watch derives authorities 1 to 4; a program whose upgrade authority is a higher authority of this multisig reads "not identified".
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
+
+=== baseline.coral
+<b>Now watching</b> Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
+6 of 13 owners (12 are Ed25519 keys, 1 is a program-derived address); Coral has no time lock (verified on-chain)
+Owner set sequence number 1 (verified on-chain)
+Signer: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce 253)
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: its upgrade authority is the signer of this multisig, so its watchers now follow this multisig too (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
+=== baseline.coralNoSigner
+<b>Now watching</b> Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
+6 of 13 owners (12 are Ed25519 keys, 1 is a program-derived address); Coral has no time lock (verified on-chain)
+Owner set sequence number 0 (verified on-chain)
+Signer: none; the stored nonce 7 gives no program-derived address (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
+=== baseline.programV3Authority
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
+Last deployed at slot 379999999 (verified on-chain)
+Upgrade authority: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller: Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
+<code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== baseline.programCoralSigner
+<b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
+Last deployed at slot 379999999 (verified on-chain)
+Upgrade authority: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller: the signer of Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce)
+Watch does not follow <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> now. To hear about its owners and threshold, send /watch <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
 === baseline.walletExists
 <b>Now watching</b> account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
 Owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes of data (verified on-chain)
@@ -827,9 +887,9 @@ Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;addres
 
 === help
 <b>Qanary Watch</b>
-Watch reads public Solana accounts and tells this chat when the authority over a program, mint or Squads v4 multisig changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.
+Watch reads public Solana accounts and tells this chat when the authority over a program, mint or multisig (Squads v4, Squads v3 or Coral) changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.
 
-/watch &lt;address&gt;: follow a program id, a mint, a Squads v4 multisig or a wallet
+/watch &lt;address&gt;: follow a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet
 /watch canary: follow the devnet canary
 /unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following
 /list: what this chat follows
@@ -850,7 +910,7 @@ Stored: this chat's id and type, the addresses it follows, timestamps and counte
 
 === reply.welcome
 <b>Qanary Watch</b>
-Watch tells this chat when the authority over a Solana program, mint or Squads v4 multisig changes, with the evidence level of every fact.
+Watch tells this chat when the authority over a Solana program, mint or multisig changes, with the evidence level of every fact.
 Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.
 Watch is in a closed beta: /watch needs the invite link.
 
@@ -867,7 +927,7 @@ This invite code is not valid.
 Watch is open to every chat; no invite is needed.
 
 === reply.usageWatch
-Send /watch &lt;address&gt; with a program id, a mint, a Squads v4 multisig or a wallet address, or /watch canary.
+Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet address, or /watch canary.
 
 === reply.usageUnwatch
 Send /unwatch &lt;address&gt;, /unwatch canary or /unwatch all.
@@ -937,7 +997,7 @@ Watch resumed.
 
 === reply.welcomeOpen
 <b>Qanary Watch</b>
-Watch tells this chat when the authority over a Solana program, mint or Squads v4 multisig changes, with the evidence level of every fact.
+Watch tells this chat when the authority over a Solana program, mint or multisig changes, with the evidence level of every fact.
 Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.
 
 === reply.removedCanary
@@ -970,7 +1030,7 @@ Last error: none
 Invite: the bot username is not known yet (getMe runs with the next tick).
 
 === botCommands
-/watch: Follow a program, mint, Squads v4 multisig or wallet
+/watch: Follow a program, mint, multisig (Squads v4 or v3, Coral) or wallet
 /list: Show what this chat follows
 /unwatch: Stop following an address, the canary, or all
 /canary: Show the devnet canary status
@@ -979,7 +1039,7 @@ Invite: the bot username is not known yet (getMe runs with the next tick).
 /id: Show this chat's id
 
 === botDescription
-Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or Squads v4 multisig changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.
+Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or multisig (Squads v4, Squads v3, Coral) changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.
 
 === botShortDescription
-Reports authority changes of Solana programs, mints and Squads multisigs, with evidence levels.
+Reports authority changes of Solana programs, mints and multisigs, with evidence levels.

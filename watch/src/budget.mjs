@@ -13,7 +13,8 @@ export const BUCKETS = 64;
 export const MAX_STRIDE = 64;
 
 /** Accounts per getMultipleAccounts call: 'head' reads the first 82 bytes (ProgramData, loader-v4 programs, mints,
- *  wallets), 'full' the first 4096 (Squads v4 multisigs, whose member list has no fixed length). */
+ *  wallets), 'full' the first 4096 (Squads v4, Squads v3 and Coral multisigs, whose member lists have no fixed
+ *  length). */
 export const PER_CALL = Object.freeze({ head: 100, full: 50 });
 export const DATA_SLICES = Object.freeze({ head: Object.freeze({ offset: 0, length: 82 }), full: Object.freeze({ offset: 0, length: 4096 }) });
 

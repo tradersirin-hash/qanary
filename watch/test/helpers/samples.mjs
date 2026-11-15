@@ -181,6 +181,23 @@ export function renderAll() {
     { address: A.multisig, kind: 'squads_v4' },
     { summary: { ...SQUADS_SUMMARY, config_authority: { address: A.config, kind: 'single_key' }, rentCollector: null }, vaults: [A.vault, addr('vault-1', 'pda'), addr('vault-2', 'pda'), addr('vault-3', 'pda')], linked: [{ program: A.program, vault_index: 0 }], slot: SLOT },
   );
+  out['baseline.squadsV3'] = m.baselineReply(
+    { address: A.v3Multisig, kind: 'squads_v3' },
+    {
+      summary: { ...V3_SUMMARY, changeIndex: 5, externalExecute: false },
+      authorities: [A.v3Multisig, A.v3Authority, addr('v3-authority-2', 'pda'), addr('v3-authority-3', 'pda'), addr('v3-authority-4', 'pda')],
+      linked: [{ program: A.program, authority_index: 1 }, { program: addr('program-under-v3-multisig'), authority_index: 0 }],
+      slot: SLOT,
+    },
+  );
+  out['baseline.squadsV3ManyAuthorities'] = m.baselineReply(
+    { address: A.v3Multisig, kind: 'squads_v3' },
+    { summary: { ...V3_SUMMARY, authority_index_max: 7, changeIndex: 40, externalExecute: true }, authorities: [A.v3Multisig, A.v3Authority, addr('v3-authority-2', 'pda'), addr('v3-authority-3', 'pda'), addr('v3-authority-4', 'pda')], linked: [], slot: SLOT },
+  );
+  out['baseline.coral'] = m.baselineReply({ address: A.coralMultisig, kind: 'coral_multisig' }, { summary: { ...CORAL_SUMMARY, ownerSetSeqno: 1, nonce: 253 }, signer: A.coralSigner, linked: [{ program: A.program }], slot: SLOT });
+  out['baseline.coralNoSigner'] = m.baselineReply({ address: A.coralMultisig, kind: 'coral_multisig' }, { summary: { ...CORAL_SUMMARY, ownerSetSeqno: 0, nonce: 7 }, signer: null, linked: [], slot: SLOT });
+  out['baseline.programV3Authority'] = m.baselineReply({ address: A.program, kind: 'program' }, { loader: 'upgradeable', deploySlot: 379999999, authority: { address: A.v3Authority, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 1, multisig: A.v3Multisig, ...V3_SUMMARY } }, slot: SLOT });
+  out['baseline.programCoralSigner'] = m.baselineReply({ address: A.program, kind: 'program' }, { loader: 'upgradeable', deploySlot: 379999999, authority: { address: A.coralSigner, kind: 'pda', controller: { type: 'coral_signer', multisig: A.coralMultisig, followed: false } }, slot: SLOT });
   out['baseline.walletExists'] = m.baselineReply({ address: A.wallet, kind: 'wallet' }, { exists: true, owner: A.owner1, space: 0, executable: false, slot: SLOT });
   out['baseline.walletAbsent'] = m.baselineReply({ address: A.wallet, kind: 'wallet' }, { exists: false, slot: SLOT });
 

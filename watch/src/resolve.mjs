@@ -1,6 +1,7 @@
 // /watch <address>: what is at the address, and what Watch follows there. At most 3 RPC calls, at most 4 PDA
-// derivations (the vaults 0 to 3 of a Squads v4 multisig) and at most 40 curve checks, as in a tick (a key past them
-// reads "not checked"); everything else decodes bytes already read.
+// derivations (the vaults 0 to 3 of a Squads v4 multisig, the authorities 1 to 4 of a Squads v3 multisig, or the
+// signer of a Coral multisig) and at most 40 curve checks, as in a tick (a key past them reads "not checked");
+// everything else decodes bytes already read.
 //
 // Dispatch on the first read ({0, 170} bytes, finalized):
 // - no account, or a System account without data → wallet; a System account of 80 bytes → a nonce account;
@@ -11,16 +12,20 @@
 //   each authority is read whatever its key kind); a token account or an SPL Token multisig → a hint;
 // - Squads v4: the multisig in full (read 2), its vaults 0 to 3 derived into `controllers`, and the programs whose
 //   upgrade authority is one of them linked;
-// - anything else → not followed in v0.1.
+// - Squads v3: the same, with its authorities: the multisig's own address as authority 0 (squads-mpl signs as the
+//   multisig for index 0) and authorities 1 to 4 derived; Coral: the same, with its signer, derived from the nonce
+//   the account stores;
+// - anything else (SPL Governance and stake pool accounts included) → not followed in v0.1.
 
-import { BPF_LOADER_1, BPF_LOADER_2, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { BPF_LOADER_1, BPF_LOADER_2, CORAL_MULTISIG, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { coralSignerPda, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { addrAt, isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKind } from '../../app/src/lib/authority/program.mjs';
-import { decodeSquadsV4, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
+import { decodeSquadsV3, decodeSquadsV4, v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeMintBase, decodeSplMultisig, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { createBudget, DATA_SLICES } from './budget.mjs';
-import { fingerprint, holdsNoProgramData, kindMemo, multisigController, MULTISIG_CONTROLLERS, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
+import { coralSummary, fingerprint, holdsNoProgramData, kindMemo, multisigController, MULTISIG_CONTROLLERS, MULTISIG_SLICE, splSummary, squadsSummary, squadsV3Summary } from './detectors.mjs';
 import { createChain, RPC_META_KEYS } from './rpc.mjs';
 import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from './store.mjs';
 
@@ -28,6 +33,10 @@ import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from 
 export const DISPATCH_SLICE = Object.freeze({ offset: 0, length: 170 });
 /** Vaults 0..3 of a Squads v4 multisig are derived on /watch. */
 export const VAULTS = 4;
+/** Authorities 1..4 of a Squads v3 multisig are derived on /watch: the same 4 derivations as the v4 vaults (about
+ *  1.2 ms of CPU). squads-mpl makes authority 1 the default vault, and index 0 signs as the multisig account itself,
+ *  so authority 0 needs no derivation. An upgrade authority that is authority 5 or above reads "not identified". */
+export const V3_AUTHORITIES = 4;
 const NONCE_SIZE = 80;
 
 const LOADER_NAMES = Object.freeze({ [BPF_LOADER_2]: 'BPF loader 2', [BPF_LOADER_1]: 'BPF loader 1' });
@@ -148,9 +157,56 @@ async function squads(address, chain, db, keep, kinds) {
       fp: fingerprint('squads_v4', full),
       slot: read.slot,
       authority: null,
-      controllers: vaults.map((vault, i) => ({ address: vault, level: 'verified', multisig: address, vault_index: i })),
+      controllers: vaults.map((vault, i) => ({ address: vault, level: 'verified', multisig: address, multisig_kind: 'squads_v4', vault_index: i })),
     },
     baselineFacts: { summary: { ...squadsSummary(d, kinds.of), rentCollector: d.rentCollector }, vaults, linked, slot: read.slot },
+  };
+}
+
+/** The multisig's own address is authority 0 (it signs as itself), and authorities 1 to V3_AUTHORITIES are derived. */
+async function squadsV3(address, chain, db, keep, kinds) {
+  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const full = read.accounts[0];
+  const d = full ? decodeSquadsV3(full) : null;
+  if (!d) return refuse('not_followed', { owner: SQUADS_V3 });
+  const authorities = [address];
+  for (let i = 1; i <= V3_AUTHORITIES; i++) authorities.push(await v3AuthorityPda(address, i));
+  const linked = (await programsWithAuthority(db, authorities)).map((p) => ({ program: p.program, authority_index: authorities.indexOf(p.authority) }));
+  return {
+    subject: {
+      address,
+      kind: 'squads_v3',
+      poll_address: address,
+      slice: 'full',
+      fp: fingerprint('squads_v3', full),
+      slot: read.slot,
+      authority: null,
+      controllers: authorities.map((a, i) => ({ address: a, level: 'verified', multisig: address, multisig_kind: 'squads_v3', vault_index: i })),
+    },
+    baselineFacts: { summary: { ...squadsV3Summary(d, kinds.of), changeIndex: d.msChangeIndex, externalExecute: d.allowExternalExecute }, authorities, linked, slot: read.slot },
+  };
+}
+
+/** The signer is createProgramAddress([multisig, nonce]) with the nonce the account stores: one derivation. */
+async function coral(address, chain, db, keep, kinds) {
+  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const full = read.accounts[0];
+  const d = full ? decodeCoral(full) : null;
+  if (!d) return refuse('not_followed', { owner: CORAL_MULTISIG });
+  const signer = await coralSignerPda(address, d.nonce);
+  const linked = signer ? (await programsWithAuthority(db, [signer])).map((p) => ({ program: p.program })) : [];
+  return {
+    subject: {
+      address,
+      kind: 'coral_multisig',
+      poll_address: address,
+      slice: 'full',
+      fp: fingerprint('coral_multisig', full),
+      slot: read.slot,
+      authority: null,
+      controllers: signer ? [{ address: signer, level: 'verified', multisig: address, multisig_kind: 'coral_multisig', vault_index: null }] : [],
+    },
+    baselineFacts: { summary: { ...coralSummary(d, kinds.of), ownerSetSeqno: d.ownerSetSeqno, nonce: d.nonce }, signer, linked, slot: read.slot },
   };
 }
 
@@ -174,6 +230,8 @@ export async function identifyAddress(address, chain, db, { keep = 0, kinds = ki
   if (IMMUTABLE_LOADERS.has(owner)) return account.executable ? refuse('immutable_program', { loader: LOADER_NAMES[owner] }) : refuse('not_followed', { owner });
   if (owner === TOKEN_PROGRAM || owner === TOKEN_2022_PROGRAM) return token(address, account, slot, chain, db, keep, kinds);
   if (owner === SQUADS_V4) return squads(address, chain, db, keep, kinds);
+  if (owner === SQUADS_V3) return squadsV3(address, chain, db, keep, kinds);
+  if (owner === CORAL_MULTISIG) return coral(address, chain, db, keep, kinds);
   return refuse('not_followed', { owner });
 }
 

@@ -585,6 +585,10 @@ export function canaryDraft(event, links) {
  *   slot }
  * - squads_v4: { summary: summarizeSquadsV4(d) (with rentCollector), vaults: [address of vault 0, 1, 2, 3],
  *   linked: [{ program, vault_index }], slot }
+ * - squads_v3: { summary: summarizeSquadsV3(d) (with changeIndex and externalExecute), authorities: [the multisig,
+ *   address of authority 1, 2, 3, 4], linked: [{ program, authority_index }], slot }
+ * - coral_multisig: { summary: summarizeCoral(d) (with ownerSetSeqno and nonce), signer (null when the nonce gives
+ *   no address), linked: [{ program }], slot }
  * - wallet: { exists, owner, space, executable, slot }
  */
 export function baselineReply(subject, facts, links) {
@@ -609,6 +613,33 @@ export function baselineReply(subject, facts, links) {
       if (s.rentCollector !== undefined) lines.push(`Rent collector: ${orNone(s.rentCollector)} ${VERIFIED}`);
       if (f.vaults?.length) lines.push(`Vaults 0 to ${f.vaults.length - 1}: ${f.vaults.map(code).join(', ')} (${EVIDENCE_TEXT.verified}: derived from ${code(a)})`);
       for (const l of f.linked ?? []) lines.push(`Program ${code(l.program)}: its upgrade authority is vault ${l.vault_index} of this multisig, so its watchers now follow this multisig too ${VERIFIED}`);
+      break;
+    }
+    case 'squads_v3': {
+      const s = f.summary;
+      const derived = (f.authorities?.length ?? 1) - 1;
+      lines.push(
+        `<b>Now watching</b> Squads v3 multisig ${code(a)}`,
+        `${factText(squadsV3Facts(s))} ${VERIFIED}`,
+        `Multisig change index ${num(s.changeIndex)}; highest authority index ${num(s.authority_index_max)}; execution by keys that are not members: ${allowed(s.externalExecute)} ${VERIFIED}`,
+      );
+      if (derived > 0) lines.push(`Authorities 1 to ${derived}: ${f.authorities.slice(1).map(code).join(', ')}; authority 0 is the multisig itself (${EVIDENCE_TEXT.verified}: derived from ${code(a)})`);
+      if (derived > 0 && s.authority_index_max > derived) lines.push(`Watch derives authorities 1 to ${derived}; a program whose upgrade authority is a higher authority of this multisig reads "not identified".`);
+      for (const l of f.linked ?? []) {
+        const which = l.authority_index === 0 ? 'this multisig itself (authority 0)' : `authority ${l.authority_index} of this multisig`;
+        lines.push(`Program ${code(l.program)}: its upgrade authority is ${which}, so its watchers now follow this multisig too ${VERIFIED}`);
+      }
+      break;
+    }
+    case 'coral_multisig': {
+      const s = f.summary;
+      lines.push(`<b>Now watching</b> Coral multisig ${code(a)}`, `${factText(coralFacts(s))} ${VERIFIED}`, `Owner set sequence number ${num(s.ownerSetSeqno)} ${VERIFIED}`);
+      lines.push(
+        f.signer
+          ? `Signer: ${code(f.signer)} (${EVIDENCE_TEXT.verified}: derived from ${code(a)} and its stored nonce ${num(s.nonce)})`
+          : `Signer: none; the stored nonce ${num(s.nonce)} gives no program-derived address ${VERIFIED}`,
+      );
+      for (const l of f.linked ?? []) lines.push(`Program ${code(l.program)}: its upgrade authority is the signer of this multisig, so its watchers now follow this multisig too ${VERIFIED}`);
       break;
     }
     case 'wallet':
@@ -752,7 +783,7 @@ function listLine(row, factsOf, through = '') {
 
 /** setMyCommands. */
 export const BOT_COMMANDS = Object.freeze([
-  { command: 'watch', description: 'Follow a program, mint, Squads v4 multisig or wallet' },
+  { command: 'watch', description: 'Follow a program, mint, multisig (Squads v4 or v3, Coral) or wallet' },
   { command: 'list', description: 'Show what this chat follows' },
   { command: 'unwatch', description: 'Stop following an address, the canary, or all' },
   { command: 'canary', description: 'Show the devnet canary status' },
@@ -763,16 +794,16 @@ export const BOT_COMMANDS = Object.freeze([
 
 /** setMyDescription (up to 512 characters) and setMyShortDescription (up to 120). */
 export const BOT_DESCRIPTION =
-  'Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or Squads v4 multisig changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.';
-export const BOT_SHORT_DESCRIPTION = 'Reports authority changes of Solana programs, mints and Squads multisigs, with evidence levels.';
+  'Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or multisig (Squads v4, Squads v3, Coral) changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.';
+export const BOT_SHORT_DESCRIPTION = 'Reports authority changes of Solana programs, mints and multisigs, with evidence levels.';
 
 /** /help. limits: config.limits. */
 export function helpReply(limits) {
   return [
     '<b>Qanary Watch</b>',
-    'Watch reads public Solana accounts and tells this chat when the authority over a program, mint or Squads v4 multisig changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.',
+    'Watch reads public Solana accounts and tells this chat when the authority over a program, mint or multisig (Squads v4, Squads v3 or Coral) changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.',
     '',
-    '/watch &lt;address&gt;: follow a program id, a mint, a Squads v4 multisig or a wallet',
+    '/watch &lt;address&gt;: follow a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet',
     '/watch canary: follow the devnet canary',
     '/unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following',
     '/list: what this chat follows',
@@ -797,7 +828,7 @@ export const REPLIES = Object.freeze({
   welcome: (open) =>
     [
       '<b>Qanary Watch</b>',
-      'Watch tells this chat when the authority over a Solana program, mint or Squads v4 multisig changes, with the evidence level of every fact.',
+      'Watch tells this chat when the authority over a Solana program, mint or multisig changes, with the evidence level of every fact.',
       'Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.',
       ...(open ? [] : ['Watch is in a closed beta: /watch needs the invite link.']),
     ].join('\n'),
@@ -805,7 +836,7 @@ export const REPLIES = Object.freeze({
   inviteAccepted: () => 'Invite accepted. This chat can now use /watch.',
   inviteInvalid: () => 'This invite code is not valid.',
   inviteNotNeeded: () => 'Watch is open to every chat; no invite is needed.',
-  usageWatch: () => 'Send /watch &lt;address&gt; with a program id, a mint, a Squads v4 multisig or a wallet address, or /watch canary.',
+  usageWatch: () => 'Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet address, or /watch canary.',
   usageUnwatch: () => 'Send /unwatch &lt;address&gt;, /unwatch canary or /unwatch all.',
   nothing: () => 'Nothing for Watch to follow at this address.',
   alreadyWatching: (a) => `This chat already watches ${code(a)}. /list shows what it follows.`,

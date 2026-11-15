@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { coralSignerPda, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
+import { v3AuthorityPda } from '../../app/src/lib/authority/squads.mjs';
 import { createBudget } from '../src/budget.mjs';
 import { decodeFingerprint, diff, fingerprint } from '../src/detectors.mjs';
 import { renderEvent } from '../src/messages.mjs';
@@ -8,7 +11,7 @@ import { createChain } from '../src/rpc.mjs';
 import * as store from '../src/store.mjs';
 import { programData, systemAccount, token2022Mint } from './helpers/accounts.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
-import { addressOf, createCluster, recordedAccounts, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
+import { addressOf, createCluster, recordedAccounts, RPC_ERRORS, rpcRoute, selftestAccounts } from './helpers/fake-rpc.mjs';
 import { addr, freshDb, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
@@ -247,6 +250,68 @@ describe('pollTick on recorded accounts', () => {
     // About 0.4 ms on a desktop; decoding the RPC replies (JSON and base64) adds about 1 ms more. The bound leaves room
     // for a slow CI machine and still fails if the idle path stops being an encode and a string compare.
     assert.ok(best < 4, `diff of 850 unchanged accounts took ${best.toFixed(2)} ms`);
+  });
+});
+
+describe('pollTick on Squads v3 and Coral multisigs', () => {
+  it('reads them with the full slice, ignores a new proposal, and sends their threshold changes to the chats of a linked program', async () => {
+    const self = selftestAccounts();
+    const V3 = role('squads_v3_multisig');
+    const CORAL = role('multisig_other_program');
+    const MARINADE = 'MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD';
+    const PD = decodeProgramAccount(self.get(MARINADE).bytes).programData;
+    const accounts = new Map([V3, CORAL, PD].map((a) => [a, self.get(a)]));
+    const cluster = createCluster({ accounts, slot: 469200000 });
+    const fetch = createFakeFetch([rpcRoute('https://', cluster)]);
+    const db = await freshDb();
+    const SIGNER = await coralSignerPda(CORAL, decodeCoral(self.get(CORAL)).nonce);
+    const v3Controllers = [V3, await v3AuthorityPda(V3, 1)].map((address, i) => ({ address, level: 'verified', multisig: V3, multisig_kind: 'squads_v3', vault_index: i }));
+    const row = (kind, address, extra = {}) => ({ bucket: 0, kind, poll_address: address, slice: 'full', fp: fingerprint(kind, self.get(address)), slot: 1, ...extra });
+    await store.addWatch(db, 1, V3, { now: NOW, row: row('squads_v3', V3), controllers: v3Controllers });
+    await store.addWatch(db, 1, CORAL, { now: NOW, row: row('coral_multisig', CORAL), controllers: [{ address: SIGNER, level: 'verified', multisig: CORAL, multisig_kind: 'coral_multisig', vault_index: null }] });
+    await store.addWatch(db, 2, MARINADE, { now: NOW, row: { ...row('program', PD), slice: 'head', authority: SIGNER } });
+    const run = async (at) => {
+      const budget = createBudget();
+      const begun = await store.beginTick(db, { now: at, minute: Math.floor(at / 60000) });
+      const chain = createChain(testConfig(db), budget, begun.meta, { now: at, fetch });
+      const out = await pollTick({ subjects: begun.subjects, chain, budget, db, rotate: 0 });
+      await store.commitTick(db, { subjectUpdates: out.subjectUpdates, now: at });
+      return out;
+    };
+
+    const idle = await run(NOW);
+    assert.deepEqual([idle.events, idle.subjectUpdates, idle.stats.calls], [[], [], 2], 'one head call for the ProgramData, one full call for both multisigs');
+    assert.deepEqual(cluster.calls.filter(([, p]) => p[1].dataSlice.length === 4096).map(([, p]) => p[0].sort()), [[V3, CORAL].sort()]);
+
+    const v3 = self.get(V3);
+    const proposal = v3.bytes.slice();
+    proposal[12] += 1;
+    accounts.set(V3, { ...v3, bytes: proposal });
+    cluster.slot += 50;
+    assert.deepEqual((await run(NOW + 60000)).events, [], 'a new proposal moves transaction_index alone');
+
+    const lower = proposal.slice();
+    lower[8] = 3; // threshold 4 → 3
+    accounts.set(V3, { ...v3, bytes: lower });
+    const coral = self.get(CORAL);
+    const d = decodeCoral(coral);
+    const raised = coral.bytes.slice();
+    raised[12 + 32 * d.owners.length] = 7; // threshold 6 → 7
+    accounts.set(CORAL, { ...coral, bytes: raised });
+    cluster.slot += 50;
+    const changed = await run(NOW + 120000);
+    const byType = Object.fromEntries(changed.events.map((e) => [e.type, e]));
+    assert.deepEqual(Object.keys(byType).sort(), ['coral_changed', 'squads_v3_changed']);
+    assert.deepEqual([byType.squads_v3_changed.threshold, byType.squads_v3_changed.members], [[4, 3], [6, 6]]);
+    assert.deepEqual([byType.coral_changed.threshold, byType.coral_changed.members], [[6, 7], [13, 13]]);
+    const watchers = await store.watchersOf(db, [V3, CORAL]);
+    assert.deepEqual(watchers.filter((w) => w.subject === CORAL), [{ chatId: 1, subject: CORAL }, { chatId: 2, subject: CORAL, via: MARINADE, viaKind: 'program' }]);
+    assert.deepEqual(watchers.filter((w) => w.subject === V3), [{ chatId: 1, subject: V3 }]);
+    const text = renderEvent(byType.coral_changed, { via: MARINADE, viaKind: 'program' });
+    assert.match(text, /\nThreshold: 6 of 13 → 7 of 13; it went up, from 6 approvals to 7 \(verified on-chain\)\n/);
+    assert.match(text, new RegExp(`\\nYou follow this multisig through program <code>${MARINADE}</code>\\.\\n`));
+    assert.match(renderEvent(byType.squads_v3_changed), /\nThreshold: 4 of 6 → 3 of 6; it went down, from 4 approvals to 3 \(verified on-chain\)\n/);
+    assert.deepEqual((await run(NOW + 180000)).events, [], 'committed once');
   });
 });
 
