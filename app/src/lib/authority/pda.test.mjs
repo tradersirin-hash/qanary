@@ -1,10 +1,12 @@
 // The PDAs that readiness.mjs's --self-test confirmed by hand on 2026-11-07, derived offline.
 import { describe, expect, it } from 'vitest';
 import { getProgramDerivedAddress } from '@solana/kit';
-import { CORAL_MULTISIG, SQUADS_V4 } from './constants.mjs';
+import { CORAL_MULTISIG, SPL_GOVERNANCE, SQUADS_V4 } from './constants.mjs';
 import { addressBytes, derivedIndexFinder, findProgramAddress } from './keys.mjs';
 import { v3AuthorityPda, v4VaultPda } from './squads.mjs';
 import { coralSignerPda } from './coral.mjs';
+import { nativeTreasuryPda } from './governance.mjs';
+import { withdrawAuthorityPda } from './stakePool.mjs';
 
 const STAKE_POOL_PROGRAM = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
 const GOVERNANCE_FORK = 'GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf';
@@ -32,11 +34,15 @@ describe('self-test PDAs', () => {
   it('the stake pool withdraw authority [pool, "withdraw"]', async () => {
     const [pda] = await findProgramAddress([addressBytes('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb'), 'withdraw'], STAKE_POOL_PROGRAM);
     expect(pda).toBe('6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS');
+    expect(await withdrawAuthorityPda(STAKE_POOL_PROGRAM, 'Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb')).toBe(pda);
   });
 
   it('the SPL Governance native treasury ["native-treasury", governance]', async () => {
     const [pda] = await findProgramAddress(['native-treasury', addressBytes('6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF')], GOVERNANCE_FORK);
     expect(pda).toBe('HF7gCq7BMB6cFfhharTGGm31sqDdpmvLTgF4WEoW8y9n');
+    expect(await nativeTreasuryPda(GOVERNANCE_FORK, '6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF')).toBe(pda);
+    // The governance program id matters: the fork's id, not SPL Governance's own.
+    expect(await nativeTreasuryPda(SPL_GOVERNANCE, '6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF')).not.toBe(pda);
   });
 
   it('the bounty canary ["canary"], as kit derives it', async () => {

@@ -7,6 +7,8 @@ import {
   decodeSquadsV3, decodeSquadsV3Kept, decodeSquadsV4, decodeSquadsV4Kept, permissionNames, SQUADS_V3_KEEP, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4,
 } from './squads.mjs';
 import { decodeCoral } from './coral.mjs';
+import { governanceLoggers } from './governance.mjs';
+import { decodeStakePoolHead } from './stakePool.mjs';
 import { keyKind } from './keys.mjs';
 import {
   bufferBytes, coralBytes, key, KEYS, loaderV4Bytes, mintBytes, prng, programAccountBytes, programDataBytes, randomBytes, splMultisigBytes, squadsV3Bytes, squadsV4Bytes,
@@ -336,7 +338,7 @@ describe('decoders on arbitrary input', () => {
     const decoders = [
       decodeProgramAccount, decodeProgramData, decodeBuffer, decodeLoaderV4, upgradeableKind, decodeMintBase, decodeSplMultisig, decodeSquadsV4Kept, decodeSquadsV3Kept,
       (b) => decodeSquadsV4({ owner: SQUADS_V4, bytes: b }), (b) => decodeSquadsV3({ owner: SQUADS_V3, bytes: b }), (b) => decodeCoral({ owner: CORAL_MULTISIG, bytes: b }),
-      (b) => tokenAccountType({ owner: TOKEN_2022_PROGRAM, bytes: b }),
+      (b) => tokenAccountType({ owner: TOKEN_2022_PROGRAM, bytes: b }), decodeStakePoolHead, governanceLoggers,
     ];
     const inputs = [undefined, null, 'AAAA', [3, 0, 0, 0], {}, new Uint8Array(0)];
     for (let i = 0; i < 400; i++) {

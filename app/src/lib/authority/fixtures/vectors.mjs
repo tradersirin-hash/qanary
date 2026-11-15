@@ -123,3 +123,19 @@ export function coralBytes({ owners = [], threshold = 1, nonce = 255, seqno = 0,
   out.set(struct);
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Stake pool
+
+/** The head of a StakePool account: account_type u8 | manager | staker | stake_deposit_authority |
+ *  stake_withdraw_bump_seed u8 | validator_list | reserve_stake | pool_mint | manager_fee_account |
+ *  token_program_id (258 bytes), then `tail` zero bytes for the totals, fees and lockup that follow. */
+export function stakePoolBytes({
+  accountType = 1, manager = key(1), staker = key(2), depositAuthority = key(3), bump = 255, validatorList = key(4), reserveStake = key(5),
+  poolMint = key(6), managerFeeAccount = key(7), tokenProgram = key(8), tail = 0,
+} = {}) {
+  return concatBytes(
+    u8(accountType), pubkey(manager), pubkey(staker), pubkey(depositAuthority), u8(bump), pubkey(validatorList), pubkey(reserveStake),
+    pubkey(poolMint), pubkey(managerFeeAccount), pubkey(tokenProgram), zeros(tail),
+  );
+}

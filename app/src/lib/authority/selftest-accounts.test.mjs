@@ -13,6 +13,8 @@ import {
   decodeSquadsV3, decodeSquadsV3Kept, decodeSquadsV4, decodeSquadsV4Kept, SQUADS_V3_KEEP, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda,
 } from './squads.mjs';
 import { CORAL_KEEP, coralSignerPda, decodeCoral, summarizeCoral } from './coral.mjs';
+import { nativeTreasuryPda } from './governance.mjs';
+import { decodeStakePoolHead, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
 import { keyFacts } from './evidence.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/selftest-accounts.json', import.meta.url), 'utf8'));
@@ -73,6 +75,11 @@ describe('programs', () => {
     expect(decodeProgramAccount(account(TOKEN_PROGRAM).bytes).programData).toBe('3gvYRKWyXRR9xKWe1ZjPhLY5ZJRN7KDB4rFZFGoJfFk2');
   });
 
+  it('an upgrade authority that is the native treasury of a governance under a fork\'s program id', async () => {
+    const treasury = await nativeTreasuryPda('GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf', '6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF');
+    expect(treasury).toBe(upgradeAuthority('GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw'));
+  });
+
   it('a program of an immutable loader is not a Program account', () => {
     const ata = account('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
     expect(IMMUTABLE_LOADERS.has(ata.owner)).toBe(true);
@@ -109,6 +116,26 @@ describe('mints and SPL Token multisigs', () => {
     expect(addrAt(pool.bytes, 162)).toBe('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn'); // pool_mint
     const [withdraw] = await findProgramAddress([addressBytes('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb'), 'withdraw'], pool.owner);
     expect(withdraw).toBe(mint.mintAuthority);
+  });
+
+  it('the stake pool head: pool mint, token program, manager and the withdraw authority\'s bump', async () => {
+    const poolAddress = 'Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb';
+    const pool = account(poolAddress);
+    expect(pool.owner).toBe('SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy');
+    const d = decodeStakePoolHead(pool.bytes);
+    expect(d).toMatchObject({ accountType: 1, poolMint: 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn', tokenProgramId: TOKEN_PROGRAM });
+    // The manager is the address that holds Jito Vault's upgrade authority in the same recording.
+    expect(d.manager).toBe('5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF');
+    expect(d.manager).toBe(upgradeAuthority('Vau1t6sLNxnzB7ZDsef8TLbPLfyZMYXH8WTNqUdm9g8'));
+    const others = [d.staker, d.stakeDepositAuthority, d.validatorList, d.reserveStake, d.managerFeeAccount];
+    expect(new Set([d.manager, d.poolMint, ...others]).size).toBe(7);
+    for (const a of others) expect(keyKind(a)).toMatch(/^(single_key|pda)$/);
+    const [withdraw, bump] = await findProgramAddress([addressBytes(poolAddress), 'withdraw'], pool.owner);
+    expect(d.stakeWithdrawBumpSeed).toBe(bump);
+    expect(await withdrawAuthorityPda(pool.owner, poolAddress)).toBe(withdraw);
+    expect(withdraw).toBe('6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS');
+    expect(withdraw).toBe(decodeMintBase(account(d.poolMint).bytes).mintAuthority);
+    expect(summarizeStakePool(d)).toMatchObject({ manager: { address: d.manager, kind: keyKind(d.manager) }, pool_mint: d.poolMint });
   });
 
   it('a mint whose authority is a program-derived address', () => {
