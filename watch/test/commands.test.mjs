@@ -367,7 +367,7 @@ describe('admin commands', () => {
     const w = await world({ open: true });
     await w.send(`/watch ${addr('p1')}`);
     const text = w.textOf(await w.send('/stats', { chatId: ADMIN_CHAT }));
-    assert.match(text, /^Subjects: 1 \(program 1, program_v4 0, mint 0, squads_v4 0, wallet 0\); counts head 1, full 0, wallets 0$/m);
+    assert.match(text, /^Subjects: 1 \(program 1, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, wallet 0\); counts head 1, full 0, wallets 0$/m);
     assert.match(text, /^Chats: 2 \(0 redeemed the invite\); watches: 1 \(0 on the canary\)$/m);
     assert.ok(text.includes(`Invite: https://t.me/${BOT_USERNAME}?start=beta_${await betaCode(BOT_TOKEN)}`));
   });

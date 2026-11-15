@@ -25,8 +25,15 @@ export const A = {
   owner1: addr('owner-1'),
   owner2: addr('owner-2'),
   claimer: addr('claimer'),
+  v3Multisig: addr('v3-multisig', 'pda'),
+  v3Authority: addr('v3-authority-1', 'pda'),
+  coralMultisig: addr('coral-multisig'),
+  coralSigner: addr('coral-signer', 'pda'),
   signature: '5'.repeat(20) + 'Kx'.repeat(20) + 'z'.repeat(28),
 };
+
+export const V3_SUMMARY = Object.freeze({ threshold: 4, authority_index_max: 1, members: 6, member_kinds: { single_key: 6, pda: 0, burned: 0 } });
+export const CORAL_SUMMARY = Object.freeze({ threshold: 6, members: 13, member_kinds: { single_key: 12, pda: 1, burned: 0 } });
 
 export const SQUADS_SUMMARY = Object.freeze({
   threshold: 5,
@@ -95,6 +102,33 @@ export const EVENTS = {
   squadsConfigRemoved: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [2, 3], members: [5, 5], configAuthority: [A.config, null], rentCollector: [A.rent, null] }],
   squadsViaProgram: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, timeLock: [0, 3600] }, { via: A.program }],
   squadsClosed: [{ type: 'squads_closed', subject: A.multisig, slot: SLOT }],
+  upgradeToV3Authority: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.v3Authority, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 1, multisig: A.v3Multisig, ...V3_SUMMARY } } }],
+  upgradeToV3Multisig: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.v3Multisig, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 0, multisig: A.v3Multisig, ...V3_SUMMARY } } }],
+  upgradeToUnfollowedV3: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.v3Authority, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 1, multisig: A.v3Multisig, followed: false } } }],
+  mintToCoralSigner: [{ type: 'mint_authority_changed', subject: A.mint, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 6 }, after: { address: A.coralSigner, kind: 'pda', controller: { type: 'coral_signer', multisig: A.coralMultisig, ...CORAL_SUMMARY } } }],
+  upgradeToUnfollowedCoral: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.coralSigner, kind: 'pda', controller: { type: 'coral_signer', multisig: A.coralMultisig, followed: false } } }],
+  squadsV3Changed: [
+    {
+      type: 'squads_v3_changed',
+      subject: A.v3Multisig,
+      slot: SLOT,
+      threshold: [4, 3],
+      members: [6, 6],
+      added: [{ key: A.member1, kind: 'single_key' }, { key: A.memberPda }],
+      removed: [{ key: A.member2 }, { key: A.key2 }],
+      authorityIndex: [1, 2],
+      externalExecute: [false, true],
+      changeIndex: [5, 31],
+    },
+  ],
+  squadsV3Grown: [{ type: 'squads_v3_changed', subject: A.v3Multisig, slot: SLOT, threshold: [4, 5], members: [6, 7], added: [{ key: A.member1, kind: 'single_key' }], changeIndex: [31, 32] }],
+  squadsV3MembersOnly: [{ type: 'squads_v3_changed', subject: A.v3Multisig, slot: SLOT, threshold: [4, 4], members: [6, 5], removed: [{ key: A.member2 }], changeIndex: [32, 33] }, { via: A.program }],
+  squadsV3Closed: [{ type: 'squads_v3_closed', subject: A.v3Multisig, slot: SLOT }],
+  coralChanged: [
+    { type: 'coral_changed', subject: A.coralMultisig, slot: SLOT, threshold: [6, 5], members: [13, 13], added: [{ key: A.member1, kind: 'single_key' }], removed: [{ key: A.member2 }], ownerSetSeqno: [1, 2] },
+  ],
+  coralFromOne: [{ type: 'coral_changed', subject: A.coralMultisig, slot: SLOT, threshold: [1, 2], members: [3, 3], ownerSetSeqno: [7, 8] }, { via: A.mint, viaKind: 'mint' }],
+  coralClosed: [{ type: 'coral_closed', subject: A.coralMultisig, slot: SLOT }],
   walletCreated: [{ type: 'wallet_created', subject: A.wallet, slot: SLOT, owner: A.owner1, space: 0, executable: false }],
   walletClosed: [{ type: 'wallet_closed', subject: A.wallet, slot: SLOT }],
   walletOwner: [{ type: 'wallet_owner_changed', subject: A.wallet, slot: SLOT, owner: [A.owner1, A.owner2] }],
@@ -159,6 +193,7 @@ export function renderAll() {
 
   out['admin.notReadUndecodable'] = m.adminNotice({ code: 'not_read', subject: A.multisig, kind: 'squads_v4', reason: 'undecodable' });
   out['admin.notReadAppeared'] = m.adminNotice({ code: 'not_read', subject: A.program, kind: 'program', reason: 'authority_appeared' });
+  out['admin.notReadCoral'] = m.adminNotice({ code: 'not_read', subject: A.coralMultisig, kind: 'coral_multisig', reason: 'undecodable' });
   out['admin.rpcCap'] = m.adminNotice({ code: 'rpc_cap', used: 15000, cap: 15000 });
   out['admin.rpcBackoff'] = m.adminNotice({ code: 'rpc_backoff', until: Date.UTC(2026, 10, 20, 13, 0) });
   out['admin.rpcRefused'] = m.adminNotice({ code: 'rpc_refused', status: 401, until: Date.UTC(2026, 10, 20, 13, 0) });
@@ -175,6 +210,8 @@ export function renderAll() {
     [A.mint]: { mintAuthority: null, freezeAuthority: A.key2 },
     [A.multisig]: { threshold: 5, timeLockSeconds: 86400, members: Array.from({ length: 10 }, () => ({})), configAuthority: null },
     [A.wallet]: { exists: true, owner: A.owner1, space: 0, executable: false },
+    [A.v3Multisig]: { threshold: 4, keys: Array.from({ length: 6 }, () => ''), msChangeIndex: 5 },
+    [A.coralMultisig]: { threshold: 6, owners: Array.from({ length: 13 }, () => ''), ownerSetSeqno: 1 },
   };
   out['list.empty'] = m.listReply({ watches: [], followed: [] });
   out['list.mixed'] = m.listReply(
@@ -186,9 +223,13 @@ export function renderAll() {
         { subject: addr('unread'), kind: 'program_v4', fp: null, slot: null },
         { subject: addr('undecodable'), kind: 'mint', fp: 'garbage', slot: 9 },
         { subject: addr('missing-account'), kind: 'wallet', fp: '-', slot: 11 },
+        { subject: A.v3Multisig, kind: 'squads_v3', fp: 'x', slot: 12 },
         { subject: 'canary', kind: null, fp: null, slot: null },
       ],
-      followed: [{ subject: A.multisig, via: A.program, kind: 'squads_v4', fp: 'x', slot: 7 }],
+      followed: [
+        { subject: A.multisig, via: A.program, kind: 'squads_v4', fp: 'x', slot: 7 },
+        { subject: A.coralMultisig, via: A.program, kind: 'coral_multisig', fp: 'x', slot: 8 },
+      ],
     },
     (row) => facts[row.subject] ?? null,
   );
@@ -199,7 +240,7 @@ export function renderAll() {
   out['reply.removedCanary'] = m.REPLIES.removed('canary');
   out.stats = m.statsReply(
     {
-      subjects: { program: 12, mint: 30, squads_v4: 2, wallet: 4 },
+      subjects: { program: 12, mint: 30, squads_v4: 2, squads_v3: 1, coral_multisig: 1, wallet: 4 },
       chats: 9,
       betaChats: 6,
       watches: 51,

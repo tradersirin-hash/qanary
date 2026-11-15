@@ -115,7 +115,7 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.deepEqual(baselineFacts.authority, { address: VAULT_0, kind: 'pda', controller: { type: 'not_identified' } });
     assert.equal(baselineFacts.loader, 'upgradeable');
     assert.equal(typeof baselineFacts.deploySlot, 'bigint');
-    assert.match(baselineReply({ address: PROGRAM, kind: 'program' }, baselineFacts), /Controller: not identified\. If you know the Squads multisig, send \/watch &lt;multisig&gt;\./);
+    assert.match(baselineReply({ address: PROGRAM, kind: 'program' }, baselineFacts), /Controller: not identified\. If you know the multisig \(Squads v4, Squads v3 or Coral\), send \/watch &lt;multisig&gt;\./);
   });
 
   it('a Squads v4 multisig: read in full, vaults 0 to 3 derived into controllers, and its summary', async () => {

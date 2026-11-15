@@ -10,23 +10,27 @@
 //   is sent, and the next read that decodes is compared with the state before the gap.
 //
 // diff() is pure. describeEvents() then adds what the alerts say about new authorities (key kinds, SPL Token
-// multisigs, verified Squads vaults), which costs curve checks (at most 40 a tick; past them a key is shown as "not
-// checked", so no alert waits for the budget), an RPC call per 100 addresses to read and one D1 call per tick.
+// multisigs, verified multisig controllers: Squads v4 vaults, Squads v3 authorities, Coral signers), which costs curve
+// checks (at most 40 a tick; past them a key is shown as "not checked", so no alert waits for the budget), an RPC
+// call per 100 addresses to read and one D1 call per tick.
 
-import { DISC, LOADER_UPGRADEABLE, LOADER_V4, MAX_MULTIPLE_ACCOUNTS, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { DISC, LOADER_UPGRADEABLE, LOADER_V4, MAX_MULTIPLE_ACCOUNTS, SQUADS_V3, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { base64ToBytes, hexToBytes, maskBytes } from '../../app/src/lib/authority/bytes.mjs';
+import { CORAL_KEEP, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP } from '../../app/src/lib/authority/program.mjs';
 import { RpcError } from '../../app/src/lib/authority/rpc.mjs';
-import { decodeSquadsV4Kept, SQUADS_PERMISSIONS, SQUADS_V4_KEEP } from '../../app/src/lib/authority/squads.mjs';
+import { decodeSquadsV3Kept, decodeSquadsV4Kept, SQUADS_PERMISSIONS, SQUADS_V3_KEEP, SQUADS_V4_KEEP } from '../../app/src/lib/authority/squads.mjs';
 import { decodeMintBase, decodeSplMultisig, MINT_KEEP, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { BudgetError, takeCurves } from './budget.mjs';
 import { vaultControllers } from './store.mjs';
 
-export const KINDS = Object.freeze(['program', 'program_v4', 'mint', 'squads_v4', 'wallet']);
-/** Byte ranges each kind compares ([start, end), end may be Infinity). */
-export const KEEP = Object.freeze({ program: PROGRAMDATA_KEEP, program_v4: LOADER_V4_KEEP, mint: MINT_KEEP, squads_v4: SQUADS_V4_KEEP });
+export const KINDS = Object.freeze(['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'wallet']);
+/** Byte ranges each kind compares ([start, end), end may be Infinity). The Squads ranges zero the transaction
+ *  indices, which move with every proposal; a Coral multisig keeps every byte, since proposals are separate
+ *  accounts (see the engine's SQUADS_V4_KEEP, SQUADS_V3_KEEP and CORAL_KEEP). */
+export const KEEP = Object.freeze({ program: PROGRAMDATA_KEEP, program_v4: LOADER_V4_KEEP, mint: MINT_KEEP, squads_v4: SQUADS_V4_KEEP, squads_v3: SQUADS_V3_KEEP, coral_multisig: CORAL_KEEP });
 export const NO_ACCOUNT = '-';
 export const NOT_READ = '!';
 /** Consecutive reads without an account before Watch reports the account closed. */
@@ -88,6 +92,8 @@ export function fingerprint(kind, account) {
  *   nextVersion? }
  * - mint: { owner, space, mintAuthority, freezeAuthority, decimals, initialized }
  * - squads_v4: { owner, space, configAuthority, threshold, timeLockSeconds, rentCollector, bump, members }
+ * - squads_v3: { owner, space, threshold, authorityIndex, msChangeIndex, bump, createKey, allowExternalExecute, keys }
+ * - coral_multisig: { owner, space, owners, threshold, nonce, ownerSetSeqno }
  * - wallet: { exists: false } for '-', else { exists: true, owner, space, executable }
  * space is null when the RPC did not report it.
  */
@@ -123,13 +129,26 @@ export function decodeFingerprint(kind, fp) {
       const d = owner === SQUADS_V4 ? decodeSquadsV4Kept(bytes) : null;
       return d && { owner, space, ...d };
     }
+    case 'squads_v3': {
+      const d = owner === SQUADS_V3 ? decodeSquadsV3Kept(bytes) : null;
+      return d && { owner, space, ...d };
+    }
+    case 'coral_multisig': {
+      // CORAL_KEEP keeps the discriminator, and decodeCoral checks it and the owner.
+      const d = decodeCoral({ owner, bytes });
+      return d && { owner, space, ...d };
+    }
     default:
       return null;
   }
 }
 
-const SQUADS_DISC = hexToBytes(DISC.squadsV4Multisig);
-const squadsDiscriminator = (account) => account.owner === SQUADS_V4 && account.bytes?.length >= 8 && SQUADS_DISC.every((b, i) => account.bytes[i] === b);
+/** The owner and discriminator a kind's account must carry where its fingerprint zeroes the discriminator. */
+const DISCRIMINATED = Object.freeze({ squads_v4: [SQUADS_V4, hexToBytes(DISC.squadsV4Multisig)], squads_v3: [SQUADS_V3, hexToBytes(DISC.squadsV3Ms)] });
+const discriminatorHolds = (kind, account) => {
+  const want = DISCRIMINATED[kind];
+  return !want || (account.owner === want[0] && account.bytes?.length >= 8 && want[1].every((b, i) => account.bytes[i] === b));
+};
 
 /** UpgradeableLoaderState tags: 0 uninitialized, 1 buffer, 2 program, 3 ProgramData. */
 const PROGRAM_DATA_TAG = 3;
@@ -149,7 +168,7 @@ export function holdsNoProgramData(account) {
   return ((b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0) < PROGRAM_DATA_TAG;
 }
 
-const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', wallet: 'wallet_closed' });
+const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', squads_v3: 'squads_v3_closed', coral_multisig: 'coral_closed', wallet: 'wallet_closed' });
 /** Follows edges that go when a subject has no authority any more (closed, or a finalized loader-v4 program): no
  *  multisig controls it then, so its watchers stop hearing about one through it. */
 const noEdges = (...roles) => roles.map((role) => ({ role, to: null }));
@@ -191,6 +210,21 @@ function authorityEvents(role, beforeAuth, afterAuth, base, beforeSlot) {
   if (beforeAuth === null) return null;
   const before = { address: beforeAuth, slot: beforeSlot };
   return [afterAuth === null ? { ...base, type: `${role}_authority_removed`, before } : { ...base, type: `${role}_authority_changed`, before, after: { address: afterAuth } }];
+}
+
+/** Onto event `e`: threshold and member count when either changed ([before, after] each), and the keys added and
+ *  removed, for a multisig whose members are a plain key list (Squads v3, Coral). */
+function membersChanged(e, [thresholdBefore, thresholdAfter], [keysBefore, keysAfter]) {
+  if (thresholdBefore !== thresholdAfter || keysBefore.length !== keysAfter.length) {
+    e.threshold = [thresholdBefore, thresholdAfter];
+    e.members = [keysBefore.length, keysAfter.length];
+  }
+  const was = new Set(keysBefore);
+  const now = new Set(keysAfter);
+  const added = keysAfter.filter((k) => !was.has(k)).map((key) => ({ key }));
+  const removed = keysBefore.filter((k) => !now.has(k)).map((key) => ({ key }));
+  if (added.length) e.added = added;
+  if (removed.length) e.removed = removed;
 }
 
 /** Events between two decoded states of one subject, or null when the change is one no instruction can make. */
@@ -261,6 +295,22 @@ function compare(kind, subject, before, after, slot) {
       if (before.rentCollector !== after.rentCollector) e.rentCollector = [before.rentCollector, after.rentCollector];
       return Object.keys(e).length > 3 ? [e] : [];
     }
+    case 'squads_v3': {
+      // bump and create_key are seeds of the multisig's own address and do not change.
+      const e = { ...base, type: 'squads_v3_changed' };
+      membersChanged(e, [before.threshold, after.threshold], [before.keys, after.keys]);
+      if (before.authorityIndex !== after.authorityIndex) e.authorityIndex = [before.authorityIndex, after.authorityIndex];
+      if (before.allowExternalExecute !== after.allowExternalExecute) e.externalExecute = [before.allowExternalExecute, after.allowExternalExecute];
+      if (before.msChangeIndex !== after.msChangeIndex) e.changeIndex = [before.msChangeIndex, after.msChangeIndex];
+      return Object.keys(e).length > 3 ? [e] : [];
+    }
+    case 'coral_multisig': {
+      // The nonce is the signer's bump and does not change.
+      const e = { ...base, type: 'coral_changed' };
+      membersChanged(e, [before.threshold, after.threshold], [before.owners, after.owners]);
+      if (before.ownerSetSeqno !== after.ownerSetSeqno) e.ownerSetSeqno = [before.ownerSetSeqno, after.ownerSetSeqno];
+      return Object.keys(e).length > 3 ? [e] : [];
+    }
     case 'wallet': {
       const events = [];
       if (before.owner !== after.owner) events.push({ ...base, type: 'wallet_owner_changed', owner: [before.owner, after.owner] });
@@ -313,8 +363,8 @@ export function diff(subject, reading) {
   }
 
   const notRead = (reason) => (marked ? (misses ? { ...out, update: { address, misses: 0 } } : out) : { ...out, update: { address, fp: NOT_READ + (good ?? ''), misses: 0 }, notRead: { reason } });
-  // The fingerprint zeroes the Squads discriminator, so it is checked on the bytes read.
-  if (kind === 'squads_v4' && !squadsDiscriminator(account)) return notRead('undecodable');
+  // A Squads fingerprint zeroes the discriminator, so it is checked on the bytes read.
+  if (!discriminatorHolds(kind, account)) return notRead('undecodable');
   const fp = fingerprint(kind, account);
   if (fp === good) return clear ? { ...out, update: { address, fp, misses: 0 } } : out;
   const after = decodeFingerprint(kind, fp);
@@ -401,6 +451,26 @@ export function squadsSummary(d, kindOf = keyKind) {
   };
 }
 
+/** { single_key, pda, burned } counts of `keys` from `kindOf`, plus not_checked when a key was past the budget. */
+function memberKinds(keys, kindOf) {
+  const counts = { single_key: 0, pda: 0, burned: 0 };
+  for (const key of keys) {
+    const k = kindOf(key);
+    counts[k] = (counts[k] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** summarizeSquadsV3 with key kinds from `kindOf` (a kindMemo's of()). */
+export function squadsV3Summary(d, kindOf = keyKind) {
+  return { threshold: d.threshold, authority_index_max: d.authorityIndex, members: d.keys.length, member_kinds: memberKinds(d.keys, kindOf) };
+}
+
+/** summarizeCoral with key kinds from `kindOf` (a kindMemo's of()). */
+export function coralSummary(d, kindOf = keyKind) {
+  return { threshold: d.threshold, members: d.owners.length, member_kinds: memberKinds(d.owners, kindOf) };
+}
+
 /** splMultisigSummary with key kinds from `kindOf`. keys_alone_reach_threshold is null when signers that were not
  *  checked could decide it. */
 export function splSummary({ m, signers }, kindOf = keyKind) {
@@ -419,15 +489,30 @@ const rotated = (list, by) => {
   return [...list.slice(k), ...list.slice(0, k)];
 };
 
-/** A Squads v4 vault controller for alerts: the vault and, when the curve budget allows, its multisig's summary.
- *  followed: false when Watch does not read the multisig (no chat watches it), so no follows edge goes to it. */
-function vaultController(vault, kinds) {
-  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(vault.followed === false ? { followed: false } : {}) };
-  const facts = decodeFingerprint('squads_v4', vault.multisigFp);
-  if (!facts) return controller;
-  const keys = [...facts.members.map((m) => m.key), facts.configAuthority].filter(Boolean);
-  if (!kinds.reserve(keys)) return controller;
-  return { ...controller, ...squadsSummary(facts, kinds.of) };
+/** Per multisig kind: the controller type that messages.mjs shows, the field its index goes in (none for a Coral
+ *  signer), the keys its summary checks and the summary. */
+const MULTISIG = Object.freeze({
+  squads_v4: { type: 'squads_v4_vault', index: 'vault_index', keys: (f) => [...f.members.map((m) => m.key), f.configAuthority].filter(Boolean), summary: squadsSummary },
+  squads_v3: { type: 'squads_v3_authority', index: 'authority_index', keys: (f) => f.keys, summary: squadsV3Summary },
+  coral_multisig: { type: 'coral_signer', index: null, keys: (f) => f.owners, summary: coralSummary },
+});
+/** The controller types of a verified multisig controller. */
+export const MULTISIG_CONTROLLERS = Object.freeze(Object.values(MULTISIG).map((m) => m.type));
+
+/**
+ * A verified multisig controller (a value of store.vaultControllers) as alerts and /watch replies show it:
+ * { type: 'squads_v4_vault', vault_index } | { type: 'squads_v3_authority', authority_index } | { type:
+ * 'coral_signer' }, with multisig, followed: false when Watch does not read the multisig (no chat watches it, so no
+ * follows edge goes to it), and the multisig's summary from its stored fingerprint when the curve budget of `kinds`
+ * (a kindMemo) covers all of its keys.
+ */
+export function multisigController(vault, kinds) {
+  const kind = MULTISIG[vault.multisigKind] ? vault.multisigKind : 'squads_v4';
+  const m = MULTISIG[kind];
+  const controller = { type: m.type, ...(m.index ? { [m.index]: vault.vaultIndex } : {}), multisig: vault.multisig, ...(vault.followed === false ? { followed: false } : {}) };
+  const facts = decodeFingerprint(kind, vault.multisigFp);
+  if (!facts || !kinds.reserve(m.keys(facts))) return controller;
+  return { ...controller, ...m.summary(facts, kinds.of) };
 }
 
 /**
@@ -437,15 +522,16 @@ function vaultController(vault, kinds) {
  * - A ProgramData missing twice: head reads of the program accounts, 100 to a call (owned by loader v4 → moved, the
  *   subject is re-targeted to the program account; otherwise → closed).
  * - Key kinds (curve checks, at most 40 a tick), most telling first: the authorities the alerts name now, then the
- *   ones they had before, then added Squads members. Results take turns by `rotate` (the minute) within each step,
+ *   ones they had before, then added multisig members. Results take turns by `rotate` (the minute) within each step,
  *   so no subject is always served first. A key past the budget is shown as "key kind not checked".
  * - Mint and freeze authorities: one read of the new authorities ({0, 355}), since an SPL Token multisig sits at an
  *   address on the curve; its m of n and signer kinds are shown when the multisig belongs to the mint's own token
  *   program (the only one that honors it; another program's multisig is a plain address to it).
- * - Program-derived authorities: one D1 read of the verified Squads vaults (store.vaultControllers). A vault of a
- *   multisig that Watch reads adds a follows edge to it; any other new authority, or none, removes the edge of that
- *   role (a program that moved to loader v4 included), and a vault of a multisig nobody watches gets the hint to
- *   watch it. A closed program loses its edge too.
+ * - Program-derived authorities: one D1 read of the verified multisig controllers (store.vaultControllers: Squads v4
+ *   vaults, Squads v3 authorities, Coral signers). A controller of a multisig that Watch reads adds a follows edge to
+ *   it; any other new authority, or none, removes the edge of that role (a program that moved to loader v4
+ *   included), and a controller of a multisig nobody watches gets the hint to watch it. A closed program loses its
+ *   edge too.
  * deps: { subjects (by address or a list), chain, db, budget, keep, rotate } (keep: subrequests to leave for later
  * steps). Returns { deferred: number }.
  */
@@ -536,7 +622,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
     const vault = mayBeVault(auth) ? vaults.get(auth.address) : null;
     // A verified vault is derived from its multisig: off the curve, whether or not this tick checked it.
     if (vault) auth.kind = 'pda';
-    if (auth.kind === 'pda') auth.controller = vault ? vaultController(vault, kinds) : { type: 'not_identified' };
+    if (auth.kind === 'pda') auth.controller = vault ? multisigController(vault, kinds) : { type: 'not_identified' };
     follow(r, role, vault?.followed ? vault.multisig : null);
   }
   return { deferred };

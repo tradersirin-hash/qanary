@@ -1,7 +1,7 @@
 // Hand-built account bytes for the layouts Watch reads, as the engine's readMany returns them
 // ({ owner, executable, lamports, space, bytes }). Tests change one field at a time from a recorded or built account.
 
-import { DISC, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../../app/src/lib/authority/constants.mjs';
+import { CORAL_MULTISIG, DISC, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../../app/src/lib/authority/constants.mjs';
 import { hexToBytes } from '../../../app/src/lib/authority/bytes.mjs';
 import { addressBytes } from '../../../app/src/lib/authority/keys.mjs';
 
@@ -118,6 +118,38 @@ export function squadsV4({ createKey, configAuthority = null, threshold = 2, tim
     o += 33;
   }
   return { owner: SQUADS_V4, executable: false, lamports: 5000000, space: size, bytes: b };
+}
+
+/** A Squads v3 multisig (squads-mpl `Ms`): disc | threshold u16 | authority_index u16 | transaction_index u32 |
+ *  ms_change_index u32 | bump | create_key | allow_external_execute | keys Vec<Pubkey>. */
+export function squadsV3({ createKey, threshold = 2, authorityIndex = 1, transactionIndex = 1, changeIndex = 0, bump = 255, externalExecute = false, keys = [] } = {}) {
+  const size = 58 + 32 * keys.length;
+  const b = new Uint8Array(size);
+  b.set(hexToBytes(DISC.squadsV3Ms), 0);
+  view(b).setUint16(8, threshold, true);
+  view(b).setUint16(10, authorityIndex, true);
+  view(b).setUint32(12, transactionIndex, true);
+  view(b).setUint32(16, changeIndex, true);
+  b[20] = bump;
+  b.set(addressBytes(createKey), 21);
+  b[53] = externalExecute ? 1 : 0;
+  view(b).setUint32(54, keys.length, true);
+  keys.forEach((k, i) => b.set(addressBytes(k), 58 + 32 * i));
+  return { owner: SQUADS_V3, executable: false, lamports: 3000000, space: size, bytes: b };
+}
+
+/** A Coral multisig: disc (the Squads v4 one: both are "Multisig") | owners Vec<Pubkey> | threshold u64 | nonce u8 |
+ *  owner_set_seqno u32, zero-padded to `space` (the account is allocated for more owners than it holds). */
+export function coralMultisig({ owners = [], threshold = 2, nonce = 255, seqno = 0, space = 12 + 32 * 10 + 13 } = {}) {
+  const b = new Uint8Array(Math.max(space, 12 + 32 * owners.length + 13));
+  b.set(hexToBytes(DISC.squadsV4Multisig), 0);
+  view(b).setUint32(8, owners.length, true);
+  owners.forEach((k, i) => b.set(addressBytes(k), 12 + 32 * i));
+  const o = 12 + 32 * owners.length;
+  view(b).setBigUint64(o, BigInt(threshold), true);
+  b[o + 8] = nonce;
+  view(b).setUint32(o + 9, seqno, true);
+  return { owner: CORAL_MULTISIG, executable: false, lamports: 7000000, space: b.length, bytes: b };
 }
 
 /** A System account without data (a wallet), or with `space` bytes (80: a nonce account). */

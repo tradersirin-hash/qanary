@@ -20,7 +20,7 @@ import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKin
 import { decodeSquadsV4, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeMintBase, decodeSplMultisig, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { createBudget, DATA_SLICES } from './budget.mjs';
-import { decodeFingerprint, fingerprint, holdsNoProgramData, kindMemo, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
+import { fingerprint, holdsNoProgramData, kindMemo, multisigController, MULTISIG_CONTROLLERS, MULTISIG_SLICE, splSummary, squadsSummary } from './detectors.mjs';
 import { createChain, RPC_META_KEYS } from './rpc.mjs';
 import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from './store.mjs';
 
@@ -43,11 +43,12 @@ export class UnreadableError extends Error {
 const refuse = (code, extra = {}) => ({ refusal: { code, ...extra } });
 
 /**
- * An authority as messages.mjs shows it ({ address, kind, controller? }), with the vault lookup for a
- * program-derived address: a verified vault of a Squads v4 multisig (followed: false when no chat watches the
- * multisig), or "not identified". `account` is the authority's own account when it was read (mint and freeze
- * authorities), and `tokenProgram` the mint's owner: an SPL Token multisig counts only under the mint's own program.
- * `kinds` is the invocation's kindMemo; the multisig's summary is shown only when all of its keys fit the budget.
+ * An authority as messages.mjs shows it ({ address, kind, controller? }), with the controller lookup for a
+ * program-derived address: a verified Squads v4 vault, Squads v3 authority or Coral signer (detectors.
+ * multisigController; followed: false when no chat watches the multisig), or "not identified". `account` is the
+ * authority's own account when it was read (mint and freeze authorities), and `tokenProgram` the mint's owner: an SPL
+ * Token multisig counts only under the mint's own program. `kinds` is the invocation's kindMemo; the multisig's
+ * summary is shown only when all of its keys fit the budget.
  */
 async function describe(address, db, { account, tokenProgram, kinds }) {
   if (!address) return null;
@@ -57,11 +58,8 @@ async function describe(address, db, { account, tokenProgram, kinds }) {
   if (kind !== 'pda' && kind !== KIND_NOT_CHECKED) return { address, kind };
   const vault = (await vaultControllers(db, [address])).get(address);
   if (!vault) return kind === 'pda' ? { address, kind, controller: { type: 'not_identified' } } : { address, kind };
-  const facts = decodeFingerprint('squads_v4', vault.multisigFp);
-  const summary = facts && kinds.reserve([...facts.members.map((m) => m.key), facts.configAuthority].filter(Boolean)) ? squadsSummary(facts, kinds.of) : {};
-  const controller = { type: 'squads_v4_vault', vault_index: vault.vaultIndex, multisig: vault.multisig, ...(vault.followed ? {} : { followed: false }), ...summary };
-  // A verified vault is derived from its multisig, so it is off the curve.
-  return { address, kind: 'pda', controller };
+  // A verified controller is derived from its multisig (or is a Squads v3 multisig itself), so it is off the curve.
+  return { address, kind: 'pda', controller: multisigController(vault, kinds) };
 }
 
 function wallet(address, account, slot) {
@@ -125,7 +123,7 @@ async function token(address, account, slot, chain, db, keep, kinds) {
     ['mint', mintAuthority],
     ['freeze', freezeAuthority],
   ]
-    .filter(([, a]) => a?.controller?.type === 'squads_v4_vault' && a.controller.followed !== false)
+    .filter(([, a]) => MULTISIG_CONTROLLERS.includes(a?.controller?.type) && a.controller.followed !== false)
     .map(([role, a]) => ({ from: address, to: a.controller.multisig, role }));
   return {
     subject: { address, kind: 'mint', poll_address: address, slice: 'head', fp: fingerprint('mint', account), slot, authority: null, ...(follows.length ? { follows } : {}) },

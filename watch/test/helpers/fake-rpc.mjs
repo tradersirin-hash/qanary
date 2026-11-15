@@ -12,7 +12,16 @@ export function loadFixture(name) {
 
 /** Map(address → account | null) of a recorded accounts file: { role, owner, executable, lamports, space, bytes }. */
 export function recordedAccounts(name) {
-  const file = loadFixture(name);
+  return accountsOf(loadFixture(name));
+}
+
+/** The engine's recorded self-test accounts (app/src/lib/authority/fixtures/selftest-accounts.json), read in full
+ *  where the Watch recordings stop at the 170-byte dispatch slice: Map(address → account), as recordedAccounts. */
+export function selftestAccounts() {
+  return accountsOf(JSON.parse(readFileSync(new URL('../../../app/src/lib/authority/fixtures/selftest-accounts.json', import.meta.url), 'utf8')));
+}
+
+function accountsOf(file) {
   return new Map(
     Object.entries(file.accounts).map(([address, a]) => [
       address,

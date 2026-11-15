@@ -48,7 +48,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
 After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
-Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the Squads multisig, send /watch &lt;multisig&gt;.
+Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
@@ -187,7 +187,7 @@ Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Closed: no account at slot 379990000 (verified on-chain: 2 consecutive reads)
 Created again: a loader-v4 program, last deployed at slot 380000100, status deployed (verified on-chain)
 Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
-Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the Squads multisig, send /watch &lt;multisig&gt;.
+Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
@@ -239,6 +239,122 @@ Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
 The multisig account no longer exists (verified on-chain: 2 consecutive reads)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.upgradeToV3Authority
+<b>Upgrade authority changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>: Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
+<code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.upgradeToV3Multisig
+<b>Upgrade authority changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> itself, which signs as its authority 0 (verified on-chain)
+<code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.upgradeToUnfollowedV3
+<b>Upgrade authority changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>: Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
+Watch does not follow <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> now. To hear about its members and threshold, send /watch <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.mintToCoralSigner
+<b>Mint authority changed</b>
+Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 6)
+After: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>: the signer of Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce)
+<code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>: 6 of 13 owners (12 are Ed25519 keys, 1 is a program-derived address); Coral has no time lock (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
+
+=== event.upgradeToUnfollowedCoral
+<b>Upgrade authority changed</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>: the signer of Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce)
+Watch does not follow <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> now. To hear about its owners and threshold, send /watch <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
+=== event.squadsV3Changed
+<b>Squads v3 multisig changed</b>
+Multisig: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
+Threshold: 4 of 6 → 3 of 6; it went down, from 4 approvals to 3 (verified on-chain)
+Added: <code>FzTyhRoPLugR1uMPye2bjD4CiEjmmoSB9gotpAqaLRFL</code>, one Ed25519 key (verified on-chain)
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a program-derived address (verified on-chain)
+Removed: <code>HtTNKbq8e31A9q2SEJJxS5hQN5PRTmq9tX9GtXv7AzZu</code> (verified on-chain)
+Removed: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
+Highest authority index: 1 → 2 (verified on-chain)
+Execution by keys that are not members: not allowed → allowed (verified on-chain)
+Multisig change index: 5 → 31; it moves when the multisig executes one of its own config transactions (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
+
+=== event.squadsV3Grown
+<b>Squads v3 multisig changed</b>
+Multisig: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
+Threshold: 4 of 6 → 5 of 7; it went up, from 4 approvals to 5 (verified on-chain)
+Added: <code>FzTyhRoPLugR1uMPye2bjD4CiEjmmoSB9gotpAqaLRFL</code>, one Ed25519 key (verified on-chain)
+Multisig change index: 31 → 32; it moves when the multisig executes one of its own config transactions (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
+
+=== event.squadsV3MembersOnly
+<b>Squads v3 multisig changed</b>
+Multisig: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
+Threshold: 4 of 6 → 4 of 5 (verified on-chain)
+Removed: <code>HtTNKbq8e31A9q2SEJJxS5hQN5PRTmq9tX9GtXv7AzZu</code> (verified on-chain)
+Multisig change index: 32 → 33; it moves when the multisig executes one of its own config transactions (verified on-chain)
+You follow this multisig through program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
+
+=== event.squadsV3Closed
+<b>Squads v3 multisig closed</b>
+Multisig: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
+The multisig account no longer exists (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
+
+=== event.coralChanged
+<b>Coral multisig changed</b>
+Multisig: <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
+Threshold: 6 of 13 → 5 of 13; it went down, from 6 approvals to 5 (verified on-chain)
+Added owner: <code>FzTyhRoPLugR1uMPye2bjD4CiEjmmoSB9gotpAqaLRFL</code>, one Ed25519 key (verified on-chain)
+Removed owner: <code>HtTNKbq8e31A9q2SEJJxS5hQN5PRTmq9tX9GtXv7AzZu</code> (verified on-chain)
+Owner set sequence number: 1 → 2; it goes up each time the owner list is replaced (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
+=== event.coralFromOne
+<b>Coral multisig changed</b>
+Multisig: <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
+Threshold: 1 of 3 → 2 of 3; it went up, from 1 approval to 2 (verified on-chain)
+Owner set sequence number: 7 → 8; it goes up each time the owner list is replaced (verified on-chain)
+You follow this multisig through mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
+=== event.coralClosed
+<b>Coral multisig closed</b>
+Multisig: <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
+The multisig account no longer exists (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
 
 === event.walletCreated
 <b>Account created</b>
@@ -505,7 +621,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
 Last deployed at slot 379999999 (verified on-chain)
 Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
-Controller: not identified. If you know the Squads multisig, send /watch &lt;multisig&gt;.
+Controller: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Watch reads finalized state about once a minute and reports changes after they execute.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
@@ -633,6 +749,12 @@ Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: an authority 
 Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
+=== admin.notReadCoral
+<b>A read did not decode</b>
+Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>: the account did not decode with the layout Watch reads (not read).
+Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
 === admin.rpcCap
 <b>Helius credit cap reached</b>
 Watch counted 15000 of 15000 Helius credits today (UTC). Mainnet reads go to the public RPCs until 00:00 UTC, and the stride doubles.
@@ -687,17 +809,19 @@ getWebhookInfo: last error at 2026-11-20T11:58:00.000Z: Wrong response from the 
 This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.
 
 === list.mixed
-<b>This chat follows 6 addresses</b> and the canary
+<b>This chat follows 7 addresses</b> and the canary
 Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; last change seen at slot 379999999 (verified on-chain)
 Mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>: mint authority none; freeze authority <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
 Account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>: owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes; last change seen at slot 5 (verified on-chain)
 Program (loader v4) <code>84TFrDWD4rVJcvYxHfPzLejym3fqwjYocv9DBJRrgKYm</code>: not read
 Mint <code>2ZeUFdzrJSmuAAxfDSm9LZ6cemHN3abfdLeQjC7vAo48</code>: not read
 Account <code>3ZWSMrR9Mh3v1e4BWLAgyKGjWvk6Cud5cmJBZqhcPEwp</code>: no account at this address; last change seen at slot 11 (verified on-chain)
+Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members; multisig change index 5; last change seen at slot 12 (verified on-chain)
 Canary (devnet): /canary shows its status
 
 <b>Followed through a watched program</b>
 Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; last change seen at slot 7 (verified on-chain)
+Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 6 of 13 owners; owner set sequence number 1; last change seen at slot 8 (verified on-chain)
 
 Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;address&gt;
 
@@ -821,7 +945,7 @@ Stopped watching the canary.
 
 === stats
 <b>Watch stats</b>
-Subjects: 48 (program 12, program_v4 0, mint 30, squads_v4 2, wallet 4); counts head 46, full 2, wallets 4
+Subjects: 50 (program 12, program_v4 0, mint 30, squads_v4 2, squads_v3 1, coral_multisig 1, wallet 4); counts head 46, full 2, wallets 4
 Stride: 1; calls per tick: 1 (cap 8)
 RPC: mode helius; Helius credits today 2210 of 15000
 Chats: 9 (6 redeemed the invite); watches: 51 (3 on the canary)
@@ -834,7 +958,7 @@ Invite: https://t.me/qanary_watch_test_bot?start=beta_0123456789abcdef
 
 === statsBare
 <b>Watch stats</b>
-Subjects: 0 (program 0, program_v4 0, mint 0, squads_v4 0, wallet 0); counts head 0, full 0, wallets 0
+Subjects: 0 (program 0, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, wallet 0); counts head 0, full 0, wallets 0
 Stride: not recorded yet; calls per tick: not recorded yet (cap ?)
 RPC: mode not recorded yet; Helius credits today 0 of ?
 Chats: 0 (0 redeemed the invite); watches: 0 (0 on the canary)

@@ -5,9 +5,9 @@
 // - every alert ends with the slot it was read at and the Scan link; canary messages end with the bounty page and
 //   the devnet explorer instead (Scan reads mainnet only).
 // Renderers take plain data (the shapes are documented at each one) and do no RPC and no curve checks of their
-// own beyond the key kinds of added Squads members, so they cost the tick almost no CPU.
+// own beyond the key kinds of added multisig members, so they cost the tick almost no CPU.
 
-import { EVIDENCE_TEXT, KIND_NOT_CHECKED, keyFacts, squadsFacts } from '../../app/src/lib/authority/evidence.mjs';
+import { coralFacts, EVIDENCE_TEXT, KIND_NOT_CHECKED, keyFacts, squadsFacts, squadsV3Facts } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind } from '../../app/src/lib/authority/keys.mjs';
 import { permissionNames } from '../../app/src/lib/authority/squads.mjs';
 import { escapeHtml } from './telegram.mjs';
@@ -57,18 +57,40 @@ const LATENCY = 'Watch reads finalized state about once a minute and reports cha
 // - address: base58, or null for no authority;
 // - kind: what keyFacts takes: 'single_key' | 'pda' | 'burned', KIND_NOT_CHECKED (past the curve budget), or
 //   splMultisigSummary(...) for an SPL Token multisig (keyKind(address) is used when it is left out);
-// - controller, for a program-derived address only: { type: 'squads_v4_vault', vault_index, multisig, followed?,
-//   ...summarizeSquadsV4(d) } (the summary is optional; followed: false when no chat watches the multisig) or
+// - controller, for a program-derived address only (detectors.multisigController; the summary is optional, and
+//   followed: false when no chat watches the multisig):
+//   { type: 'squads_v4_vault', vault_index, multisig, followed?, ...summarizeSquadsV4(d) },
+//   { type: 'squads_v3_authority', authority_index, multisig, followed?, ...summarizeSquadsV3(d) } (authority 0 is
+//   the multisig's own address), { type: 'coral_signer', multisig, followed?, ...summarizeCoral(d) }, or
 //   { type: 'not_identified' }.
 
 const authorityKind = (a) => a.kind ?? keyKind(a.address);
 const authorityText = (a) => (a?.address ? `${code(a.address)}, ${factText(keyFacts(authorityKind(a)))}` : 'no authority');
-const NOT_IDENTIFIED_HINT = 'If you know the Squads multisig, send /watch &lt;multisig&gt;.';
+const NOT_IDENTIFIED_HINT = 'If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.';
+const notFollowedLine = (multisig, what) => `Watch does not follow ${code(multisig)} now. To hear about its ${what}, send /watch ${code(multisig)}.`;
 
 function vaultLines(c, prefix) {
   const lines = [`${prefix}Squads v4 vault ${c.vault_index} of ${code(c.multisig)} (${EVIDENCE_TEXT.verified}: derived from ${code(c.multisig)})`];
   if (Number.isInteger(c.threshold)) lines.push(`${code(c.multisig)}: ${factText(squadsFacts(c))} ${VERIFIED}`);
-  if (c.followed === false) lines.push(`Watch does not follow ${code(c.multisig)} now. To hear about its members, threshold and time lock, send /watch ${code(c.multisig)}.`);
+  if (c.followed === false) lines.push(notFollowedLine(c.multisig, 'members, threshold and time lock'));
+  return lines;
+}
+
+function v3AuthorityLines(c, prefix) {
+  const lines = [
+    c.authority_index === 0
+      ? `${prefix}Squads v3 multisig ${code(c.multisig)} itself, which signs as its authority 0 ${VERIFIED}`
+      : `${prefix}Squads v3 authority ${c.authority_index} of ${code(c.multisig)} (${EVIDENCE_TEXT.verified}: derived from ${code(c.multisig)})`,
+  ];
+  if (Number.isInteger(c.threshold)) lines.push(`${code(c.multisig)}: ${factText(squadsV3Facts(c))} ${VERIFIED}`);
+  if (c.followed === false) lines.push(notFollowedLine(c.multisig, 'members and threshold'));
+  return lines;
+}
+
+function coralSignerLines(c, prefix) {
+  const lines = [`${prefix}the signer of Coral multisig ${code(c.multisig)} (${EVIDENCE_TEXT.verified}: derived from ${code(c.multisig)} and its stored nonce)`];
+  if (Number.isInteger(c.threshold)) lines.push(`${code(c.multisig)}: ${factText(coralFacts(c))} ${VERIFIED}`);
+  if (c.followed === false) lines.push(notFollowedLine(c.multisig, 'owners and threshold'));
   return lines;
 }
 
@@ -78,6 +100,8 @@ function controllerLines(a, { of = null } = {}) {
   if (!a?.address || !c) return [];
   const prefix = of ? `Controller of ${code(of)}: ` : 'Controller: ';
   if (c.type === 'squads_v4_vault') return vaultLines(c, prefix);
+  if (c.type === 'squads_v3_authority') return v3AuthorityLines(c, prefix);
+  if (c.type === 'coral_signer') return coralSignerLines(c, prefix);
   return [`${prefix}${EVIDENCE_TEXT.not_identified}. ${NOT_IDENTIFIED_HINT}`];
 }
 
@@ -106,10 +130,14 @@ const ROLE = Object.freeze({
 // - program_closed: { programData } (null or left out for a loader-v4 program, which has none);
 //   program_moved_to_loader_v4: { programData, authority?, status? }
 // - program_status_changed: { status: [before, after] } (loader v4: retracted, deployed, finalized)
-// - mint_closed, squads_closed, wallet_closed: nothing more
+// - mint_closed, squads_closed, squads_v3_closed, coral_closed, wallet_closed: nothing more
 // - squads_changed: any of { threshold: [b, a], members: [b, a] (counts), timeLock: [b, a], added: [{ key, mask,
 //   kind? }], removed: [{ key }], permissions: [{ key, before, after }] (masks), configAuthority: [b, a],
 //   rentCollector: [b, a] (addresses or null) }
+// - squads_v3_changed: any of { threshold: [b, a], members: [b, a] (counts), added: [{ key, kind? }], removed:
+//   [{ key }], authorityIndex: [b, a], externalExecute: [b, a] (booleans), changeIndex: [b, a] (ms_change_index) }
+// - coral_changed: any of { threshold: [b, a], members: [b, a] (counts), added: [{ key, kind? }], removed:
+//   [{ key }], ownerSetSeqno: [b, a] }
 // - wallet_created: { owner, space, executable }; wallet_owner_changed: { owner: [b, a] };
 //   wallet_changed: { space?: [b, a], executable?: [b, a] }
 // - canary_*: see canaryLines below.
@@ -131,6 +159,10 @@ export const TITLES = Object.freeze({
   program_recreated: 'Program re-created',
   squads_changed: 'Squads multisig changed',
   squads_closed: 'Squads multisig closed',
+  squads_v3_changed: 'Squads v3 multisig changed',
+  squads_v3_closed: 'Squads v3 multisig closed',
+  coral_changed: 'Coral multisig changed',
+  coral_closed: 'Coral multisig closed',
   wallet_created: 'Account created',
   wallet_closed: 'Account closed',
   wallet_owner_changed: 'Account owner changed',
@@ -138,7 +170,8 @@ export const TITLES = Object.freeze({
 });
 
 const SUBJECT_LABEL = Object.freeze({ program: 'Program', mint: 'Mint', squads: 'Multisig', wallet: 'Account' });
-const subjectGroup = (type) => (type.startsWith('mint_') || type.startsWith('freeze_') ? 'mint' : type.startsWith('squads_') ? 'squads' : type.startsWith('wallet_') ? 'wallet' : 'program');
+const subjectGroup = (type) =>
+  type.startsWith('mint_') || type.startsWith('freeze_') ? 'mint' : type.startsWith('squads_') || type.startsWith('coral_') ? 'squads' : type.startsWith('wallet_') ? 'wallet' : 'program';
 const roleOf = (type) => (type.startsWith('mint_') ? 'mint' : type.startsWith('freeze_') ? 'freeze' : 'upgrade');
 const TWO_READS = `(${EVIDENCE_TEXT.verified}: 2 consecutive reads)`;
 const TOKEN_PROGRAM_NAME = Object.freeze({ token: 'Token', token_2022: 'Token-2022' });
@@ -195,6 +228,42 @@ function squadsLines(e) {
     );
   }
   if (e.rentCollector && e.rentCollector[0] !== e.rentCollector[1]) lines.push(`Rent collector: ${orNone(e.rentCollector[0])} → ${orNone(e.rentCollector[1])} ${VERIFIED}`);
+  return lines;
+}
+
+/** "Threshold: 4 of 6 → 3 of 6; it went down, from 4 approvals to 3" for a Squads v3 or Coral multisig: the
+ *  direction is stated whenever the threshold moved; a change of the member count alone gets the plain arrow. */
+function thresholdLines(e) {
+  const t = e.threshold ?? [];
+  const m = e.members ?? [];
+  if (t.length !== 2 || m.length !== 2 || (t[0] === t[1] && m[0] === m[1])) return [];
+  const approvals = `from ${t[0]} ${t[0] === 1 ? 'approval' : 'approvals'} to ${t[1]}`;
+  const moved = t[1] < t[0] ? `; it went down, ${approvals}` : t[1] > t[0] ? `; it went up, ${approvals}` : '';
+  return [`Threshold: ${t[0]} of ${m[0]} → ${t[1]} of ${m[1]}${moved} ${VERIFIED}`];
+}
+
+/** Added and removed keys of a multisig without permission masks, as squadsLines words them; `noun` is '' or
+ *  ' owner' (Coral's word for a member). */
+function keyLines(e, noun) {
+  return [
+    ...(e.added ?? []).map((a) => `Added${noun}: ${code(a.key)}, ${MEMBER_KIND[a.kind ?? keyKind(a.key)]} ${VERIFIED}`),
+    ...(e.removed ?? []).map((r) => `Removed${noun}: ${code(r.key)} ${VERIFIED}`),
+  ];
+}
+
+const allowed = (x) => (x ? 'allowed' : 'not allowed');
+
+function squadsV3Lines(e) {
+  const lines = [...thresholdLines(e), ...keyLines(e, '')];
+  if (e.authorityIndex && e.authorityIndex[0] !== e.authorityIndex[1]) lines.push(`Highest authority index: ${arrow(e.authorityIndex)} ${VERIFIED}`);
+  if (e.externalExecute && e.externalExecute[0] !== e.externalExecute[1]) lines.push(`Execution by keys that are not members: ${arrow(e.externalExecute, allowed)} ${VERIFIED}`);
+  if (e.changeIndex && e.changeIndex[0] !== e.changeIndex[1]) lines.push(`Multisig change index: ${arrow(e.changeIndex)}; it moves when the multisig executes one of its own config transactions ${VERIFIED}`);
+  return lines;
+}
+
+function coralLines(e) {
+  const lines = [...thresholdLines(e), ...keyLines(e, ' owner')];
+  if (e.ownerSetSeqno && e.ownerSetSeqno[0] !== e.ownerSetSeqno[1]) lines.push(`Owner set sequence number: ${arrow(e.ownerSetSeqno)}; it goes up each time the owner list is replaced ${VERIFIED}`);
   return lines;
 }
 
@@ -266,7 +335,13 @@ function eventBody(e) {
     }
     case 'squads_changed':
       return [label, ...squadsLines(e)];
+    case 'squads_v3_changed':
+      return [label, ...squadsV3Lines(e)];
+    case 'coral_changed':
+      return [label, ...coralLines(e)];
     case 'squads_closed':
+    case 'squads_v3_closed':
+    case 'coral_closed':
       return [label, `The multisig account no longer exists ${TWO_READS}`];
     case 'wallet_created':
       return [label, `Created: owner ${code(e.owner)}, ${num(e.space)} bytes of data${e.executable ? ', executable' : ''} ${VERIFIED}`];
@@ -599,6 +674,7 @@ export function refusalReply(refusal, address, links) {
  * fingerprint of a subjects row (detectors.decodeFingerprint) or null when it cannot be decoded:
  * - program: { deploySlot, authority }; program_v4: { deploySlot, authority, status }
  * - mint: { mintAuthority, freezeAuthority }; squads_v4: { threshold, timeLockSeconds, members, configAuthority }
+ * - squads_v3: { threshold, keys, msChangeIndex }; coral_multisig: { threshold, owners, ownerSetSeqno }
  * - wallet: { exists, owner, space, executable }
  * Lines name key facts without curve checks, so a long list costs no CPU; Scan has the rest.
  */
@@ -616,7 +692,16 @@ export function listReply(list, factsOf = () => null, links) {
   return lines.join('\n');
 }
 
-const KIND_LABEL = Object.freeze({ program: 'Program', program_v4: 'Program (loader v4)', mint: 'Mint', squads_v4: 'Squads v4 multisig', wallet: 'Account' });
+const KIND_LABEL = Object.freeze({
+  program: 'Program',
+  program_v4: 'Program (loader v4)',
+  mint: 'Mint',
+  squads_v4: 'Squads v4 multisig',
+  squads_v3: 'Squads v3 multisig',
+  coral_multisig: 'Coral multisig',
+  wallet: 'Account',
+});
+const countOf = (list, n) => (Array.isArray(list) ? list.length : n);
 
 function listLine(row, factsOf, through = '') {
   const head = `${KIND_LABEL[row.kind] ?? 'Address'} ${code(row.subject)}${through}`;
@@ -643,10 +728,16 @@ function listLine(row, factsOf, through = '') {
       text = `${auth('mint authority', f.mintAuthority)}; ${auth('freeze authority', f.freezeAuthority)}`;
       break;
     case 'squads_v4': {
-      const n = Array.isArray(f.members) ? f.members.length : f.members;
+      const n = countOf(f.members, f.members);
       text = `${f.threshold} of ${n} members, time lock ${f.timeLockSeconds} s; ${f.configAuthority ? `config authority ${code(f.configAuthority)}` : 'no config authority'}`;
       break;
     }
+    case 'squads_v3':
+      text = `${f.threshold} of ${countOf(f.keys, f.members)} members; multisig change index ${num(f.msChangeIndex)}`;
+      break;
+    case 'coral_multisig':
+      text = `${f.threshold} of ${countOf(f.owners, f.members)} owners; owner set sequence number ${num(f.ownerSetSeqno)}`;
+      break;
     case 'wallet':
       text = f.exists ? `owner ${code(f.owner)}, ${num(f.space)} bytes${f.executable ? ', executable' : ''}` : 'no account at this address';
       break;
@@ -742,7 +833,7 @@ export const REPLIES = Object.freeze({
 /** /stats for the admin. snapshot: store.statsSnapshot(); extras: { inviteLink, limits }. */
 export function statsReply(snapshot, { inviteLink = null, limits = {} } = {}) {
   const m = snapshot.meta ?? {};
-  const kinds = ['program', 'program_v4', 'mint', 'squads_v4', 'wallet'].map((k) => `${k} ${snapshot.subjects?.[k] ?? 0}`).join(', ');
+  const kinds = ['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'wallet'].map((k) => `${k} ${snapshot.subjects?.[k] ?? 0}`).join(', ');
   const total = Object.values(snapshot.subjects ?? {}).reduce((s, n) => s + n, 0);
   const lines = [
     '<b>Watch stats</b>',
@@ -768,7 +859,15 @@ const NOT_READ_REASON = Object.freeze({
   undecodable: 'the account did not decode with the layout Watch reads',
   authority_appeared: 'an authority appeared where there was none, which no instruction can do',
 });
-const NOTICE_KIND = Object.freeze({ program: 'Program', program_v4: 'Loader-v4 program', mint: 'Mint', squads_v4: 'Squads v4 multisig', wallet: 'Account' });
+const NOTICE_KIND = Object.freeze({
+  program: 'Program',
+  program_v4: 'Loader-v4 program',
+  mint: 'Mint',
+  squads_v4: 'Squads v4 multisig',
+  squads_v3: 'Squads v3 multisig',
+  coral_multisig: 'Coral multisig',
+  wallet: 'Account',
+});
 const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', authority_appeared: 'A read showed a change no instruction can make' });
 
 /**
