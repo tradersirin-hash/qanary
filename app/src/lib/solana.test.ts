@@ -80,6 +80,7 @@ const KEYED_RPC = 'https://mainnet.helius-rpc.com/?api-key=SECRET';
 
 const synthetic = (b: number) => getAddressDecoder().decode(new Uint8Array(32).fill(b));
 const KEY = address('BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG');
+const OTHER_KEY = address('7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar');
 const SYSTEM_PROGRAM = '11111111111111111111111111111111';
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const WSOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -87,6 +88,8 @@ const LOADER_UPGRADEABLE = 'BPFLoaderUpgradeab1e11111111111111111111111';
 const LOADER_V4 = 'LoaderV411111111111111111111111111111111111';
 const NATIVE_LOADER = 'NativeLoader1111111111111111111111111111111';
 const BPF_LOADER_2 = 'BPFLoader2111111111111111111111111111111111';
+const STAKE_PROGRAM = 'Stake11111111111111111111111111111111111111';
+const VOTE_PROGRAM = 'Vote111111111111111111111111111111111111111';
 
 const calls = (method: string) => chain.state.calls[method] ?? 0;
 const jupiterCalls = () => jup.fetchHoldings.mock.calls.length + jup.fetchUsdPrices.mock.calls.length + jup.fetchSymbols.mock.calls.length;
@@ -121,6 +124,35 @@ function putUpgradeable(program: Address, programData: Address, authority: Addre
 /** A loader v4 program: u64 slot, authority, u64 status (1 deployed, 2 finalized), then the code. */
 const putLoaderV4 = (program: Address, authority: Address, status: number) =>
   chain.state.accounts.set(program, { owner: LOADER_V4, executable: true, data: Uint8Array.from([...u64(9), ...pubkey(authority), ...u64(status), ...CODE]) });
+
+/** The row with `label` on a controlled result. */
+function rowOf(report: SolanaReport, label: string) {
+  if (report.kind !== 'controlled') throw new Error(`expected a controlled result, got ${report.kind}`);
+  return report.rows.find((r) => r.label === label);
+}
+const labels = (report: SolanaReport) => (report.kind === 'controlled' ? report.rows.map((r) => r.label) : []);
+
+/** A stake account, parsed as kit delivers it: the lockup's unixTimestamp and epoch are bigints. */
+function putStake(a: Address, lockup: { unixTimestamp: bigint; epoch: bigint; custodian?: string }, slot?: bigint) {
+  chain.state.accounts.set(a, {
+    owner: STAKE_PROGRAM,
+    lamports: 5_000_000_000n,
+    data: new Uint8Array(200),
+    slot,
+    parsed: {
+      program: 'stake',
+      type: 'delegated',
+      info: {
+        meta: {
+          authorized: { staker: OTHER_KEY, withdrawer: KEY },
+          lockup: { custodian: SYSTEM_PROGRAM, ...lockup },
+          rentExemptReserve: '2282880',
+        },
+        stake: null,
+      },
+    },
+  });
+}
 
 /** Loads solana.ts afresh, optionally with VITE_SOLANA_RPC set, since it reads the setting when it loads. */
 async function load(rpcUrl?: string) {
@@ -293,6 +325,144 @@ describe('no Jupiter calls', () => {
     putUpgradeable(program, programData, KEY);
     await scanSolana(program);
     await scanSolana(programData);
+    expect(jupiterCalls()).toBe(0);
+  });
+});
+
+describe('authority fields', () => {
+  const mint = synthetic(0x22);
+
+  it('reads a null extension authority as none and a missing one as not read', async () => {
+    putMint(mint, { extensions: [{ extension: 'permanentDelegate', state: { delegate: null } }] });
+    expect(rowOf(await scanSolana(mint), 'rowPermanentDelegate')).toEqual({ label: 'rowPermanentDelegate', authority: null, critical: true });
+    putMint(mint, { extensions: [{ extension: 'permanentDelegate', state: {} }] });
+    const row = rowOf(await scanSolana(mint), 'rowPermanentDelegate');
+    expect(row).toBeDefined();
+    expect(row?.authority).toBeUndefined();
+  });
+
+  it('reads a value that is not an address, or a missing field, as not read, without throwing', async () => {
+    putMint(mint, { mintAuthority: 'not-an-address', freezeAuthority: undefined });
+    const report = await scanSolana(mint);
+    expect(rowOf(report, 'rowMintAuthority')?.authority).toBeUndefined();
+    expect(rowOf(report, 'rowFreezeAuthority')?.authority).toBeUndefined();
+  });
+
+  it('reads a small-order address as no authority', async () => {
+    putMint(mint, { mintAuthority: SYSTEM_PROGRAM });
+    expect(rowOf(await scanSolana(mint), 'rowMintAuthority')?.authority).toBeNull();
+  });
+});
+
+describe('ProgramData and buffer accounts', () => {
+  const account = synthetic(0x88);
+  const put = (bytes: number[]) => chain.state.accounts.set(account, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from(bytes) });
+
+  it('reads the upgrade authority of a ProgramData account in 1 call', async () => {
+    put([3, 0, 0, 0, ...u64(9), 1, ...pubkey(KEY), ...CODE]);
+    expect(rowOf(await scanSolana(account), 'rowUpgradeAuthority')?.authority).toEqual({ address: KEY, kind: 'exposed' });
+    expect(calls('getAccountInfo')).toBe(1);
+    put([3, 0, 0, 0, ...u64(9), 0, ...new Array<number>(32).fill(0), ...CODE]);
+    expect(rowOf(await scanSolana(account), 'rowUpgradeAuthority')?.authority).toBeNull();
+  });
+
+  it('reads a ProgramData account too short to hold its authority as not read, not as none', async () => {
+    put([3, 0, 0, 0, ...u64(9), 1, ...pubkey(KEY).slice(0, 20)]);
+    const row = rowOf(await scanSolana(account), 'rowUpgradeAuthority');
+    expect(row).toBeDefined();
+    expect(row?.authority).toBeUndefined();
+  });
+
+  it('reads the authority of a buffer in 1 call', async () => {
+    put([1, 0, 0, 0, 1, ...pubkey(KEY), ...CODE]);
+    expect(rowOf(await scanSolana(account), 'rowBufferAuthority')?.authority).toEqual({ address: KEY, kind: 'exposed' });
+    expect(calls('getAccountInfo')).toBe(1);
+    put([1, 0, 0, 0, 0, ...new Array<number>(32).fill(0), ...CODE]);
+    expect(rowOf(await scanSolana(account), 'rowBufferAuthority')?.authority).toBeNull();
+    put([1, 0, 0, 0, 7, ...pubkey(KEY), ...CODE]);
+    expect(rowOf(await scanSolana(account), 'rowBufferAuthority')?.authority).toBeUndefined();
+  });
+});
+
+describe('stake lockup', () => {
+  const stake = synthetic(0x66);
+  const CUSTODIAN = synthetic(0x55);
+  const seconds = (iso: string) => BigInt(Date.parse(iso) / 1000);
+
+  it('reads a stake account without a lockup, delivered as bigints, without throwing', async () => {
+    putStake(stake, { unixTimestamp: 0n, epoch: 0n });
+    const report = await scanSolana(stake);
+    expect(report).toMatchObject({ kind: 'controlled', title: 'stakeTitle', sol: 5 });
+    expect(report.kind === 'controlled' && report.lockup).toBeUndefined();
+    expect(labels(report)).toEqual(['rowWithdrawer', 'rowStaker']);
+    expect(calls('getAccountInfo')).toBe(2);
+  });
+
+  it('shows the custodian while a lockup date is in the future', async () => {
+    const until = seconds('2027-01-01T00:00:00Z');
+    putStake(stake, { unixTimestamp: until, epoch: 0n, custodian: CUSTODIAN });
+    const report = await scanSolana(stake);
+    expect(report).toMatchObject({ lockup: { unixTimestamp: until, epoch: 0n, currentEpoch: 0n, inForce: true } });
+    expect(rowOf(report, 'rowCustodian')).toEqual({ label: 'rowCustodian', authority: { address: CUSTODIAN, kind: 'exposed' }, critical: false });
+  });
+
+  it('keeps a lockup that has ended, without the custodian', async () => {
+    const until = seconds('2026-01-01T00:00:00Z');
+    putStake(stake, { unixTimestamp: until, epoch: 0n, custodian: CUSTODIAN });
+    const report = await scanSolana(stake);
+    expect(report).toMatchObject({ lockup: { unixTimestamp: until, inForce: false } });
+    expect(labels(report)).toEqual(['rowWithdrawer', 'rowStaker']);
+  });
+
+  it('applies an epoch lockup against the epoch of the slot read', async () => {
+    putStake(stake, { unixTimestamp: 0n, epoch: 1080n, custodian: CUSTODIAN }, 466_443_963n);
+    const ahead = await scanSolana(stake);
+    expect(ahead).toMatchObject({ lockup: { unixTimestamp: 0n, epoch: 1080n, currentEpoch: 1079n, inForce: true } });
+    expect(labels(ahead)).toContain('rowCustodian');
+
+    putStake(stake, { unixTimestamp: 0n, epoch: 1079n, custodian: CUSTODIAN }, 466_443_963n);
+    const reached = await scanSolana(stake);
+    expect(reached).toMatchObject({ lockup: { epoch: 1079n, currentEpoch: 1079n, inForce: false } });
+    expect(labels(reached)).not.toContain('rowCustodian');
+  });
+});
+
+describe('nonce, vote and SPL multisig accounts', () => {
+  const account = synthetic(0x77);
+
+  it('read in 2 calls each', async () => {
+    chain.state.accounts.set(account, {
+      owner: SYSTEM_PROGRAM, space: 80n, data: new Uint8Array(80),
+      parsed: { program: 'nonce', type: 'initialized', info: { authority: KEY, blockhash: SYSTEM_PROGRAM, feeCalculator: { lamportsPerSignature: '5000' } } },
+    });
+    expect(await scanSolana(account)).toMatchObject({ kind: 'controlled', title: 'nonceTitle', rows: [{ authority: { address: KEY } }] });
+    expect(calls('getAccountInfo')).toBe(2);
+
+    chain.state.calls = {};
+    chain.state.accounts.set(account, {
+      owner: VOTE_PROGRAM, data: new Uint8Array(200),
+      parsed: { program: 'vote', type: 'vote', info: { authorizedWithdrawer: KEY, authorizedVoters: [{ authorizedVoter: OTHER_KEY, epoch: 1079n }], commission: 0 } },
+    });
+    expect(await scanSolana(account)).toMatchObject({ title: 'voteTitle', rows: [{ authority: { address: KEY } }, { authority: { address: OTHER_KEY } }] });
+    expect(calls('getAccountInfo')).toBe(2);
+
+    chain.state.calls = {};
+    chain.state.accounts.set(account, {
+      owner: TOKEN_PROGRAM, data: new Uint8Array(355),
+      parsed: { program: 'spl-token', type: 'multisig', info: { isInitialized: true, numRequiredSigners: 2, numValidSigners: 3, signers: [KEY, OTHER_KEY, synthetic(0x44)] } },
+    });
+    expect(await scanSolana(account)).toMatchObject({ title: 'multisigTitle', rows: [{ authority: { kind: 'exposed', multisig: { m: 2 } } }] });
+    expect(calls('getAccountInfo')).toBe(2);
+  });
+
+  it('make no Jupiter calls, nor do stake accounts', async () => {
+    chain.state.accounts.set(account, {
+      owner: VOTE_PROGRAM, data: new Uint8Array(200),
+      parsed: { program: 'vote', type: 'vote', info: { authorizedWithdrawer: KEY, authorizedVoters: [] } },
+    });
+    await scanSolana(account);
+    putStake(account, { unixTimestamp: 0n, epoch: 0n });
+    await scanSolana(account);
     expect(jupiterCalls()).toBe(0);
   });
 });

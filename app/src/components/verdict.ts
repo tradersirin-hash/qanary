@@ -37,6 +37,8 @@ export function authorityBadge(authority: Authority | undefined): [Tone, Key] {
 export function rowsVerdict(rows: ControlRow[]): [Tone, Key] {
   const critical = rows.filter((r) => r.critical).map((r) => r.authority);
   if (critical.some(oneKey)) return ['bad', 'vExposed'];
+  // A critical authority that was not read could be a single key, so no weaker verdict is claimed.
+  if (critical.includes(undefined)) return ['muted', 'vUnknown'];
   if (critical.some((a) => a?.kind === 'exposed')) return ['warn', 'vExposed'];
   if (critical.some((a) => a?.kind === 'pda')) return ['warn', 'vProgramControlled'];
   if (rows.some((r) => r.authority)) return ['info', 'vNoCriticalAuthority'];

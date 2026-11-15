@@ -16,7 +16,7 @@ const MULTISIG = multisig(2, [KEY, OTHER_KEY, PDA, PDA]);
 const REPEATED = multisig(2, [KEY, KEY, OTHER_KEY]);
 const ONE_OF_TWO = multisig(1, [KEY, OTHER_KEY]);
 
-const row = (label: ControlRow['label'], authority: Authority, critical = true): ControlRow => ({ label, authority, critical });
+const row = (label: ControlRow['label'], authority: Authority | undefined, critical = true): ControlRow => ({ label, authority, critical });
 
 describe('authorityBadge', () => {
   it('marks a lone Ed25519 key red, a multisig amber and a revoked authority as none', () => {
@@ -52,6 +52,13 @@ describe('rowsVerdict', () => {
     expect(rowsVerdict([row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', KEY)])).toEqual(['bad', 'vExposed']);
     expect(rowsVerdict([row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', MULTISIG)])).toEqual(['warn', 'vExposed']);
     expect(rowsVerdict([row('rowMintAuthority', PDA), row('rowFreezeAuthority', null)])).toEqual(['warn', 'vProgramControlled']);
+  });
+
+  it('claims nothing weaker than a lone key while a critical authority was not read', () => {
+    expect(rowsVerdict([row('rowMintAuthority', undefined), row('rowFreezeAuthority', null)])).toEqual(['muted', 'vUnknown']);
+    expect(rowsVerdict([row('rowMintAuthority', undefined), row('rowFreezeAuthority', MULTISIG)])).toEqual(['muted', 'vUnknown']);
+    expect(rowsVerdict([row('rowMintAuthority', undefined), row('rowFreezeAuthority', KEY)])).toEqual(['bad', 'vExposed']);
+    expect(rowsVerdict([row('rowMintAuthority', null), row('rowFreezeAuthority', null), row('rowMetadataUpdate', undefined, false)])).toEqual(['good', 'vNoAuthority']);
   });
 });
 

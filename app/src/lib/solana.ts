@@ -1,6 +1,6 @@
-import { address, createSolanaRpc, getAddressDecoder, isOffCurveAddress, type Address } from '@solana/kit';
+import { address, createSolanaRpc, getAddressDecoder, isAddress, isOffCurveAddress, type Address } from '@solana/kit';
 import type { Key } from '../copy';
-import { MAINNET_PUBLIC_RPC, rpcHost } from './cluster';
+import { MAINNET_PUBLIC_RPC, mainnetEpochOfSlot, rpcHost } from './cluster';
 import { SHOWN_TOKENS } from './constants';
 import { fetchHoldings, fetchSymbols, fetchUsdPrices, jupiterDeadline, WSOL_MINT, type Holdings } from './jupiter';
 
@@ -55,7 +55,24 @@ export type Authority = { address: Address; kind: KeyKind; multisig?: Multisig }
 /** Who can change a program: an authority, null (no upgrade authority), closed, built-in, or undefined (unknown). */
 export type ProgramControl = Authority | 'closed' | 'builtin' | undefined;
 
-export type ControlRow = { label: Key; authority: Authority; critical: boolean };
+export type ControlRow = {
+  label: Key;
+  /** undefined: the field was missing or malformed in the read (evidence 'not_read'). null: no authority (verified). */
+  authority: Authority | undefined;
+  critical: boolean;
+};
+
+/** A stake account's lockup, as the stake program applies it to a withdrawal. */
+export type Lockup = {
+  /** 0n = no date set. */
+  unixTimestamp: bigint;
+  /** 0n = no epoch set. */
+  epoch: bigint;
+  /** Epoch of the slot the stake account was read at (mainnet: slot / 432,000). */
+  currentEpoch: bigint;
+  /** unixTimestamp > device time (s) OR epoch > currentEpoch: until both pass, a withdrawal needs the custodian. */
+  inForce: boolean;
+};
 
 export type TokenHolding = {
   mint: Address;
@@ -95,7 +112,7 @@ type WalletCard = {
   symbolsFailed: boolean;
 };
 type ProgramCard = { kind: 'program'; control: ProgramControl };
-type ControlledCard = { kind: 'controlled'; title: Key; body: Key; rows: ControlRow[]; sol?: number; scanTarget?: Address };
+type ControlledCard = { kind: 'controlled'; title: Key; body: Key; rows: ControlRow[]; sol?: number; scanTarget?: Address; lockup?: Lockup };
 type AccountCard = { kind: 'account'; owner: Address; ownerControl: ProgramControl };
 type Card = WalletCard | ProgramCard | ControlledCard | AccountCard;
 
@@ -110,8 +127,11 @@ export function keyKind(a: Address): KeyKind {
   return isOffCurveAddress(a) ? 'pda' : 'exposed';
 }
 
-function authorityOf(value: unknown): Authority {
-  if (typeof value !== 'string' || !value) return null;
+/** null: no authority (JSON null, or a small-order address no key can sign for). undefined: the field is missing or not
+ *  an address, so the authority was not read. */
+function authorityOf(value: unknown): Authority | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !isAddress(value)) return undefined;
   const a = address(value);
   if (SMALL_ORDER.has(a)) return null;
   return { address: a, kind: keyKind(a) };
@@ -220,11 +240,18 @@ async function resolveMultisigs(r: Reader, rows: ControlRow[]): Promise<ControlR
   });
 }
 
-/** Upgrade authority stored in a ProgramData account: u32 tag (3) + u64 slot + Option<Pubkey>. */
+/** A bincode Option<Pubkey> at `at`: null for None; undefined when the tag is neither 0 nor 1 or the key is cut off. */
+function optionAuthority(bytes: Uint8Array, at: number): Authority | undefined {
+  if (bytes[at] === 0) return null;
+  if (bytes[at] !== 1 || bytes.length < at + 33) return undefined;
+  return authorityOf(addressDecoder.decode(bytes.slice(at + 1, at + 33)));
+}
+
+/** Upgrade authority stored in a ProgramData account: u32 tag (3) + u64 slot + Option<Pubkey>. undefined when the
+ *  account is too short to hold it. */
 function programDataAuthority(bytes: Uint8Array): Authority | undefined {
   if (bytes.length < 13 || bytes[0] !== 3) return undefined;
-  if (bytes[12] !== 1) return null;
-  return bytes.length < 45 ? undefined : authorityOf(addressDecoder.decode(bytes.slice(13, 45)));
+  return optionAuthority(bytes, 12);
 }
 
 /** Who can change `program`, owned by `loader`. `bytes`, when given, are the first HEAD_BYTES of the program account
@@ -354,15 +381,32 @@ function tokenAccountRows(info: Record<string, unknown>): ControlRow[] {
   return rows;
 }
 
-function stakeRows(info: Record<string, unknown>): ControlRow[] {
-  const meta = info.meta as { authorized?: { staker?: string; withdrawer?: string }; lockup?: { unixTimestamp?: number; custodian?: string } } | undefined;
+/** A bigint from what kit delivers (bigint), or a number or decimal string; null otherwise. */
+function toBigInt(v: unknown): bigint | null {
+  if (typeof v === 'bigint') return v;
+  if (typeof v === 'number') return Number.isInteger(v) ? BigInt(v) : null;
+  if (typeof v === 'string' && /^-?\d+$/.test(v)) return BigInt(v);
+  return null;
+}
+
+/** Stake authorities and lockup. kit delivers the lockup's unixTimestamp and epoch as bigints (they are not in its
+ *  list of numeric paths), so every comparison stays in bigint. `slot` is the slot the account was read at. */
+function stakeCard(info: Record<string, unknown>, slot: bigint): { rows: ControlRow[]; lockup?: Lockup } {
+  const meta = info.meta as
+    | { authorized?: { staker?: unknown; withdrawer?: unknown }; lockup?: { unixTimestamp?: unknown; epoch?: unknown; custodian?: unknown } }
+    | undefined;
+  const ts = toBigInt(meta?.lockup?.unixTimestamp) ?? 0n;
+  const ep = toBigInt(meta?.lockup?.epoch) ?? 0n;
+  const currentEpoch = mainnetEpochOfSlot(slot);
+  // The stake program's Lockup::is_in_force, without its exception for a withdrawal the custodian signs.
+  const inForce = ts > BigInt(Math.floor(Date.now() / 1000)) || ep > currentEpoch;
   const rows: ControlRow[] = [
     { label: 'rowWithdrawer', authority: authorityOf(meta?.authorized?.withdrawer), critical: true },
     { label: 'rowStaker', authority: authorityOf(meta?.authorized?.staker), critical: false },
   ];
-  const lockedUntil = meta?.lockup?.unixTimestamp ?? 0;
-  if (lockedUntil * 1000 > Date.now()) rows.push({ label: 'rowCustodian', authority: authorityOf(meta?.lockup?.custodian), critical: false });
-  return rows;
+  if (inForce) rows.push({ label: 'rowCustodian', authority: authorityOf(meta?.lockup?.custodian), critical: false });
+  // Kept after it has ended, so the result can say when it ended.
+  return ts > 0n || ep > 0n ? { rows, lockup: { unixTimestamp: ts, epoch: ep, currentEpoch, inForce } } : { rows };
 }
 
 function voteRows(info: Record<string, unknown>): ControlRow[] {
@@ -404,15 +448,14 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
     if (head.bytes[0] === 3) {
       return chainOnly({
         kind: 'controlled', title: 'programDataTitle', body: 'programDataBody',
-        rows: [{ label: 'rowUpgradeAuthority', authority: programDataAuthority(head.bytes) ?? null, critical: true }],
+        rows: [{ label: 'rowUpgradeAuthority', authority: programDataAuthority(head.bytes), critical: true }],
       });
     }
     if (head.bytes[0] === 1 && head.bytes.length >= 37) {
       // Buffer: u32 tag (1) + Option<Pubkey> authority.
-      const authority = head.bytes[4] === 1 ? authorityOf(addressDecoder.decode(head.bytes.slice(5, 37))) : null;
       return chainOnly({
         kind: 'controlled', title: 'bufferTitle', body: 'bufferBody',
-        rows: [{ label: 'rowBufferAuthority', authority, critical: true }],
+        rows: [{ label: 'rowBufferAuthority', authority: optionAuthority(head.bytes, 4), critical: true }],
       });
     }
   }
@@ -440,7 +483,7 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
   if (head.owner === STAKE_PROGRAM || head.owner === VOTE_PROGRAM) {
     const parsed = await r.parsed(a);
     if (parsed && head.owner === STAKE_PROGRAM && (parsed.type === 'initialized' || parsed.type === 'delegated')) {
-      return chainOnly({ kind: 'controlled', title: 'stakeTitle', body: 'stakeBody', sol, rows: stakeRows(parsed.info) });
+      return chainOnly({ kind: 'controlled', title: 'stakeTitle', body: 'stakeBody', sol, ...stakeCard(parsed.info, parsed.slot) });
     }
     if (parsed && head.owner === VOTE_PROGRAM && parsed.type === 'vote') {
       return chainOnly({ kind: 'controlled', title: 'voteTitle', body: 'voteBody', sol, rows: voteRows(parsed.info) });
