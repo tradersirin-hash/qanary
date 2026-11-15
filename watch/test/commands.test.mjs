@@ -5,6 +5,7 @@ import { handleCommand, handleUpdate, inviteLink } from '../src/commands.mjs';
 import { REPLIES } from '../src/messages.mjs';
 import * as store from '../src/store.mjs';
 import { betaCode, parseUpdate } from '../src/telegram.mjs';
+import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { BOT_USERNAME, message, update } from './helpers/updates.mjs';
 import { ADMIN_CHAT, addr, BOT_TOKEN, fakeApi, freshDb, testConfig } from './helpers/world.mjs';
@@ -26,8 +27,9 @@ const walletFound = (a) => ({ subject: { address: a, kind: 'wallet', poll_addres
  * moves 61 s per update (so the per-minute limit stays out of the way unless a test pins `at`). `identify` answers
  * from `found` by address, else a program; every address it is asked about is recorded.
  */
-async function world({ open = false, env = {}, found = {}, chatAdmins = [] } = {}) {
-  const db = await freshDb();
+async function world({ open = false, env = {}, found = {}, chatAdmins = [], schema = null } = {}) {
+  const db = schema === null ? await freshDb() : createD1();
+  if (schema !== null) await store.migrate(db, { to: schema });
   const config = testConfig(db, env);
   if (open) await store.setMeta(db, { open: '1' });
   const identified = [];
@@ -106,6 +108,17 @@ describe('/watch and /unwatch', () => {
     assert.match(r.text, new RegExp(`^<b>Now watching</b> program <code>${p}</code> \\(upgradeable loader\\)\\nLast deployed at slot 99`));
     assert.deepEqual(w.db.peek('SELECT kind, slice, fp, slot, authority FROM subjects'), [{ kind: 'program', slice: 'head', fp: `fp-${p}`, slot: 100, authority: KEY }]);
     assert.deepEqual(w.watches(4242), [p]);
+  });
+
+  it('upgrades a schema the tick has not upgraded yet before a command writes to it', async () => {
+    const w = await world({ open: true, schema: 1 });
+    const p = addr('p1');
+    assert.match(w.textOf(await w.send(`/watch ${p}`)), /^<b>Now watching<\/b> program/);
+    assert.equal(w.db.peek("SELECT v FROM meta WHERE k = 'schema_version'")[0].v, String(store.SCHEMA_VERSION));
+    assert.deepEqual(w.watches(4242), [p]);
+    const calls = w.db.calls;
+    await w.send('/list');
+    assert.equal(w.db.calls - calls, 2, 'no migration once the schema is current: the context batch and the list');
   });
 
   it('is idempotent: a second /watch reads nothing, a second /unwatch changes nothing', async () => {

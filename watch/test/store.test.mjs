@@ -25,17 +25,82 @@ const vaults = () => [VAULT0, VAULT1].map((address, i) => ({ address, level: 've
 const meta = (db) => Object.fromEntries(db.peek('SELECT k, v FROM meta').map((r) => [r.k, r.v]));
 const count = (db, table) => db.peek(`SELECT COUNT(*) AS n FROM ${table}`)[0].n;
 
+const INDEXES = ['controllers_due', 'controllers_multisig', 'follows_to', 'outbox_due', 'subjects_authority', 'subjects_bucket', 'subjects_wallet_due', 'watches_subject'];
+const indexes = (db) => db.peek("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name").map((r) => r.name);
+/** Runs statements in one batch, for a database at an older schema that today's functions would not write to. */
+const exec = (db, ...rows) => db.batch(rows.map(([sql, ...params]) => db.prepare(sql).bind(...params)));
+
 describe('migrations', () => {
-  it('create every table on an empty database and record schema_version 1', async () => {
+  it('create every table on an empty database and record schema_version 2', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db), true);
     const tables = db.peek("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name);
     assert.deepEqual(tables, ['chats', 'controllers', 'fanout', 'follows', 'meta', 'outbox', 'subjects', 'watches']);
+    assert.deepEqual(indexes(db), INDEXES);
+    assert.ok(db.peek('PRAGMA table_info(controllers)').some((c) => c.name === 'multisig_kind'));
     const m = meta(db);
-    assert.equal(m.schema_version, '1');
+    assert.equal(m.schema_version, '2');
+    assert.equal(store.SCHEMA_VERSION, 2);
     assert.equal(m.lease, '0');
     assert.equal(m.open, '0');
     assert.equal(m.count_head, '0');
+  });
+
+  it('take a version 1 database to version 2 and keep every row, with its vaults marked as Squads v4', async () => {
+    const db = createD1();
+    assert.equal(await store.migrate(db, { to: 1 }), true);
+    assert.equal(meta(db).schema_version, '1');
+    const subject = (address, kind, slice, authority = null) => ['INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at) VALUES (?1, ?2, ?1, ?3, 7, ?4, 90, 1, ?5, NULL, 3, ?6)', address, kind, slice, `fp-${kind}`, authority, NOW];
+    await exec(
+      db,
+      subject(PROGRAM, 'program', 'head', VAULT0),
+      subject(MINT, 'mint', 'head'),
+      subject(MULTISIG, 'squads_v4', 'full'),
+      subject(WALLET, 'wallet', 'head'),
+      ['INSERT INTO controllers (address, level, multisig, vault_index, checked_at) VALUES (?1, ?2, ?3, ?4, ?5)', VAULT0, 'verified', MULTISIG, 0, NOW],
+      ['INSERT INTO controllers (address, level, multisig, vault_index, checked_at) VALUES (?1, ?2, ?3, ?4, ?5)', VAULT1, 'verified', MULTISIG, 1, NOW],
+      ['INSERT INTO controllers (address, level, related, checked_at) VALUES (?1, ?2, ?3, ?4)', addr('pending-pda', 'pda'), 'pending', '[]', NOW],
+      ['INSERT INTO follows (from_subject, to_subject, role) VALUES (?1, ?2, ?3)', PROGRAM, MULTISIG, 'upgrade'],
+      ['INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3)', 1, PROGRAM, NOW],
+      ['INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3)', 2, MULTISIG, NOW],
+    );
+    await assert.rejects(exec(db, subject(addr('v3-ms'), 'squads_v3', 'full')), /CHECK constraint failed/, 'version 1 has no Squads v3 kind');
+    const before = db.peek('SELECT * FROM subjects ORDER BY address');
+
+    assert.equal(await store.migrate(db), true);
+    assert.equal(meta(db).schema_version, '2');
+    assert.deepEqual(db.peek('SELECT * FROM subjects ORDER BY address'), before, 'every subject row, column for column');
+    assert.deepEqual(indexes(db), INDEXES);
+    assert.deepEqual(db.peek('SELECT address, multisig_kind FROM controllers ORDER BY vault_index'), [
+      { address: addr('pending-pda', 'pda'), multisig_kind: null },
+      { address: VAULT0, multisig_kind: 'squads_v4' },
+      { address: VAULT1, multisig_kind: 'squads_v4' },
+    ]);
+    assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: 'fp-squads_v4', followed: true });
+    assert.deepEqual(await store.watchersOf(db, [MULTISIG]), [{ chatId: 1, subject: MULTISIG, via: PROGRAM, viaKind: 'program' }, { chatId: 2, subject: MULTISIG }]);
+    const due = await store.beginTick(db, { now: NOW, buckets: [7] });
+    assert.equal(due.stale, false);
+    assert.equal(due.subjects.length, 4);
+
+    await exec(db, subject(addr('v3-ms'), 'squads_v3', 'full'), subject(addr('coral-ms'), 'coral_multisig', 'full'));
+    await assert.rejects(exec(db, subject(addr('stake-pool'), 'stake_pool', 'full')), /CHECK constraint failed/);
+    await assert.rejects(exec(db, ['UPDATE controllers SET multisig_kind = ?1 WHERE address = ?2', 'spl_governance', VAULT0]), /CHECK constraint failed/);
+    assert.equal(await store.migrate(db), false, 'nothing to do the second time');
+  });
+
+  it('let a second invocation lose the race quietly: the version read after a failed batch decides', async () => {
+    let version = '1';
+    const first = (v) => ({ first: async () => v(), bind: () => first(v) });
+    const racing = (failWith) => ({
+      prepare: () => ({ ...first(() => version) }),
+      batch: async () => {
+        version = failWith.version;
+        throw new Error(failWith.message);
+      },
+    });
+    assert.equal(await store.migrate(racing({ version: '2', message: 'D1_ERROR: duplicate column name: multisig_kind' })), false);
+    version = '1';
+    await assert.rejects(store.migrate(racing({ version: '1', message: 'D1_ERROR: disk I/O error' })), /disk I\/O error/);
   });
 
   it('do nothing the second time, and keep the data', async () => {
@@ -53,12 +118,13 @@ describe('migrations', () => {
   });
 
   it('report a stale schema_version', async () => {
-    const db = await freshDb();
-    await store.setMeta(db, { schema_version: '0' });
+    const db = createD1();
+    await store.migrate(db, { to: 1 });
     const r = await store.beginTick(db, { now: NOW, buckets: [] });
     assert.equal(r.stale, true);
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '1');
+    assert.equal(meta(db).schema_version, '2');
+    assert.equal((await store.beginTick(db, { now: NOW + 60000, buckets: [] })).stale, false);
   });
 });
 
@@ -131,8 +197,8 @@ describe('credits and vault lookups', () => {
     await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow(VAULT1) });
     const found = await store.vaultControllers(db, [VAULT0, VAULT1, addr('not-a-vault', 'pda'), null]);
     assert.deepEqual([...found.entries()].sort((x, y) => x[1].vaultIndex - y[1].vaultIndex), [
-      [VAULT0, { multisig: MULTISIG, vaultIndex: 0, multisigFp: 'fp-ms', followed: true }],
-      [VAULT1, { multisig: MULTISIG, vaultIndex: 1, multisigFp: 'fp-ms', followed: true }],
+      [VAULT0, { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: 'fp-ms', followed: true }],
+      [VAULT1, { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 1, multisigFp: 'fp-ms', followed: true }],
     ]);
     assert.deepEqual(await store.programsWithAuthority(db, [VAULT0, VAULT1]), [{ program: PROGRAM, authority: VAULT1 }]);
     const calls = db.calls;
@@ -240,12 +306,37 @@ describe('follows and fan-out', () => {
     assert.deepEqual(db.peek('SELECT from_subject, to_subject FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG }]);
   });
 
+  it('links programs to a Squads v3 multisig through its authorities and to a Coral multisig through its signer, in both orders', async () => {
+    const V3 = addr('v3-multisig', 'pda');
+    const AUTH1 = addr('v3-authority-1', 'pda');
+    const CORAL = addr('coral-multisig');
+    const SIGNER = addr('coral-signer', 'pda');
+    const v3Row = { kind: 'squads_v3', poll_address: V3, slice: 'full', fp: 'fp-v3', slot: 80, authority: null };
+    const coralRow = { kind: 'coral_multisig', poll_address: CORAL, slice: 'full', fp: 'fp-coral', slot: 81, authority: null };
+    // Authority 0 of a Squads v3 multisig is the multisig's own address.
+    const v3Controllers = [V3, AUTH1].map((address, i) => ({ address, level: 'verified', multisig: V3, multisig_kind: 'squads_v3', vault_index: i }));
+    const coralControllers = [{ address: SIGNER, level: 'verified', multisig: CORAL, multisig_kind: 'coral_multisig', vault_index: null }];
+    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(AUTH1) });
+    await store.addWatch(db, 20, V3, { now: NOW, row: v3Row, controllers: v3Controllers });
+    await store.addWatch(db, 20, CORAL, { now: NOW, row: coralRow, controllers: coralControllers });
+    await store.addWatch(db, 11, PROGRAM_B, { now: NOW, row: { ...programRow(SIGNER), poll_address: addr('programdata-b', 'pda') } });
+    const edges = db.peek('SELECT from_subject, to_subject, role FROM follows').sort((a, b) => a.to_subject.localeCompare(b.to_subject));
+    assert.deepEqual(edges, [{ from_subject: PROGRAM, to_subject: V3, role: 'upgrade' }, { from_subject: PROGRAM_B, to_subject: CORAL, role: 'upgrade' }].sort((a, b) => a.to_subject.localeCompare(b.to_subject)));
+    const found = await store.vaultControllers(db, [V3, AUTH1, SIGNER]);
+    assert.deepEqual(found.get(V3), { multisig: V3, multisigKind: 'squads_v3', vaultIndex: 0, multisigFp: 'fp-v3', followed: true });
+    assert.deepEqual(found.get(AUTH1), { multisig: V3, multisigKind: 'squads_v3', vaultIndex: 1, multisigFp: 'fp-v3', followed: true });
+    assert.deepEqual(found.get(SIGNER), { multisig: CORAL, multisigKind: 'coral_multisig', vaultIndex: null, multisigFp: 'fp-coral', followed: true });
+    assert.deepEqual(await store.watchersOf(db, [CORAL]), [{ chatId: 11, subject: CORAL, via: PROGRAM_B, viaKind: 'program' }, { chatId: 20, subject: CORAL }]);
+    assert.equal(meta(db).count_full, '2', 'both are read with the full slice');
+    assert.deepEqual(await store.programsWithAuthority(db, [V3, AUTH1]), [{ program: PROGRAM, authority: AUTH1 }]);
+  });
+
   it('no link to a multisig nobody watches, even with its vault rows kept', async () => {
     await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     assert.equal((await store.vaultControllers(db, [VAULT0])).get(VAULT0).followed, true);
     await store.removeWatch(db, 20, MULTISIG);
     assert.equal(count(db, 'controllers'), 2, 'verified vault rows stay');
-    assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, vaultIndex: 0, multisigFp: null, followed: false });
+    assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: null, followed: false });
     await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
     assert.equal(count(db, 'follows'), 0);
   });

@@ -5,7 +5,12 @@
 // Stored: chat ids and types, the addresses chats follow, timestamps and counters. Not stored: names, usernames or
 // message text other than Watch's own queued messages, which the outbox deletes once sent (or after 24 h).
 
-export const SCHEMA_VERSION = 1;
+/** Version 2 added the subject kinds 'squads_v3' and 'coral_multisig' and controllers.multisig_kind. */
+export const SCHEMA_VERSION = 2;
+
+/** The subject kinds that are multisigs. The addresses they sign as (Squads v4 vaults, Squads v3 authorities, the
+ *  Coral signer) are verified controllers, and controllers.multisig_kind names the kind of multisig they belong to. */
+export const MULTISIG_KINDS = Object.freeze(['squads_v4', 'squads_v3', 'coral_multisig']);
 
 /** The tick lease: a tick takes it with a conditional UPDATE and lets it expire; it is never released, so an idle
  *  tick writes one row. meta.lease − LEASE_MS is the start of the latest tick. A tick ends its work inside the lease
@@ -67,8 +72,37 @@ const SCHEMA_V1 = [
   'CREATE TABLE IF NOT EXISTS fanout (id INTEGER PRIMARY KEY, events TEXT NOT NULL, after_chat INTEGER, created_at INTEGER NOT NULL)',
 ];
 
+// Version 2: subjects.kind admits 'squads_v3' and 'coral_multisig', and a controller row records the kind of the
+// multisig it belongs to (NULL for a row without one; every row version 1 wrote with a multisig is a Squads v4 vault).
+// SQLite cannot change a CHECK constraint in place, so subjects is copied into a new table that takes its name; its
+// indexes go with the old table and are made again. The literals stay as written: a later version adds its own
+// statements.
+const SCHEMA_V2 = [
+  `CREATE TABLE subjects_v2 (
+    address TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('program','program_v4','mint','squads_v4','squads_v3','coral_multisig','wallet')),
+    poll_address TEXT NOT NULL,
+    slice TEXT NOT NULL CHECK (slice IN ('head','full')),
+    bucket INTEGER NOT NULL,
+    fp TEXT,
+    slot INTEGER,
+    misses INTEGER NOT NULL DEFAULT 0,
+    authority TEXT,
+    act_cursor TEXT, act_checked_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL) WITHOUT ROWID`,
+  `INSERT INTO subjects_v2 (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at)
+    SELECT address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at FROM subjects`,
+  'DROP TABLE subjects',
+  'ALTER TABLE subjects_v2 RENAME TO subjects',
+  'CREATE INDEX IF NOT EXISTS subjects_bucket ON subjects(bucket)',
+  'CREATE INDEX IF NOT EXISTS subjects_authority ON subjects(authority)',
+  'CREATE INDEX IF NOT EXISTS subjects_wallet_due ON subjects(kind, act_checked_at)',
+  "ALTER TABLE controllers ADD COLUMN multisig_kind TEXT CHECK (multisig_kind IN ('squads_v4','squads_v3','coral_multisig'))",
+  "UPDATE controllers SET multisig_kind = 'squads_v4' WHERE multisig IS NOT NULL",
+];
+
 /** Statements that take the schema from version n − 1 to n. */
-const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1 });
+const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1, 2: SCHEMA_V2 });
 
 /** meta rows every later query relies on. */
 const META_DEFAULTS = Object.freeze({ lease: '0', open: '0', paused: '0', count_head: '0', count_full: '0', count_wallets: '0', onboard_day: '0', onboard_count: '0' });
@@ -81,21 +115,35 @@ export const minuteOf = (now) => Math.floor(now / 60000);
 const metaValue = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 const upsertMeta = (db, k, v) => db.prepare('INSERT INTO meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, metaValue(v));
 
-/** Creates or upgrades the schema to SCHEMA_VERSION in one transaction; true if it changed anything. Run it when a
- *  query fails with "no such table" or meta.schema_version is behind. A newer schema is left alone. */
-export async function migrate(db) {
-  let version = 0;
+/** meta.schema_version as a number (0 before the first migration). */
+async function schemaVersion(db) {
   try {
-    version = Number((await db.prepare("SELECT v FROM meta WHERE k = 'schema_version'").first('v')) ?? 0);
+    return Number((await db.prepare("SELECT v FROM meta WHERE k = 'schema_version'").first('v')) ?? 0);
   } catch (e) {
     if (!isMissingTable(e)) throw e;
+    return 0;
   }
-  if (!(version < SCHEMA_VERSION)) return false;
+}
+
+/**
+ * Creates or upgrades the schema to SCHEMA_VERSION (`to` picks an older version, for tests) in one transaction; true
+ * if it changed anything. Run it when a query fails with "no such table" or meta.schema_version is behind. A newer
+ * schema is left alone. A tick and a webhook command can both find the schema behind; when the batch fails and the
+ * version read after it shows the other one migrated first, this returns false instead of throwing.
+ */
+export async function migrate(db, { to = SCHEMA_VERSION } = {}) {
+  const version = await schemaVersion(db);
+  if (!(version < to)) return false;
   const statements = [];
-  for (let v = version + 1; v <= SCHEMA_VERSION; v++) statements.push(...MIGRATIONS[v].map((sql) => db.prepare(sql)));
+  for (let v = version + 1; v <= to; v++) statements.push(...MIGRATIONS[v].map((sql) => db.prepare(sql)));
   for (const [k, v] of Object.entries(META_DEFAULTS)) statements.push(db.prepare('INSERT OR IGNORE INTO meta (k, v) VALUES (?1, ?2)').bind(k, v));
-  statements.push(upsertMeta(db, 'schema_version', String(SCHEMA_VERSION)));
-  await db.batch(statements);
+  statements.push(upsertMeta(db, 'schema_version', String(to)));
+  try {
+    await db.batch(statements);
+  } catch (e) {
+    if ((await schemaVersion(db)) >= to) return false;
+    throw e;
+  }
   return true;
 }
 
@@ -234,25 +282,31 @@ export async function watchersPage(db, subjects, { afterChat = null, limit = nul
 }
 
 /**
- * The verified Squads v4 vaults among `addresses`: Map(address → { multisig, vaultIndex, multisigFp, followed }),
- * where multisigFp is the multisig's stored fingerprint, so its members can be described without a read, and
- * followed says whether the multisig is a subject at all (verified vault rows outlive it). One D1 call; none for an
- * empty list.
+ * The verified multisig controllers among `addresses` (Squads v4 vaults, Squads v3 authorities, Coral signers):
+ * Map(address → { multisig, multisigKind, vaultIndex, multisigFp, followed }), where multisigKind is the multisig's
+ * subject kind, vaultIndex the vault or authority index (null for a Coral signer), multisigFp the multisig's stored
+ * fingerprint, so its members can be described without a read, and followed says whether the multisig is a subject
+ * at all (verified rows outlive it). One D1 call; none for an empty list.
  */
 export async function vaultControllers(db, addresses) {
   const list = [...new Set(addresses.filter(Boolean))];
   if (!list.length) return new Map();
   const { results } = await db
-    .prepare(`SELECT c.address, c.multisig, c.vault_index, s.fp AS multisig_fp, s.address AS multisig_subject FROM controllers c
-      LEFT JOIN subjects s ON s.address = c.multisig AND s.kind = 'squads_v4'
+    .prepare(`SELECT c.address, c.multisig, c.multisig_kind, c.vault_index, s.fp AS multisig_fp, s.address AS multisig_subject FROM controllers c
+      LEFT JOIN subjects s ON s.address = c.multisig AND s.kind = c.multisig_kind
       WHERE c.level = 'verified' AND c.multisig IS NOT NULL AND c.address IN (SELECT value FROM json_each(?1))`)
     .bind(JSON.stringify(list))
     .all();
-  return new Map(results.map((r) => [r.address, { multisig: r.multisig, vaultIndex: r.vault_index, multisigFp: r.multisig_fp ?? null, followed: r.multisig_subject !== null && r.multisig_subject !== undefined }]));
+  return new Map(
+    results.map((r) => [
+      r.address,
+      { multisig: r.multisig, multisigKind: r.multisig_kind, vaultIndex: r.vault_index ?? null, multisigFp: r.multisig_fp ?? null, followed: r.multisig_subject !== null && r.multisig_subject !== undefined },
+    ]),
+  );
 }
 
-/** Programs whose stored upgrade authority is one of `vaults` (the addresses of vaults 0..n of one multisig):
- *  [{ program, authority }]. One D1 call; none for an empty list. */
+/** Programs whose stored upgrade authority is one of `vaults` (the addresses one multisig signs as: its vaults,
+ *  authorities or signer): [{ program, authority }]. One D1 call; none for an empty list. */
 export async function programsWithAuthority(db, vaults) {
   if (!vaults.length) return [];
   const { results } = await db
@@ -282,15 +336,16 @@ function subjectUpdateStatements(db, u) {
   return statements;
 }
 
-/** Inserts or updates a controller row. A verified row is never turned back into another level: a Squads vault is
- *  a pure function of its multisig and index. */
+/** Inserts or updates a controller row. A verified row is never turned back into another level: a Squads vault or
+ *  authority, or a Coral signer, is a pure function of its multisig (and its index or nonce). A row with a multisig
+ *  and no multisig_kind is a Squads v4 vault, as every such row was before schema version 2. */
 function upsertController(db, c, now) {
   return db
-    .prepare(`INSERT INTO controllers (address, level, multisig, vault_index, detail, related, attempts, next_at, checked_at)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+    .prepare(`INSERT INTO controllers (address, level, multisig, vault_index, detail, related, attempts, next_at, checked_at, multisig_kind)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
       ON CONFLICT(address) DO UPDATE SET level = excluded.level, multisig = excluded.multisig, vault_index = excluded.vault_index,
         detail = excluded.detail, related = excluded.related, attempts = excluded.attempts, next_at = excluded.next_at,
-        checked_at = excluded.checked_at
+        checked_at = excluded.checked_at, multisig_kind = excluded.multisig_kind
       WHERE controllers.level <> 'verified' OR excluded.level = 'verified'`)
     .bind(
       c.address,
@@ -302,6 +357,7 @@ function upsertController(db, c, now) {
       c.attempts ?? 0,
       c.next_at ?? 0,
       c.checked_at ?? now,
+      c.multisig ? (c.multisig_kind ?? 'squads_v4') : null,
     );
 }
 
@@ -471,13 +527,13 @@ export async function rateLimit(db, chatId, now, { type = 'private', limit = 10 
   return count <= limit;
 }
 
-const COMMAND_META = ['open', 'paused', 'onboard_day', 'onboard_count', 'count_head', 'count_full', 'count_wallets', 'bot_username', 'canary'];
+const COMMAND_META = ['schema_version', 'open', 'paused', 'onboard_day', 'onboard_count', 'count_head', 'count_full', 'count_wallets', 'bot_username', 'canary'];
 
 /**
  * One batch for a command: counts it against the per-minute limit (creating the chat row) and reads what the
  * command may need. Returns { count, meta, chat, watchCount, walletCount, watching, subjectKind }:
  * - count: commands this minute, this one included;
- * - meta: open, paused, onboarding and subject counts, bot_username, canary;
+ * - meta: schema_version, open, paused, onboarding and subject counts, bot_username, canary;
  * - watchCount and walletCount: the chat's watches, canary aside, and how many of them are wallets;
  * - watching / subjectKind: for `subject`, whether the chat watches it and the kind it is polled as (null if no
  *   subjects row).
@@ -533,11 +589,12 @@ export async function countAttempt(db, chatId, now) {
  * - row: the subjects row for a new address { kind, poll_address, slice, fp, slot, authority, bucket? }; an address
  *   that is already a subject keeps its row (and its fingerprint, so a change since then is still reported); omit
  *   it for 'canary';
- * - controllers: controller rows to upsert (for a Squads v4 multisig: its vaults 0–3, level 'verified');
+ * - controllers: controller rows to upsert, level 'verified' with multisig and multisig_kind (a Squads v4
+ *   multisig's vaults 0–3, a Squads v3 multisig's authorities 0–4, a Coral multisig's signer);
  * - follows: explicit edges [{ from, to, role }];
  * - countAttempt: whether this /watch counts against the daily limits (default true).
- * For a Squads v4 multisig, programs whose upgrade authority is one of its verified vaults get a follows edge to
- * it; for a program, an authority that is a verified vault of a watched multisig links the two.
+ * For a multisig (MULTISIG_KINDS), programs whose upgrade authority is one of its verified controllers get a follows
+ * edge to it; for a program, an authority that is a verified controller of a watched multisig links the two.
  * Returns { added } (false when the chat already watched it).
  */
 export async function addWatch(db, chatId, subject, extras = {}) {
@@ -556,7 +613,7 @@ export async function addWatch(db, chatId, subject, extras = {}) {
     );
   }
   statements.push(...controllers.map((c) => upsertController(db, c, now)));
-  if (row?.kind === 'squads_v4') {
+  if (MULTISIG_KINDS.includes(row?.kind)) {
     statements.push(
       db
         .prepare(`INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
@@ -569,7 +626,7 @@ export async function addWatch(db, chatId, subject, extras = {}) {
     statements.push(
       db
         .prepare(`INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
-          SELECT ?1, c.multisig, 'upgrade' FROM controllers c JOIN subjects m ON m.address = c.multisig
+          SELECT ?1, c.multisig, 'upgrade' FROM controllers c JOIN subjects m ON m.address = c.multisig AND m.kind = c.multisig_kind
           WHERE c.address = ?2 AND c.level = 'verified'`)
         .bind(subject, row.authority),
     );

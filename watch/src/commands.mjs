@@ -76,6 +76,8 @@ export async function handleCommand(cmd, deps) {
 
   const target = targetOf(cmd);
   const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, subject: target }));
+  // After a deploy, a command can arrive before the tick has upgraded the schema; nothing it read depends on it.
+  if (Number(ctx.meta.schema_version ?? 0) < store.SCHEMA_VERSION) await store.migrate(db);
   // /cmd@bot when parseUpdate did not know Watch's username: compare it with the one getMe stored.
   const own = String(deps.botUsername ?? ctx.meta.bot_username ?? '').toLowerCase();
   if (cmd.target && cmd.target !== own) return null;
