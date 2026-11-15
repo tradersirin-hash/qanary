@@ -18,7 +18,7 @@
 // - anything else (SPL Governance and stake pool accounts included) → not followed in v0.1.
 
 import { BPF_LOADER_1, BPF_LOADER_2, CORAL_MULTISIG, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
-import { coralSignerPda, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { coralSignerFromNonce, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { addrAt, isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKind } from '../../app/src/lib/authority/program.mjs';
@@ -193,7 +193,7 @@ async function coral(address, chain, db, keep, kinds) {
   const full = read.accounts[0];
   const d = full ? decodeCoral(full) : null;
   if (!d) return refuse('not_followed', { owner: CORAL_MULTISIG });
-  const signer = await coralSignerPda(address, d.nonce);
+  const signer = await coralSignerFromNonce(address, d.nonce);
   const linked = signer ? (await programsWithAuthority(db, [signer])).map((p) => ({ program: p.program })) : [];
   return {
     subject: {

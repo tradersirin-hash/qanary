@@ -4,7 +4,7 @@ import { getProgramDerivedAddress } from '@solana/kit';
 import { CORAL_MULTISIG, SPL_GOVERNANCE, SQUADS_V4 } from './constants.mjs';
 import { addressBytes, derivedIndexFinder, findProgramAddress } from './keys.mjs';
 import { v3AuthorityPda, v4VaultPda } from './squads.mjs';
-import { coralSignerPda } from './coral.mjs';
+import { coralSignerFromNonce, coralSignerPda } from './coral.mjs';
 import { nativeTreasuryPda } from './governance.mjs';
 import { withdrawAuthorityPda } from './stakePool.mjs';
 
@@ -27,7 +27,8 @@ describe('self-test PDAs', () => {
     const ms = 'magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed';
     const [pda, bump] = await findProgramAddress([addressBytes(ms)], CORAL_MULTISIG); // as readiness.mjs derives it
     expect(pda).toBe('551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp');
-    expect(await coralSignerPda(ms, bump)).toBe(pda);
+    expect(await coralSignerPda(ms)).toBe(pda);
+    expect(await coralSignerFromNonce(ms, bump)).toBe(pda);
     expect((await getProgramDerivedAddress({ programAddress: CORAL_MULTISIG, seeds: [addressBytes(ms)] }))[0]).toBe(pda);
   });
 

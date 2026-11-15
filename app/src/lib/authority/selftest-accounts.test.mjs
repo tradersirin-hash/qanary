@@ -12,7 +12,7 @@ import { decodeMintBase, decodeSplMultisig, MINT_KEEP, splMultisigSummary, token
 import {
   decodeSquadsV3, decodeSquadsV3Kept, decodeSquadsV4, decodeSquadsV4Kept, SQUADS_V3_KEEP, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda,
 } from './squads.mjs';
-import { CORAL_KEEP, coralSignerPda, decodeCoral, summarizeCoral } from './coral.mjs';
+import { CORAL_KEEP, coralSignerFromNonce, coralSignerPda, decodeCoral, summarizeCoral } from './coral.mjs';
 import { nativeTreasuryPda } from './governance.mjs';
 import { decodeStakePoolHead, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
 import { keyFacts } from './evidence.mjs';
@@ -229,10 +229,11 @@ describe('multisigs', () => {
     expect(Object.values(summary.member_kinds).reduce((a, b) => a + b, 0)).toBe(13);
     expect(new Set(d.owners).size).toBe(13);
     expect(decodeCoral({ owner: SQUADS_V4, bytes: coral.bytes })).toBeNull();
-    const signer = await coralSignerPda(ms, d.nonce);
+    const signer = await coralSignerFromNonce(ms, d.nonce);
     expect(signer).toBe('551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp');
     expect(signer).toBe(upgradeAuthority('MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD'));
-    // readiness.mjs derives the highest bump; the stored nonce is that bump here.
+    // readiness.mjs derives the highest bump (coralSignerPda); the stored nonce is that bump here.
+    expect(await coralSignerPda(ms)).toBe(signer);
     expect(await findProgramAddress([addressBytes(ms)], CORAL_MULTISIG)).toEqual([signer, d.nonce]);
     expect(decodeCoral({ ...coral, bytes: maskBytes(coral.bytes, CORAL_KEEP) })).toEqual(d);
   });

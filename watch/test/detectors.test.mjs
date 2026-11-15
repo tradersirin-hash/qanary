@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CORAL_MULTISIG, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
-import { coralSignerPda, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { coralSignerFromNonce, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { decodeSquadsV3, decodeSquadsV4, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda } from '../../app/src/lib/authority/squads.mjs';
 import { splMultisigSummary, decodeSplMultisig } from '../../app/src/lib/authority/token.mjs';
@@ -645,7 +645,7 @@ describe('describeEvents', () => {
   it('identifies a new mint authority that is the signer of a watched Coral multisig, links the mint, and names the multisig when nobody watches it', async () => {
     const db = await freshDb();
     const coral = SELFTEST.get(CORAL_MS);
-    const SIGNER = await coralSignerPda(CORAL_MS, decodeCoral(coral).nonce);
+    const SIGNER = await coralSignerFromNonce(CORAL_MS, decodeCoral(coral).nonce);
     assert.equal(SIGNER, '551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp', 'the self-test: the Marinade upgrade authority');
     const controllers = [{ address: SIGNER, level: 'verified', multisig: CORAL_MS, multisig_kind: 'coral_multisig', vault_index: null }];
     await store.addWatch(db, 1, CORAL_MS, { now: 1, row: { kind: 'coral_multisig', poll_address: CORAL_MS, slice: 'full', fp: fingerprint('coral_multisig', coral), slot: 1 }, controllers });

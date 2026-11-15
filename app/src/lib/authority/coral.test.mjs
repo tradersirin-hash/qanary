@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CORAL_MULTISIG, SQUADS_V3, SQUADS_V4 } from './constants.mjs';
 import { maskBytes } from './bytes.mjs';
 import { addressBytes, createProgramAddress, findProgramAddress, keyKind } from './keys.mjs';
-import { CORAL_KEEP, coralSignerPda, decodeCoral, summarizeCoral } from './coral.mjs';
+import { CORAL_KEEP, coralSignerFromNonce, coralSignerPda, decodeCoral, summarizeCoral } from './coral.mjs';
 import { decodeSquadsV4 } from './squads.mjs';
 import { coralBytes, key, KEYS, squadsV3Bytes, squadsV4Bytes } from './fixtures/vectors.mjs';
 
@@ -74,10 +74,8 @@ describe('Coral multisig account', () => {
 describe('Coral signer PDA', () => {
   const ms = key(7);
 
-  it('derives [multisig, nonce] with the stored nonce, which need not be the highest bump', async () => {
-    const [highest, bump] = await findProgramAddress([addressBytes(ms)], CORAL_MULTISIG);
-    expect(await coralSignerPda(ms, bump)).toBe(highest);
-    // The first lower nonce that gives a PDA, and the first that does not.
+  /** The first nonce below the highest bump that gives a PDA, and the first that does not. */
+  async function lowerNonces(bump) {
     let valid = null;
     let invalid = null;
     for (let n = bump - 1; n >= 0 && (valid === null || invalid === null); n--) {
@@ -85,17 +83,32 @@ describe('Coral signer PDA', () => {
       if (pda && valid === null) valid = [n, pda];
       if (!pda && invalid === null) invalid = n;
     }
-    expect(valid).not.toBeNull();
-    expect(invalid).not.toBeNull();
-    expect(await coralSignerPda(ms, valid[0])).toBe(valid[1]);
-    expect(valid[1]).not.toBe(highest);
-    expect(keyKind(valid[1])).toBe('pda');
-    expect(await coralSignerPda(ms, invalid)).toBeNull();
+    return { valid, invalid };
+  }
+
+  it('coralSignerPda(ms) is findProgramAddress([multisig]), the highest bump, as readiness.mjs derives it before any read', async () => {
+    const [highest] = await findProgramAddress([addressBytes(ms)], CORAL_MULTISIG);
+    expect(await coralSignerPda(ms)).toBe(highest);
+    expect(keyKind(highest)).toBe('pda');
+    await expect(coralSignerPda('not an address')).rejects.toThrow(TypeError);
   });
 
-  it('gives null for a nonce that is not a byte and throws for a multisig that is not an address', async () => {
-    for (const nonce of [256, -1, 1.5, '253', undefined, null, 253n]) expect(await coralSignerPda(ms, nonce)).toBeNull();
-    await expect(coralSignerPda('not an address', 255)).rejects.toThrow(TypeError);
+  it('coralSignerFromNonce derives [multisig, nonce] with the stored nonce, which need not be the highest bump', async () => {
+    const [highest, bump] = await findProgramAddress([addressBytes(ms)], CORAL_MULTISIG);
+    expect(await coralSignerFromNonce(ms, bump)).toBe(highest);
+    const { valid, invalid } = await lowerNonces(bump);
+    expect(valid).not.toBeNull();
+    expect(invalid).not.toBeNull();
+    expect(await coralSignerFromNonce(ms, valid[0])).toBe(valid[1]);
+    expect(valid[1]).not.toBe(highest);
+    expect(valid[1]).not.toBe(await coralSignerPda(ms), 'a lower stored nonce names another signer than readiness.mjs does');
+    expect(keyKind(valid[1])).toBe('pda');
+    expect(await coralSignerFromNonce(ms, invalid)).toBeNull();
+  });
+
+  it('coralSignerFromNonce gives null for a nonce that is not a byte and throws for a multisig that is not an address', async () => {
+    for (const nonce of [256, -1, 1.5, '253', undefined, null, 253n]) expect(await coralSignerFromNonce(ms, nonce)).toBeNull();
+    await expect(coralSignerFromNonce('not an address', 255)).rejects.toThrow(TypeError);
   });
 });
 

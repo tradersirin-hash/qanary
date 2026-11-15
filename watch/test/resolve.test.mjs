@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CORAL_MULTISIG, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
-import { coralSignerPda, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { coralSignerFromNonce, coralSignerPda, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
 import { decodeSquadsV3, decodeSquadsV4, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { createBudget } from '../src/budget.mjs';
@@ -249,7 +249,7 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.deepEqual(calls[1][1][1].dataSlice, { offset: 0, length: 4096 });
     assert.equal(n, 1, 'one derivation: createProgramAddress with the stored nonce');
     const d = decodeCoral(SELFTEST.get(CORAL_MS));
-    assert.equal(await coralSignerPda(CORAL_MS, d.nonce), CORAL_SIGNER);
+    assert.equal(await coralSignerFromNonce(CORAL_MS, d.nonce), CORAL_SIGNER);
     const { subject, baselineFacts } = result;
     assert.equal(subject.kind, 'coral_multisig');
     assert.equal(subject.slice, 'full');
@@ -277,13 +277,29 @@ describe('/watch dispatch on recorded accounts', () => {
     const w = await setup();
     const ms = addr('coral-no-signer');
     let nonce = 255;
-    while ((await coralSignerPda(ms, nonce)) !== null) nonce--;
+    while ((await coralSignerFromNonce(ms, nonce)) !== null) nonce--;
     w.cluster.accounts.set(ms, padded(coralMultisig({ owners: [addr('cns-1'), addr('cns-2')], threshold: 1, nonce })));
     const { subject, baselineFacts } = (await w.identify(ms)).result;
     assert.equal(subject.kind, 'coral_multisig');
     assert.deepEqual(subject.controllers, []);
     assert.equal(baselineFacts.signer, null);
     assert.match(baselineReply({ address: ms, kind: 'coral_multisig' }, baselineFacts), new RegExp(`\\nSigner: none; the stored nonce ${nonce} gives no program-derived address \\(verified on-chain\\)\\n`));
+  });
+
+  it('a Coral multisig whose stored nonce is a lower valid bump: the signer is the one the program signs as, not the highest bump', async () => {
+    const w = await setup();
+    const ms = addr('coral-lower-nonce');
+    const highest = await coralSignerPda(ms);
+    let nonce = 255;
+    while ((await coralSignerFromNonce(ms, nonce)) !== highest) nonce--;
+    do nonce--;
+    while ((await coralSignerFromNonce(ms, nonce)) === null);
+    const signer = await coralSignerFromNonce(ms, nonce);
+    assert.notEqual(signer, highest);
+    w.cluster.accounts.set(ms, padded(coralMultisig({ owners: [addr('cln-1'), addr('cln-2')], threshold: 1, nonce })));
+    const { subject, baselineFacts } = (await w.identify(ms)).result;
+    assert.equal(baselineFacts.signer, signer);
+    assert.deepEqual(subject.controllers, [{ address: signer, level: 'verified', multisig: ms, multisig_kind: 'coral_multisig', vault_index: null }]);
   });
 
   it('a mint whose mint authority is the signer of a watched Coral multisig gets a mint follows edge', async () => {

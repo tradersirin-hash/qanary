@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { coralSignerPda, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { coralSignerFromNonce, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
 import { v3AuthorityPda } from '../../app/src/lib/authority/squads.mjs';
 import { createBudget } from '../src/budget.mjs';
@@ -264,7 +264,7 @@ describe('pollTick on Squads v3 and Coral multisigs', () => {
     const cluster = createCluster({ accounts, slot: 469200000 });
     const fetch = createFakeFetch([rpcRoute('https://', cluster)]);
     const db = await freshDb();
-    const SIGNER = await coralSignerPda(CORAL, decodeCoral(self.get(CORAL)).nonce);
+    const SIGNER = await coralSignerFromNonce(CORAL, decodeCoral(self.get(CORAL)).nonce);
     const v3Controllers = [V3, await v3AuthorityPda(V3, 1)].map((address, i) => ({ address, level: 'verified', multisig: V3, multisig_kind: 'squads_v3', vault_index: i }));
     const row = (kind, address, extra = {}) => ({ bucket: 0, kind, poll_address: address, slice: 'full', fp: fingerprint(kind, self.get(address)), slot: 1, ...extra });
     await store.addWatch(db, 1, V3, { now: NOW, row: row('squads_v3', V3), controllers: v3Controllers });
