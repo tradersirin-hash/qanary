@@ -447,11 +447,18 @@ function valued(scope: TokenValue['scope'], mint: Address, amount: number | null
   return { scope, mint, amount, price: q.failed ? 'failed' : 'none' };
 }
 
+/** Mint rows whose authority acts on the supply. The close mint authority does not: Token-2022 refuses to close a mint
+ *  whose supply is not 0. Nor does the withheld fee authority, which reaches only the transfer fees withheld. */
+const SUPPLY_ROWS = new Set<Key>([
+  'rowMintAuthority', 'rowFreezeAuthority', 'rowPermanentDelegate', 'rowPause', 'rowTransferHook', 'rowFeeConfig', 'rowConfidential', 'rowScaledUi',
+]);
+
 /** The supply a mint's authorities act on, by the census formula: raw supply / 10^decimals, or for a scaled or
  *  interest-bearing mint the RPC's UI supply, which publicnode refuses, so only a configured RPC is asked.
- *  undefined when no critical authority is set: then nothing acts on the supply and no lookup runs. */
+ *  undefined when no authority that acts on the supply is set (one not read counts as possibly set): then nothing
+ *  acts on the supply and no lookup runs. */
 async function mintValue(r: Reader, mint: Address, info: Record<string, unknown>, rows: ControlRow[]): Promise<TokenValue | undefined> {
-  if (rows.every((row) => !row.critical || row.authority === null)) return undefined;
+  if (rows.every((row) => !SUPPLY_ROWS.has(row.label) || row.authority === null)) return undefined;
   const extensions = (info.extensions as { extension?: unknown }[] | undefined) ?? [];
   let amount: number | null = null;
   if (extensions.some((e) => SCALED_EXTENSIONS.has(e.extension as string))) {

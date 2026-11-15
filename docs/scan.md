@@ -148,7 +148,7 @@ Value never changes the priority, except that an address that holds nothing gets
   - an allowance up to the balance is stated with its value (`valAllowance`, `valAllowanceUsd`);
   - an allowance above the balance is stated, and the row says the delegate can move the whole balance, valued at the balance (`valAllowanceOver`, `valAllowanceOverUsd`).
 
-A mint with no supply or fund authority set gets no value block at all: nothing acts on the supply, and no price lookup runs.
+A mint with no supply or fund authority set gets no value block at all: nothing acts on the supply, and no price lookup runs. No value is shown either when the only set authorities are the close mint or withheld fee authority: neither acts on the supply, since a mint with supply cannot be closed and the withheld fee authority reaches only the transfer fees withheld. An authority that was not read counts as possibly set.
 
 An amount of 0 shows "0 tokens" with no price lookup and no note.
 
@@ -204,7 +204,7 @@ What each kind of result reads, and how many calls it makes.
 | Program, loader v4 | The authority in the program account | 1 | 0 |
 | Program, BPF loader 1 or 2, native or unknown loader | The loader alone | 1 | 0 |
 | ProgramData or buffer account | Its upgrade or buffer authority | 1 | 0 |
-| Mint | Mint, freeze and extension authorities, SPL Token multisigs among them, and the supply | 2, plus 0 to 1 multisig lookup (retried once on failure); plus 1 supply call only for a scaling mint with a supply or fund authority when `VITE_SOLANA_RPC` is set | 0 to 1 price, only with a supply or fund authority, an amount above 0 and no price cached in the last 60 seconds |
+| Mint | Mint, freeze and extension authorities, SPL Token multisigs among them, and the supply | 2, plus 0 to 1 multisig lookup (retried once on failure); plus 1 supply call only for a scaling mint with an authority that acts on the supply (any supply or fund authority but the close mint and withheld fee authorities) when `VITE_SOLANA_RPC` is set | 0 to 1 price, only with an authority that acts on the supply, an amount above 0 and no price cached in the last 60 seconds |
 | Token account | Owner, delegate and allowance, close authority, balance | 3 (the owner is always looked up as a possible multisig) | 0 to 1, only for a balance above 0 and no cached price |
 | SPL Token multisig, stake or vote account | Its signers, or its withdrawer, staker, custodian and lockup, or its withdrawer and voter | 2 | 0 |
 | Program-owned account, owner upgradeable | Its owner program's upgrade authority | 3 | 0 |

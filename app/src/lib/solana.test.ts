@@ -518,6 +518,45 @@ describe('mint value', () => {
     expect(report.read.jupiter).toBe('none');
   });
 
+  it('shows no value when the only authority set is the close mint authority, which cannot close a mint with supply', async () => {
+    putMint(mint, { supply, extensions: [{ extension: 'mintCloseAuthority', state: { closeAuthority: KEY } }] });
+    priceOf(mint, 1);
+    const report = await scanSolana(mint);
+    expect(rowOf(report, 'rowCloseMint')?.authority).toEqual({ address: KEY, kind: 'exposed' });
+    expect(report.kind === 'controlled' && report.value).toBeUndefined();
+    expect(jupiterCalls()).toBe(0);
+  });
+
+  it('shows no value when the only authority set is the withheld fee authority, which reaches only withheld fees', async () => {
+    putMint(mint, {
+      supply,
+      extensions: [{ extension: 'transferFeeConfig', state: { transferFeeConfigAuthority: null, withdrawWithheldAuthority: KEY, withheldAmount: 0 } }],
+    });
+    priceOf(mint, 1);
+    const report = await scanSolana(mint);
+    expect(rowOf(report, 'rowFeeWithdraw')?.authority).toEqual({ address: KEY, kind: 'exposed' });
+    expect(report.kind === 'controlled' && report.value).toBeUndefined();
+    expect(jupiterCalls()).toBe(0);
+  });
+
+  it('values the supply behind an authority that acts on it, even beside the close mint authority', async () => {
+    putMint(mint, {
+      supply,
+      extensions: [
+        { extension: 'mintCloseAuthority', state: { closeAuthority: KEY } },
+        { extension: 'permanentDelegate', state: { delegate: OTHER_KEY } },
+      ],
+    });
+    priceOf(mint, 1);
+    expect(await scanSolana(mint)).toMatchObject({ value: { scope: 'supply', price: 'ok' } });
+  });
+
+  it('counts an unread authority that would act on the supply as possibly set', async () => {
+    putMint(mint, { supply, mintAuthority: undefined });
+    priceOf(mint, 1);
+    expect(await scanSolana(mint)).toMatchObject({ value: { scope: 'supply', price: 'ok' } });
+  });
+
   it('asks Jupiter nothing for a supply of 0', async () => {
     putMint(mint, { mintAuthority: KEY, supply: '0' });
     expect(await scanSolana(mint)).toMatchObject({ value: { amount: 0, price: 'zero' } });
