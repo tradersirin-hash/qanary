@@ -1,4 +1,4 @@
-import { address, getAddressDecoder, isOffCurveAddress, type Address } from '@solana/kit';
+import { address, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type Address } from '@solana/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanSolana, type SolanaReport } from './solana';
 
@@ -83,6 +83,10 @@ const KEY = address('BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG');
 const SYSTEM_PROGRAM = '11111111111111111111111111111111';
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const WSOL_MINT = 'So11111111111111111111111111111111111111112';
+const LOADER_UPGRADEABLE = 'BPFLoaderUpgradeab1e11111111111111111111111';
+const LOADER_V4 = 'LoaderV411111111111111111111111111111111111';
+const NATIVE_LOADER = 'NativeLoader1111111111111111111111111111111';
+const BPF_LOADER_2 = 'BPFLoader2111111111111111111111111111111111';
 
 const calls = (method: string) => chain.state.calls[method] ?? 0;
 const jupiterCalls = () => jup.fetchHoldings.mock.calls.length + jup.fetchUsdPrices.mock.calls.length + jup.fetchSymbols.mock.calls.length;
@@ -102,6 +106,21 @@ function putMint(a: Address, info: Record<string, unknown> = {}) {
     },
   });
 }
+
+const pubkey = (a: Address) => [...getAddressEncoder().encode(a)];
+const u64 = (n: number) => [n, 0, 0, 0, 0, 0, 0, 0];
+const CODE = new Array<number>(100).fill(0xaa);
+
+/** An upgradeable program and its ProgramData account (u32 tag 3, u64 slot, Option<Pubkey>, then the code). */
+function putUpgradeable(program: Address, programData: Address, authority: Address | null) {
+  chain.state.accounts.set(program, { owner: LOADER_UPGRADEABLE, executable: true, data: Uint8Array.from([2, 0, 0, 0, ...pubkey(programData)]) });
+  const option = authority ? [1, ...pubkey(authority)] : [0];
+  chain.state.accounts.set(programData, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([3, 0, 0, 0, ...u64(9), ...option, ...CODE]) });
+}
+
+/** A loader v4 program: u64 slot, authority, u64 status (1 deployed, 2 finalized), then the code. */
+const putLoaderV4 = (program: Address, authority: Address, status: number) =>
+  chain.state.accounts.set(program, { owner: LOADER_V4, executable: true, data: Uint8Array.from([...u64(9), ...pubkey(authority), ...u64(status), ...CODE]) });
 
 /** Loads solana.ts afresh, optionally with VITE_SOLANA_RPC set, since it reads the setting when it loads. */
 async function load(rpcUrl?: string) {
@@ -200,5 +219,80 @@ describe('wallet', () => {
     expect(calls('getTokenAccountsByOwner')).toBe(2);
     expect(report.read.slots).toEqual({ min: 100n, max: 102n });
     expect(jupiterCalls()).toBe(3);
+  });
+});
+
+describe('programs', () => {
+  const [program, programData] = [synthetic(0x44), synthetic(0x88)];
+
+  it('reads an upgradeable program in 2 calls, reusing the first read of the program account', async () => {
+    putUpgradeable(program, programData, KEY);
+    const report = await scanSolana(program);
+    expect(report).toMatchObject({ kind: 'program', control: { address: KEY, kind: 'exposed' } });
+    expect(calls('getAccountInfo')).toBe(2);
+  });
+
+  it('calls an upgradeable program without its ProgramData account closed', async () => {
+    putUpgradeable(program, programData, KEY);
+    chain.state.accounts.delete(programData);
+    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: 'closed' });
+  });
+
+  it('reads a loader v4 program and a builtin in 1 call', async () => {
+    putLoaderV4(program, KEY, 1);
+    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: { address: KEY } });
+    expect(calls('getAccountInfo')).toBe(1);
+
+    chain.state.calls = {};
+    putLoaderV4(program, KEY, 2);
+    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: null });
+    expect(calls('getAccountInfo')).toBe(1);
+
+    chain.state.calls = {};
+    chain.state.accounts.set(program, { owner: NATIVE_LOADER, executable: true, data: new TextEncoder().encode('solana_config_program') });
+    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: 'builtin' });
+    expect(calls('getAccountInfo')).toBe(1);
+  });
+});
+
+describe('program-owned accounts', () => {
+  const [program, programData, account] = [synthetic(0x44), synthetic(0x88), synthetic(0x99)];
+  const putAccount = (owner: Address) => chain.state.accounts.set(account, { owner, data: Uint8Array.from(CODE) });
+
+  it('reads the owner program from its first read: 3 calls with an upgradeable owner', async () => {
+    putUpgradeable(program, programData, KEY);
+    putAccount(program);
+    expect(await scanSolana(account)).toMatchObject({ kind: 'account', owner: program, ownerControl: { address: KEY } });
+    expect(calls('getAccountInfo')).toBe(3);
+  });
+
+  it('takes 2 calls with a loader v4, builtin or BPF loader 2 owner', async () => {
+    putLoaderV4(program, KEY, 1);
+    putAccount(program);
+    expect(await scanSolana(account)).toMatchObject({ ownerControl: { address: KEY } });
+    expect(calls('getAccountInfo')).toBe(2);
+
+    for (const [loader, control] of [[NATIVE_LOADER, 'builtin'], [BPF_LOADER_2, null]] as const) {
+      chain.state.calls = {};
+      chain.state.accounts.set(program, { owner: loader, executable: true, data: Uint8Array.from(CODE) });
+      expect(await scanSolana(account), loader).toMatchObject({ ownerControl: control });
+      expect(calls('getAccountInfo'), loader).toBe(2);
+    }
+  });
+
+  it('leaves the owner unread when its account is missing', async () => {
+    putAccount(program);
+    expect(await scanSolana(account)).toMatchObject({ kind: 'account', ownerControl: undefined });
+    expect(calls('getAccountInfo')).toBe(2);
+  });
+});
+
+describe('no Jupiter calls', () => {
+  it('for programs and program-owned accounts', async () => {
+    const [program, programData] = [synthetic(0x44), synthetic(0x88)];
+    putUpgradeable(program, programData, KEY);
+    await scanSolana(program);
+    await scanSolana(programData);
+    expect(jupiterCalls()).toBe(0);
   });
 });

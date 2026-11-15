@@ -12,6 +12,8 @@ const RPC_URL = CUSTOM_RPC || MAINNET_PUBLIC_RPC;
 const rpc = createSolanaRpc(RPC_URL);
 /** Host for the source line. Never the URL: VITE_SOLANA_RPC can carry ?api-key=. Never logged. */
 const RPC_HOST = rpcHost(RPC_URL);
+/** Enough for ProgramData (45), Buffer (37), a Program account (36) and LoaderV4State (48). */
+const HEAD_BYTES = 48;
 const addressDecoder = getAddressDecoder();
 
 const SYSTEM_PROGRAM: string = '11111111111111111111111111111111';
@@ -153,7 +155,7 @@ function createReader() {
   };
   return {
     /** Account header plus the first `length` bytes of its data. */
-    async head(a: Address, length: number): Promise<Head | null> {
+    async head(a: Address, length = HEAD_BYTES): Promise<Head | null> {
       const { value } = note(await rpc.getAccountInfo(a, { encoding: 'base64', dataSlice: { offset: 0, length } }).send());
       if (!value) return null;
       return {
@@ -225,28 +227,28 @@ function programDataAuthority(bytes: Uint8Array): Authority | undefined {
   return bytes.length < 45 ? undefined : authorityOf(addressDecoder.decode(bytes.slice(13, 45)));
 }
 
-async function programControl(r: Reader, program: Address, loader: string): Promise<ProgramControl> {
+/** Who can change `program`, owned by `loader`. `bytes`, when given, are the first HEAD_BYTES of the program account
+ *  from a read already made, so it is not read again. */
+async function programControl(r: Reader, program: Address, loader: string, bytes?: Uint8Array): Promise<ProgramControl> {
   if (loader === NATIVE_LOADER) return 'builtin';
   if (LOADERS_IMMUTABLE.has(loader)) return null;
+  if (loader !== LOADER_UPGRADEABLE && loader !== LOADER_V4) return undefined;
+
+  const head = bytes ?? (await r.head(program))?.bytes;
+  if (!head) return undefined;
 
   if (loader === LOADER_UPGRADEABLE) {
     // Program account: u32 tag (2 = Program) + programdata address.
-    const head = await r.head(program, 36);
-    if (!head || head.bytes.length < 36 || head.bytes[0] !== 2) return undefined;
-    const pd = await r.head(addressDecoder.decode(head.bytes.slice(4, 36)), 45);
+    if (head.length < 36 || head[0] !== 2) return undefined;
+    const pd = await r.head(addressDecoder.decode(head.slice(4, 36)));
     if (!pd) return 'closed';
     return programDataAuthority(pd.bytes);
   }
 
-  if (loader === LOADER_V4) {
-    // LoaderV4State: u64 slot + authority (or next version) + u64 status (2 = Finalized).
-    const head = await r.head(program, 48);
-    if (!head || head.bytes.length < 48) return undefined;
-    if (head.bytes[40] === 2) return null;
-    return authorityOf(addressDecoder.decode(head.bytes.slice(8, 40)));
-  }
-
-  return undefined;
+  // LoaderV4State: u64 slot + authority (or next version) + u64 status (2 = Finalized).
+  if (head.length < 48) return undefined;
+  if (head[40] === 2) return null;
+  return authorityOf(addressDecoder.decode(head.slice(8, 40)));
 }
 
 /** Token balances straight from a keyed RPC; the fallback when Jupiter is unreachable. */
@@ -379,7 +381,7 @@ export async function scanSolana(input: string): Promise<SolanaReport> {
 }
 
 async function scanCard(r: Reader, a: Address): Promise<Scanned> {
-  const head = await r.head(a, 45);
+  const head = await r.head(a);
   const sol = head ? Number(head.lamports) / 1e9 : 0;
 
   // Durable nonce accounts are system-owned but only their stored authority can move the SOL.
@@ -396,7 +398,7 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
   // Wallets: system-owned or not yet created. PDAs that hold SOL (e.g. multisig vaults) land here too.
   if (!head || head.owner === SYSTEM_PROGRAM) return scanWallet(r, a, head?.lamports ?? 0n);
 
-  if (head.executable) return chainOnly({ kind: 'program', control: await programControl(r, a, head.owner) });
+  if (head.executable) return chainOnly({ kind: 'program', control: await programControl(r, a, head.owner, head.bytes) });
 
   if (head.owner === LOADER_UPGRADEABLE) {
     if (head.bytes[0] === 3) {
@@ -447,6 +449,8 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
 
   // Any other program-owned account: only its owner program's upgrade authority is read, not keys in its state.
   const owner = address(head.owner);
-  const ownerHead = await r.head(owner, 0);
-  return chainOnly({ kind: 'account', owner, ownerControl: ownerHead ? await programControl(r, owner, ownerHead.owner) : undefined });
+  const ownerHead = await r.head(owner);
+  return chainOnly({
+    kind: 'account', owner, ownerControl: ownerHead ? await programControl(r, owner, ownerHead.owner, ownerHead.bytes) : undefined,
+  });
 }
