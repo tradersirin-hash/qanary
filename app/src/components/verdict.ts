@@ -1,5 +1,6 @@
-import type { Key } from '../copy';
-import type { Authority, ControlRow, KeyKind, Multisig, ProgramControl, SolanaReport } from '../lib/solana';
+import { t, type Key } from '../copy';
+import { bigintText, utcMinute } from '../lib/format';
+import type { Authority, ControlRow, KeyKind, Multisig, ProgramControl, ReadInfo, SolanaReport } from '../lib/solana';
 import type { Tone } from './ui';
 
 // An Ed25519 key is quantum-exposed, not exploitable today. An authority one derived key can use (a lone key, or a
@@ -25,49 +26,19 @@ function oneKey(authority: Authority | undefined): boolean {
   return authority?.kind === 'exposed' && (!authority.multisig || keysNeeded(authority.multisig) === 1);
 }
 
+/** The badge of one authority row. An authority that was not read says so, never "None". */
 export function authorityBadge(authority: Authority | undefined): [Tone, Key] {
-  if (authority === undefined) return ['muted', 'vUnknown'];
+  if (authority === undefined) return ['muted', 'authNotRead'];
   if (authority === null) return ['good', 'authNone'];
   if (authority.multisig) return [oneKey(authority) ? 'bad' : 'warn', authority.kind === 'exposed' ? 'authMultisigExposed' : 'authMultisigPda'];
   return authority.kind === 'exposed' ? ['bad', 'authExposed'] : ['warn', 'authPda'];
 }
 
-/** Worst case among the rows that can move funds or change supply. When none of those holds a key but another row
- *  does (a metadata, staker or voter key), the header says so instead of claiming no authority is left. */
-export function rowsVerdict(rows: ControlRow[]): [Tone, Key] {
-  const critical = rows.filter((r) => r.critical).map((r) => r.authority);
-  if (critical.some(oneKey)) return ['bad', 'vExposed'];
-  // A critical authority that was not read could be a single key, so no weaker verdict is claimed.
-  if (critical.includes(undefined)) return ['muted', 'vUnknown'];
-  if (critical.some((a) => a?.kind === 'exposed')) return ['warn', 'vExposed'];
-  if (critical.some((a) => a?.kind === 'pda')) return ['warn', 'vProgramControlled'];
-  if (rows.some((r) => r.authority)) return ['info', 'vNoCriticalAuthority'];
-  return ['good', 'vNoAuthority'];
-}
-
-export function programVerdict(control: ProgramControl): [Tone, Key, Key] {
-  if (control === undefined) return ['muted', 'vUnknown', 'upgradeUnknown'];
-  if (control === 'closed') return ['muted', 'vClosed', 'programClosed'];
-  if (control === 'builtin') return ['good', 'vBuiltin', 'programBuiltin'];
-  if (control === null) return ['good', 'vImmutable', 'upgradeNone'];
-  return control.kind === 'exposed' ? ['bad', 'vExposed', 'upgradeExposed'] : ['warn', 'vProgramControlled', 'upgradePda'];
-}
-
-/** Badge for who can upgrade a program: its authority, or its closed, built-in or unknown state. */
+/** Badge for who can upgrade a program: its authority, or its closed or built-in state. */
 export function controlBadge(control: ProgramControl): [Tone, Key] {
-  if (control === 'closed' || control === 'builtin') {
-    const [tone, label] = programVerdict(control);
-    return [tone, label];
-  }
+  if (control === 'closed') return ['muted', 'vClosed'];
+  if (control === 'builtin') return ['good', 'vBuiltin'];
   return authorityBadge(control);
-}
-
-/** A program-owned account. Only its owner program's upgrade authority is read, so an immutable owner still only
- *  makes it program-controlled, and an owner that could not be read leaves it unknown. */
-export function accountVerdict(owner: ProgramControl): [Tone, Key] {
-  if (owner === undefined) return ['muted', 'vUnknown'];
-  if (owner && owner !== 'closed' && owner !== 'builtin' && owner.kind === 'exposed') return ['bad', 'vExposed'];
-  return ['info', 'vProgramControlled'];
 }
 
 /** The "not exploitable today" note for a result that shows quantum-exposed keys, or null if it shows none. */
@@ -93,6 +64,12 @@ export function rowEvidence(a: Authority | undefined): RowEvidence {
   if (a === undefined) return { level: 'not_read', controller: null };
   if (a && !a.multisig && a.kind === 'pda') return { level: 'verified', controller: 'not_identified' };
   return verified();
+}
+
+/** How a program's (or an owner program's) upgrade control was read: a closed or built-in program is read from the
+ *  account itself; anything else is its authority's evidence. */
+export function controlEvidence(c: ProgramControl): RowEvidence {
+  return c === 'closed' || c === 'builtin' ? verified() : rowEvidence(c);
 }
 
 /** Header classes. No time-locked or DAO class until the census-engine slice. */
@@ -318,4 +295,86 @@ export function coverageNotes(r: SolanaReport): CoverageId[] {
     ['codeCheckBound', upgradeShown || pda],
   ];
   return notes.flatMap(([id, on]) => (on ? [id] : []));
+}
+
+// The words for each class. Each map covers its whole type, so a class without words fails the type check.
+
+/** The header label. ctlTimeLocked and ctlDao are not here: no Scan result can show them until the census-engine slice. */
+export const CONTROL_LABEL: Readonly<Record<ControlClass, Key>> = {
+  single_key: 'ctlSingleKey',
+  multisig: 'ctlMultisig',
+  program: 'vProgramControlled',
+  revoked: 'ctlRevoked',
+  no_upgrade_key: 'vImmutable',
+  builtin: 'vBuiltin',
+  closed: 'vClosed',
+  no_critical: 'vNoCriticalAuthority',
+  not_identified: 'ctlNotIdentified',
+};
+
+export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
+  key: 'qKey',
+  multisig_one: 'qMultisigOne',
+  multisig: 'qMultisig',
+  multisig_pda: 'qMultisigPda',
+  pda: 'qPda',
+  none: 'qNone',
+  other_rows: 'qOtherRows',
+  not_read: 'qNotRead',
+  owner_key: 'qOwnerKey',
+  owner_pda: 'qOwnerPda',
+  owner_none: 'qOwnerNone',
+  owner_not_read: 'qOwnerNotRead',
+};
+
+export const EVIDENCE_LABEL: Readonly<Record<Evidence, Key>> = {
+  verified: 'evVerified',
+  inferred: 'evInferred',
+  not_identified: 'evNotIdentified',
+  not_read: 'evNotRead',
+};
+
+export const PRIORITY_LINE: Readonly<Record<ActionPlan['priority'], Key>> = { step: 'prioStep', plan: 'prioPlan', none: 'prioNone' };
+
+/** walletWatch is helpSolWatch; the component picks helpSolWatchLive when the canary runs on mainnet. */
+export const ACTION_LINE: Readonly<Record<ActionId, Key>> = {
+  walletPlan: 'helpSolPlan',
+  walletWatch: 'helpSolWatch',
+  multisig: 'actMultisig',
+  threshold: 'actThreshold',
+  controller: 'actController',
+  programState: 'actProgramState',
+  migrationOrder: 'actMigrationOrder',
+  retry: 'actRetry',
+};
+
+export const COVERAGE_LINE: Readonly<Record<CoverageId, Key>> = {
+  pdaNotIdentified: 'covPdaNotIdentified',
+  notChecked: 'notChecked',
+  metadata: 'covMetadata',
+  tokenAccountMint: 'covTokenAccountMint',
+  custody: 'custodyNotChecked',
+  codeCheckBound: 'codeCheckBound',
+};
+
+const JUPITER_SOURCE: Readonly<Record<Exclude<ReadInfo['jupiter'], 'none'>, Key>> = {
+  prices: 'srcPrices',
+  holdings: 'srcHoldings',
+  balances: 'srcBalances',
+};
+
+/** The source line in parts, to be joined with ' · ': srcSolana, the slot or slot range, the device time in UTC (with
+ *  its ISO form for <time dateTime>), the RPC host when known, then what Jupiter supplied, if anything. The RPC is
+ *  named by its host only: VITE_SOLANA_RPC can carry an API key in its path or query. */
+export function sourceParts(read: ReadInfo): { text: string; dateTime?: string }[] {
+  const { min, max } = read.slots;
+  const parts: { text: string; dateTime?: string }[] = [
+    { text: t('srcSolana') },
+    { text: min === max ? t('srcSlot', { slot: bigintText(min) }) : t('srcSlots', { min: bigintText(min), max: bigintText(max) }) },
+  ];
+  const time = utcMinute(read.at);
+  if (time) parts.push({ text: time, dateTime: new Date(read.at).toISOString() });
+  if (read.rpcHost) parts.push({ text: t('srcRpc', { host: read.rpcHost }) });
+  if (read.jupiter !== 'none') parts.push({ text: t(JUPITER_SOURCE[read.jupiter]) });
+  return parts;
 }

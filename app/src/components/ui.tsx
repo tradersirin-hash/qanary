@@ -281,7 +281,22 @@ const TILE: Record<Tone, string> = {
   muted: 'bg-white/5 text-fg-muted ring-white/10',
 };
 
-export function ResultHeader({ title, address, href, tone, verdict }: { title: Key; address: string; href: string; tone: Tone; verdict: Key }) {
+export function ResultHeader({
+  title,
+  address,
+  href,
+  tone,
+  verdict,
+  vars,
+}: {
+  title: Key;
+  address: string;
+  href: string;
+  tone: Tone;
+  verdict: Key;
+  /** Fills the verdict's slots, such as {m} and {n} in a multisig label. */
+  vars?: Record<string, string | number>;
+}) {
   const Icon = toneIcon[tone];
   return (
     <div
@@ -299,8 +314,22 @@ export function ResultHeader({ title, address, href, tone, verdict }: { title: K
           <AddressChip value={address} href={href} />
         </div>
       </div>
-      <Badge tone={tone} label={verdict} size="lg" />
+      <Badge tone={tone} label={verdict} vars={vars} size="lg" />
     </div>
+  );
+}
+
+/** A plain list with small dots, as in the "What can I do?" box. `dense` aligns the dots to text-xs leading-5. */
+export function DotList({ items, dense = false, className }: { items: ReactNode[]; dense?: boolean; className?: string }) {
+  return (
+    <ul className={cn(dense ? 'space-y-1.5' : 'space-y-2', className)}>
+      {items.map((item, i) => (
+        <li key={i} className="flex gap-2.5">
+          <span aria-hidden className={cn('h-1 w-1 shrink-0 rounded-full bg-fg-subtle', dense ? 'mt-2' : 'mt-2.5')} />
+          <span className="min-w-0">{item}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

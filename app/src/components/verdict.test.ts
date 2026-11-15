@@ -2,22 +2,28 @@ import type { Address } from '@solana/kit';
 import { describe, expect, it } from 'vitest';
 import type { Authority, ControlRow, KeyKind, Multisig, ProgramControl, ReadInfo, SolanaReport } from '../lib/solana';
 import type { Tone } from './ui';
+import { t } from '../copy';
 import {
   accountAxes,
-  accountVerdict,
+  ACTION_LINE,
   actionPlan,
   authorityAxes,
   authorityBadge,
+  CONTROL_LABEL,
   controlBadge,
+  controlEvidence,
+  COVERAGE_LINE,
   coverageNotes,
   decidingRow,
+  EVIDENCE_LABEL,
   holds,
   keysToAct,
+  PRIORITY_LINE,
   programAxes,
-  programVerdict,
+  QUANTUM_LINE,
   rowEvidence,
   rowsAxes,
-  rowsVerdict,
+  sourceParts,
   todayNote,
   verdictOf,
   walletAxes,
@@ -44,25 +50,28 @@ const PDA_MS: Authority = { ...multisig(2, [KEY, PDA, PDA]), kind: 'pda' };
 
 const row = (label: ControlRow['label'], authority: Authority | undefined, critical = true): ControlRow => ({ label, authority, critical });
 
+/** The header a card shows: its tone and its label. */
+const header = (v: CardVerdict) => [v.tone, CONTROL_LABEL[v.control]];
+
 describe('authorityBadge', () => {
-  it('marks a lone Ed25519 key red, a multisig amber and a revoked authority as none', () => {
+  it('marks a lone Ed25519 key red, a multisig amber, a revoked authority as none and an unread one as not read', () => {
     expect(authorityBadge(KEY)).toEqual(['bad', 'authExposed']);
     expect(authorityBadge(MULTISIG)).toEqual(['warn', 'authMultisigExposed']);
     expect(authorityBadge({ ...MULTISIG, kind: 'pda' })).toEqual(['warn', 'authMultisigPda']);
     expect(authorityBadge(PDA)).toEqual(['warn', 'authPda']);
     expect(authorityBadge(null)).toEqual(['good', 'authNone']);
-    expect(authorityBadge(undefined)).toEqual(['muted', 'vUnknown']);
+    expect(authorityBadge(undefined)).toEqual(['muted', 'authNotRead']);
   });
 
   it('marks a multisig red when one derived key meets its threshold', () => {
     expect(authorityBadge(ONE_OF_TWO)).toEqual(['bad', 'authMultisigExposed']);
     expect(authorityBadge(REPEATED)).toEqual(['bad', 'authMultisigExposed']);
-    expect(rowsVerdict([row('rowMintAuthority', ONE_OF_TWO)])).toEqual(['bad', 'vExposed']);
+    expect(header(rowsAxes([row('rowMintAuthority', ONE_OF_TWO)]))).toEqual(['bad', 'ctlMultisig']);
     expect(todayNote([REPEATED])).toBe('todayKey');
   });
 });
 
-describe('rowsVerdict', () => {
+describe('controlled card headers', () => {
   it('never says no authority is left while a Token-2022 mint still has a metadata key', () => {
     const mint = [
       row('rowMintAuthority', null),
@@ -70,38 +79,49 @@ describe('rowsVerdict', () => {
       row('rowMetadataUpdate', KEY, false),
       row('rowMetadataPointer', null, false),
     ];
-    expect(rowsVerdict(mint)).toEqual(['info', 'vNoCriticalAuthority']);
-    expect(rowsVerdict(mint.map((r) => ({ ...r, authority: null })))).toEqual(['good', 'vNoAuthority']);
+    expect(header(rowsAxes(mint))).toEqual(['info', 'vNoCriticalAuthority']);
+    expect(header(rowsAxes(mint.map((r) => ({ ...r, authority: null }))))).toEqual(['good', 'ctlRevoked']);
   });
 
   it('is red for a lone key, amber when only multisigs or program-derived addresses hold the critical rows', () => {
-    expect(rowsVerdict([row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', KEY)])).toEqual(['bad', 'vExposed']);
-    expect(rowsVerdict([row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', MULTISIG)])).toEqual(['warn', 'vExposed']);
-    expect(rowsVerdict([row('rowMintAuthority', PDA), row('rowFreezeAuthority', null)])).toEqual(['warn', 'vProgramControlled']);
+    expect(header(rowsAxes([row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', KEY)]))).toEqual(['bad', 'ctlSingleKey']);
+    expect(header(rowsAxes([row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', MULTISIG)]))).toEqual(['warn', 'ctlMultisig']);
+    expect(header(rowsAxes([row('rowMintAuthority', PDA), row('rowFreezeAuthority', null)]))).toEqual(['warn', 'vProgramControlled']);
   });
 
   it('claims nothing weaker than a lone key while a critical authority was not read', () => {
-    expect(rowsVerdict([row('rowMintAuthority', undefined), row('rowFreezeAuthority', null)])).toEqual(['muted', 'vUnknown']);
-    expect(rowsVerdict([row('rowMintAuthority', undefined), row('rowFreezeAuthority', MULTISIG)])).toEqual(['muted', 'vUnknown']);
-    expect(rowsVerdict([row('rowMintAuthority', undefined), row('rowFreezeAuthority', KEY)])).toEqual(['bad', 'vExposed']);
-    expect(rowsVerdict([row('rowMintAuthority', null), row('rowFreezeAuthority', null), row('rowMetadataUpdate', undefined, false)])).toEqual(['good', 'vNoAuthority']);
+    expect(header(rowsAxes([row('rowMintAuthority', undefined), row('rowFreezeAuthority', null)]))).toEqual(['muted', 'ctlNotIdentified']);
+    expect(header(rowsAxes([row('rowMintAuthority', undefined), row('rowFreezeAuthority', MULTISIG)]))).toEqual(['muted', 'ctlNotIdentified']);
+    expect(header(rowsAxes([row('rowMintAuthority', undefined), row('rowFreezeAuthority', KEY)]))).toEqual(['bad', 'ctlSingleKey']);
+    expect(header(rowsAxes([row('rowMintAuthority', null), row('rowFreezeAuthority', null), row('rowMetadataUpdate', undefined, false)]))).toEqual(['good', 'ctlRevoked']);
   });
 });
 
-describe('program and program-owned account verdicts', () => {
-  it('calls a program without upgrade authority code-immutable, nothing more', () => {
-    expect(programVerdict(null)).toEqual(['good', 'vImmutable', 'upgradeNone']);
-    expect(programVerdict(KEY)).toEqual(['bad', 'vExposed', 'upgradeExposed']);
+describe('program and program-owned account headers', () => {
+  it('calls a program without upgrade authority "No upgrade key", nothing more', () => {
+    expect([...header(programAxes(null)), programAxes(null).body]).toEqual(['good', 'vImmutable', 'upgradeNone']);
+    expect([...header(programAxes(KEY)), programAxes(KEY).body]).toEqual(['bad', 'ctlSingleKey', 'upgradeExposed']);
   });
 
   it('does not vouch for an account whose owner program is immutable or could not be read', () => {
-    expect(accountVerdict(undefined)).toEqual(['muted', 'vUnknown']);
-    expect(accountVerdict(null)).toEqual(['info', 'vProgramControlled']);
-    expect(accountVerdict(PDA)).toEqual(['info', 'vProgramControlled']);
-    expect(accountVerdict(KEY)).toEqual(['bad', 'vExposed']);
+    expect(header(accountAxes(undefined))).toEqual(['muted', 'vProgramControlled']);
+    expect(accountAxes(undefined).quantum).toBe('owner_not_read');
+    expect(header(accountAxes(null))).toEqual(['info', 'vProgramControlled']);
+    expect(header(accountAxes(PDA))).toEqual(['info', 'vProgramControlled']);
+    expect(header(accountAxes(KEY))).toEqual(['bad', 'vProgramControlled']);
+  });
+
+  it('badges a closed, built-in or unread upgrade control', () => {
     expect(controlBadge('closed')).toEqual(['muted', 'vClosed']);
     expect(controlBadge('builtin')).toEqual(['good', 'vBuiltin']);
-    expect(controlBadge(undefined)).toEqual(['muted', 'vUnknown']);
+    expect(controlBadge(undefined)).toEqual(['muted', 'authNotRead']);
+    expect(controlBadge(KEY)).toEqual(authorityBadge(KEY));
+  });
+
+  it('reads a closed or built-in program from the account itself', () => {
+    expect(controlEvidence('closed')).toEqual({ level: 'verified', controller: null });
+    expect(controlEvidence('builtin')).toEqual({ level: 'verified', controller: null });
+    for (const c of [undefined, null, KEY, PDA] as ProgramControl[]) expect(controlEvidence(c)).toEqual(rowEvidence(c as Authority | undefined));
   });
 });
 
@@ -254,10 +274,6 @@ describe('programAxes, accountAxes and walletAxes', () => {
     }
   });
 
-  it('keeps the old program tones', () => {
-    for (const c of [undefined, 'closed', 'builtin', null, KEY, PDA] as ProgramControl[]) expect(programAxes(c).tone).toBe(programVerdict(c)[0]);
-  });
-
   it('calls a program-owned account program-controlled, with the quantum line of its owner program', () => {
     const TABLE: [ProgramControl, Tone, string, string | null][] = [
       [undefined, 'muted', 'owner_not_read', null],
@@ -271,7 +287,6 @@ describe('programAxes, accountAxes and walletAxes', () => {
       const v = accountAxes(owner);
       expect({ tone: v.tone, control: v.control, quantum: v.quantum, today: v.today, evidence: v.evidence }).toEqual({ tone, control: 'program', quantum, today, evidence: VERIFIED });
       expect([v.basisRow, v.decidingRow]).toEqual([null, null]);
-      expect(v.tone).toBe(accountVerdict(owner)[0]);
     }
   });
 
@@ -449,4 +464,62 @@ describe('coverageNotes', () => {
   for (const [name, report, want] of TABLE) {
     it(name, () => expect(coverageNotes(report)).toEqual(want));
   }
+});
+
+describe('word maps', () => {
+  it('labels every control class, and none as time-locked or DAO-controlled until the census-engine slice', () => {
+    const labels = Object.values(CONTROL_LABEL);
+    expect(labels).not.toContain('ctlTimeLocked');
+    expect(labels).not.toContain('ctlDao');
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(t(CONTROL_LABEL.multisig, { m: 2, n: 3 })).toBe('2-of-3 multisig');
+    expect(t(CONTROL_LABEL.no_upgrade_key)).toBe('No upgrade key');
+  });
+
+  it('words every quantum class without a post-quantum claim', () => {
+    expect(Object.keys(QUANTUM_LINE).sort()).toEqual([...QUANTUM_VALUES].sort());
+    for (const key of Object.values(QUANTUM_LINE)) expect(t(key, { k: 2 }), key).not.toMatch(/post-quantum|quantum[- ](safe|proof|resistant)/i);
+  });
+
+  it('uses the engine words for the evidence levels, and words every priority, action and coverage note', () => {
+    expect(Object.values(EVIDENCE_LABEL).map((k) => t(k))).toEqual(['verified on-chain', 'inferred from history', 'not identified', 'not read']);
+    expect(Object.keys(PRIORITY_LINE)).toEqual(['step', 'plan', 'none']);
+    expect(ACTION_LINE.walletWatch).toBe('helpSolWatch');
+    expect(Object.keys(ACTION_LINE)).toHaveLength(8);
+    expect(COVERAGE_LINE.custody).toBe('custodyNotChecked');
+    expect(COVERAGE_LINE.codeCheckBound).toBe('codeCheckBound');
+  });
+});
+
+describe('sourceParts', () => {
+  const at = Date.UTC(2026, 10, 23, 14, 5, 59);
+  const line = (read: Partial<ReadInfo>) => sourceParts({ ...READ, at, ...read }).map((p) => p.text).join(' · ');
+
+  it('states the slot read at, or the range of slots', () => {
+    expect(line({ slots: { min: 466_443_963n, max: 466_443_963n } })).toContain('slot 466,443,963');
+    expect(line({ slots: { min: 1n, max: 3n } })).toContain('slots 1 to 3');
+  });
+
+  it('gives the device time in UTC, with its ISO form for the time element', () => {
+    const time = sourceParts({ ...READ, at }).find((p) => p.dateTime);
+    expect(time).toEqual({ text: '2026-11-23 14:05 UTC', dateTime: '2026-11-23T14:05:59.000Z' });
+  });
+
+  it('names what Jupiter supplied, if anything', () => {
+    expect(line({ jupiter: 'none' })).not.toMatch(/Jupiter/);
+    expect(line({ jupiter: 'prices' })).toMatch(/ · prices from Jupiter$/);
+    expect(line({ jupiter: 'holdings' })).toMatch(/ · token balances and prices from Jupiter$/);
+    expect(line({ jupiter: 'balances' })).toMatch(/ · token balances from Jupiter$/);
+  });
+
+  it('names the RPC by its host only, and leaves it out when the host is not known', () => {
+    expect(line({ rpcHost: null })).not.toMatch(/RPC/);
+    expect(line({ rpcHost: 'mainnet.helius-rpc.com' })).toContain('RPC: mainnet.helius-rpc.com');
+  });
+
+  it('writes the whole line', () => {
+    expect(line({ slots: { min: 466_443_963n, max: 466_443_963n }, rpcHost: 'solana-rpc.publicnode.com', jupiter: 'prices' })).toBe(
+      'Read-only · Solana mainnet · slot 466,443,963 · 2026-11-23 14:05 UTC · RPC: solana-rpc.publicnode.com · prices from Jupiter',
+    );
+  });
 });

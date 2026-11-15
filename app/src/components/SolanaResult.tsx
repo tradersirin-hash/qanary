@@ -1,40 +1,78 @@
 import { t, tOn, type Key } from '../copy';
-import { RECORD } from '../data/qday';
 import { SHOWN_TOKENS, VAULT_CLUSTER } from '../lib/constants';
 import { amount, short, usd } from '../lib/format';
 import { solscan } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
-import type { Authority, ProgramControl, SolanaReport } from '../lib/solana';
+import type { Authority, SolanaReport, TokenValue } from '../lib/solana';
+import { Coverage, DecidingMark, EvidenceTag, LockupLine, SourceLine, ValueBlock, VerdictAxes } from './Evidence';
 import { AddressChip, Badge, Button, Callout, Card, ResultHeader, type Tone } from './ui';
-import { accountVerdict, authorityBadge, controlBadge, programVerdict, rowsVerdict, todayNote } from './verdict';
-import { SolanaWalletHelp } from './WalletHelp';
+import {
+  actionPlan,
+  authorityBadge,
+  CONTROL_LABEL,
+  controlBadge,
+  controlEvidence,
+  coverageNotes,
+  programAxes,
+  rowEvidence,
+  verdictOf,
+  type RowEvidence,
+} from './verdict';
+import { SolanaActions } from './WalletHelp';
 
 const BODY = 'text-sm leading-6 text-fg-muted';
 const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
 /** The USD value sits under the amount on phones and beside it from sm up, so long numbers never overflow. */
 const USD = 'block text-xs text-fg-subtle sm:ml-2 sm:inline sm:text-sm';
 
+/** What a delegate can move: its allowance, at the Jupiter price when there is one. Nothing when it was not computed. */
+function allowanceText(allowance: TokenValue): string | null {
+  if (allowance.amount === null) return null;
+  const tokens = amount(allowance.amount);
+  return allowance.price === 'ok' && allowance.usd !== undefined
+    ? t('valAllowanceUsd', { amount: tokens, usd: usd(allowance.usd) })
+    : t('valAllowance', { amount: tokens });
+}
+
 function AuthorityRow({
   label,
   authority,
   badge = authorityBadge(authority),
   showAddress = true,
+  evidence,
+  deciding = false,
+  allowance,
 }: {
   label: Key;
   authority: Authority | undefined;
   badge?: [Tone, Key];
   showAddress?: boolean;
+  evidence?: RowEvidence;
+  /** R11: this row's authority sets the header. */
+  deciding?: boolean;
+  /** Delegate rows: the most this delegate can move. */
+  allowance?: TokenValue;
 }) {
   const [tone, text] = badge;
   const multisig = authority?.multisig;
   const counts = multisig && { m: multisig.m, n: multisig.signers.length };
+  const allowed = allowance && allowanceText(allowance);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 first:border-t-0">
-      <span className="text-sm text-fg-muted">{t(label)}</span>
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+        {t(label)}
+        {deciding && <DecidingMark />}
+      </span>
+      <span className="flex max-w-full flex-wrap items-center gap-2">
         {authority && showAddress && <AddressChip value={authority.address} href={solscan(authority.address)} />}
         <Badge tone={tone} label={text} vars={counts} />
       </span>
+      {(evidence || allowed) && (
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
+          {evidence && <EvidenceTag evidence={evidence} />}
+          {allowed && <span className="text-xs leading-5 text-fg-muted">{allowed}</span>}
+        </div>
+      )}
       {multisig && (
         <div className="flex w-full flex-wrap items-center gap-2 pt-1">
           <span className="text-xs text-fg-subtle">{t('multisigSigners', counts)}</span>
@@ -51,41 +89,55 @@ function AuthorityRow({
   );
 }
 
-function SourceLine() {
-  return <p className="mt-5 border-t border-line pt-3 text-[11px] text-fg-subtle">{t('srcSolana')}</p>;
-}
-
-/** Says that the quantum-exposed keys shown above cannot be exploited today, and what an attack would need. */
-function TodayNote({ authorities }: { authorities: (Authority | undefined)[] }) {
-  const note = todayNote(authorities);
-  return note ? <p className={`mt-3 ${BODY}`}>{t(note, { bits: RECORD.bits, target: RECORD.targetBits })}</p> : null;
-}
-
-/** Program and program-owned account cards read only the upgrade authority, never keys kept in program state. */
-function NotChecked() {
-  return <p className={`mt-3 ${BODY}`}>{t('notChecked')}</p>;
-}
-
-function controlAuthority(control: ProgramControl): Authority | undefined {
-  return control === 'closed' || control === 'builtin' ? null : control;
+/** The label of the row the axes describe, when one does: a controlled card's basis row, or a program's upgrade
+ *  authority. */
+function axisRow(report: SolanaReport, basisRow: number | null): Key | undefined {
+  if (report.kind === 'controlled') return basisRow !== null ? report.rows[basisRow]?.label : undefined;
+  if (report.kind === 'program') return report.control && report.control !== 'closed' && report.control !== 'builtin' ? 'upgradeAuthority' : undefined;
+  return undefined;
 }
 
 export function SolanaResult({ report, onScan, busy }: { report: SolanaReport; onScan: (addr: string) => void; busy: boolean }) {
+  const v = verdictOf(report);
+  const plan = actionPlan(report, v);
+  return (
+    <Card>
+      <ResultHeader
+        title={report.kind === 'wallet' ? 'walletTitle' : report.kind === 'program' ? 'programTitle' : report.kind === 'account' ? 'accountTitle' : report.title}
+        address={report.address}
+        href={solscan(report.address)}
+        tone={v.tone}
+        verdict={CONTROL_LABEL[v.control]}
+        vars={v.counts}
+      />
+      <VerdictAxes verdict={v} rowLabel={axisRow(report, v.basisRow)} />
+      <SolanaActions plan={plan} />
+      <CardBody report={report} decidingRow={v.decidingRow} onScan={onScan} busy={busy} />
+      <Coverage ids={coverageNotes(report)} />
+      <SourceLine read={report.read} />
+    </Card>
+  );
+}
+
+/** What each kind of result reads, below the verdict and the actions. */
+function CardBody({
+  report,
+  decidingRow,
+  onScan,
+  busy,
+}: {
+  report: SolanaReport;
+  decidingRow: number | null;
+  onScan: (addr: string) => void;
+  busy: boolean;
+}) {
   if (report.kind === 'wallet') {
     const exposed = report.key === 'exposed';
     const empty = report.sol === 0 && report.tokens.length === 0;
     const hidden = report.tokens.length - SHOWN_TOKENS;
     return (
-      <Card>
-        <ResultHeader
-          title="walletTitle"
-          address={report.address}
-          href={solscan(report.address)}
-          tone={exposed ? 'bad' : 'warn'}
-          verdict={exposed ? 'vExposed' : 'vPda'}
-        />
-        <p className={BODY}>{t(exposed ? 'walletExposedBody' : 'walletPdaBody')}</p>
-        {exposed && <SolanaWalletHelp />}
+      <>
+        <p className={`mt-4 ${BODY}`}>{t(exposed ? 'walletExposedBody' : 'walletPdaBody')}</p>
         {empty && report.tokensAvailable ? (
           <p className={`mt-4 ${BODY}`}>{t(exposed ? 'walletEmpty' : 'walletPdaEmpty')}</p>
         ) : (
@@ -153,60 +205,73 @@ export function SolanaResult({ report, onScan, busy }: { report: SolanaReport; o
             </Link>
           </p>
         )}
-        <SourceLine />
-      </Card>
+      </>
     );
   }
 
   if (report.kind === 'program') {
-    const [tone, verdict, body] = programVerdict(report.control);
+    const control = report.control;
     return (
-      <Card>
-        <ResultHeader title="programTitle" address={report.address} href={solscan(report.address)} tone={tone} verdict={verdict} />
-        {report.control !== 'closed' && report.control !== 'builtin' && <AuthorityRow label="upgradeAuthority" authority={report.control} />}
-        <p className={`mt-3 ${BODY}`}>{t(body)}</p>
-        <TodayNote authorities={[controlAuthority(report.control)]} />
-        {report.control !== 'closed' && <NotChecked />}
-        <SourceLine />
-      </Card>
+      <>
+        {control !== 'closed' && control !== 'builtin' && (
+          <div className="mt-4">
+            <AuthorityRow label="upgradeAuthority" authority={control} evidence={controlEvidence(control)} />
+          </div>
+        )}
+        <p className={`mt-3 ${BODY}`}>{t(programAxes(report.control).body)}</p>
+      </>
     );
   }
 
   if (report.kind === 'controlled') {
-    const [tone, verdict] = rowsVerdict(report.rows);
     return (
-      <Card>
-        <ResultHeader title={report.title} address={report.address} href={solscan(report.address)} tone={tone} verdict={verdict} />
-        <p className={`mb-3 ${BODY}`}>{t(report.body)}</p>
-        {report.rows.map((row) => (
-          <AuthorityRow key={row.label} label={row.label} authority={row.authority} showAddress={row.label !== 'rowSigners'} />
+      <>
+        {report.value && <ValueBlock value={report.value} />}
+        <p className={`mb-3 mt-4 ${BODY}`}>{t(report.body)}</p>
+        {report.rows.map((row, i) => (
+          <AuthorityRow
+            key={row.label}
+            label={row.label}
+            authority={row.authority}
+            showAddress={row.label !== 'rowSigners'}
+            evidence={rowEvidence(row.authority)}
+            deciding={i === decidingRow}
+            allowance={row.allowance}
+          />
         ))}
-        <TodayNote authorities={report.rows.map((r) => r.authority)} />
+        {report.lockup && <LockupLine lockup={report.lockup} />}
         {report.sol !== undefined && report.sol > 0 && <p className="mt-3 font-mono text-sm tabular-nums text-fg-muted">{amount(report.sol)} SOL</p>}
-        {report.scanTarget && (
-          <Button variant="primary" size="sm" disabled={busy} className="mt-4" onClick={() => onScan(report.scanTarget!)}>
-            {t('scanOwner')}
-          </Button>
+        {(report.scanTarget || report.mintTarget) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {report.scanTarget && (
+              <Button variant="primary" size="sm" disabled={busy} onClick={() => onScan(report.scanTarget!)}>
+                {t('scanOwner')}
+              </Button>
+            )}
+            {report.mintTarget && (
+              <Button size="sm" disabled={busy} onClick={() => onScan(report.mintTarget!)}>
+                {t('scanMint')}
+              </Button>
+            )}
+          </div>
         )}
-        <SourceLine />
-      </Card>
+      </>
     );
   }
 
-  const ownerAuthority = controlAuthority(report.ownerControl);
-  const [tone, verdict] = accountVerdict(report.ownerControl);
   return (
-    <Card>
-      <ResultHeader title="accountTitle" address={report.address} href={solscan(report.address)} tone={tone} verdict={verdict} />
-      <p className={BODY}>{t('accountBody')}</p>
+    <>
+      <p className={`mt-4 ${BODY}`}>{t('accountBody')}</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 py-2">
         <span className="text-sm text-fg-muted">{t('ownerProgram')}</span>
         <AddressChip value={report.owner} href={solscan(report.owner)} />
       </div>
-      <AuthorityRow label="ownerUpgrade" authority={ownerAuthority} badge={controlBadge(report.ownerControl)} />
-      <TodayNote authorities={[ownerAuthority]} />
-      <NotChecked />
-      <SourceLine />
-    </Card>
+      <AuthorityRow
+        label="ownerUpgrade"
+        authority={report.ownerControl === 'closed' || report.ownerControl === 'builtin' ? null : report.ownerControl}
+        badge={controlBadge(report.ownerControl)}
+        evidence={controlEvidence(report.ownerControl)}
+      />
+    </>
   );
 }
