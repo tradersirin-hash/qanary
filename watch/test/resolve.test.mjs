@@ -197,7 +197,10 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.deepEqual(baselineFacts.linked, []);
     const text = baselineReply({ address: V3_MS, kind: 'squads_v3' }, baselineFacts);
     assert.match(text, new RegExp(`^<b>Now watching</b> Squads v3 multisig <code>${V3_MS}</code>\\n4 of 6 members \\(6 are Ed25519 keys\\); Squads v3 has no time lock \\(verified on-chain\\)\\n`));
-    assert.match(text, new RegExp(`\\nMultisig change index ${d.msChangeIndex}; highest authority index 1; execution by keys that are not members: not allowed \\(verified on-chain\\)\\n`));
+    assert.match(text, new RegExp(`\\nMultisig change index ${d.msChangeIndex}; authority counter \\(authority_index, which add_authority raises\\) 1; execution by keys that are not members: not allowed \\(verified on-chain\\)\\n`));
+    assert.doesNotMatch(text, /highest authority index/i, 'squads-mpl does not hold a transaction to the counter');
+    // The counter is 1, and a program can still name authority 5 or above as its upgrade authority.
+    assert.match(text, /\nWatch derives authorities 1 to 4; a program whose upgrade authority is authority 5 or above of this multisig reads "not identified"\.\n/);
     assert.match(text, new RegExp(`\\nAuthorities 1 to 4: <code>${V3_AUTHORITY_1}</code>, <code>[^<]+</code>, <code>[^<]+</code>, <code>[^<]+</code>; authority 0 is the multisig itself \\(verified on-chain: derived from <code>${V3_MS}</code>\\)\\n`));
   });
 

@@ -418,7 +418,7 @@ describe('diff: Squads v3 multisigs', () => {
     const config = diff(s(), read(squadsV3({ ...base, authorityIndex: 2, externalExecute: true }))).events[0];
     assert.deepEqual([config.authorityIndex, config.externalExecute, config.threshold], [[1, 2], [false, true], undefined]);
     const text = renderEvent(config);
-    assert.match(text, /\nHighest authority index: 1 → 2 \(verified on-chain\)\n/);
+    assert.match(text, /\nAuthority counter \(authority_index, which add_authority raises\): 1 → 2 \(verified on-chain\)\n/);
     assert.match(text, /\nExecution by keys that are not members: not allowed → allowed \(verified on-chain\)\n/);
   });
 

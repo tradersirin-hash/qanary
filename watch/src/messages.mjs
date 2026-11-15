@@ -255,7 +255,7 @@ const allowed = (x) => (x ? 'allowed' : 'not allowed');
 
 function squadsV3Lines(e) {
   const lines = [...thresholdLines(e), ...keyLines(e, '')];
-  if (e.authorityIndex && e.authorityIndex[0] !== e.authorityIndex[1]) lines.push(`Highest authority index: ${arrow(e.authorityIndex)} ${VERIFIED}`);
+  if (e.authorityIndex && e.authorityIndex[0] !== e.authorityIndex[1]) lines.push(`Authority counter (authority_index, which add_authority raises): ${arrow(e.authorityIndex)} ${VERIFIED}`);
   if (e.externalExecute && e.externalExecute[0] !== e.externalExecute[1]) lines.push(`Execution by keys that are not members: ${arrow(e.externalExecute, allowed)} ${VERIFIED}`);
   if (e.changeIndex && e.changeIndex[0] !== e.changeIndex[1]) lines.push(`Multisig change index: ${arrow(e.changeIndex)}; it moves when the multisig executes one of its own config transactions ${VERIFIED}`);
   return lines;
@@ -621,10 +621,16 @@ export function baselineReply(subject, facts, links) {
       lines.push(
         `<b>Now watching</b> Squads v3 multisig ${code(a)}`,
         `${factText(squadsV3Facts(s))} ${VERIFIED}`,
-        `Multisig change index ${num(s.changeIndex)}; highest authority index ${num(s.authority_index_max)}; execution by keys that are not members: ${allowed(s.externalExecute)} ${VERIFIED}`,
+        `Multisig change index ${num(s.changeIndex)}; authority counter (authority_index, which add_authority raises) ${num(s.authority_index_max)}; execution by keys that are not members: ${allowed(s.externalExecute)} ${VERIFIED}`,
       );
-      if (derived > 0) lines.push(`Authorities 1 to ${derived}: ${f.authorities.slice(1).map(code).join(', ')}; authority 0 is the multisig itself (${EVIDENCE_TEXT.verified}: derived from ${code(a)})`);
-      if (derived > 0 && s.authority_index_max > derived) lines.push(`Watch derives authorities 1 to ${derived}; a program whose upgrade authority is a higher authority of this multisig reads "not identified".`);
+      // squads-mpl lets a transaction use any authority index of 1 or above, whatever the counter says, so the
+      // derived range is stated for every multisig, not only for one whose counter is past it.
+      if (derived > 0) {
+        lines.push(
+          `Authorities 1 to ${derived}: ${f.authorities.slice(1).map(code).join(', ')}; authority 0 is the multisig itself (${EVIDENCE_TEXT.verified}: derived from ${code(a)})`,
+          `Watch derives authorities 1 to ${derived}; a program whose upgrade authority is authority ${derived + 1} or above of this multisig reads "not identified".`,
+        );
+      }
       for (const l of f.linked ?? []) {
         const which = l.authority_index === 0 ? 'this multisig itself (authority 0)' : `authority ${l.authority_index} of this multisig`;
         lines.push(`Program ${code(l.program)}: its upgrade authority is ${which}, so its watchers now follow this multisig too ${VERIFIED}`);

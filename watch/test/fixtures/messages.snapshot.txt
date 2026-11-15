@@ -298,7 +298,7 @@ Added: <code>FzTyhRoPLugR1uMPye2bjD4CiEjmmoSB9gotpAqaLRFL</code>, one Ed25519 ke
 Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a program-derived address (verified on-chain)
 Removed: <code>HtTNKbq8e31A9q2SEJJxS5hQN5PRTmq9tX9GtXv7AzZu</code> (verified on-chain)
 Removed: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
-Highest authority index: 1 → 2 (verified on-chain)
+Authority counter (authority_index, which add_authority raises): 1 → 2 (verified on-chain)
 Execution by keys that are not members: not allowed → allowed (verified on-chain)
 Multisig change index: 5 → 31; it moves when the multisig executes one of its own config transactions (verified on-chain)
 Read at slot 380000123 (finalized).
@@ -681,8 +681,9 @@ Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 === baseline.squadsV3
 <b>Now watching</b> Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
-Multisig change index 5; highest authority index 1; execution by keys that are not members: not allowed (verified on-chain)
+Multisig change index 5; authority counter (authority_index, which add_authority raises) 1; execution by keys that are not members: not allowed (verified on-chain)
 Authorities 1 to 4: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, <code>68nd213s4S7F8TNS4m6HqYsUhkf4ByG5pqpcscF8fYMt</code>, <code>G3qHjRJsqYSuXUAR3F3z9js9wHfYc6zQKgVmxfG7Zvmx</code>, <code>FTEdGf6efqCsiB2S3YiYS68xvBqufLvz8s2iP9MuCUkQ</code>; authority 0 is the multisig itself (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
+Watch derives authorities 1 to 4; a program whose upgrade authority is authority 5 or above of this multisig reads "not identified".
 Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: its upgrade authority is authority 1 of this multisig, so its watchers now follow this multisig too (verified on-chain)
 Program <code>7UKU88BxxWJ8jvXJBCwNmS56toUWSJbaBdy4rdP3BJzn</code>: its upgrade authority is this multisig itself (authority 0), so its watchers now follow this multisig too (verified on-chain)
 Watch reads finalized state about once a minute and reports changes after they execute.
@@ -692,9 +693,9 @@ Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
 === baseline.squadsV3ManyAuthorities
 <b>Now watching</b> Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>
 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
-Multisig change index 40; highest authority index 7; execution by keys that are not members: allowed (verified on-chain)
+Multisig change index 40; authority counter (authority_index, which add_authority raises) 7; execution by keys that are not members: allowed (verified on-chain)
 Authorities 1 to 4: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, <code>68nd213s4S7F8TNS4m6HqYsUhkf4ByG5pqpcscF8fYMt</code>, <code>G3qHjRJsqYSuXUAR3F3z9js9wHfYc6zQKgVmxfG7Zvmx</code>, <code>FTEdGf6efqCsiB2S3YiYS68xvBqufLvz8s2iP9MuCUkQ</code>; authority 0 is the multisig itself (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
-Watch derives authorities 1 to 4; a program whose upgrade authority is a higher authority of this multisig reads "not identified".
+Watch derives authorities 1 to 4; a program whose upgrade authority is authority 5 or above of this multisig reads "not identified".
 Watch reads finalized state about once a minute and reports changes after they execute.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR
