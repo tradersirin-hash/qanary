@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clusterTag, deployment, t, tOn, type Key } from './copy';
+import { clusterTag, deployment, KEYS, t, tOn, type Key } from './copy';
 
 // Every string that names a cluster, as the site showed it when both programs ran on devnet only.
 const DEVNET: Partial<Record<Key, string>> = {
@@ -56,7 +56,10 @@ describe('copy with both programs on devnet (the default)', () => {
 });
 
 describe('scan copy', () => {
-  const BADGES: Key[] = ['vExposed', 'vNoAuthority', 'vNoCriticalAuthority', 'vImmutable', 'authExposed', 'authMultisigExposed', 'authNone'];
+  const BADGES: Key[] = [
+    'vExposed', 'vNoAuthority', 'vNoCriticalAuthority', 'vImmutable', 'authExposed', 'authMultisigExposed', 'authNone',
+    'ctlSingleKey', 'ctlMultisig', 'ctlRevoked', 'ctlNotIdentified', 'authNotRead',
+  ];
 
   it('calls an Ed25519 key quantum-exposed, never bare "Exposed", and calls nothing safe', () => {
     expect(t('vExposed')).toBe('Quantum-exposed');
@@ -87,6 +90,76 @@ describe('scan copy', () => {
 
   it('calls the planned monitoring tier Qanary Watch', () => {
     expect(t('tierWatchTitle')).toBe('Qanary Watch');
+  });
+});
+
+describe('Solana result copy (Scan v2)', () => {
+  const V2_PREFIX = /^(axis|ctl|q[A-Z]|ev[A-Z]|act|prio|val[A-Z]|lockup|cov)/;
+  const SOURCE: Key[] = ['srcSolana', 'srcSlot', 'srcSlots', 'srcRpc', 'srcPrices', 'srcHoldings', 'srcBalances'];
+  const V2_KEYS: Key[] = [
+    ...KEYS.filter((k) => V2_PREFIX.test(k)),
+    'authNotRead', 'setsVerdict', 'custodyNotChecked', 'codeCheckBound', 'scanMint', ...SOURCE,
+  ];
+  const VARS = {
+    m: 2, n: 3, k: 2, row: 'Mint authority', label: 'x', level: 'not identified', amount: '1', usd: '$1', date: 'd', epoch: '1', current: '1',
+    slot: '1', min: '1', max: '2', host: 'h',
+  };
+
+  it('names the control axis in the header (R53)', () => {
+    expect(t('ctlSingleKey')).toBe('Single-key controlled');
+    expect(t('ctlMultisig', { m: 2, n: 3 })).toBe('2-of-3 multisig');
+    expect(t('ctlTimeLocked', { m: 3, n: 5 })).toBe('Time-locked 3-of-5 multisig');
+    expect(t('ctlDao')).toBe('DAO-controlled');
+    expect(t('vProgramControlled')).toBe('Program-controlled');
+    expect(t('ctlRevoked')).toBe('Authority revoked or never set');
+    expect(t('vImmutable')).toBe('No upgrade key'); // R53 "code immutable": a feature gate can still replace a program (676064d)
+    expect(t('vImmutable')).not.toMatch(/immutable/i);
+    expect(t('ctlNotIdentified')).toBe('Not identified');
+  });
+
+  it('says that whoever can upgrade the code can replace its checks (X1-1)', () => {
+    expect(t('codeCheckBound')).toBe('Whoever can upgrade the code can also replace every check it makes, post-quantum signature checks included.');
+  });
+
+  it('says key custody is not visible on-chain (X2-1)', () => {
+    expect(t('custodyNotChecked')).toMatch(/^Not visible on-chain: /);
+  });
+
+  it('keeps a multisig of Ed25519 keys quantum-exposed in every action line (R55, R57)', () => {
+    expect(t('actMultisig')).toContain('A multisig of Ed25519 keys is not post-quantum');
+    expect(t('actThreshold')).toContain('quantum-exposed');
+    expect(t('actMigrationOrder')).toBe(
+      'Write down every key that controls this, starting with the ones on this scan, and the order you would move them in once Solana supports post-quantum accounts.',
+    );
+  });
+
+  it('uses the four evidence words of the authority engine', () => {
+    expect([t('evVerified'), t('evInferred'), t('evNotIdentified'), t('evNotRead')]).toEqual(['verified on-chain', 'inferred from history', 'not identified', 'not read']);
+    expect(t('evController', { level: 'not identified' })).toBe('controller not identified');
+  });
+
+  it('builds a source line that can carry no URL path, query or key', () => {
+    expect(t('srcSolana')).toBe('Read-only · Solana mainnet');
+    for (const key of SOURCE) {
+      expect(t(key), key).not.toMatch(/\?|api-key|\//);
+    }
+  });
+
+  it('states facts only: no risk words, scores, rankings or post-quantum claims, and no unfilled slot', () => {
+    expect(V2_KEYS.length).toBeGreaterThan(60);
+    for (const key of V2_KEYS) {
+      const text = t(key);
+      expect(text, key).not.toMatch(/danger|unsafe|risk|vulnerab|critical|\bsafe|secure|score|rank/i);
+      expect(text, key).not.toMatch(/post-quantum[- ]controlled|quantum[- ](safe|proof|resistant)/i);
+      expect(text, key).not.toContain('exploitable');
+      expect(t(key, VARS), key).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it('drops the claims no read supports from the changed lines', () => {
+    expect(t('walletPdaBody')).not.toMatch(/safety/);
+    expect(t('upgradePda')).not.toMatch(/usually/);
+    expect(t('tokenAccountBody')).toMatch(/a delegate only up to its allowance/);
   });
 });
 

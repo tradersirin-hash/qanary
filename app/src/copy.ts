@@ -114,7 +114,7 @@ const copy = {
   walletExposedBody:
     'This address is an Ed25519 public key. It is public by design, so a quantum computer that solves the elliptic-curve discrete log could derive its private key and move everything below. No transaction is needed to expose it: the address is the key.',
   walletPdaBody:
-    'This address is off the Ed25519 curve, so no private key exists for it. Its safety depends on whichever program or signers control it.',
+    'This address is off the Ed25519 curve, so no private key exists for it. The program or signers that control it decide what can move.',
   walletEmpty: 'Nothing is held here right now, but the key is still public. Anything sent here later inherits the same exposure.',
   walletPdaEmpty: 'Nothing is held here right now.',
   atStake: 'Value behind this key',
@@ -152,7 +152,7 @@ const copy = {
   upgradeAuthority: 'Upgrade authority',
   upgradeExposed:
     'One Ed25519 key can replace this program. A quantum attacker who derives it can rewrite the code and everything it controls.',
-  upgradePda: 'Upgrades go through a program-derived address, usually a multisig. Check its signers: they are usually Ed25519 keys too.',
+  upgradePda: 'Upgrades go through a program-derived address, which has no private key. Whatever controls that address can replace this program.',
   upgradeNone: 'No upgrade authority: no key can upgrade the code.',
   programClosed: 'This program has been closed and can no longer run.',
   programBuiltin: 'Built into the validator. It changes only through a network-wide feature upgrade.',
@@ -162,7 +162,7 @@ const copy = {
   mintBody:
     "These keys can mint supply, freeze holders or, for a permanent delegate, move anyone's balance. Ed25519 keys here, alone or in a multisig, could be taken over by a quantum attacker.",
   tokenAccountTitle: 'Token account',
-  tokenAccountBody: 'These keys can move the tokens in this account:',
+  tokenAccountBody: 'These keys can move tokens out of this account, a delegate only up to its allowance:',
   stakeTitle: 'Stake account',
   stakeBody: 'The withdrawer key can take the staked SOL out; the staker key can only delegate or deactivate it.',
   voteTitle: 'Vote account',
@@ -177,6 +177,7 @@ const copy = {
   multisigBody:
     'An SPL Token multisig. Where it is a mint or token account authority, the token program requires signatures from its signers below and ignores a signature from this address itself, so the signers are what to check.',
   scanOwner: 'Scan owner',
+  scanMint: 'Scan mint',
 
   rowOwner: 'Owner',
   rowDelegate: 'Delegate',
@@ -220,6 +221,93 @@ const copy = {
   todayMultisig:
     'Not exploitable today: a quantum attacker would have to derive enough signer keys to meet the multisig threshold, and no quantum computer can derive even one Ed25519 key yet. The largest elliptic-curve key broken on one so far has {bits} bits; Ed25519 keys have {target}.',
 
+  // Solana result: who controls it (the header label), its quantum exposure, and how each authority was read.
+  // ctlTimeLocked and ctlDao wait for the census-engine slice: no Scan result shows them yet.
+  ctlSingleKey: 'Single-key controlled',
+  ctlMultisig: '{m}-of-{n} multisig',
+  ctlTimeLocked: 'Time-locked {m}-of-{n} multisig',
+  ctlDao: 'DAO-controlled',
+  ctlRevoked: 'Authority revoked or never set',
+  ctlNotIdentified: 'Not identified',
+  axisControl: 'Who controls it',
+  axisQuantum: 'Quantum exposure',
+  axisToday: 'Today',
+  axisControlRow: '{row}: {label}',
+  qKey: 'Ed25519 key: quantum-exposed. Its address is its public key.',
+  qMultisigOne: 'Ed25519 signer keys: quantum-exposed. One of them can meet the threshold alone.',
+  qMultisig: 'Ed25519 signer keys: quantum-exposed. Meeting the threshold takes {k} of them.',
+  qMultisigPda:
+    "Its Ed25519 signers cannot meet the threshold alone; the others are program-derived addresses with no private key, and their programs' own checks decide.",
+  qPda: "No private key: the controlling program's own checks decide.",
+  qNone: 'No key holds this authority, so no key is quantum-exposed here.',
+  qOtherRows: 'No supply or fund authority holds a key. The rows below show the kind of every other key.',
+  qNotRead: 'Not determined: Scan could not read who controls this.',
+  qOwnerKey: 'Its owner program can be upgraded by one Ed25519 key: quantum-exposed.',
+  qOwnerPda: "Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide.",
+  qOwnerNone: 'No key can upgrade its owner program.',
+  qOwnerNotRead: 'Not determined: Scan could not read who can upgrade its owner program.',
+  // The evidence words of the authority engine (authority/evidence.mjs EVIDENCE_TEXT), which Watch uses too.
+  evVerified: 'verified on-chain',
+  evInferred: 'inferred from history',
+  evNotIdentified: 'not identified',
+  evNotRead: 'not read',
+  evController: 'controller {level}',
+  authNotRead: 'Not read',
+  setsVerdict: 'Sets the verdict',
+
+  // Solana result: what to do today. The priority is carried by these words alone, never by a colour.
+  actTitle: 'What to do today',
+  prioStep: 'Nothing is urgent. One change can be made today.',
+  prioPlan: 'Nothing needs fixing today. Worth planning ahead.',
+  prioNone: 'Nothing to do today for the keys this scan reads.',
+  actForController: 'If you control it:',
+  actForUser: 'If you hold or use it:',
+  actUser: 'Nothing is needed from you today. This scan shows who can change it.',
+  actMultisig:
+    'Move an authority that one key holds to a multisig, so that no single key can use it alone. A multisig of Ed25519 keys is not post-quantum: each signer key stays quantum-exposed.',
+  actThreshold:
+    'Raise the threshold, or remove a signer listed more than once, so that at least two different keys must sign. The signers stay Ed25519 keys, which are quantum-exposed.',
+  actMigrationOrder:
+    'Write down every key that controls this, starting with the ones on this scan, and the order you would move them in once Solana supports post-quantum accounts.',
+  actController:
+    'Find out which multisig or program controls each program-derived address here, and check its signers and threshold. Scan does not identify it.',
+  actProgramState: 'Check who holds the admin keys the program keeps in its own state. Scan does not read them.',
+  actRetry: 'Scan could not read who controls this, so it suggests no action. Try again in a moment.',
+
+  // Solana result: the value behind the authorities. A fact line, never a score.
+  valSupplyTitle: 'Supply these authorities act on',
+  valBalanceTitle: 'Balance in this account',
+  valTokens: '{amount} tokens',
+  valSupplyNote: 'Full supply times the Jupiter price, not what could be sold.',
+  valBalanceNote: 'Balance times the Jupiter price.',
+  valAllowance: 'This delegate can move up to {amount} tokens.',
+  valAllowanceUsd: 'This delegate can move up to {amount} tokens ({usd} at the Jupiter price).',
+  valNoPrice: 'Jupiter has no price for this token, so no USD value is shown.',
+  valPriceFailed: 'The price could not be loaded right now, so no USD value is shown. Try again in a moment.',
+  valNotComputed:
+    'This token scales its displayed amounts (a UI multiplier or accrued interest), and this read did not compute them, so no amount or value is shown.',
+
+  // Solana result: a stake account's lockup.
+  lockupUntil: "Locked until {date}. Until then, a withdrawal also needs the lockup custodian's signature.",
+  lockupUntilEpoch: "Locked until epoch {epoch}; this read is in epoch {current}. Until then, a withdrawal also needs the lockup custodian's signature.",
+  lockupUntilBoth:
+    "Locked until {date} and epoch {epoch}; this read is in epoch {current}. Until both have passed, a withdrawal also needs the lockup custodian's signature.",
+  lockupEnded: 'No lockup in force: it ended {date}.',
+  lockupEndedEpoch: 'No lockup in force: it ended at epoch {epoch}.',
+  lockupEndedBoth: 'No lockup in force: it ended {date} and at epoch {epoch}.',
+  unixTime: 'unix time {n}',
+
+  // Solana result: what it does not cover.
+  covTitle: 'Not covered by this result',
+  covPdaNotIdentified: 'Not identified: the program, multisig or DAO behind each program-derived address shown here.',
+  covMetadata:
+    "Not checked: a metadata account outside the mint (such as Metaplex) and its update authority, which can change the token's name, symbol and image.",
+  covTokenAccountMint:
+    "Not checked here: the mint's freeze authority and, on Token-2022, its permanent delegate, which can also freeze or move these tokens. Scan the mint to see them.",
+  custodyNotChecked:
+    'Not visible on-chain: how each key shown here is kept and who holds it (a hardware wallet, a custodian, a browser wallet).',
+  codeCheckBound: 'Whoever can upgrade the code can also replace every check it makes, post-quantum signature checks included.',
+
   evmTitle: 'EVM address',
   evmExposedBody:
     'This key has signed transactions, so its public key is on-chain. It is the same key on every EVM chain, so funds on all of them share the same exposure.',
@@ -236,7 +324,14 @@ const copy = {
   rpcError: 'unreachable',
 
   // results + shared
-  srcSolana: 'Read-only · Solana mainnet · prices from Jupiter',
+  // The Solana source line, in parts joined with ' · '. The RPC is named by its host only, never its URL or key.
+  srcSolana: 'Read-only · Solana mainnet',
+  srcSlot: 'slot {slot}',
+  srcSlots: 'slots {min} to {max}',
+  srcRpc: 'RPC: {host}',
+  srcPrices: 'prices from Jupiter',
+  srcHoldings: 'token balances and prices from Jupiter',
+  srcBalances: 'token balances from Jupiter',
   srcEvm: 'Read-only · {chains}',
   evmTableCaption: 'Exposure and native balance per EVM chain',
   copyAddress: 'Copy address',
@@ -557,6 +652,8 @@ const copy = {
 };
 
 export type Key = keyof typeof copy;
+/** Every copy key, in source order. */
+export const KEYS = Object.keys(copy) as Key[];
 
 export function t(key: Key, vars?: Record<string, string | number>): string {
   let s = copy[key];
