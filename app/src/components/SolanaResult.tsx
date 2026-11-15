@@ -25,13 +25,14 @@ const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] t
 /** The USD value sits under the amount on phones and beside it from sm up, so long numbers never overflow. */
 const USD = 'block text-xs text-fg-subtle sm:ml-2 sm:inline sm:text-sm';
 
-/** What a delegate can move: its allowance, at the Jupiter price when there is one. Nothing when it was not computed. */
+/** What a delegate can move: its allowance, or the whole balance when the allowance exceeds it, at the Jupiter price
+ *  when there is one. Nothing when it was not computed. */
 function allowanceText(allowance: TokenValue): string | null {
   if (allowance.amount === null) return null;
   const tokens = amount(allowance.amount);
-  return allowance.price === 'ok' && allowance.usd !== undefined
-    ? t('valAllowanceUsd', { amount: tokens, usd: usd(allowance.usd) })
-    : t('valAllowance', { amount: tokens });
+  const value = allowance.price === 'ok' && allowance.usd !== undefined ? usd(allowance.usd) : null;
+  if (allowance.exceedsBalance) return value ? t('valAllowanceOverUsd', { amount: tokens, usd: value }) : t('valAllowanceOver', { amount: tokens });
+  return value ? t('valAllowanceUsd', { amount: tokens, usd: value }) : t('valAllowance', { amount: tokens });
 }
 
 function AuthorityRow({

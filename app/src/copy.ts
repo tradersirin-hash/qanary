@@ -282,6 +282,9 @@ const copy = {
   valBalanceNote: 'Balance times the Jupiter price.',
   valAllowance: 'This delegate can move up to {amount} tokens.',
   valAllowanceUsd: 'This delegate can move up to {amount} tokens ({usd} at the Jupiter price).',
+  valAllowanceOver: "This delegate's allowance is {amount} tokens, more than this account holds, so it can move the whole balance.",
+  valAllowanceOverUsd:
+    "This delegate's allowance is {amount} tokens, more than this account holds, so it can move the whole balance ({usd} at the Jupiter price).",
   valNoPrice: 'Jupiter has no price for this token, so no USD value is shown.',
   valPriceFailed: 'The price could not be loaded right now, so no USD value is shown. Try again in a moment.',
   valNotComputed:

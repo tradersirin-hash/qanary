@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../copy';
 import { RECORD } from '../data/qday';
 import { usd } from '../lib/format';
-import type { Authority, ControlRow, Lockup, ReadInfo, SolanaReport } from '../lib/solana';
+import type { Authority, ControlRow, Lockup, ReadInfo, SolanaReport, TokenValue } from '../lib/solana';
 import { lockupText } from './Evidence';
 import { SolanaResult } from './SolanaResult';
 import { coverageNotes, verdictOf } from './verdict';
@@ -196,6 +196,23 @@ describe('SolanaResult', () => {
     expect(text).toContain(t('scanOwner'));
     expect(text).toContain(t('scanMint'));
     expect(text).toContain(t('covTokenAccountMint'));
+  });
+
+  it('says a delegate whose allowance exceeds the balance can move the whole balance, valued at the balance', () => {
+    const tokenAccount = (balance: TokenValue, allowance: TokenValue) =>
+      controlled('tokenAccountTitle', 'tokenAccountBody', 'holding', [row('rowOwner', KEY), { ...row('rowDelegate', OTHER_KEY), allowance }], { value: balance });
+    const priced = textOf(render(tokenAccount(
+      { scope: 'balance', mint: MINT, amount: 10, usd: 10, price: 'ok' },
+      { scope: 'allowance', mint: MINT, amount: 100, usd: 10, price: 'ok', exceedsBalance: true },
+    )));
+    expect(priced).toContain(t('valAllowanceOverUsd', { amount: '100', usd: usd(10) }));
+    expect(priced).not.toContain('can move up to');
+    const empty = textOf(render(tokenAccount(
+      { scope: 'balance', mint: MINT, amount: 0, price: 'zero' },
+      { scope: 'allowance', mint: MINT, amount: 0.5, price: 'zero', exceedsBalance: true },
+    )));
+    expect(empty).toContain(t('valAllowanceOver', { amount: '0.5' }));
+    expect(empty).not.toContain('can move up to');
   });
 
   it('shows the lockup end date of a stake account', () => {

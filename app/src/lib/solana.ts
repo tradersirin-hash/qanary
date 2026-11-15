@@ -67,6 +67,10 @@ export type TokenValue = {
   /** ok: usd is set. none: Jupiter has no price. failed: the lookup failed. zero: the amount is 0, so no lookup ran.
    *  not_computed: amount is null, so no lookup ran. */
   price: 'ok' | 'none' | 'failed' | 'zero' | 'not_computed';
+  /** Allowance only: the delegated amount is larger than the balance. The token program refuses a transfer larger than
+   *  the balance, a delegate's included, so the delegate can move the whole balance and no more: `amount` stays the
+   *  allowance, while `usd` and `price` are the balance's. */
+  exceedsBalance?: true;
 };
 
 export type ControlRow = {
@@ -459,6 +463,11 @@ async function mintValue(r: Reader, mint: Address, info: Record<string, unknown>
   return valued('supply', mint, amount, amount ? await quote(mint) : null);
 }
 
+/** A raw token amount as the RPC writes it (a u64 in decimal); null for anything else. */
+function rawAmount(value: unknown): bigint | null {
+  return typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : null;
+}
+
 /** A token account's balance and its delegate's allowance, priced from one lookup, run only for a balance above 0.
  *  The RPC's UI amounts already apply a scaled multiplier or accrued interest. */
 async function tokenAccountValues(mint: Address, info: Record<string, unknown>): Promise<{ value: TokenValue; allowance?: TokenValue }> {
@@ -466,9 +475,17 @@ async function tokenAccountValues(mint: Address, info: Record<string, unknown>):
   const amount = balance?.amount === '0' ? 0 : uiAmount(balance?.uiAmountString);
   const q = amount ? await quote(mint) : null;
   const value = valued('balance', mint, amount, q);
-  const delegated = info.delegate ? (info.delegatedAmount as { uiAmountString?: unknown } | undefined) : undefined;
+  const delegated = info.delegate ? (info.delegatedAmount as { amount?: unknown; uiAmountString?: unknown } | undefined) : undefined;
   if (!delegated) return { value };
   const allowed = uiAmount(delegated.uiAmountString);
+  const held = rawAmount(balance?.amount);
+  const granted = rawAmount(delegated.amount);
+  // Approve does not check the balance, and the owner's own transfers never lower the allowance, so an allowance can
+  // exceed the balance. A transfer cannot: the delegate can then move the whole balance, which is what gets valued.
+  if (allowed !== null && value.amount !== null && held !== null && granted !== null && granted > held) {
+    const { usd, price } = value;
+    return { value, allowance: { scope: 'allowance', mint, amount: allowed, ...(usd !== undefined && { usd }), price, exceedsBalance: true } };
+  }
   const allowance: TokenValue =
     value.price === 'zero' && allowed !== null ? { scope: 'allowance', mint, amount: allowed, price: 'zero' } : valued('allowance', mint, allowed, q);
   return { value, allowance };

@@ -607,9 +607,47 @@ describe('token account value', () => {
     putTokenAccount(account, { mint, tokenAmount: { amount: '0', decimals: 6, uiAmount: 0, uiAmountString: '0' }, ...delegated });
     const report = await scanSolana(account);
     expect(report).toMatchObject({ value: { amount: 0, price: 'zero' } });
-    expect(rowOf(report, 'rowDelegate')?.allowance).toEqual({ scope: 'allowance', mint, amount: 0.5, price: 'zero' });
+    // An allowance on an empty account exceeds the balance: the delegate can move nothing now.
+    expect(rowOf(report, 'rowDelegate')?.allowance).toEqual({ scope: 'allowance', mint, amount: 0.5, price: 'zero', exceedsBalance: true });
     expect(jupiterCalls()).toBe(0);
     expect(report.read.jupiter).toBe('none');
+  });
+
+  it('values an allowance above the balance at the balance, since a transfer cannot exceed the balance', async () => {
+    putTokenAccount(account, {
+      mint, delegate: OTHER_KEY,
+      tokenAmount: { amount: '10000000', decimals: 6, uiAmount: 10, uiAmountString: '10' },
+      delegatedAmount: { amount: '18446744073709551615', decimals: 6, uiAmount: 18446744073709.55, uiAmountString: '18446744073709.551615' },
+    });
+    priceOf(mint, 1);
+    const report = await scanSolana(account);
+    expect(report).toMatchObject({ value: { amount: 10, usd: 10, price: 'ok' } });
+    expect(rowOf(report, 'rowDelegate')?.allowance).toMatchObject({ scope: 'allowance', amount: 18446744073709.551615, usd: 10, price: 'ok', exceedsBalance: true });
+    expect(jup.fetchUsdPrices).toHaveBeenCalledTimes(1);
+  });
+
+  it('values an allowance the owner has spent past at the balance: approve 100, then send 90', async () => {
+    putTokenAccount(account, {
+      mint, delegate: OTHER_KEY,
+      tokenAmount: { amount: '10000000', decimals: 6, uiAmount: 10, uiAmountString: '10' },
+      delegatedAmount: { amount: '100000000', decimals: 6, uiAmount: 100, uiAmountString: '100' },
+    });
+    priceOf(mint, 2);
+    expect(rowOf(await scanSolana(account), 'rowDelegate')?.allowance).toMatchObject({ amount: 100, usd: 20, price: 'ok', exceedsBalance: true });
+  });
+
+  it('values an allowance equal to or below the balance at the allowance', async () => {
+    for (const [raw, ui] of [['10000000', '10'], ['500000', '0.5']]) {
+      putTokenAccount(account, {
+        mint, delegate: OTHER_KEY,
+        tokenAmount: { amount: '10000000', decimals: 6, uiAmount: 10, uiAmountString: '10' },
+        delegatedAmount: { amount: raw, decimals: 6, uiAmount: Number(ui), uiAmountString: ui },
+      });
+      priceOf(mint, 2);
+      const allowance = rowOf(await scanSolana(account), 'rowDelegate')?.allowance;
+      expect(allowance, raw).toMatchObject({ amount: Number(ui), usd: Number(ui) * 2, price: 'ok' });
+      expect(allowance?.exceedsBalance, raw).toBeUndefined();
+    }
   });
 
   it('shows the close authority of a native account, whose mint is wrapped SOL', async () => {

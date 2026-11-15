@@ -144,7 +144,9 @@ Value never changes the priority, except that an address that holds nothing gets
 
 - **Mint: "Supply these authorities act on".** The full supply (the raw supply divided by 10 to the power of the decimals, the formula the readiness census uses) times the Jupiter price. It is not what could be sold.
 - **Token account: "Balance in this account".** The balance as the RPC reports it, with any UI multiplier or accrued interest applied, times the Jupiter price.
-- **A delegate's allowance.** The delegate row states the most it can move (its delegated amount), priced from the same lookup as the balance. A delegate cannot move the whole balance unless its allowance covers it.
+- **A delegate's allowance.** The delegate row states the most it can move, priced from the same lookup as the balance. A delegate cannot move the whole balance unless its allowance covers it. An allowance can also be larger than the balance: approving does not check the balance, and the owner's own transfers do not lower the allowance. The token program refuses any transfer larger than the balance, a delegate's included, so:
+  - an allowance up to the balance is stated with its value (`valAllowance`, `valAllowanceUsd`);
+  - an allowance above the balance is stated, and the row says the delegate can move the whole balance, valued at the balance (`valAllowanceOver`, `valAllowanceOverUsd`).
 
 A mint with no supply or fund authority set gets no value block at all: nothing acts on the supply, and no price lookup runs.
 
@@ -274,6 +276,8 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `valBalanceNote` | Balance times the Jupiter price. |
 | `valAllowance` | This delegate can move up to {amount} tokens. |
 | `valAllowanceUsd` | This delegate can move up to {amount} tokens ({usd} at the Jupiter price). |
+| `valAllowanceOver` | This delegate's allowance is {amount} tokens, more than this account holds, so it can move the whole balance. |
+| `valAllowanceOverUsd` | This delegate's allowance is {amount} tokens, more than this account holds, so it can move the whole balance ({usd} at the Jupiter price). |
 | `valNoPrice` | Jupiter has no price for this token, so no USD value is shown. |
 | `valPriceFailed` | The price could not be loaded right now, so no USD value is shown. Try again in a moment. |
 | `valNotComputed` | This token scales its displayed amounts (a UI multiplier or accrued interest), and this read did not compute them, so no amount or value is shown. |
