@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clusterConfig, parseCluster } from './cluster';
+import { clusterConfig, MAINNET_PUBLIC_RPC, mainnetEpochOfSlot, parseCluster, rpcHost } from './cluster';
 import { explorer } from './links';
 
 describe('parseCluster', () => {
@@ -42,6 +42,32 @@ describe('clusterConfig', () => {
   it('offers an airdrop on devnet only', () => {
     expect(clusterConfig('devnet', {}).airdrop).toBe(true);
     expect(clusterConfig('mainnet', {}).airdrop).toBe(false);
+  });
+});
+
+describe('rpcHost', () => {
+  it('keeps the host name only', () => {
+    expect(rpcHost(MAINNET_PUBLIC_RPC)).toBe('solana-rpc.publicnode.com');
+    expect(rpcHost('https://u:p@rpc.example.test:8899/v1/SECRET?x=1#f')).toBe('rpc.example.test');
+  });
+
+  it('drops an API key in the query', () => {
+    const host = rpcHost('https://mainnet.helius-rpc.com/?api-key=SECRET');
+    expect(host).toBe('mainnet.helius-rpc.com');
+    expect(host).not.toContain('SECRET');
+  });
+
+  it('is null for a value that is not a URL', () => {
+    expect(rpcHost('not a url')).toBeNull();
+  });
+});
+
+describe('mainnetEpochOfSlot', () => {
+  it('counts 432,000 slots an epoch from slot 0', () => {
+    expect(mainnetEpochOfSlot(0n)).toBe(0n);
+    expect(mainnetEpochOfSlot(431_999n)).toBe(0n);
+    expect(mainnetEpochOfSlot(432_000n)).toBe(1n);
+    expect(mainnetEpochOfSlot(466_443_963n)).toBe(1079n);
   });
 });
 

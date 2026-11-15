@@ -31,3 +31,18 @@ export function clusterConfig(cluster: Cluster, env: RpcEnv): ClusterConfig {
     ? { cluster, rpc: env.VITE_DEVNET_RPC || DEVNET_PUBLIC_RPC, chain: 'solana:devnet', airdrop: true }
     : { cluster, rpc: env.VITE_SOLANA_RPC || MAINNET_PUBLIC_RPC, chain: 'solana:mainnet', airdrop: false };
 }
+
+/** The host name of an RPC URL only: no scheme, credentials, port, path, query or fragment. null if `url` does not
+ *  parse. The Scan's source line shows this; VITE_SOLANA_RPC can carry ?api-key=, so the URL itself is never shown or
+ *  logged. */
+export function rpcHost(url: string): string | null {
+  try {
+    return new URL(url).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
+/** mainnet-beta's epoch schedule: 432,000 slots an epoch, no warm-up. The Scan reads mainnet only. */
+export const MAINNET_SLOTS_PER_EPOCH = 432_000n;
+export const mainnetEpochOfSlot = (slot: bigint): bigint => slot / MAINNET_SLOTS_PER_EPOCH;

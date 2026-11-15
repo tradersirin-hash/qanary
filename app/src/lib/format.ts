@@ -20,3 +20,15 @@ export function exactSol(lamportsValue: bigint): string {
 export function short(addr: string): string {
   return addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : addr;
 }
+
+/** "2026-11-23 14:05 UTC"; null when `ms` is not a date this form can write: not representable (e.g. a lockup at
+ *  i64::MAX seconds) or outside the years 0000 to 9999. */
+export function utcMinute(ms: number): string | null {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return null;
+  const iso = d.toISOString();
+  return /^\d{4}-/.test(iso) ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : null;
+}
+
+/** A slot or epoch with thousands separators: 466,443,963. */
+export const bigintText = (n: bigint): string => n.toLocaleString('en-US');
