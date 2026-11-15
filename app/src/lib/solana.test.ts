@@ -447,7 +447,7 @@ describe('stake lockup', () => {
 describe('nonce, vote and SPL multisig accounts', () => {
   const account = synthetic(0x77);
 
-  it('read in 2 calls each', async () => {
+  it('read in 2 calls each, with no Jupiter call', async () => {
     chain.state.accounts.set(account, {
       owner: SYSTEM_PROGRAM, space: 80n, data: new Uint8Array(80),
       parsed: { program: 'nonce', type: 'initialized', info: { authority: KEY, blockhash: SYSTEM_PROGRAM, feeCalculator: { lamportsPerSignature: '5000' } } },
@@ -470,9 +470,10 @@ describe('nonce, vote and SPL multisig accounts', () => {
     });
     expect(await scanSolana(account)).toMatchObject({ title: 'multisigTitle', rows: [{ authority: { kind: 'exposed', multisig: { m: 2 } } }] });
     expect(calls('getAccountInfo')).toBe(2);
+    expect(jupiterCalls()).toBe(0);
   });
 
-  it('make no Jupiter calls, nor do stake accounts', async () => {
+  it('make no Jupiter calls for a vote account without voters, nor for a stake account', async () => {
     chain.state.accounts.set(account, {
       owner: VOTE_PROGRAM, data: new Uint8Array(200),
       parsed: { program: 'vote', type: 'vote', info: { authorizedWithdrawer: KEY, authorizedVoters: [] } },
