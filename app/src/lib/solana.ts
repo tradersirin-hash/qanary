@@ -109,8 +109,9 @@ export type ReadInfo = {
   at: number;
   /** RPC host name only; null if the URL does not parse. */
   rpcHost: string | null;
-  /** What Jupiter supplied on this result. */
-  jupiter: 'none' | 'prices' | 'holdings';
+  /** What Jupiter supplied on this result. holdings: token balances and at least one price. balances: token balances,
+   *  but no price came back. prices: prices only (the balances came from the RPC or there were none). */
+  jupiter: 'none' | 'prices' | 'holdings' | 'balances';
 };
 
 type WalletCard = {
@@ -384,7 +385,8 @@ async function scanWallet(r: Reader, a: Address, lamports: bigint): Promise<Scan
       kind: 'wallet', key: keyKind(a), sol, solUsd, tokens, tokensAvailable: held !== null, totalUsd, pricesPartial,
       pricesFailed: failed, symbolsFailed,
     },
-    jupiter: jup !== null ? 'holdings' : anyPriced ? 'prices' : 'none',
+    // The source line names prices only when one came back, even if Jupiter answered the holdings lookup.
+    jupiter: jup !== null ? (anyPriced ? 'holdings' : 'balances') : anyPriced ? 'prices' : 'none',
   };
 }
 

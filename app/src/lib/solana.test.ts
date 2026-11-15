@@ -238,12 +238,22 @@ describe('read info', () => {
 describe('wallet', () => {
   const wallet = synthetic(0x11);
 
-  it('says Jupiter supplied the holdings when its holdings lookup answered', async () => {
+  it('says Jupiter supplied the holdings and prices when both lookups answered', async () => {
     putWallet(wallet, 2_000_000_000n);
     jup.fetchHoldings.mockResolvedValue({ lamports: 2_000_000_000n, tokens: [{ mint: synthetic(0x22), amount: 5n, uiAmount: 5 }] });
+    jup.fetchUsdPrices.mockResolvedValue({ prices: { [WSOL_MINT]: 150 }, partial: true, failed: false });
     const report = await scanSolana(wallet);
     expect(report.kind).toBe('wallet');
     expect(report.read.jupiter).toBe('holdings');
+  });
+
+  it('says Jupiter supplied only balances when its holdings lookup answered but no price came back', async () => {
+    putWallet(wallet, 2_000_000_000n);
+    jup.fetchHoldings.mockResolvedValue({ lamports: 2_000_000_000n, tokens: [{ mint: synthetic(0x22), amount: 5n, uiAmount: 5 }] });
+    jup.fetchUsdPrices.mockResolvedValue({ prices: {}, partial: false, failed: true });
+    const report = await scanSolana(wallet);
+    expect(report.kind === 'wallet' && report.pricesFailed).toBe(true);
+    expect(report.read.jupiter).toBe('balances');
   });
 
   it('says Jupiter supplied prices when only the SOL price came back', async () => {
