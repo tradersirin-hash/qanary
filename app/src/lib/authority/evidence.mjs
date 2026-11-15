@@ -68,6 +68,18 @@ export function squadsFacts(s) {
   return `${s.threshold} of ${plural(s.members, 'member', 'members')} (${s.voters} can vote; ${kindsText(s.member_kinds)}), time lock ${s.time_lock_seconds} s, ${config}`;
 }
 
+/** A Squads v3 multisig from summarizeSquadsV3 (or a controller carrying the same fields): "4 of 6 members
+ *  (6 are Ed25519 keys); Squads v3 has no time lock". */
+export function squadsV3Facts(s) {
+  return `${s.threshold} of ${plural(s.members, 'member', 'members')} (${kindsText(s.member_kinds ?? {})}); Squads v3 has no time lock`;
+}
+
+/** A Coral multisig from summarizeCoral (or a controller carrying the same fields): "6 of 13 owners (13 are Ed25519
+ *  keys); Coral has no time lock". */
+export function coralFacts(s) {
+  return `${s.threshold} of ${plural(s.members, 'owner', 'owners')} (${kindsText(s.member_kinds ?? {})}); Coral has no time lock`;
+}
+
 /** Key facts for an authority, without its evidence level:
  *  - a key kind from keyKind ('single_key', 'pda', 'burned'), KIND_NOT_CHECKED, or 'none' / null for no authority;
  *  - an SPL Token multisig from splMultisigSummary ({ type: 'spl_token', ... });
@@ -98,9 +110,7 @@ function controllerLine(r) {
   }
   if (r.class === 'squads_v3' && c.verified) {
     const lines = [`Controller: Squads v3 authority ${c.authority_index} of ${c.multisig} ${derived(c.multisig)}`];
-    if (Number.isInteger(c.threshold)) {
-      lines.push(`${c.multisig}: ${c.threshold} of ${plural(c.members, 'member', 'members')} (${kindsText(c.member_kinds ?? {})}); Squads v3 has no time lock (${level('verified')})`);
-    }
+    if (Number.isInteger(c.threshold)) lines.push(`${c.multisig}: ${squadsV3Facts(c)} (${level('verified')})`);
     return lines;
   }
   if (r.class === 'spl_governance' && c.verified) {

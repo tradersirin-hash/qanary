@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CORAL_MULTISIG, SQUADS_V3, SQUADS_V4 } from './constants.mjs';
-import { describeControl, EVIDENCE_TEXT, evidenceLevel, KIND_NOT_CHECKED, keyFacts, splMultisigFacts, squadsFacts } from './evidence.mjs';
+import { coralFacts, describeControl, EVIDENCE_TEXT, evidenceLevel, KIND_NOT_CHECKED, keyFacts, splMultisigFacts, squadsFacts, squadsV3Facts } from './evidence.mjs';
 import { splMultisigSummary } from './token.mjs';
 import { KEYS, key } from './fixtures/vectors.mjs';
 
@@ -112,6 +112,14 @@ describe('keyFacts', () => {
     expect(BANNED.test(withoutAddresses(keyFacts(KIND_NOT_CHECKED)))).toBe(false);
   });
 
+  it('states a Squads v3 and a Coral multisig with their key kinds and without a time lock', () => {
+    expect(squadsV3Facts(RESULTS.squadsV3.controller)).toBe('4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock');
+    expect(squadsV3Facts({ threshold: 1, members: 1, member_kinds: { single_key: 0, pda: 1, burned: 0 } })).toBe('1 of 1 member (0 are Ed25519 keys, 1 is a program-derived address); Squads v3 has no time lock');
+    expect(coralFacts(RESULTS.coral.controller)).toBe('6 of 13 owners (13 are Ed25519 keys); Coral has no time lock');
+    expect(coralFacts({ threshold: 2, members: 3, member_kinds: { single_key: 1, pda: 0, burned: 0, [KIND_NOT_CHECKED]: 2 } })).toBe('2 of 3 owners (1 is an Ed25519 key, 2 not checked); Coral has no time lock');
+    for (const s of [squadsV3Facts(RESULTS.squadsV3.controller), coralFacts(RESULTS.coral.controller)]) expect(s).not.toMatch(BANNED);
+  });
+
   it('refuses a kind it does not know', () => {
     expect(() => keyFacts('exposed')).toThrow(TypeError);
     expect(() => keyFacts({ type: 'other' })).toThrow(TypeError);
@@ -127,6 +135,10 @@ describe('describeControl', () => {
       `${VAULT}: a program-derived address (off the curve; no private key exists for it) (verified on-chain)`,
       `Controller: Squads v4 vault 0 of ${MS} (verified on-chain: derived from ${MS})`,
       `${MS}: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)`,
+    ]);
+    expect(describeControl(RESULTS.squadsV3).slice(1)).toEqual([
+      `Controller: Squads v3 authority 1 of ${RESULTS.squadsV3.controller.multisig} (verified on-chain: derived from ${RESULTS.squadsV3.controller.multisig})`,
+      `${RESULTS.squadsV3.controller.multisig}: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)`,
     ]);
     expect(describeControl(RESULTS.unknown)).toEqual([`${KEYS.pda}: a program-derived address (off the curve; no private key exists for it) (verified on-chain)`, 'Controller: not identified']);
     expect(describeControl(RESULTS.cpiSigner).at(-1)).toBe(`Controller: program ${key(9)}, which signed for it in the transactions read (inferred from history)`);
