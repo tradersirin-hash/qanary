@@ -79,12 +79,12 @@ Whoever can upgrade a program can also replace every check it makes, post-quantu
 
 ## 4. Today
 
-When a result shows an Ed25519 key, alone or as a multisig signer, the Today line says the key is not exploitable today. It gives the size of the largest elliptic-curve key broken on a quantum computer so far, from the record on the Q-Day page, against the 256 bits of an Ed25519 key.
+When a result shows an Ed25519 key that can use an authority on its own, or a multisig whose Ed25519 signers can meet its threshold, the Today line says the key is not exploitable today. It gives the size of the largest elliptic-curve key broken on a quantum computer so far, from the record on the Q-Day page, against the 256 bits of an Ed25519 key.
 
-- `todayKey`: one key can use an authority shown on the result (a lone key, or a multisig one key can use).
-- `todayMultisig`: only multisigs that need several keys hold the keys shown; an attacker would have to derive enough of them to meet the threshold.
+- `todayKey`: one key can use an authority on the result: an Ed25519 wallet, a lone key, or a multisig one key can use.
+- `todayMultisig`: otherwise, when an authority on the result is a multisig whose Ed25519 signers can meet its threshold; an attacker would have to derive enough of them to meet it.
 
-The line is left out when the result shows no Ed25519 key, for example a program-derived wallet.
+The line is left out when no such key is shown: for example a program-derived wallet or authority, an SPL Token multisig whose Ed25519 signers cannot meet its threshold (`qMultisigPda`), or no key at all. Such a multisig's Ed25519 signers are still listed on their row.
 
 ## 5. Evidence levels
 
@@ -146,13 +146,15 @@ Value never changes the priority, except that an address that holds nothing gets
 - **Token account: "Balance in this account".** The balance as the RPC reports it, with any UI multiplier or accrued interest applied, times the Jupiter price.
 - **A delegate's allowance.** The delegate row states the most it can move (its delegated amount), priced from the same lookup as the balance. A delegate cannot move the whole balance unless its allowance covers it.
 
-No value is shown, and the reason is given, when:
+A mint with no supply or fund authority set gets no value block at all: nothing acts on the supply, and no price lookup runs.
 
-- no supply or fund authority of a mint is set: nothing acts on the supply, and no price lookup runs;
-- the amount is 0: no price lookup runs;
-- a mint scales its displayed amounts (a UI multiplier or accrued interest) and no RPC is configured: the public RPC refuses the supply call (`getTokenSupply`), so the amount is not computed;
-- Jupiter has no price for the token;
-- the price lookup failed.
+An amount of 0 shows "0 tokens" with no price lookup and no note.
+
+No USD value is shown, and a note under the value says why, when:
+
+- a mint scales its displayed amounts (a UI multiplier or accrued interest) and either no RPC is configured (the public RPC refuses the supply call, `getTokenSupply`) or the configured RPC's supply call fails, so the amount is not computed (`valNotComputed`);
+- Jupiter has no price for the token (`valNoPrice`);
+- the price lookup failed (`valPriceFailed`).
 
 For a mint or a token account, the price lookup waits about 5 seconds at most. Prices fetched in the last 60 seconds are reused.
 
