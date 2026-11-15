@@ -1,6 +1,6 @@
 import { address, createSolanaRpc, getAddressDecoder, isOffCurveAddress, type Address } from '@solana/kit';
 import type { Key } from '../copy';
-import { MAINNET_PUBLIC_RPC } from './cluster';
+import { MAINNET_PUBLIC_RPC, rpcHost } from './cluster';
 import { SHOWN_TOKENS } from './constants';
 import { fetchHoldings, fetchSymbols, fetchUsdPrices, jupiterDeadline, WSOL_MINT, type Holdings } from './jupiter';
 
@@ -8,7 +8,10 @@ import { fetchHoldings, fetchSymbols, fetchUsdPrices, jupiterDeadline, WSOL_MINT
 // public RPC. That one refuses indexed calls (getTokenAccountsByOwner), so token balances come from Jupiter
 // unless a keyed RPC is configured.
 const CUSTOM_RPC = import.meta.env.VITE_SOLANA_RPC;
-const rpc = createSolanaRpc(CUSTOM_RPC || MAINNET_PUBLIC_RPC);
+const RPC_URL = CUSTOM_RPC || MAINNET_PUBLIC_RPC;
+const rpc = createSolanaRpc(RPC_URL);
+/** Host for the source line. Never the URL: VITE_SOLANA_RPC can carry ?api-key=. Never logged. */
+const RPC_HOST = rpcHost(RPC_URL);
 const addressDecoder = getAddressDecoder();
 
 const SYSTEM_PROGRAM: string = '11111111111111111111111111111111';
@@ -63,25 +66,43 @@ export type TokenHolding = {
   usd?: number;
 };
 
-export type SolanaReport =
-  | {
-      kind: 'wallet';
-      address: Address;
-      key: KeyKind;
-      sol: number;
-      solUsd?: number;
-      tokens: TokenHolding[];
-      tokensAvailable: boolean;
-      totalUsd?: number;
-      pricesPartial: boolean;
-      /** A price lookup (SOL's included) still failed after retries, e.g. under rate limiting. */
-      pricesFailed: boolean;
-      /** The symbol lookup still failed after retries, so names and "Unverified" badges are missing. */
-      symbolsFailed: boolean;
-    }
-  | { kind: 'program'; address: Address; control: ProgramControl }
-  | { kind: 'controlled'; title: Key; body: Key; address: Address; rows: ControlRow[]; sol?: number; scanTarget?: Address }
-  | { kind: 'account'; address: Address; owner: Address; ownerControl: ProgramControl };
+/** Where and when this result read the chain. */
+export type ReadInfo = {
+  /** Lowest and highest context.slot among the RPC responses used (equal for a one-read scan). */
+  slots: { min: bigint; max: bigint };
+  /** Device clock when the scan finished, ms since 1970; shown in UTC. */
+  at: number;
+  /** RPC host name only; null if the URL does not parse. */
+  rpcHost: string | null;
+  /** What Jupiter supplied on this result. */
+  jupiter: 'none' | 'prices' | 'holdings';
+};
+
+type WalletCard = {
+  kind: 'wallet';
+  key: KeyKind;
+  sol: number;
+  solUsd?: number;
+  tokens: TokenHolding[];
+  tokensAvailable: boolean;
+  totalUsd?: number;
+  pricesPartial: boolean;
+  /** A price lookup (SOL's included) still failed after retries, e.g. under rate limiting. */
+  pricesFailed: boolean;
+  /** The symbol lookup still failed after retries, so names and "Unverified" badges are missing. */
+  symbolsFailed: boolean;
+};
+type ProgramCard = { kind: 'program'; control: ProgramControl };
+type ControlledCard = { kind: 'controlled'; title: Key; body: Key; rows: ControlRow[]; sol?: number; scanTarget?: Address };
+type AccountCard = { kind: 'account'; owner: Address; ownerControl: ProgramControl };
+type Card = WalletCard | ProgramCard | ControlledCard | AccountCard;
+
+export type SolanaReport = { address: Address; read: ReadInfo } & Card;
+
+/** A card and what Jupiter supplied for it. */
+type Scanned = { card: Card; jupiter: ReadInfo['jupiter'] };
+/** A card that used no Jupiter data. */
+const chainOnly = (card: Card): Scanned => ({ card, jupiter: 'none' });
 
 export function keyKind(a: Address): KeyKind {
   return isOffCurveAddress(a) ? 'pda' : 'exposed';
@@ -107,6 +128,70 @@ function multisigAuthority(a: Address, multisig: Multisig): Authority {
   return { address: a, kind: exposed >= multisig.m ? 'exposed' : 'pda', multisig };
 }
 
+function base64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Account header plus the first bytes of its data. */
+type Head = { owner: string; executable: boolean; lamports: bigint; space: bigint; bytes: Uint8Array };
+/** A jsonParsed account, and the slot of the response it came in. */
+type Parsed = { program: string; type: string; info: Record<string, unknown>; slot: bigint };
+
+/** The reads of one scan. Each response's context.slot is noted, so the result can state the slots it read at. One
+ *  reader per scan keeps two overlapping scans from mixing their slots. */
+function createReader() {
+  let min: bigint | undefined;
+  let max: bigint | undefined;
+  const note = <T extends { context: { slot: bigint } }>(res: T): T => {
+    const { slot } = res.context;
+    if (min === undefined || slot < min) min = slot;
+    if (max === undefined || slot > max) max = slot;
+    return res;
+  };
+  return {
+    /** Account header plus the first `length` bytes of its data. */
+    async head(a: Address, length: number): Promise<Head | null> {
+      const { value } = note(await rpc.getAccountInfo(a, { encoding: 'base64', dataSlice: { offset: 0, length } }).send());
+      if (!value) return null;
+      return {
+        owner: value.owner as string,
+        executable: value.executable,
+        lamports: value.lamports as bigint,
+        space: value.space,
+        bytes: base64Bytes(value.data[0]),
+      };
+    },
+
+    async parsed(a: Address): Promise<Parsed | null> {
+      const { context, value } = note(await rpc.getAccountInfo(a, { encoding: 'jsonParsed' }).send());
+      const data = value?.data as { program: string; parsed: { type: string; info?: Record<string, unknown> } } | unknown[] | undefined;
+      if (!data || Array.isArray(data)) return null;
+      return { program: data.program, type: data.parsed.type, info: data.parsed.info ?? {}, slot: context.slot };
+    },
+
+    /** A failed lookup would silently fall back to the wrong single-key label, so it is retried once, and then the
+     *  error reaches the usual "try again" message. */
+    async multipleParsed(addresses: Address[]) {
+      const fetchAccounts = () => rpc.getMultipleAccounts(addresses, { encoding: 'jsonParsed' }).send();
+      return note(await fetchAccounts().catch(fetchAccounts)).value;
+    },
+
+    async tokenAccounts(owner: Address, programId: Address) {
+      return note(await rpc.getTokenAccountsByOwner(owner, { programId }, { encoding: 'jsonParsed' }).send()).value;
+    },
+
+    /** Lowest and highest slot read so far. Every scan reads its address first, so there always is one. */
+    slots(): { min: bigint; max: bigint } {
+      if (min === undefined || max === undefined) throw new Error('Nothing was read yet.');
+      return { min, max };
+    },
+  };
+}
+type Reader = ReturnType<typeof createReader>;
+
 /** Rows whose authority the token program checks with `validate_owner`, which accepts a multisig.
  *  The token-metadata update authority, and the confidential-transfer authority for UpdateMint and
  *  ApproveAccount, must sign themselves, so they are left as is. */
@@ -115,13 +200,10 @@ const NO_MULTISIG_ROWS = new Set<Key>(['rowMetadataUpdate', 'rowConfidential']);
 /** SPL Token and Token-2022, as deployed on mainnet, accept a multisig account owned by either token program
  *  wherever they call `validate_owner`: then m of its signers sign instead and the multisig's own signature is
  *  ignored. Show those signers rather than the multisig's own key. */
-async function resolveMultisigs(rows: ControlRow[]): Promise<ControlRow[]> {
-  const candidates = [...new Set(rows.flatMap((r) => (r.authority && !NO_MULTISIG_ROWS.has(r.label) ? [r.authority.address] : [])))];
+async function resolveMultisigs(r: Reader, rows: ControlRow[]): Promise<ControlRow[]> {
+  const candidates = [...new Set(rows.flatMap((row) => (row.authority && !NO_MULTISIG_ROWS.has(row.label) ? [row.authority.address] : [])))];
   if (candidates.length === 0) return rows;
-  // A failed lookup would silently fall back to the wrong single-key label, so retry once and then let the
-  // error reach the usual "try again" message.
-  const fetchAccounts = () => rpc.getMultipleAccounts(candidates, { encoding: 'jsonParsed' }).send();
-  const { value } = await fetchAccounts().catch(fetchAccounts);
+  const value = await r.multipleParsed(candidates);
   const found = new Map<string, Multisig>();
   value.forEach((account, i) => {
     const data = account?.data as { parsed?: { type?: string; info?: Record<string, unknown> } } | unknown[] | undefined;
@@ -130,39 +212,10 @@ async function resolveMultisigs(rows: ControlRow[]): Promise<ControlRow[]> {
     const multisig = multisigOf(data.parsed.info ?? {});
     if (multisig) found.set(candidates[i], multisig);
   });
-  return rows.map((r) => {
-    const multisig = r.authority && !NO_MULTISIG_ROWS.has(r.label) ? found.get(r.authority.address) : undefined;
-    return multisig && r.authority ? { ...r, authority: multisigAuthority(r.authority.address, multisig) } : r;
+  return rows.map((row) => {
+    const multisig = row.authority && !NO_MULTISIG_ROWS.has(row.label) ? found.get(row.authority.address) : undefined;
+    return multisig && row.authority ? { ...row, authority: multisigAuthority(row.authority.address, multisig) } : row;
   });
-}
-
-function base64Bytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-/** Account header plus the first `length` bytes of its data. */
-async function readHead(a: Address, length: number) {
-  const { value } = await rpc.getAccountInfo(a, { encoding: 'base64', dataSlice: { offset: 0, length } }).send();
-  if (!value) return null;
-  return {
-    owner: value.owner as string,
-    executable: value.executable,
-    lamports: value.lamports as bigint,
-    space: value.space,
-    bytes: base64Bytes(value.data[0]),
-  };
-}
-
-type Parsed = { program: string; type: string; info: Record<string, unknown> };
-
-async function readParsed(a: Address): Promise<Parsed | null> {
-  const { value } = await rpc.getAccountInfo(a, { encoding: 'jsonParsed' }).send();
-  const data = value?.data as { program: string; parsed: { type: string; info?: Record<string, unknown> } } | unknown[] | undefined;
-  if (!data || Array.isArray(data)) return null;
-  return { program: data.program, type: data.parsed.type, info: data.parsed.info ?? {} };
 }
 
 /** Upgrade authority stored in a ProgramData account: u32 tag (3) + u64 slot + Option<Pubkey>. */
@@ -172,22 +225,22 @@ function programDataAuthority(bytes: Uint8Array): Authority | undefined {
   return bytes.length < 45 ? undefined : authorityOf(addressDecoder.decode(bytes.slice(13, 45)));
 }
 
-async function programControl(program: Address, loader: string): Promise<ProgramControl> {
+async function programControl(r: Reader, program: Address, loader: string): Promise<ProgramControl> {
   if (loader === NATIVE_LOADER) return 'builtin';
   if (LOADERS_IMMUTABLE.has(loader)) return null;
 
   if (loader === LOADER_UPGRADEABLE) {
     // Program account: u32 tag (2 = Program) + programdata address.
-    const head = await readHead(program, 36);
+    const head = await r.head(program, 36);
     if (!head || head.bytes.length < 36 || head.bytes[0] !== 2) return undefined;
-    const pd = await readHead(addressDecoder.decode(head.bytes.slice(4, 36)), 45);
+    const pd = await r.head(addressDecoder.decode(head.bytes.slice(4, 36)), 45);
     if (!pd) return 'closed';
     return programDataAuthority(pd.bytes);
   }
 
   if (loader === LOADER_V4) {
     // LoaderV4State: u64 slot + authority (or next version) + u64 status (2 = Finalized).
-    const head = await readHead(program, 48);
+    const head = await r.head(program, 48);
     if (!head || head.bytes.length < 48) return undefined;
     if (head.bytes[40] === 2) return null;
     return authorityOf(addressDecoder.decode(head.bytes.slice(8, 40)));
@@ -197,15 +250,11 @@ async function programControl(program: Address, loader: string): Promise<Program
 }
 
 /** Token balances straight from a keyed RPC; the fallback when Jupiter is unreachable. */
-async function rpcHoldings(a: Address): Promise<Holdings['tokens'] | null> {
+async function rpcHoldings(r: Reader, a: Address): Promise<Holdings['tokens'] | null> {
   try {
-    const responses = await Promise.all(
-      [TOKEN_PROGRAM, TOKEN_2022_PROGRAM].map((programId) =>
-        rpc.getTokenAccountsByOwner(a, { programId: address(programId) }, { encoding: 'jsonParsed' }).send(),
-      ),
-    );
+    const responses = await Promise.all([TOKEN_PROGRAM, TOKEN_2022_PROGRAM].map((programId) => r.tokenAccounts(a, address(programId))));
     const byMint = new Map<string, Holdings['tokens'][number]>();
-    for (const { value } of responses) {
+    for (const value of responses) {
       for (const { account } of value) {
         const info = account.data.parsed.info;
         const raw = BigInt(info.tokenAmount.amount);
@@ -225,9 +274,10 @@ async function rpcHoldings(a: Address): Promise<Holdings['tokens'] | null> {
   }
 }
 
-async function scanWallet(a: Address, lamports: bigint): Promise<SolanaReport> {
+async function scanWallet(r: Reader, a: Address, lamports: bigint): Promise<Scanned> {
   const deadline = jupiterDeadline();
-  const held = (await fetchHoldings(a, deadline))?.tokens ?? (CUSTOM_RPC ? await rpcHoldings(a) : null);
+  const jup = await fetchHoldings(a, deadline);
+  const held = jup?.tokens ?? (CUSTOM_RPC ? await rpcHoldings(r, a) : null);
   const tokens: TokenHolding[] = (held ?? []).map((h) => ({ mint: address(h.mint), amount: h.amount, uiAmount: h.uiAmount }));
 
   // One price lookup for SOL (as wrapped SOL) and every token, largest holdings first, so a capped or
@@ -260,8 +310,11 @@ async function scanWallet(a: Address, lamports: bigint): Promise<SolanaReport> {
   const pricesPartial = partial || tokens.some((t) => t.usd === undefined) || (solUsd === undefined && sol > 0);
 
   return {
-    kind: 'wallet', address: a, key: keyKind(a), sol, solUsd, tokens, tokensAvailable: held !== null, totalUsd, pricesPartial,
-    pricesFailed: failed, symbolsFailed,
+    card: {
+      kind: 'wallet', key: keyKind(a), sol, solUsd, tokens, tokensAvailable: held !== null, totalUsd, pricesPartial,
+      pricesFailed: failed, symbolsFailed,
+    },
+    jupiter: jup !== null ? 'holdings' : anyPriced ? 'prices' : 'none',
   };
 }
 
@@ -320,74 +373,80 @@ function voteRows(info: Record<string, unknown>): ControlRow[] {
 
 export async function scanSolana(input: string): Promise<SolanaReport> {
   const a = address(input);
-  const head = await readHead(a, 45);
+  const r = createReader();
+  const { card, jupiter } = await scanCard(r, a);
+  return { ...card, address: a, read: { slots: r.slots(), at: Date.now(), rpcHost: RPC_HOST, jupiter } };
+}
+
+async function scanCard(r: Reader, a: Address): Promise<Scanned> {
+  const head = await r.head(a, 45);
   const sol = head ? Number(head.lamports) / 1e9 : 0;
 
   // Durable nonce accounts are system-owned but only their stored authority can move the SOL.
   if (head && head.owner === SYSTEM_PROGRAM && head.space === NONCE_ACCOUNT_SPACE) {
-    const parsed = await readParsed(a);
+    const parsed = await r.parsed(a);
     if (parsed?.program === 'nonce' && parsed.type === 'initialized') {
-      return {
-        kind: 'controlled', title: 'nonceTitle', body: 'nonceBody', address: a, sol,
+      return chainOnly({
+        kind: 'controlled', title: 'nonceTitle', body: 'nonceBody', sol,
         rows: [{ label: 'rowNonceAuthority', authority: authorityOf(parsed.info.authority), critical: true }],
-      };
+      });
     }
   }
 
   // Wallets: system-owned or not yet created. PDAs that hold SOL (e.g. multisig vaults) land here too.
-  if (!head || head.owner === SYSTEM_PROGRAM) return scanWallet(a, head?.lamports ?? 0n);
+  if (!head || head.owner === SYSTEM_PROGRAM) return scanWallet(r, a, head?.lamports ?? 0n);
 
-  if (head.executable) return { kind: 'program', address: a, control: await programControl(a, head.owner) };
+  if (head.executable) return chainOnly({ kind: 'program', control: await programControl(r, a, head.owner) });
 
   if (head.owner === LOADER_UPGRADEABLE) {
     if (head.bytes[0] === 3) {
-      return {
-        kind: 'controlled', title: 'programDataTitle', body: 'programDataBody', address: a,
+      return chainOnly({
+        kind: 'controlled', title: 'programDataTitle', body: 'programDataBody',
         rows: [{ label: 'rowUpgradeAuthority', authority: programDataAuthority(head.bytes) ?? null, critical: true }],
-      };
+      });
     }
     if (head.bytes[0] === 1 && head.bytes.length >= 37) {
       // Buffer: u32 tag (1) + Option<Pubkey> authority.
       const authority = head.bytes[4] === 1 ? authorityOf(addressDecoder.decode(head.bytes.slice(5, 37))) : null;
-      return {
-        kind: 'controlled', title: 'bufferTitle', body: 'bufferBody', address: a,
+      return chainOnly({
+        kind: 'controlled', title: 'bufferTitle', body: 'bufferBody',
         rows: [{ label: 'rowBufferAuthority', authority, critical: true }],
-      };
+      });
     }
   }
 
   if (head.owner === TOKEN_PROGRAM || head.owner === TOKEN_2022_PROGRAM) {
-    const parsed = await readParsed(a);
+    const parsed = await r.parsed(a);
     if (parsed?.type === 'mint') {
-      return { kind: 'controlled', title: 'mintTitle', body: 'mintBody', address: a, rows: await resolveMultisigs(mintRows(parsed.info)) };
+      return chainOnly({ kind: 'controlled', title: 'mintTitle', body: 'mintBody', rows: await resolveMultisigs(r, mintRows(parsed.info)) });
     }
     if (parsed?.type === 'account') {
-      return {
-        kind: 'controlled', title: 'tokenAccountTitle', body: 'tokenAccountBody', address: a,
-        rows: await resolveMultisigs(tokenAccountRows(parsed.info)), scanTarget: address(parsed.info.owner as string),
-      };
+      return chainOnly({
+        kind: 'controlled', title: 'tokenAccountTitle', body: 'tokenAccountBody',
+        rows: await resolveMultisigs(r, tokenAccountRows(parsed.info)), scanTarget: address(parsed.info.owner as string),
+      });
     }
     const multisig = parsed?.type === 'multisig' ? multisigOf(parsed.info) : null;
     if (multisig) {
-      return {
-        kind: 'controlled', title: 'multisigTitle', body: 'multisigBody', address: a,
+      return chainOnly({
+        kind: 'controlled', title: 'multisigTitle', body: 'multisigBody',
         rows: [{ label: 'rowSigners', authority: multisigAuthority(a, multisig), critical: true }],
-      };
+      });
     }
   }
 
   if (head.owner === STAKE_PROGRAM || head.owner === VOTE_PROGRAM) {
-    const parsed = await readParsed(a);
+    const parsed = await r.parsed(a);
     if (parsed && head.owner === STAKE_PROGRAM && (parsed.type === 'initialized' || parsed.type === 'delegated')) {
-      return { kind: 'controlled', title: 'stakeTitle', body: 'stakeBody', address: a, sol, rows: stakeRows(parsed.info) };
+      return chainOnly({ kind: 'controlled', title: 'stakeTitle', body: 'stakeBody', sol, rows: stakeRows(parsed.info) });
     }
     if (parsed && head.owner === VOTE_PROGRAM && parsed.type === 'vote') {
-      return { kind: 'controlled', title: 'voteTitle', body: 'voteBody', address: a, sol, rows: voteRows(parsed.info) };
+      return chainOnly({ kind: 'controlled', title: 'voteTitle', body: 'voteBody', sol, rows: voteRows(parsed.info) });
     }
   }
 
   // Any other program-owned account: only its owner program's upgrade authority is read, not keys in its state.
   const owner = address(head.owner);
-  const ownerHead = await readHead(owner, 0);
-  return { kind: 'account', address: a, owner, ownerControl: ownerHead ? await programControl(owner, ownerHead.owner) : undefined };
+  const ownerHead = await r.head(owner, 0);
+  return chainOnly({ kind: 'account', owner, ownerControl: ownerHead ? await programControl(r, owner, ownerHead.owner) : undefined });
 }
