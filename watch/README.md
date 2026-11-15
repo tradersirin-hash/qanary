@@ -1,6 +1,6 @@
 # Qanary Watch
 
-Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint or a Squads v4 multisig changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free while in beta.
+Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint or a multisig (Squads v4, Squads v3 or Coral) changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free while in beta.
 
 Status: version 0.1, built for a closed beta and not deployed yet. `/watch` works for the admin chat and for chats that open the invite link; the public opening is planned after 2026-12-05.
 
@@ -14,12 +14,20 @@ Send `/watch <address>` with one of these:
 | A loader-v4 program id | The program account | Program redeployed, upgrade authority changed, program status changed (a finalized program is no longer read), program closed, program created again at the same address |
 | A mint (Token or Token-2022) | The mint's base fields | Mint or freeze authority changed or removed, mint closed, mint created again at the same address (also when the close and the new initialization fall between two reads). Supply changes never alert. Token-2022 extension authorities are not followed in v0.1; Scan shows them. |
 | A Squads v4 multisig | The multisig account | Threshold, time lock, members added or removed, member permissions, config authority, rent collector, multisig closed |
+| A Squads v3 multisig | The multisig account | Threshold (before and after, and whether it went down or up), members added or removed, highest authority index, execution by keys that are not members, multisig change index (`ms_change_index`, which moves when the multisig executes one of its own config transactions), multisig closed. A new proposal moves the transaction index alone and never alerts. |
+| A Coral multisig | The multisig account | Threshold (before and after, and whether it went down or up), owners added or removed, owner set sequence number (`owner_set_seqno`, which goes up each time the owner list is replaced), multisig closed. Proposals are separate accounts, so every byte of the multisig account is compared. |
 | A wallet | The account itself | Account created, closed, owner changed, size or executable flag changed. Signing activity is not read in v0.1. |
 | `canary` | The devnet canary | See [The canary](#the-canary) |
 
-When a new authority is a program-derived address, Watch names its controller when the address is vault 0, 1, 2 or 3 of a Squads v4 multisig that a chat already watches. A chat that watches a program then also hears about changes to that multisig, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`.
+When a new authority is a program-derived address, Watch names its controller when the address is one that a multisig a chat already watches signs as:
 
-Watch does not follow nonce accounts, programs of the immutable BPF loaders, builtin programs, token accounts, SPL Token multisigs (it shows their m of n), Squads v3 multisigs or accounts of other programs. It answers what it found and links to Scan instead.
+- vault 0, 1, 2 or 3 of a Squads v4 multisig;
+- authority 1, 2, 3 or 4 of a Squads v3 multisig, or the Squads v3 multisig's own address, which squads-mpl signs as for authority 0;
+- the signer of a Coral multisig, derived from the multisig and the nonce its account stores.
+
+`/watch <multisig>` derives these addresses once, at most 4 per multisig, and links the watched programs whose upgrade authority is one of them; a program or mint watched later, or whose authority moves to one of them, is linked too. A chat that watches a program (or mint) then also hears about changes to that multisig, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`. A Squads v3 authority of 5 or above is not derived, and reads "not identified" too.
+
+Watch does not follow nonce accounts, programs of the immutable BPF loaders, builtin programs, token accounts, SPL Token multisigs (it shows their m of n), SPL Governance accounts, stake pools or accounts of other programs. It answers what it found and links to Scan instead. An authority that is an SPL Governance native treasury or a stake pool's withdraw authority reads "Controller: not identified": Watch v0.1 does not follow those controllers.
 
 ## Evidence levels
 
@@ -27,20 +35,20 @@ Every fact line of an alert ends with one of these:
 
 | Level | Meaning |
 |---|---|
-| verified on-chain | Read from the account itself at a finalized slot, or derived from it (a Squads vault address is derived from its multisig) |
+| verified on-chain | Read from the account itself at a finalized slot, or derived from it (a Squads vault or authority address, or a Coral signer, is derived from its multisig) |
 | inferred from history | Read from recent transactions rather than from an account (not used by v0.1 alerts) |
 | not identified | Watch could not tell who controls the address |
 | not read | The read failed or did not decode; this appears in `/list` and admin notices, never in an alert |
 
 Watch states facts and their level. It does not rate what it reports.
 
-Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority".
+Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority", "Squads v3 authority 1 of M" with "4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock", "the signer of Coral multisig M" with "6 of 13 owners (13 are Ed25519 keys); Coral has no time lock".
 
-Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added Squads members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; Scan shows it"; the alert itself is never held back for it.
+Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added multisig members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; Scan shows it"; the alert itself is never held back for it.
 
 ## What Watch reads
 
-- Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads multisigs (bytes 0 to 4096).
+- Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads v4, Squads v3 and Coral multisigs (bytes 0 to 4096).
 - Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`solana-rpc.publicnode.com`, then `api.mainnet-beta.solana.com`) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
 - The devnet canary on the public devnet RPC, and the same accounts on Helius devnet to confirm a change of status.
 - Telegram updates of two kinds: commands sent to the bot, and the bot's own membership in a chat. In groups, privacy mode stays on, so Watch sees commands and not the conversation.
@@ -54,7 +62,7 @@ In D1:
 - for each chat: its id and type (private, group, supergroup), whether it redeemed the beta invite, and its command counters;
 - the addresses each chat follows, when it started, and the links between a watched program or mint and its multisig;
 - for each followed address: the account bytes Watch compares (with balances and counters zeroed), the slot of the last change and the authority;
-- verified Squads vault addresses;
+- the addresses a watched multisig signs as (Squads v4 vaults, Squads v3 authorities, the Coral signer), derived from the multisig;
 - messages waiting to be sent, deleted once sent, and after 24 hours or 5 failed attempts in any case;
 - counters and settings (the lease of the minute tick, Helius credits used today, the canary's last reading).
 
