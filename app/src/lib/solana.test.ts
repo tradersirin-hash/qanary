@@ -154,6 +154,20 @@ function putStake(a: Address, lockup: { unixTimestamp: bigint; epoch: bigint; cu
   });
 }
 
+/** A token account, parsed as kit delivers it: amounts and UI amount strings are strings, decimals numbers. */
+function putTokenAccount(a: Address, info: Record<string, unknown>) {
+  chain.state.accounts.set(a, {
+    owner: TOKEN_PROGRAM,
+    data: new Uint8Array(165),
+    parsed: {
+      program: 'spl-token',
+      type: 'account',
+      info: { isNative: false, owner: KEY, state: 'initialized', tokenAmount: { amount: '1500000', decimals: 6, uiAmount: 1.5, uiAmountString: '1.5' }, ...info },
+    },
+  });
+}
+const priceOf = (mint: string, usd: number) => jup.fetchUsdPrices.mockResolvedValue({ prices: { [mint]: usd }, partial: false, failed: false });
+
 /** Loads solana.ts afresh, optionally with VITE_SOLANA_RPC set, since it reads the setting when it loads. */
 async function load(rpcUrl?: string) {
   if (rpcUrl !== undefined) vi.stubEnv('VITE_SOLANA_RPC', rpcUrl);
@@ -464,5 +478,154 @@ describe('nonce, vote and SPL multisig accounts', () => {
     putStake(account, { unixTimestamp: 0n, epoch: 0n });
     await scanSolana(account);
     expect(jupiterCalls()).toBe(0);
+  });
+});
+
+describe('mint value', () => {
+  const mint = synthetic(0x22);
+  const supply = '2500000000';
+
+  it('values the supply behind a mint authority at the Jupiter price, by the census formula', async () => {
+    putMint(mint, { mintAuthority: KEY, supply, decimals: 6 });
+    priceOf(mint, 0.4);
+    const report = await scanSolana(mint);
+    const amount = Number(BigInt(supply)) / 10 ** 6;
+    expect(report).toMatchObject({ kind: 'controlled', subject: 'authority', value: { scope: 'supply', mint, amount, usd: amount * 0.4, price: 'ok' } });
+    expect(jup.fetchUsdPrices).toHaveBeenCalledTimes(1);
+    expect(jup.fetchUsdPrices).toHaveBeenCalledWith([mint], Date.parse(NOW) + 10_000);
+    expect(report.read.jupiter).toBe('prices');
+  });
+
+  it('shows no value and asks Jupiter nothing when no authority is set', async () => {
+    putMint(mint, { supply });
+    const report = await scanSolana(mint);
+    expect(report.kind === 'controlled' && report.value).toBeUndefined();
+    expect(jupiterCalls()).toBe(0);
+    expect(report.read.jupiter).toBe('none');
+  });
+
+  it('asks Jupiter nothing for a supply of 0', async () => {
+    putMint(mint, { mintAuthority: KEY, supply: '0' });
+    expect(await scanSolana(mint)).toMatchObject({ value: { amount: 0, price: 'zero' } });
+    expect(jupiterCalls()).toBe(0);
+  });
+
+  it('says when Jupiter has no price, and when the lookup failed', async () => {
+    putMint(mint, { mintAuthority: KEY, supply });
+    const none = await scanSolana(mint);
+    expect(none).toMatchObject({ value: { price: 'none' } });
+    expect(none.kind === 'controlled' && none.value?.usd).toBeUndefined();
+    expect(none.read.jupiter).toBe('none');
+    jup.fetchUsdPrices.mockResolvedValue({ prices: {}, partial: true, failed: true });
+    expect(await scanSolana(mint)).toMatchObject({ value: { price: 'failed' } });
+  });
+
+  it('does not compute a supply it cannot read', async () => {
+    putMint(mint, { mintAuthority: KEY, supply: 12 });
+    expect(await scanSolana(mint)).toMatchObject({ value: { amount: null, price: 'not_computed' } });
+    expect(jupiterCalls()).toBe(0);
+  });
+
+  for (const extension of [
+    { extension: 'scaledUiAmountConfig', state: { authority: null, multiplier: '1.5', newMultiplier: '1.5', newMultiplierEffectiveTimestamp: 0n } },
+    { extension: 'interestBearingConfig', state: { rateAuthority: null, currentRate: 500, preUpdateAverageRate: 500, initializationTimestamp: 0n, lastUpdateTimestamp: 0n } },
+  ]) {
+    describe(`with ${extension.extension}`, () => {
+      const put = () => putMint(mint, { mintAuthority: KEY, supply, extensions: [extension] });
+
+      it('does not compute the supply on the public RPC, which refuses getTokenSupply', async () => {
+        put();
+        expect(await scanSolana(mint)).toMatchObject({ value: { scope: 'supply', amount: null, price: 'not_computed' } });
+        expect(calls('getTokenSupply')).toBe(0);
+        expect(jupiterCalls()).toBe(0);
+      });
+
+      it('asks a configured RPC for the UI supply', async () => {
+        const { scanSolana: scanKeyed } = await load(KEYED_RPC);
+        put();
+        chain.state.supply = '3750.25';
+        priceOf(mint, 2);
+        const report = await scanKeyed(mint);
+        expect(calls('getTokenSupply')).toBe(1);
+        expect(jup.fetchUsdPrices).toHaveBeenCalledTimes(1);
+        expect(report).toMatchObject({ value: { amount: 3750.25, usd: 7500.5, price: 'ok' } });
+      });
+
+      it('does not compute the supply when getTokenSupply fails', async () => {
+        const { scanSolana: scanKeyed } = await load(KEYED_RPC);
+        put();
+        expect(await scanKeyed(mint)).toMatchObject({ value: { amount: null, price: 'not_computed' } });
+        expect(calls('getTokenSupply')).toBe(1);
+        expect(jupiterCalls()).toBe(0);
+      });
+
+      it('asks nothing when no authority is set', async () => {
+        const { scanSolana: scanKeyed } = await load(KEYED_RPC);
+        putMint(mint, { supply, extensions: [extension] });
+        expect(await scanKeyed(mint)).toMatchObject({ value: undefined });
+        expect(calls('getTokenSupply')).toBe(0);
+      });
+    });
+  }
+});
+
+describe('token account value', () => {
+  const [account, mint] = [synthetic(0x99), synthetic(0x22)];
+  const delegated = { delegate: OTHER_KEY, delegatedAmount: { amount: '500000', decimals: 6, uiAmount: 0.5, uiAmountString: '0.5' } };
+
+  it('values the balance and the delegate allowance from one lookup, and links the owner and the mint', async () => {
+    putTokenAccount(account, { mint, ...delegated });
+    priceOf(mint, 4);
+    const report = await scanSolana(account);
+    expect(report).toMatchObject({
+      kind: 'controlled', title: 'tokenAccountTitle', subject: 'holding', scanTarget: KEY, mintTarget: mint,
+      value: { scope: 'balance', mint, amount: 1.5, usd: 6, price: 'ok' },
+    });
+    expect(rowOf(report, 'rowDelegate')).toMatchObject({ authority: { address: OTHER_KEY }, allowance: { scope: 'allowance', mint, amount: 0.5, usd: 2, price: 'ok' } });
+    expect(rowOf(report, 'rowOwner')?.allowance).toBeUndefined();
+    expect(jup.fetchUsdPrices).toHaveBeenCalledTimes(1);
+    expect(report.read.jupiter).toBe('prices');
+    // The head, the parsed account and the multisig lookup of the owner and the delegate.
+    expect(calls('getAccountInfo') + calls('getMultipleAccounts')).toBe(3);
+  });
+
+  it('asks Jupiter nothing for a balance of 0', async () => {
+    putTokenAccount(account, { mint, tokenAmount: { amount: '0', decimals: 6, uiAmount: 0, uiAmountString: '0' }, ...delegated });
+    const report = await scanSolana(account);
+    expect(report).toMatchObject({ value: { amount: 0, price: 'zero' } });
+    expect(rowOf(report, 'rowDelegate')?.allowance).toEqual({ scope: 'allowance', mint, amount: 0.5, price: 'zero' });
+    expect(jupiterCalls()).toBe(0);
+    expect(report.read.jupiter).toBe('none');
+  });
+
+  it('shows the close authority of a native account, whose mint is wrapped SOL', async () => {
+    putTokenAccount(account, {
+      isNative: true, mint: WSOL_MINT, closeAuthority: OTHER_KEY,
+      rentExemptReserve: { amount: '2039280', decimals: 9, uiAmount: 0.00203928, uiAmountString: '0.00203928' },
+      tokenAmount: { amount: '1000000000', decimals: 9, uiAmount: 1, uiAmountString: '1' },
+    });
+    const report = await scanSolana(account);
+    expect(rowOf(report, 'rowCloseAuthority')?.authority).toEqual({ address: OTHER_KEY, kind: 'exposed' });
+    expect(report).toMatchObject({ mintTarget: WSOL_MINT, value: { mint: WSOL_MINT, amount: 1 } });
+  });
+});
+
+describe('subject', () => {
+  it('is holding for the holder\'s own keys and authority for keys that act for everyone', async () => {
+    const account = synthetic(0x77);
+    const subject = async () => {
+      const report = await scanSolana(account);
+      return report.kind === 'controlled' ? report.subject : report.kind;
+    };
+    putTokenAccount(account, { mint: synthetic(0x22) });
+    expect(await subject()).toBe('holding');
+    putStake(account, { unixTimestamp: 0n, epoch: 0n });
+    expect(await subject()).toBe('holding');
+    putMint(account);
+    expect(await subject()).toBe('authority');
+    chain.state.accounts.set(account, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([3, 0, 0, 0, ...u64(9), 0, ...CODE]) });
+    expect(await subject()).toBe('authority');
+    chain.state.accounts.set(account, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([1, 0, 0, 0, 0, ...CODE]) });
+    expect(await subject()).toBe('authority');
   });
 });

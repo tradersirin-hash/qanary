@@ -14,6 +14,8 @@ const rpc = createSolanaRpc(RPC_URL);
 const RPC_HOST = rpcHost(RPC_URL);
 /** Enough for ProgramData (45), Buffer (37), a Program account (36) and LoaderV4State (48). */
 const HEAD_BYTES = 48;
+/** A value lookup gives Jupiter at most this long; fetchUsdPrices keeps 5 s of it in reserve, so a price waits <= 5 s. */
+const VALUE_BUDGET_MS = 10_000;
 const addressDecoder = getAddressDecoder();
 
 const SYSTEM_PROGRAM: string = '11111111111111111111111111111111';
@@ -55,11 +57,25 @@ export type Authority = { address: Address; kind: KeyKind; multisig?: Multisig }
 /** Who can change a program: an authority, null (no upgrade authority), closed, built-in, or undefined (unknown). */
 export type ProgramControl = Authority | 'closed' | 'builtin' | undefined;
 
+/** Tokens an authority acts on, and their USD value at Jupiter's price. A fact line, never a score. */
+export type TokenValue = {
+  scope: 'supply' | 'balance' | 'allowance';
+  mint: Address;
+  /** UI amount; null when Scan did not compute it. */
+  amount: number | null;
+  usd?: number;
+  /** ok: usd is set. none: Jupiter has no price. failed: the lookup failed. zero: the amount is 0, so no lookup ran.
+   *  not_computed: amount is null, so no lookup ran. */
+  price: 'ok' | 'none' | 'failed' | 'zero' | 'not_computed';
+};
+
 export type ControlRow = {
   label: Key;
   /** undefined: the field was missing or malformed in the read (evidence 'not_read'). null: no authority (verified). */
   authority: Authority | undefined;
   critical: boolean;
+  /** Delegate rows only: the most this delegate can move (delegatedAmount). */
+  allowance?: TokenValue;
 };
 
 /** A stake account's lockup, as the stake program applies it to a withdrawal. */
@@ -112,7 +128,22 @@ type WalletCard = {
   symbolsFailed: boolean;
 };
 type ProgramCard = { kind: 'program'; control: ProgramControl };
-type ControlledCard = { kind: 'controlled'; title: Key; body: Key; rows: ControlRow[]; sol?: number; scanTarget?: Address; lockup?: Lockup };
+type ControlledCard = {
+  kind: 'controlled';
+  title: Key;
+  body: Key;
+  rows: ControlRow[];
+  /** 'holding': the keys are the holder's own (token account, stake, vote, nonce). 'authority': a mint, ProgramData,
+   *  buffer or SPL multisig, whose keys act for everyone who uses it. */
+  subject: 'holding' | 'authority';
+  sol?: number;
+  scanTarget?: Address;
+  /** Token accounts: the mint, for the Scan mint button. */
+  mintTarget?: Address;
+  /** Mint: supply. Token account: balance. */
+  value?: TokenValue;
+  lockup?: Lockup;
+};
 type AccountCard = { kind: 'account'; owner: Address; ownerControl: ProgramControl };
 type Card = WalletCard | ProgramCard | ControlledCard | AccountCard;
 
@@ -135,6 +166,11 @@ function authorityOf(value: unknown): Authority | undefined {
   const a = address(value);
   if (SMALL_ORDER.has(a)) return null;
   return { address: a, kind: keyKind(a) };
+}
+
+/** The address in `value`, or undefined when it is not one. */
+function addressOf(value: unknown): Address | undefined {
+  return typeof value === 'string' && isAddress(value) ? address(value) : undefined;
 }
 
 function multisigOf(info: Record<string, unknown>): Multisig | null {
@@ -203,6 +239,11 @@ function createReader() {
 
     async tokenAccounts(owner: Address, programId: Address) {
       return note(await rpc.getTokenAccountsByOwner(owner, { programId }, { encoding: 'jsonParsed' }).send()).value;
+    },
+
+    /** The mint's UI supply as the RPC computes it, multiplier or accrued interest applied. */
+    async tokenSupply(mint: Address): Promise<string> {
+      return note(await rpc.getTokenSupply(mint).send()).value.uiAmountString;
     },
 
     /** Lowest and highest slot read so far. Every scan reads its address first, so there always is one. */
@@ -374,6 +415,63 @@ function mintRows(info: Record<string, unknown>): ControlRow[] {
   return rows;
 }
 
+/** Extensions with which the RPC scales a mint's UI amounts: a UI multiplier or accrued interest. */
+const SCALED_EXTENSIONS = new Set(['scaledUiAmountConfig', 'interestBearingConfig']);
+
+/** A UI amount string as the RPC writes it ("1234.5678"); null for anything else. */
+function uiAmount(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\d+(\.\d+)?$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** One Jupiter price lookup for one mint. */
+type Quote = { usd?: number; failed: boolean };
+
+async function quote(mint: Address): Promise<Quote> {
+  const { prices, failed } = await fetchUsdPrices([mint], Date.now() + VALUE_BUDGET_MS);
+  return { usd: prices[mint], failed };
+}
+
+/** `amount` of `mint` at the price in `q`. No lookup runs for 0 (zero) or for an amount Scan did not compute. */
+function valued(scope: TokenValue['scope'], mint: Address, amount: number | null, q: Quote | null): TokenValue {
+  if (amount === 0) return { scope, mint, amount: 0, price: 'zero' };
+  if (amount === null || q === null) return { scope, mint, amount: null, price: 'not_computed' };
+  if (q.usd !== undefined) return { scope, mint, amount, usd: amount * q.usd, price: 'ok' };
+  return { scope, mint, amount, price: q.failed ? 'failed' : 'none' };
+}
+
+/** The supply a mint's authorities act on, by the census formula: raw supply / 10^decimals, or for a scaled or
+ *  interest-bearing mint the RPC's UI supply, which publicnode refuses, so only a configured RPC is asked.
+ *  undefined when no critical authority is set: then nothing acts on the supply and no lookup runs. */
+async function mintValue(r: Reader, mint: Address, info: Record<string, unknown>, rows: ControlRow[]): Promise<TokenValue | undefined> {
+  if (rows.every((row) => !row.critical || row.authority === null)) return undefined;
+  const extensions = (info.extensions as { extension?: unknown }[] | undefined) ?? [];
+  let amount: number | null = null;
+  if (extensions.some((e) => SCALED_EXTENSIONS.has(e.extension as string))) {
+    amount = CUSTOM_RPC ? uiAmount(await r.tokenSupply(mint).catch(() => null)) : null;
+  } else if (typeof info.supply === 'string' && /^\d+$/.test(info.supply)) {
+    const n = Number(BigInt(info.supply)) / 10 ** Number(info.decimals);
+    amount = Number.isFinite(n) ? n : null;
+  }
+  return valued('supply', mint, amount, amount ? await quote(mint) : null);
+}
+
+/** A token account's balance and its delegate's allowance, priced from one lookup, run only for a balance above 0.
+ *  The RPC's UI amounts already apply a scaled multiplier or accrued interest. */
+async function tokenAccountValues(mint: Address, info: Record<string, unknown>): Promise<{ value: TokenValue; allowance?: TokenValue }> {
+  const balance = info.tokenAmount as { amount?: unknown; uiAmountString?: unknown } | undefined;
+  const amount = balance?.amount === '0' ? 0 : uiAmount(balance?.uiAmountString);
+  const q = amount ? await quote(mint) : null;
+  const value = valued('balance', mint, amount, q);
+  const delegated = info.delegate ? (info.delegatedAmount as { uiAmountString?: unknown } | undefined) : undefined;
+  if (!delegated) return { value };
+  const allowed = uiAmount(delegated.uiAmountString);
+  const allowance: TokenValue =
+    value.price === 'zero' && allowed !== null ? { scope: 'allowance', mint, amount: allowed, price: 'zero' } : valued('allowance', mint, allowed, q);
+  return { value, allowance };
+}
+
 function tokenAccountRows(info: Record<string, unknown>): ControlRow[] {
   const rows: ControlRow[] = [{ label: 'rowOwner', authority: authorityOf(info.owner), critical: true }];
   if (info.delegate) rows.push({ label: 'rowDelegate', authority: authorityOf(info.delegate), critical: true });
@@ -433,7 +531,7 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
     const parsed = await r.parsed(a);
     if (parsed?.program === 'nonce' && parsed.type === 'initialized') {
       return chainOnly({
-        kind: 'controlled', title: 'nonceTitle', body: 'nonceBody', sol,
+        kind: 'controlled', title: 'nonceTitle', body: 'nonceBody', subject: 'holding', sol,
         rows: [{ label: 'rowNonceAuthority', authority: authorityOf(parsed.info.authority), critical: true }],
       });
     }
@@ -447,14 +545,14 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
   if (head.owner === LOADER_UPGRADEABLE) {
     if (head.bytes[0] === 3) {
       return chainOnly({
-        kind: 'controlled', title: 'programDataTitle', body: 'programDataBody',
+        kind: 'controlled', title: 'programDataTitle', body: 'programDataBody', subject: 'authority',
         rows: [{ label: 'rowUpgradeAuthority', authority: programDataAuthority(head.bytes), critical: true }],
       });
     }
     if (head.bytes[0] === 1 && head.bytes.length >= 37) {
       // Buffer: u32 tag (1) + Option<Pubkey> authority.
       return chainOnly({
-        kind: 'controlled', title: 'bufferTitle', body: 'bufferBody',
+        kind: 'controlled', title: 'bufferTitle', body: 'bufferBody', subject: 'authority',
         rows: [{ label: 'rowBufferAuthority', authority: optionAuthority(head.bytes, 4), critical: true }],
       });
     }
@@ -463,18 +561,34 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
   if (head.owner === TOKEN_PROGRAM || head.owner === TOKEN_2022_PROGRAM) {
     const parsed = await r.parsed(a);
     if (parsed?.type === 'mint') {
-      return chainOnly({ kind: 'controlled', title: 'mintTitle', body: 'mintBody', rows: await resolveMultisigs(r, mintRows(parsed.info)) });
+      const rows = mintRows(parsed.info);
+      const [resolved, value] = await Promise.all([resolveMultisigs(r, rows), mintValue(r, a, parsed.info, rows)]);
+      return {
+        card: { kind: 'controlled', title: 'mintTitle', body: 'mintBody', subject: 'authority', rows: resolved, value },
+        jupiter: value?.price === 'ok' ? 'prices' : 'none',
+      };
     }
     if (parsed?.type === 'account') {
-      return chainOnly({
-        kind: 'controlled', title: 'tokenAccountTitle', body: 'tokenAccountBody',
-        rows: await resolveMultisigs(r, tokenAccountRows(parsed.info)), scanTarget: address(parsed.info.owner as string),
-      });
+      // For a native account the mint is the wrapped SOL mint.
+      const mint = addressOf(parsed.info.mint);
+      const [rows, values] = await Promise.all([
+        resolveMultisigs(r, tokenAccountRows(parsed.info)),
+        mint ? tokenAccountValues(mint, parsed.info) : undefined,
+      ]);
+      const allowance = values?.allowance;
+      return {
+        card: {
+          kind: 'controlled', title: 'tokenAccountTitle', body: 'tokenAccountBody', subject: 'holding',
+          rows: allowance ? rows.map((row) => (row.label === 'rowDelegate' ? { ...row, allowance } : row)) : rows,
+          scanTarget: addressOf(parsed.info.owner), mintTarget: mint, value: values?.value,
+        },
+        jupiter: values?.value.price === 'ok' ? 'prices' : 'none',
+      };
     }
     const multisig = parsed?.type === 'multisig' ? multisigOf(parsed.info) : null;
     if (multisig) {
       return chainOnly({
-        kind: 'controlled', title: 'multisigTitle', body: 'multisigBody',
+        kind: 'controlled', title: 'multisigTitle', body: 'multisigBody', subject: 'authority',
         rows: [{ label: 'rowSigners', authority: multisigAuthority(a, multisig), critical: true }],
       });
     }
@@ -483,10 +597,10 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
   if (head.owner === STAKE_PROGRAM || head.owner === VOTE_PROGRAM) {
     const parsed = await r.parsed(a);
     if (parsed && head.owner === STAKE_PROGRAM && (parsed.type === 'initialized' || parsed.type === 'delegated')) {
-      return chainOnly({ kind: 'controlled', title: 'stakeTitle', body: 'stakeBody', sol, ...stakeCard(parsed.info, parsed.slot) });
+      return chainOnly({ kind: 'controlled', title: 'stakeTitle', body: 'stakeBody', subject: 'holding', sol, ...stakeCard(parsed.info, parsed.slot) });
     }
     if (parsed && head.owner === VOTE_PROGRAM && parsed.type === 'vote') {
-      return chainOnly({ kind: 'controlled', title: 'voteTitle', body: 'voteBody', sol, rows: voteRows(parsed.info) });
+      return chainOnly({ kind: 'controlled', title: 'voteTitle', body: 'voteBody', subject: 'holding', sol, rows: voteRows(parsed.info) });
     }
   }
 
