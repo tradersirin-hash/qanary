@@ -331,6 +331,16 @@ describe('follows and fan-out', () => {
     assert.deepEqual(await store.programsWithAuthority(db, [V3, AUTH1]), [{ program: PROGRAM, authority: AUTH1 }]);
   });
 
+  it('a vault row written without multisig_kind after the migration (version 1 code during a deploy) still belongs to its Squads v4 multisig', async () => {
+    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow() });
+    // The INSERT version 1 wrote: no multisig_kind column.
+    await exec(db, ['INSERT INTO controllers (address, level, multisig, vault_index, checked_at) VALUES (?1, ?2, ?3, ?4, ?5)', VAULT0, 'verified', MULTISIG, 0, NOW]);
+    assert.deepEqual(db.peek('SELECT multisig_kind FROM controllers WHERE address = ?1', VAULT0), [{ multisig_kind: null }]);
+    assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: 'fp-ms', followed: true });
+    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG, role: 'upgrade' }]);
+  });
+
   it('no link to a multisig nobody watches, even with its vault rows kept', async () => {
     await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     assert.equal((await store.vaultControllers(db, [VAULT0])).get(VAULT0).followed, true);

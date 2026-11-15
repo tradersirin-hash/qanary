@@ -101,6 +101,12 @@ const SCHEMA_V2 = [
   "UPDATE controllers SET multisig_kind = 'squads_v4' WHERE multisig IS NOT NULL",
 ];
 
+/** The kind of multisig a controller row `c` belongs to, as SQL. A row with a multisig and no multisig_kind is a
+ *  Squads v4 vault: migration 2 marks the rows version 1 wrote, but a Worker still on version 1 code during a deploy
+ *  goes on inserting rows without the column after the migration. Rows without a multisig never reach the joins
+ *  that use this. */
+const CONTROLLER_KIND = "COALESCE(c.multisig_kind, 'squads_v4')";
+
 /** Statements that take the schema from version n − 1 to n. */
 const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1, 2: SCHEMA_V2 });
 
@@ -292,8 +298,8 @@ export async function vaultControllers(db, addresses) {
   const list = [...new Set(addresses.filter(Boolean))];
   if (!list.length) return new Map();
   const { results } = await db
-    .prepare(`SELECT c.address, c.multisig, c.multisig_kind, c.vault_index, s.fp AS multisig_fp, s.address AS multisig_subject FROM controllers c
-      LEFT JOIN subjects s ON s.address = c.multisig AND s.kind = c.multisig_kind
+    .prepare(`SELECT c.address, c.multisig, ${CONTROLLER_KIND} AS multisig_kind, c.vault_index, s.fp AS multisig_fp, s.address AS multisig_subject FROM controllers c
+      LEFT JOIN subjects s ON s.address = c.multisig AND s.kind = ${CONTROLLER_KIND}
       WHERE c.level = 'verified' AND c.multisig IS NOT NULL AND c.address IN (SELECT value FROM json_each(?1))`)
     .bind(JSON.stringify(list))
     .all();
@@ -626,7 +632,7 @@ export async function addWatch(db, chatId, subject, extras = {}) {
     statements.push(
       db
         .prepare(`INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
-          SELECT ?1, c.multisig, 'upgrade' FROM controllers c JOIN subjects m ON m.address = c.multisig AND m.kind = c.multisig_kind
+          SELECT ?1, c.multisig, 'upgrade' FROM controllers c JOIN subjects m ON m.address = c.multisig AND m.kind = ${CONTROLLER_KIND}
           WHERE c.address = ?2 AND c.level = 'verified'`)
         .bind(subject, row.authority),
     );
