@@ -1,5 +1,5 @@
 import type { Key } from '../copy';
-import type { Authority, ControlRow, Multisig, ProgramControl } from '../lib/solana';
+import type { Authority, ControlRow, KeyKind, Multisig, ProgramControl, SolanaReport } from '../lib/solana';
 import type { Tone } from './ui';
 
 // An Ed25519 key is quantum-exposed, not exploitable today. An authority one derived key can use (a lone key, or a
@@ -74,4 +74,248 @@ export function accountVerdict(owner: ProgramControl): [Tone, Key] {
 export function todayNote(authorities: (Authority | undefined)[]): Key | null {
   if (authorities.some(oneKey)) return 'todayKey';
   return authorities.some((a) => a?.kind === 'exposed') ? 'todayMultisig' : null;
+}
+
+// The two-axis verdict: who controls an address, and how quantum-exposed those keys are. Every value states what was
+// read and how it is known; none of them is a score or a ranking, and none says an authority is post-quantum
+// controlled, because nothing Scan reads can verify that.
+
+/** The evidence levels of the authority engine (authority/evidence.mjs). 'inferred' is never produced by Scan yet. */
+export type Evidence = 'verified' | 'inferred' | 'not_identified' | 'not_read';
+/** The key-kind level, plus the controller level for a program-derived address, as describeControl() states them. */
+export type RowEvidence = { level: Evidence; controller: Evidence | null };
+
+const verified = (): RowEvidence => ({ level: 'verified', controller: null });
+
+/** How an authority was read: not read when the field was missing; otherwise verified on-chain, and for a lone
+ *  program-derived address the controller behind it is not identified. */
+export function rowEvidence(a: Authority | undefined): RowEvidence {
+  if (a === undefined) return { level: 'not_read', controller: null };
+  if (a && !a.multisig && a.kind === 'pda') return { level: 'verified', controller: 'not_identified' };
+  return verified();
+}
+
+/** Header classes. No time-locked or DAO class until the census-engine slice. */
+export type ControlClass =
+  | 'single_key'
+  | 'multisig'
+  | 'program'
+  | 'revoked'
+  | 'no_upgrade_key'
+  | 'builtin'
+  | 'closed'
+  | 'no_critical'
+  | 'not_identified';
+/** Quantum-exposure lines. Deliberately no post-quantum value. */
+export type QuantumClass =
+  | 'key'
+  | 'multisig_one'
+  | 'multisig'
+  | 'multisig_pda'
+  | 'pda'
+  | 'none'
+  | 'other_rows'
+  | 'not_read'
+  | 'owner_key'
+  | 'owner_pda'
+  | 'owner_none'
+  | 'owner_not_read';
+
+export type Axes = {
+  tone: Tone;
+  control: ControlClass;
+  /** multisig: m and signers.length. */
+  counts?: { m: number; n: number };
+  /** Of the authority that sets the control axis. */
+  evidence: RowEvidence;
+  quantum: QuantumClass;
+  /** Exposed-kind multisig: distinct Ed25519 keys that meet m. */
+  keys?: number;
+};
+
+export type CardVerdict = Axes & {
+  /** todayNote() over every authority on the card. */
+  today: Key | null;
+  /** Controlled cards: the row the axes describe. */
+  basisRow: number | null;
+  /** R11: the row marked "Sets the verdict". */
+  decidingRow: number | null;
+};
+
+/** Distinct Ed25519 keys that can use `a`: 1 for a lone key, keysNeeded() for a multisig of kind 'exposed'; null for a
+ *  PDA, a pda-kind multisig, null and undefined. */
+export function keysToAct(a: Authority | undefined): number | null {
+  if (!a || a.kind !== 'exposed') return null;
+  return a.multisig ? keysNeeded(a.multisig) : 1;
+}
+
+/** Both axes for one authority. The tone always equals authorityBadge(a)[0]. */
+export function authorityAxes(a: Authority | undefined): Axes {
+  const tone = authorityBadge(a)[0];
+  const evidence = rowEvidence(a);
+  if (a === undefined) return { tone, control: 'not_identified', evidence, quantum: 'not_read' };
+  if (a === null) return { tone, control: 'revoked', evidence, quantum: 'none' };
+  if (a.multisig) {
+    const counts = { m: a.multisig.m, n: a.multisig.signers.length };
+    if (a.kind !== 'exposed') return { tone, control: 'multisig', counts, evidence, quantum: 'multisig_pda' };
+    const keys = keysNeeded(a.multisig);
+    return { tone, control: 'multisig', counts, evidence, quantum: keys === 1 ? 'multisig_one' : 'multisig', keys };
+  }
+  return a.kind === 'exposed' ? { tone, control: 'single_key', evidence, quantum: 'key' } : { tone, control: 'program', evidence, quantum: 'pda' };
+}
+
+/** A controlled card: the critical authority that needs the fewest distinct Ed25519 keys sets both axes (R11), card
+ *  order breaking ties. An unread critical authority could be a single key, so unless a lone key already decides, the
+ *  header says not identified rather than anything weaker. */
+export function rowsAxes(rows: ControlRow[]): CardVerdict {
+  const today = todayNote(rows.map((r) => r.authority));
+  const held = rows.flatMap((r, i) => (r.critical && r.authority ? [{ a: r.authority, i }] : []));
+  const unread = rows.findIndex((r) => r.critical && r.authority === undefined);
+  const keysFor = (a: Authority | undefined) => keysToAct(a) ?? Infinity;
+  // Strict <: card order breaks ties.
+  const pick = held.reduce<(typeof held)[number] | null>((best, x) => (!best || keysFor(x.a) < keysFor(best.a) ? x : best), null);
+  if (pick && (keysFor(pick.a) === 1 || unread === -1)) {
+    return { ...authorityAxes(pick.a), today, basisRow: pick.i, decidingRow: held.length > 1 ? pick.i : null };
+  }
+  if (unread !== -1) return { ...authorityAxes(undefined), today, basisRow: unread, decidingRow: null };
+  if (rows.some((r) => r.authority)) {
+    return { tone: 'info', control: 'no_critical', evidence: verified(), quantum: 'other_rows', today, basisRow: null, decidingRow: null };
+  }
+  // A ProgramData card, whose only critical row is the upgrade authority.
+  const onlyUpgrade = rows.every((r) => !r.critical || r.label === 'rowUpgradeAuthority');
+  return {
+    tone: 'good', control: onlyUpgrade ? 'no_upgrade_key' : 'revoked', evidence: verified(), quantum: 'none', today, basisRow: null, decidingRow: null,
+  };
+}
+
+const NO_ROW = { basisRow: null, decidingRow: null } as const;
+
+/** A program card, with the body line for its control. */
+export function programAxes(c: ProgramControl): CardVerdict & { body: Key } {
+  if (c === undefined) return { ...authorityAxes(undefined), today: null, ...NO_ROW, body: 'upgradeUnknown' };
+  if (c === 'closed') return { tone: 'muted', control: 'closed', evidence: verified(), quantum: 'none', today: null, ...NO_ROW, body: 'programClosed' };
+  if (c === 'builtin') return { tone: 'good', control: 'builtin', evidence: verified(), quantum: 'none', today: null, ...NO_ROW, body: 'programBuiltin' };
+  if (c === null) return { tone: 'good', control: 'no_upgrade_key', evidence: verified(), quantum: 'none', today: null, ...NO_ROW, body: 'upgradeNone' };
+  return { ...authorityAxes(c), today: todayNote([c]), ...NO_ROW, body: c.kind === 'exposed' ? 'upgradeExposed' : 'upgradePda' };
+}
+
+/** A program-owned account. Its owner field was read, so it is always program-controlled; only the owner program's
+ *  upgrade authority is read, never keys kept in its state. */
+export function accountAxes(owner: ProgramControl): CardVerdict {
+  const base = { control: 'program', evidence: verified(), ...NO_ROW } as const;
+  if (owner === undefined) return { ...base, tone: 'muted', quantum: 'owner_not_read', today: null };
+  if (owner && owner !== 'closed' && owner !== 'builtin') {
+    return owner.kind === 'exposed'
+      ? { ...base, tone: 'bad', quantum: 'owner_key', today: todayNote([owner]) }
+      : { ...base, tone: 'info', quantum: 'owner_pda', today: null };
+  }
+  return { ...base, tone: 'info', quantum: 'owner_none', today: null };
+}
+
+/** A system-owned address: an Ed25519 key, or a program-derived address whose controller is not identified. */
+export function walletAxes(key: KeyKind): CardVerdict {
+  return key === 'exposed'
+    ? { tone: 'bad', control: 'single_key', evidence: verified(), quantum: 'key', today: 'todayKey', ...NO_ROW }
+    : { tone: 'warn', control: 'program', evidence: { level: 'verified', controller: 'not_identified' }, quantum: 'pda', today: null, ...NO_ROW };
+}
+
+export function verdictOf(r: SolanaReport): CardVerdict {
+  switch (r.kind) {
+    case 'wallet':
+      return walletAxes(r.key);
+    case 'program':
+      return programAxes(r.control);
+    case 'controlled':
+      return rowsAxes(r.rows);
+    case 'account':
+      return accountAxes(r.ownerControl);
+  }
+}
+
+/** R11: the row marked "Sets the verdict", or null. */
+export function decidingRow(rows: ControlRow[]): number | null {
+  return rowsAxes(rows).decidingRow;
+}
+
+/** Whether the scanned address holds anything. Value only ever means "nothing held, nothing to do": no thresholds. */
+export function holds(r: SolanaReport): 'none' | 'some' | 'unknown' {
+  if (r.kind === 'wallet') {
+    if (r.sol === 0 && r.tokens.length === 0 && r.tokensAvailable) return 'none';
+    return r.sol > 0 || r.tokens.length > 0 ? 'some' : 'unknown';
+  }
+  if (r.kind === 'controlled') {
+    if (r.value?.scope === 'balance') return r.value.amount === 0 ? 'none' : 'some';
+    if (r.sol !== undefined) return r.sol > 0 ? 'some' : 'none';
+  }
+  return 'unknown';
+}
+
+export type ActionId = 'walletPlan' | 'walletWatch' | 'multisig' | 'threshold' | 'controller' | 'programState' | 'migrationOrder' | 'retry';
+export type ActionPlan = {
+  priority: 'step' | 'plan' | 'none';
+  /** Ed25519 wallet that holds something: open with the existing calm wallet line instead of the priority sentence. */
+  walletCalm: boolean;
+  lines: ActionId[];
+  /** 'team': authority cards; lines go under "If you control it:" and the user line follows (when priority is not 'none'). */
+  audience: 'holder' | 'team';
+};
+
+/** The authorities an authority card's actions are about: every read critical authority that holds a key or address,
+ *  or the program's (owner program's) upgrade authority. */
+function actedOn(r: SolanaReport): NonNullable<Authority>[] {
+  if (r.kind === 'controlled') return r.rows.flatMap((row) => (row.critical && row.authority ? [row.authority] : []));
+  const c = r.kind === 'program' ? r.control : r.kind === 'account' ? r.ownerControl : undefined;
+  return c && c !== 'closed' && c !== 'builtin' ? [c] : [];
+}
+
+/** What to do today (R10, R54, R55, R57). Lines are collected from every critical authority, not only the deciding one. */
+export function actionPlan(r: SolanaReport, v: CardVerdict = verdictOf(r)): ActionPlan {
+  if (r.kind === 'wallet' || (r.kind === 'controlled' && r.subject === 'holding')) {
+    const holder = (priority: ActionPlan['priority'], lines: ActionId[], walletCalm = false): ActionPlan => ({ priority, walletCalm, lines, audience: 'holder' });
+    if (holds(r) === 'none') return holder('none', []);
+    if (v.quantum === 'not_read') return holder('none', ['retry']);
+    if (v.quantum === 'key' || v.quantum === 'multisig_one' || v.quantum === 'multisig') return holder('plan', ['walletPlan', 'walletWatch'], r.kind === 'wallet');
+    if (v.quantum === 'pda' || v.quantum === 'multisig_pda') return holder('plan', ['controller', 'migrationOrder']);
+    return holder('none', []);
+  }
+
+  if (v.quantum === 'not_read' || v.quantum === 'owner_not_read') return { priority: 'none', walletCalm: false, lines: ['retry'], audience: 'team' };
+  const acted = actedOn(r);
+  const lines: ActionId[] = [];
+  if (acted.some((a) => a.kind === 'exposed' && !a.multisig)) lines.push('multisig');
+  if (acted.some((a) => a.kind === 'exposed' && a.multisig && keysNeeded(a.multisig) === 1)) lines.push('threshold');
+  if (acted.some((a) => a.kind === 'pda')) lines.push('controller');
+  if ((r.kind === 'program' && r.control === null) || (r.kind === 'account' && (r.ownerControl === null || r.ownerControl === 'builtin'))) {
+    lines.push('programState');
+  }
+  if (acted.length > 0) lines.push('migrationOrder');
+  const priority = lines.includes('multisig') || lines.includes('threshold') ? 'step' : lines.length > 0 ? 'plan' : 'none';
+  return { priority, walletCalm: false, lines, audience: 'team' };
+}
+
+export type CoverageId = 'pdaNotIdentified' | 'notChecked' | 'metadata' | 'tokenAccountMint' | 'custody' | 'codeCheckBound';
+
+/** Every authority the card shows: each row's (critical or not), or the program's or owner program's upgrade authority. */
+function shownAuthorities(r: SolanaReport): NonNullable<Authority>[] {
+  if (r.kind === 'controlled') return r.rows.flatMap((row) => (row.authority ? [row.authority] : []));
+  return actedOn(r);
+}
+
+/** What this result does not cover (X1-1, X2-1), in display order. */
+export function coverageNotes(r: SolanaReport): CoverageId[] {
+  const shown = shownAuthorities(r);
+  const pda = (r.kind === 'wallet' && r.key === 'pda') || shown.some((a) => (!a.multisig && a.kind === 'pda') || a.multisig?.signers.some((s) => s.kind === 'pda'));
+  const custody = (r.kind === 'wallet' && r.key === 'exposed') || shown.some((a) => a.multisig !== undefined || a.kind === 'exposed');
+  const upgradeShown =
+    ((r.kind === 'program' || r.kind === 'account') && shown.length > 0) ||
+    (r.kind === 'controlled' && r.title === 'programDataTitle' && r.rows.some((row) => row.label === 'rowUpgradeAuthority' && row.authority));
+  const notes: [CoverageId, boolean][] = [
+    ['pdaNotIdentified', pda],
+    ['notChecked', (r.kind === 'program' && r.control !== 'closed') || r.kind === 'account'],
+    ['metadata', r.kind === 'controlled' && r.title === 'mintTitle' && !r.rows.some((row) => row.label === 'rowMetadataUpdate')],
+    ['tokenAccountMint', r.kind === 'controlled' && r.title === 'tokenAccountTitle'],
+    ['custody', custody],
+    ['codeCheckBound', upgradeShown || pda],
+  ];
+  return notes.flatMap(([id, on]) => (on ? [id] : []));
 }

@@ -1,5 +1,6 @@
 import { address, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type Address } from '@solana/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { rowsAxes } from '../components/verdict';
 import { scanSolana, type SolanaReport } from './solana';
 
 /** An account as the test chain holds it. `data` answers base64 reads (dataSlice honoured); `parsed` answers
@@ -350,9 +351,11 @@ describe('authority fields', () => {
     putMint(mint, { extensions: [{ extension: 'permanentDelegate', state: { delegate: null } }] });
     expect(rowOf(await scanSolana(mint), 'rowPermanentDelegate')).toEqual({ label: 'rowPermanentDelegate', authority: null, critical: true });
     putMint(mint, { extensions: [{ extension: 'permanentDelegate', state: {} }] });
-    const row = rowOf(await scanSolana(mint), 'rowPermanentDelegate');
+    const report = await scanSolana(mint);
+    const row = rowOf(report, 'rowPermanentDelegate');
     expect(row).toBeDefined();
     expect(row?.authority).toBeUndefined();
+    expect(report.kind === 'controlled' && rowsAxes(report.rows).control).toBe('not_identified');
   });
 
   it('reads a value that is not an address, or a missing field, as not read, without throwing', async () => {
