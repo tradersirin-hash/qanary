@@ -35,7 +35,7 @@ describe('engine neutrality', () => {
   const files = engineFiles();
 
   it('finds the engine modules', () => {
-    for (const name of ['constants.mjs', 'bytes.mjs', 'keys.mjs', 'program.mjs', 'token.mjs', 'squads.mjs', 'coral.mjs', 'governance.mjs', 'stakePool.mjs', 'evidence.mjs', 'rpc.mjs', 'history.mjs', 'classify.mjs', 'fixtures/vectors.mjs']) {
+    for (const name of ['constants.mjs', 'bytes.mjs', 'keys.mjs', 'program.mjs', 'token.mjs', 'squads.mjs', 'coral.mjs', 'governance.mjs', 'stakePool.mjs', 'evidence.mjs', 'rpc.mjs', 'history.mjs', 'classify.mjs', 'index.mjs', 'fixtures/vectors.mjs']) {
       expect(files).toContain(name);
     }
   });
