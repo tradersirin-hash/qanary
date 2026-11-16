@@ -128,6 +128,8 @@ describe('SolanaResult', () => {
         expect(text).toContain(t('actTitle'));
       });
 
+      it('fills every placeholder', () => expect(text).not.toMatch(/\{\w+\}/));
+
       it('never shows an unread authority as None', () => {
         const unread = report.kind === 'controlled' && report.rows.some((r) => r.authority === undefined);
         if (unread || (report.kind === 'program' && report.control === undefined) || (report.kind === 'account' && report.ownerControl === undefined)) {
@@ -180,6 +182,9 @@ describe('SolanaResult', () => {
     expect(text).toContain(t('valSupplyNote'));
     expect(textOf(render(CARDS[11][1]))).toContain(t('ctlMultisig', { m: 2, n: 4 }));
     expect(textOf(render(CARDS[11][1]))).toContain(t('qMultisig', { k: 2 }));
+    // The header badge itself, before the axes list, fills the counts too.
+    const header = render(CARDS[11][1]);
+    expect(textOf(header.slice(0, header.indexOf('<dl')))).toContain(t('ctlMultisig', { m: 2, n: 4 }));
   });
 
   it('says when a price failed or an amount was not computed', () => {

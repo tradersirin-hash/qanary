@@ -752,5 +752,22 @@ describe('subject', () => {
     expect(await subject()).toBe('authority');
     chain.state.accounts.set(account, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([1, 0, 0, 0, 0, ...CODE]) });
     expect(await subject()).toBe('authority');
+
+    // The same nonce, vote and SPL multisig accounts as above.
+    chain.state.accounts.set(account, {
+      owner: SYSTEM_PROGRAM, space: 80n, data: new Uint8Array(80),
+      parsed: { program: 'nonce', type: 'initialized', info: { authority: KEY, blockhash: SYSTEM_PROGRAM, feeCalculator: { lamportsPerSignature: '5000' } } },
+    });
+    expect(await subject()).toBe('holding');
+    chain.state.accounts.set(account, {
+      owner: VOTE_PROGRAM, data: new Uint8Array(200),
+      parsed: { program: 'vote', type: 'vote', info: { authorizedWithdrawer: KEY, authorizedVoters: [] } },
+    });
+    expect(await subject()).toBe('holding');
+    chain.state.accounts.set(account, {
+      owner: TOKEN_PROGRAM, data: new Uint8Array(355),
+      parsed: { program: 'spl-token', type: 'multisig', info: { isInitialized: true, numRequiredSigners: 2, numValidSigners: 3, signers: [KEY, OTHER_KEY, synthetic(0x44)] } },
+    });
+    expect(await subject()).toBe('authority');
   });
 });
