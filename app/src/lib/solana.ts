@@ -299,12 +299,15 @@ function tokenAccountRows(info: Record<string, unknown>): ControlRow[] {
 }
 
 function stakeRows(info: Record<string, unknown>): ControlRow[] {
-  const meta = info.meta as { authorized?: { staker?: string; withdrawer?: string }; lockup?: { unixTimestamp?: number; custodian?: string } } | undefined;
+  const meta = info.meta as
+    | { authorized?: { staker?: string; withdrawer?: string }; lockup?: { unixTimestamp?: number | bigint; custodian?: string } }
+    | undefined;
   const rows: ControlRow[] = [
     { label: 'rowWithdrawer', authority: authorityOf(meta?.authorized?.withdrawer), critical: true },
     { label: 'rowStaker', authority: authorityOf(meta?.authorized?.staker), critical: false },
   ];
-  const lockedUntil = meta?.lockup?.unixTimestamp ?? 0;
+  // @solana/kit returns the lockup timestamp as a bigint; multiplying a bigint by a number throws.
+  const lockedUntil = Number(meta?.lockup?.unixTimestamp ?? 0);
   if (lockedUntil * 1000 > Date.now()) rows.push({ label: 'rowCustodian', authority: authorityOf(meta?.lockup?.custodian), critical: false });
   return rows;
 }
