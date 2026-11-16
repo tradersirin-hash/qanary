@@ -557,6 +557,15 @@ describe('mint value', () => {
     expect(await scanSolana(mint)).toMatchObject({ value: { scope: 'supply', price: 'ok' } });
   });
 
+  it('writes the supply exactly from the raw supply and the decimals', async () => {
+    putMint(mint, { mintAuthority: KEY, supply, decimals: 6 });
+    expect(await scanSolana(mint)).toMatchObject({ value: { amount: 2500, amountText: '2500' } });
+    putMint(mint, { mintAuthority: KEY, supply: '4', decimals: 9 });
+    expect(await scanSolana(mint)).toMatchObject({ value: { amount: 4e-9, amountText: '0.000000004' } });
+    putMint(mint, { mintAuthority: KEY, supply: '1000040000', decimals: 9 });
+    expect(await scanSolana(mint)).toMatchObject({ value: { amount: 1.00004, amountText: '1.00004' } });
+  });
+
   it('asks Jupiter nothing for a supply of 0', async () => {
     putMint(mint, { mintAuthority: KEY, supply: '0' });
     expect(await scanSolana(mint)).toMatchObject({ value: { amount: 0, price: 'zero' } });
@@ -601,7 +610,7 @@ describe('mint value', () => {
         const report = await scanKeyed(mint);
         expect(calls('getTokenSupply')).toBe(1);
         expect(jup.fetchUsdPrices).toHaveBeenCalledTimes(1);
-        expect(report).toMatchObject({ value: { amount: 3750.25, usd: 7500.5, price: 'ok' } });
+        expect(report).toMatchObject({ value: { amount: 3750.25, amountText: '3750.25', usd: 7500.5, price: 'ok' } });
       });
 
       it('does not compute the supply when getTokenSupply fails', async () => {
@@ -647,7 +656,7 @@ describe('token account value', () => {
     const report = await scanSolana(account);
     expect(report).toMatchObject({ value: { amount: 0, price: 'zero' } });
     // An allowance on an empty account exceeds the balance: the delegate can move nothing now.
-    expect(rowOf(report, 'rowDelegate')?.allowance).toEqual({ scope: 'allowance', mint, amount: 0.5, price: 'zero', exceedsBalance: true });
+    expect(rowOf(report, 'rowDelegate')?.allowance).toEqual({ scope: 'allowance', mint, amount: 0.5, amountText: '0.5', price: 'zero', exceedsBalance: true });
     expect(jupiterCalls()).toBe(0);
     expect(report.read.jupiter).toBe('none');
   });
@@ -661,7 +670,9 @@ describe('token account value', () => {
     priceOf(mint, 1);
     const report = await scanSolana(account);
     expect(report).toMatchObject({ value: { amount: 10, usd: 10, price: 'ok' } });
-    expect(rowOf(report, 'rowDelegate')?.allowance).toMatchObject({ scope: 'allowance', amount: 18446744073709.551615, usd: 10, price: 'ok', exceedsBalance: true });
+    expect(rowOf(report, 'rowDelegate')?.allowance).toMatchObject({
+      scope: 'allowance', amount: 18446744073709.551615, amountText: '18446744073709.551615', usd: 10, price: 'ok', exceedsBalance: true,
+    });
     expect(jup.fetchUsdPrices).toHaveBeenCalledTimes(1);
   });
 
@@ -687,6 +698,17 @@ describe('token account value', () => {
       expect(allowance, raw).toMatchObject({ amount: Number(ui), usd: Number(ui) * 2, price: 'ok' });
       expect(allowance?.exceedsBalance, raw).toBeUndefined();
     }
+  });
+
+  it('keeps the exact balance and allowance as the RPC writes them, however small', async () => {
+    putTokenAccount(account, {
+      mint, delegate: OTHER_KEY,
+      tokenAmount: { amount: '4', decimals: 9, uiAmount: 4e-9, uiAmountString: '0.000000004' },
+      delegatedAmount: { amount: '1000040000', decimals: 9, uiAmount: 1.00004, uiAmountString: '1.00004' },
+    });
+    const report = await scanSolana(account);
+    expect(report).toMatchObject({ value: { amount: 4e-9, amountText: '0.000000004' } });
+    expect(rowOf(report, 'rowDelegate')?.allowance).toMatchObject({ amount: 1.00004, amountText: '1.00004', exceedsBalance: true });
   });
 
   it('shows the close authority of a native account, whose mint is wrapped SOL', async () => {

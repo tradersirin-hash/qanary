@@ -1,5 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { bigintText, utcMinute } from './format';
+import { amount, bigintText, decimalText, exactUnits, utcMinute } from './format';
+
+describe('exactUnits', () => {
+  it('writes a raw amount in units exactly, with no rounding', () => {
+    expect(exactUnits(4n, 9)).toBe('0.000000004');
+    expect(exactUnits(2_500_000_000n, 6)).toBe('2500');
+    expect(exactUnits(100_004n, 5)).toBe('1.00004');
+    expect(exactUnits(18_446_744_073_709_551_615n, 6)).toBe('18446744073709.551615');
+    expect(exactUnits(0n, 6)).toBe('0');
+    expect(exactUnits(123n, 0)).toBe('123');
+  });
+
+  it('keeps what amount() rounds away', () => {
+    expect(amount(4e-9)).toBe('0');
+    expect(amount(1.00004)).toBe('1');
+  });
+});
+
+describe('decimalText', () => {
+  it('groups the integer part and leaves the fraction as it is', () => {
+    expect(decimalText('0.000000004')).toBe('0.000000004');
+    expect(decimalText('1000000')).toBe('1,000,000');
+    expect(decimalText('1.00004')).toBe('1.00004');
+    expect(decimalText('18446744073709.551615')).toBe('18,446,744,073,709.551615');
+  });
+
+  it('leaves anything that is not a plain decimal unchanged', () => {
+    expect(decimalText('1e-9')).toBe('1e-9');
+    expect(decimalText('')).toBe('');
+  });
+});
 
 describe('utcMinute', () => {
   it('writes the date and time to the minute in UTC', () => {

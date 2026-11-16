@@ -1,7 +1,7 @@
 import { Fragment, useId, type ReactNode } from 'react';
 import { t, type Key } from '../copy';
 import { RECORD } from '../data/qday';
-import { amount, bigintText, usd, utcMinute } from '../lib/format';
+import { bigintText, decimalText, usd, utcMinute } from '../lib/format';
 import type { Lockup, ReadInfo, TokenValue } from '../lib/solana';
 import { Check, Info } from './icons';
 import { Callout, DotList } from './ui';
@@ -92,9 +92,9 @@ export function ValueBlock({ value }: { value: TokenValue }) {
       {value.price === 'ok' && value.usd !== undefined && (
         <p className="mt-1 min-w-0 font-mono text-2xl font-medium tabular-nums text-fg wrap-anywhere">{usd(value.usd)}</p>
       )}
-      {value.amount !== null && (
+      {value.amountText !== null && (
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="min-w-0 font-mono text-sm tabular-nums text-fg-muted wrap-anywhere">{t('valTokens', { amount: amount(value.amount) })}</span>
+          <span className="min-w-0 font-mono text-sm tabular-nums text-fg-muted wrap-anywhere">{t('valTokens', { amount: decimalText(value.amountText) })}</span>
           <EvidenceTag evidence={{ level: 'verified', controller: null }} />
         </p>
       )}

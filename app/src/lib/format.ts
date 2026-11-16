@@ -17,6 +17,22 @@ export function exactSol(lamportsValue: bigint): string {
   return frac ? `${s.slice(0, -9)}.${frac}` : s.slice(0, -9);
 }
 
+/** A raw integer amount in units of `decimals` (a non-negative integer), trailing zeros trimmed, with no rounding:
+ *  4 at 9 decimals is "0.000000004". */
+export function exactUnits(raw: bigint, decimals: number): string {
+  if (decimals === 0) return raw.toString();
+  const s = raw.toString().padStart(decimals + 1, '0');
+  const frac = s.slice(-decimals).replace(/0+$/, '');
+  return frac ? `${s.slice(0, -decimals)}.${frac}` : s.slice(0, -decimals);
+}
+
+/** A decimal string with thousands separators in its integer part. The fraction is kept as it is, never rounded, so a
+ *  tiny amount never reads as 0. Anything that is not a plain decimal is returned unchanged. */
+export function decimalText(s: string): string {
+  const m = /^(\d+)(\.\d+)?$/.exec(s);
+  return m ? `${BigInt(m[1]).toLocaleString('en-US')}${m[2] ?? ''}` : s;
+}
+
 export function short(addr: string): string {
   return addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : addr;
 }

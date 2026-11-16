@@ -2,6 +2,7 @@ import { address, createSolanaRpc, getAddressDecoder, isAddress, isOffCurveAddre
 import type { Key } from '../copy';
 import { MAINNET_PUBLIC_RPC, mainnetEpochOfSlot, rpcHost } from './cluster';
 import { SHOWN_TOKENS } from './constants';
+import { exactUnits } from './format';
 import { fetchHoldings, fetchSymbols, fetchUsdPrices, jupiterDeadline, WSOL_MINT, type Holdings } from './jupiter';
 
 // api.mainnet-beta.solana.com answers 403 to browser requests (any Origin header), so default to a CORS-friendly
@@ -61,8 +62,10 @@ export type ProgramControl = Authority | 'closed' | 'builtin' | undefined;
 export type TokenValue = {
   scope: 'supply' | 'balance' | 'allowance';
   mint: Address;
-  /** UI amount; null when Scan did not compute it. */
+  /** UI amount, for the USD value and for whether anything is held; null when Scan did not compute it. */
   amount: number | null;
+  /** The same amount as an exact decimal string, never rounded; this is what the card shows. null when amount is. */
+  amountText: string | null;
   usd?: number;
   /** ok: usd is set. none: Jupiter has no price. failed: the lookup failed. zero: the amount is 0, so no lookup ran.
    *  not_computed: amount is null, so no lookup ran. */
@@ -424,11 +427,19 @@ function mintRows(info: Record<string, unknown>): ControlRow[] {
 /** Extensions with which the RPC scales a mint's UI amounts: a UI multiplier or accrued interest. */
 const SCALED_EXTENSIONS = new Set(['scaledUiAmountConfig', 'interestBearingConfig']);
 
+/** An amount as a number, for its USD value, and as the exact decimal string the card shows. */
+type Units = { amount: number; text: string };
+
 /** A UI amount string as the RPC writes it ("1234.5678"); null for anything else. */
-function uiAmount(value: unknown): number | null {
+function uiUnits(value: unknown): Units | null {
   if (typeof value !== 'string' || !/^\d+(\.\d+)?$/.test(value)) return null;
   const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? { amount: n, text: value } : null;
+}
+
+/** A raw token amount as the RPC writes it (a u64 in decimal); null for anything else. */
+function rawAmount(value: unknown): bigint | null {
+  return typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : null;
 }
 
 /** One Jupiter price lookup for one mint. */
@@ -439,12 +450,13 @@ async function quote(mint: Address): Promise<Quote> {
   return { usd: prices[mint], failed };
 }
 
-/** `amount` of `mint` at the price in `q`. No lookup runs for 0 (zero) or for an amount Scan did not compute. */
-function valued(scope: TokenValue['scope'], mint: Address, amount: number | null, q: Quote | null): TokenValue {
-  if (amount === 0) return { scope, mint, amount: 0, price: 'zero' };
-  if (amount === null || q === null) return { scope, mint, amount: null, price: 'not_computed' };
-  if (q.usd !== undefined) return { scope, mint, amount, usd: amount * q.usd, price: 'ok' };
-  return { scope, mint, amount, price: q.failed ? 'failed' : 'none' };
+/** `units` of `mint` at the price in `q`. No lookup runs for 0 (zero) or for an amount Scan did not compute. */
+function valued(scope: TokenValue['scope'], mint: Address, units: Units | null, q: Quote | null): TokenValue {
+  if (units?.amount === 0) return { scope, mint, amount: 0, amountText: units.text, price: 'zero' };
+  if (units === null || q === null) return { scope, mint, amount: null, amountText: null, price: 'not_computed' };
+  const { amount, text: amountText } = units;
+  if (q.usd !== undefined) return { scope, mint, amount, amountText, usd: amount * q.usd, price: 'ok' };
+  return { scope, mint, amount, amountText, price: q.failed ? 'failed' : 'none' };
 }
 
 /** Mint rows whose authority acts on the supply. The close mint authority does not: Token-2022 refuses to close a mint
@@ -460,41 +472,45 @@ const SUPPLY_ROWS = new Set<Key>([
 async function mintValue(r: Reader, mint: Address, info: Record<string, unknown>, rows: ControlRow[]): Promise<TokenValue | undefined> {
   if (rows.every((row) => !SUPPLY_ROWS.has(row.label) || row.authority === null)) return undefined;
   const extensions = (info.extensions as { extension?: unknown }[] | undefined) ?? [];
-  let amount: number | null = null;
+  let units: Units | null = null;
   if (extensions.some((e) => SCALED_EXTENSIONS.has(e.extension as string))) {
-    amount = CUSTOM_RPC ? uiAmount(await r.tokenSupply(mint).catch(() => null)) : null;
-  } else if (typeof info.supply === 'string' && /^\d+$/.test(info.supply)) {
-    const n = Number(BigInt(info.supply)) / 10 ** Number(info.decimals);
-    amount = Number.isFinite(n) ? n : null;
+    units = CUSTOM_RPC ? uiUnits(await r.tokenSupply(mint).catch(() => null)) : null;
+  } else {
+    const raw = rawAmount(info.supply);
+    const decimals = Number(info.decimals);
+    if (raw !== null && Number.isInteger(decimals) && decimals >= 0) {
+      const n = Number(raw) / 10 ** decimals;
+      if (Number.isFinite(n)) units = { amount: n, text: exactUnits(raw, decimals) };
+    }
   }
-  return valued('supply', mint, amount, amount ? await quote(mint) : null);
-}
-
-/** A raw token amount as the RPC writes it (a u64 in decimal); null for anything else. */
-function rawAmount(value: unknown): bigint | null {
-  return typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : null;
+  return valued('supply', mint, units, units?.amount ? await quote(mint) : null);
 }
 
 /** A token account's balance and its delegate's allowance, priced from one lookup, run only for a balance above 0.
- *  The RPC's UI amounts already apply a scaled multiplier or accrued interest. */
+ *  The RPC's UI amounts already apply a scaled multiplier or accrued interest, and are kept as the RPC writes them. */
 async function tokenAccountValues(mint: Address, info: Record<string, unknown>): Promise<{ value: TokenValue; allowance?: TokenValue }> {
   const balance = info.tokenAmount as { amount?: unknown; uiAmountString?: unknown } | undefined;
-  const amount = balance?.amount === '0' ? 0 : uiAmount(balance?.uiAmountString);
-  const q = amount ? await quote(mint) : null;
-  const value = valued('balance', mint, amount, q);
+  const units = balance?.amount === '0' ? { amount: 0, text: '0' } : uiUnits(balance?.uiAmountString);
+  const q = units?.amount ? await quote(mint) : null;
+  const value = valued('balance', mint, units, q);
   const delegated = info.delegate ? (info.delegatedAmount as { amount?: unknown; uiAmountString?: unknown } | undefined) : undefined;
   if (!delegated) return { value };
-  const allowed = uiAmount(delegated.uiAmountString);
+  const allowed = uiUnits(delegated.uiAmountString);
   const held = rawAmount(balance?.amount);
   const granted = rawAmount(delegated.amount);
   // Approve does not check the balance, and the owner's own transfers never lower the allowance, so an allowance can
   // exceed the balance. A transfer cannot: the delegate can then move the whole balance, which is what gets valued.
   if (allowed !== null && value.amount !== null && held !== null && granted !== null && granted > held) {
     const { usd, price } = value;
-    return { value, allowance: { scope: 'allowance', mint, amount: allowed, ...(usd !== undefined && { usd }), price, exceedsBalance: true } };
+    return {
+      value,
+      allowance: { scope: 'allowance', mint, amount: allowed.amount, amountText: allowed.text, ...(usd !== undefined && { usd }), price, exceedsBalance: true },
+    };
   }
   const allowance: TokenValue =
-    value.price === 'zero' && allowed !== null ? { scope: 'allowance', mint, amount: allowed, price: 'zero' } : valued('allowance', mint, allowed, q);
+    value.price === 'zero' && allowed !== null
+      ? { scope: 'allowance', mint, amount: allowed.amount, amountText: allowed.text, price: 'zero' }
+      : valued('allowance', mint, allowed, q);
   return { value, allowance };
 }
 

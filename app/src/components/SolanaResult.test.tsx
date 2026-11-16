@@ -47,23 +47,23 @@ const CARDS: [string, SolanaReport][] = [
   ['built-in program', { ...base, kind: 'program', control: 'builtin' }],
   ['program not read', { ...base, kind: 'program', control: undefined }],
   ['mint, multisig and key', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', KEY)], {
-    value: { scope: 'supply', mint: ADDRESS, amount: 1_000_000, usd: 250_000, price: 'ok' }, read: { ...READ, jupiter: 'prices' },
+    value: { scope: 'supply', mint: ADDRESS, amount: 1_000_000, amountText: '1000000', usd: 250_000, price: 'ok' }, read: { ...READ, jupiter: 'prices' },
   })],
   ['mint, one key', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', KEY), row('rowFreezeAuthority', null)], {
-    value: { scope: 'supply', mint: ADDRESS, amount: 5, price: 'failed' },
+    value: { scope: 'supply', mint: ADDRESS, amount: 5, amountText: '5', price: 'failed' },
   })],
   ['mint behind a multisig', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', MULTISIG), row('rowFreezeAuthority', null)], {
-    value: { scope: 'supply', mint: ADDRESS, amount: null, price: 'not_computed' },
+    value: { scope: 'supply', mint: ADDRESS, amount: null, amountText: null, price: 'not_computed' },
   })],
   ['revoked mint with a metadata key', controlled('mintTitle', 'mintBody', 'authority', [
     row('rowMintAuthority', null), row('rowFreezeAuthority', null), row('rowMetadataUpdate', KEY, false),
   ])],
   ['mint with an unread authority', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', undefined), row('rowFreezeAuthority', null)])],
   ['token account with a delegate', controlled('tokenAccountTitle', 'tokenAccountBody', 'holding', [
-    row('rowOwner', KEY), { ...row('rowDelegate', OTHER_KEY), allowance: { scope: 'allowance', mint: MINT, amount: 0.5, usd: 75, price: 'ok' } },
-  ], { value: { scope: 'balance', mint: MINT, amount: 1.5, usd: 225, price: 'ok' }, scanTarget: KEY!.address, mintTarget: MINT, read: { ...READ, jupiter: 'prices' } })],
+    row('rowOwner', KEY), { ...row('rowDelegate', OTHER_KEY), allowance: { scope: 'allowance', mint: MINT, amount: 0.5, amountText: '0.5', usd: 75, price: 'ok' } },
+  ], { value: { scope: 'balance', mint: MINT, amount: 1.5, amountText: '1.5', usd: 225, price: 'ok' }, scanTarget: KEY!.address, mintTarget: MINT, read: { ...READ, jupiter: 'prices' } })],
   ['empty token account', controlled('tokenAccountTitle', 'tokenAccountBody', 'holding', [row('rowOwner', KEY)], {
-    value: { scope: 'balance', mint: MINT, amount: 0, price: 'zero' }, scanTarget: KEY!.address, mintTarget: MINT,
+    value: { scope: 'balance', mint: MINT, amount: 0, amountText: '0', price: 'zero' }, scanTarget: KEY!.address, mintTarget: MINT,
   })],
   ['stake with a lockup', controlled('stakeTitle', 'stakeBody', 'holding', [row('rowWithdrawer', KEY), row('rowStaker', OTHER_KEY, false), row('rowCustodian', OTHER_KEY, false)], {
     sol: 5, lockup: lockup({ unixTimestamp: BigInt(Date.UTC(2027, 0, 1) / 1000), inForce: true }), read: { ...READ, slots: { min: 7n, max: 7n } },
@@ -202,17 +202,32 @@ describe('SolanaResult', () => {
     const tokenAccount = (balance: TokenValue, allowance: TokenValue) =>
       controlled('tokenAccountTitle', 'tokenAccountBody', 'holding', [row('rowOwner', KEY), { ...row('rowDelegate', OTHER_KEY), allowance }], { value: balance });
     const priced = textOf(render(tokenAccount(
-      { scope: 'balance', mint: MINT, amount: 10, usd: 10, price: 'ok' },
-      { scope: 'allowance', mint: MINT, amount: 100, usd: 10, price: 'ok', exceedsBalance: true },
+      { scope: 'balance', mint: MINT, amount: 10, amountText: '10', usd: 10, price: 'ok' },
+      { scope: 'allowance', mint: MINT, amount: 100, amountText: '100', usd: 10, price: 'ok', exceedsBalance: true },
     )));
     expect(priced).toContain(t('valAllowanceOverUsd', { amount: '100', usd: usd(10) }));
     expect(priced).not.toContain('can move up to');
     const empty = textOf(render(tokenAccount(
-      { scope: 'balance', mint: MINT, amount: 0, price: 'zero' },
-      { scope: 'allowance', mint: MINT, amount: 0.5, price: 'zero', exceedsBalance: true },
+      { scope: 'balance', mint: MINT, amount: 0, amountText: '0', price: 'zero' },
+      { scope: 'allowance', mint: MINT, amount: 0.5, amountText: '0.5', price: 'zero', exceedsBalance: true },
     )));
     expect(empty).toContain(t('valAllowanceOver', { amount: '0.5' }));
     expect(empty).not.toContain('can move up to');
+  });
+
+  it('writes a balance, an allowance and a supply exactly, never rounded to 0 next to "verified on-chain"', () => {
+    const tokenAccount = controlled('tokenAccountTitle', 'tokenAccountBody', 'holding', [
+      row('rowOwner', KEY),
+      { ...row('rowDelegate', OTHER_KEY), allowance: { scope: 'allowance', mint: MINT, amount: 1.00004, amountText: '1.00004', price: 'none', exceedsBalance: true } },
+    ], { value: { scope: 'balance', mint: MINT, amount: 4e-9, amountText: '0.000000004', price: 'none' } });
+    const text = textOf(render(tokenAccount));
+    expect(text).toContain(t('valTokens', { amount: '0.000000004' }));
+    expect(text).not.toContain(t('valTokens', { amount: '0' }));
+    expect(text).toContain(t('valAllowanceOver', { amount: '1.00004' }));
+    const mint = controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', KEY), row('rowFreezeAuthority', null)], {
+      value: { scope: 'supply', mint: ADDRESS, amount: 18446744073709.55, amountText: '18446744073709.551615', price: 'none' },
+    });
+    expect(textOf(render(mint))).toContain(t('valTokens', { amount: '18,446,744,073,709.551615' }));
   });
 
   it('shows the lockup end date of a stake account', () => {

@@ -156,7 +156,7 @@ const walletReport = (key: KeyKind, sol: number, tokens = 0, tokensAvailable = t
 });
 const tokenAccountReport = (owner: Authority | undefined, amount: number | null): SolanaReport => ({
   kind: 'controlled', title: 'tokenAccountTitle', body: 'tokenAccountBody', subject: 'holding', rows: [row('rowOwner', owner)],
-  value: { scope: 'balance', mint: ADDRESS, amount, price: amount === 0 ? 'zero' : amount === null ? 'not_computed' : 'none' },
+  value: { scope: 'balance', mint: ADDRESS, amount, amountText: amount === null ? null : String(amount), price: amount === 0 ? 'zero' : amount === null ? 'not_computed' : 'none' },
   scanTarget: ADDRESS, mintTarget: ADDRESS, address: ADDRESS, read: READ,
 });
 const stakeReport = (withdrawer: Authority | undefined, sol: number): SolanaReport => ({

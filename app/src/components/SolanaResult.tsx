@@ -1,6 +1,6 @@
 import { t, tOn, type Key } from '../copy';
 import { SHOWN_TOKENS, VAULT_CLUSTER } from '../lib/constants';
-import { amount, short, usd } from '../lib/format';
+import { amount, decimalText, short, usd } from '../lib/format';
 import { solscan } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
 import type { Authority, SolanaReport, TokenValue } from '../lib/solana';
@@ -28,8 +28,9 @@ const USD = 'block text-xs text-fg-subtle sm:ml-2 sm:inline sm:text-sm';
 /** What a delegate can move: its allowance, or the whole balance when the allowance exceeds it, at the Jupiter price
  *  when there is one. Nothing when it was not computed. */
 function allowanceText(allowance: TokenValue): string | null {
-  if (allowance.amount === null) return null;
-  const tokens = amount(allowance.amount);
+  if (allowance.amountText === null) return null;
+  // Exact, never rounded: a tiny allowance never reads as 0.
+  const tokens = decimalText(allowance.amountText);
   const value = allowance.price === 'ok' && allowance.usd !== undefined ? usd(allowance.usd) : null;
   if (allowance.exceedsBalance) return value ? t('valAllowanceOverUsd', { amount: tokens, usd: value }) : t('valAllowanceOver', { amount: tokens });
   return value ? t('valAllowanceUsd', { amount: tokens, usd: value }) : t('valAllowance', { amount: tokens });

@@ -97,7 +97,7 @@ Every authority row, and the "Who controls it" line, states how it was read, in 
 | not read | The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None". |
 | inferred from history | Watch's word for a controller found in transaction history. Scan does not produce it yet. |
 
-A token amount in a value line is verified on-chain; its USD value is Jupiter's price, not an on-chain read.
+A token amount in a value line is verified on-chain and written out exactly, never rounded, so a tiny balance never reads as 0; its USD value is Jupiter's price, not an on-chain read.
 
 ## 6. "Sets the verdict"
 
