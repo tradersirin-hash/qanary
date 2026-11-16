@@ -123,7 +123,7 @@ Every result has this block. Its first sentence gives the priority in words; the
 
 **Wallets and the accounts a holder owns** (token, stake, vote and nonce accounts):
 
-- an Ed25519 key or a multisig of them: `helpSolPlan` and the canary line (`helpSolWatch`, or `helpSolWatchLive` once the canary runs on mainnet). An Ed25519 wallet that holds something opens with `helpSolCalm` instead of the priority sentence;
+- an Ed25519 key or a multisig of them: `helpSolPlan` and the canary line (`helpSolWatch`, or `helpSolWatchLive` once the canary runs on mainnet). In the canary line, `{canary}` and `{vault}` are links to the Bounty and Vault pages (`helpCanaryLink`, `helpVaultLink`), and `{vaultCluster}` is the cluster the vault runs on. An Ed25519 wallet that holds something opens with `helpSolCalm` instead of the priority sentence;
 - a program-derived address, or a multisig whose Ed25519 signers cannot meet its threshold: `actController` and `actMigrationOrder`.
 
 **Mints, ProgramData, buffers, SPL Token multisigs, programs and program-owned accounts.** The lines follow "If you control it:", collected from every supply or fund authority on the result, not only the one that sets the header:
@@ -271,6 +271,12 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `actController` | Find out which multisig or program controls each program-derived address here, and check its signers and threshold. Scan does not identify it. |
 | `actProgramState` | Check who holds the admin keys the program keeps in its own state. Scan does not read them. |
 | `actRetry` | Scan could not read who controls this, so it suggests no action. Try again in a moment. |
+| `helpSolCalm` | Nothing is broken, and nothing needs fixing today. Every standard Solana address is an Ed25519 public key, so every Solana wallet shows this. |
+| `helpSolPlan` | There is no way to hide a Solana address's key. The plan is to move larger holdings once post-quantum wallets are available on Solana; Anza and Firedancer have picked Falcon for them. |
+| `helpSolWatch` | Meanwhile, {canary}: an on-chain flag that flips once someone proves Ed25519 keys can be broken, on devnet until its mainnet launch. You can also {vault} on {vaultCluster}. |
+| `helpSolWatchLive` | Meanwhile, {canary}: an on-chain flag on mainnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}. |
+| `helpCanaryLink` | watch the canary |
+| `helpVaultLink` | try the post-quantum vault |
 | `valSupplyTitle` | Supply these authorities act on |
 | `valBalanceTitle` | Balance in this account |
 | `valTokens` | {amount} tokens |
