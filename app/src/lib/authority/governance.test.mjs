@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as constants from './constants.mjs';
-import { LOADER_UPGRADEABLE } from './constants.mjs';
-import { GOVERNANCE_PROGRAMS, governanceLoggers, nativeTreasuryPda, SPL_GOVERNANCE } from './governance.mjs';
+import { GOVERNANCE_ACCOUNT_TYPES, LOADER_UPGRADEABLE, SQUADS_V4 } from './constants.mjs';
+import { decodeGovernance, GOVERNANCE_PROGRAMS, governanceLoggers, nativeTreasuryPda, SPL_GOVERNANCE } from './governance.mjs';
 import { addressBytes, findProgramAddress, keyKind } from './keys.mjs';
-import { key } from './fixtures/vectors.mjs';
+import { governanceBytes, key, prng, randomBytes } from './fixtures/vectors.mjs';
 
 /** The governance fork whose native treasury holds SPL Governance's upgrade authority in readiness.mjs's self-test. */
 const FORK = 'GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf';
@@ -81,6 +81,50 @@ describe('governanceLoggers', () => {
     expect(governanceLoggers(null)).toEqual(new Set());
     expect(governanceLoggers({ length: 1, 0: marker })).toEqual(new Set());
     expect(governanceLoggers([`Program ${FORK} invoke [1]`, null, marker])).toEqual(new Set([FORK]));
+  });
+});
+
+describe('decodeGovernance', () => {
+  const REALM = key(11);
+  const GOVERNED = key(12);
+
+  it('reads the realm and governed account of a governance account under a listed program', () => {
+    expect(decodeGovernance({ owner: SPL_GOVERNANCE, bytes: governanceBytes({ realm: REALM, governed: GOVERNED }) })).toEqual({
+      program: SPL_GOVERNANCE, accountType: 18, realm: REALM, governedAccount: GOVERNED,
+    });
+  });
+
+  it('accepts the V1 and V2 governance types and refuses every other account type', () => {
+    expect([...GOVERNANCE_ACCOUNT_TYPES]).toEqual([3, 4, 9, 10, 18, 19, 20, 21]);
+    expect(() => GOVERNANCE_ACCOUNT_TYPES.add(17)).toThrow(TypeError);
+    for (let type = 0; type < 256; type++) {
+      const decoded = decodeGovernance({ owner: SPL_GOVERNANCE, bytes: governanceBytes({ type, realm: REALM, governed: GOVERNED }) });
+      if (GOVERNANCE_ACCOUNT_TYPES.has(type)) expect(decoded).toEqual({ program: SPL_GOVERNANCE, accountType: type, realm: REALM, governedAccount: GOVERNED });
+      else expect(decoded, `type ${type}`).toBeNull();
+    }
+  });
+
+  it('checks the owner against the list it is given, which defaults to the Realms programs', () => {
+    const bytes = governanceBytes();
+    expect(decodeGovernance({ owner: FORK, bytes })).toBeNull();
+    expect(decodeGovernance({ owner: FORK, bytes }, new Set([FORK]))).toMatchObject({ program: FORK, accountType: 18 });
+    expect(decodeGovernance({ owner: SPL_GOVERNANCE, bytes }, new Set([FORK]))).toBeNull();
+    expect(decodeGovernance({ owner: SQUADS_V4, bytes })).toBeNull();
+    for (const id of GOVERNANCE_PROGRAMS) expect(decodeGovernance({ owner: id, bytes })?.program).toBe(id);
+  });
+
+  it('needs 65 bytes and an account, and never throws', () => {
+    expect(decodeGovernance({ owner: SPL_GOVERNANCE, bytes: governanceBytes({ length: 64 }) })).toBeNull();
+    expect(decodeGovernance({ owner: SPL_GOVERNANCE, bytes: governanceBytes({ length: 65 }) })).toMatchObject({ realm: key(1), governedAccount: key(2) });
+    for (const account of [undefined, null, {}, 'x', { owner: SPL_GOVERNANCE }, { owner: SPL_GOVERNANCE, bytes: [...governanceBytes()] }, { owner: 7, bytes: governanceBytes() }]) {
+      expect(decodeGovernance(account)).toBeNull();
+    }
+    expect(decodeGovernance({ owner: SPL_GOVERNANCE, bytes: governanceBytes() }, null)).toBeNull();
+    const next = prng(7);
+    for (let i = 0; i < 200; i++) {
+      const bytes = randomBytes(next, next() % 300);
+      expect(() => decodeGovernance({ owner: SPL_GOVERNANCE, bytes })).not.toThrow();
+    }
   });
 });
 

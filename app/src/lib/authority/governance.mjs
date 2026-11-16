@@ -1,9 +1,10 @@
-// SPL Governance (the program Realms runs) and its forks: which programs of a transaction run spl-governance, and the
-// SOL treasury of a governance. A governance account signs for itself; its native treasury is a PDA of the
-// governance program.
+// SPL Governance (the program Realms runs) and its forks: which programs of a transaction run spl-governance, the
+// head of a governance account, and the SOL treasury of a governance. A governance account signs for itself; its
+// native treasury is a PDA of the governance program.
 
-import { GOVERNANCE_PROGRAMS, SPL_GOVERNANCE } from './constants.mjs';
-import { addressBytes, findProgramAddress } from './keys.mjs';
+import { GOVERNANCE_ACCOUNT_TYPES, GOVERNANCE_PROGRAMS, SPL_GOVERNANCE } from './constants.mjs';
+import { isBytes } from './bytes.mjs';
+import { addressBytes, addrAt, findProgramAddress } from './keys.mjs';
 
 /** The Realms registry's program ids and the SPL Governance id, kept in constants.mjs with the other address tables
  *  and re-exported here; GOVERNANCE_PROGRAMS equals readiness.mjs's list (governance.test.mjs compares them). */
@@ -31,6 +32,20 @@ export function governanceLoggers(logs, ids = []) {
     else if (line.startsWith(MARKER) && stack.length) found.add(stack[stack.length - 1]);
   }
   return found;
+}
+
+/** Bytes up to the end of governed_account. */
+const GOVERNANCE_HEAD_LENGTH = 65;
+
+/** A governance account (program/src/state/governance.rs, Borsh): account_type u8 | realm 32 | governed_account 32,
+ *  then the config, which is not read here; GovernanceV1 and V2 share this head. Its owner must be in `programs`
+ *  (a Set) and its account_type in GOVERNANCE_ACCOUNT_TYPES. Returns { program, accountType, realm, governedAccount },
+ *  program being the owner. Never throws: null for anything else, short bytes and input that is not an account. */
+export function decodeGovernance(account, programs = GOVERNANCE_PROGRAMS) {
+  const { owner, bytes } = account ?? {};
+  if (typeof owner !== 'string' || !programs?.has?.(owner)) return null;
+  if (!isBytes(bytes) || bytes.length < GOVERNANCE_HEAD_LENGTH || !GOVERNANCE_ACCOUNT_TYPES.has(bytes[0])) return null;
+  return { program: owner, accountType: bytes[0], realm: addrAt(bytes, 1), governedAccount: addrAt(bytes, 33) };
 }
 
 /** The native treasury of a governance, the account that holds its SOL: PDA ["native-treasury", governance] of the

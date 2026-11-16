@@ -1,6 +1,7 @@
 // SPL stake pool (and its forks, such as Sanctum's): the head of a StakePool account, its summary in readiness.mjs's
 // row shape, and the withdraw authority, which is also the mint authority of the pool's token.
 
+import { STAKE_POOL_PROGRAMS } from './constants.mjs';
 import { isBytes } from './bytes.mjs';
 import { addressBytes, addrAt, findProgramAddress, keyKind } from './keys.mjs';
 
@@ -34,6 +35,15 @@ export function decodeStakePoolHead(bytes) {
     poolMint: addrAt(bytes, 162),
     ...(bytes.length >= STAKE_POOL_HEAD_LENGTH ? { managerFeeAccount: addrAt(bytes, 194), tokenProgramId: addrAt(bytes, 226) } : {}),
   };
+}
+
+/** A stake pool account: its owner in `programs` (a Set, by default the SPL stake pool program alone) and
+ *  decodeStakePoolHead of its bytes, plus `program`, the owner. Never throws: null for anything else. */
+export function decodeStakePool(account, programs = STAKE_POOL_PROGRAMS) {
+  const { owner, bytes } = account ?? {};
+  if (typeof owner !== 'string' || !programs?.has?.(owner)) return null;
+  const head = decodeStakePoolHead(bytes);
+  return head ? { ...head, program: owner } : null;
 }
 
 /** A decoded stake pool in readiness.mjs's controller fields: the manager, staker and deposit authority with their

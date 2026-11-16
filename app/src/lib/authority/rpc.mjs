@@ -38,6 +38,29 @@ export function endpointOrigin(url) {
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** One AbortSignal that aborts when any of `signals` does (null and undefined are skipped), with that signal's
+ *  reason: AbortSignal.any when the runtime has it, otherwise listeners on a new AbortController, which are removed
+ *  once it aborts. */
+export function anySignal(signals) {
+  const list = (Array.isArray(signals) ? signals : []).filter((s) => s !== null && s !== undefined);
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any(list);
+  const controller = new AbortController();
+  const done = list.find((s) => s.aborted);
+  if (done) {
+    controller.abort(done.reason);
+    return controller.signal;
+  }
+  const listeners = list.map((s) => {
+    const listener = () => {
+      for (const [other, l] of listeners) other.removeEventListener('abort', l);
+      controller.abort(s.reason);
+    };
+    s.addEventListener('abort', listener);
+    return [s, listener];
+  });
+  return controller.signal;
+}
+
 /**
  * A JSON-RPC client that only reads.
  * - `endpoints` are tried in order (fallbacks); `call(..., { history: true })` uses `historyEndpoints` instead.
@@ -48,6 +71,10 @@ const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  *   RpcBudgetError before any request.
  * - Methods outside READ_METHODS throw before any request. `log` receives one line per fallback, naming endpoints
  *   by origin only.
+ * - `signal` (an AbortSignal, optional) cancels the client: once it aborts, a call throws an RpcError with code
+ *   'cancelled' before any further request or retry, and a request in flight is aborted and not retried on any
+ *   endpoint. Each request then aborts on `signal` or its own `timeoutMs`, whichever comes first; a request that
+ *   timed out on its own is retried as before. Without `signal` each request aborts on `timeoutMs` alone.
  * Returns { call, stats: { rpc_calls, retries, fallbacks }, lastEndpoint() }, where lastEndpoint() is the origin of
  * the endpoint that answered the latest successful call (null before one).
  */
@@ -62,6 +89,7 @@ export function createRpc({
   maxCalls = Infinity,
   headers = { 'content-type': 'application/json', accept: 'application/json' },
   log = () => {},
+  signal = null,
 } = {}) {
   if (!Array.isArray(endpoints) || endpoints.length === 0) throw new TypeError('createRpc needs at least one endpoint');
   if (!Array.isArray(historyEndpoints) || historyEndpoints.length === 0) throw new TypeError('createRpc needs at least one history endpoint');
@@ -78,14 +106,18 @@ export function createRpc({
       const where = endpointOrigin(url);
       // Whatever a runtime puts in an error message, the full URL never leaves this function.
       const redact = (text) => String(text).split(url).join(where);
+      const cancelled = () => new RpcError(`${method} on ${where}: cancelled`, { method, endpoint: where, code: 'cancelled' });
+      if (signal?.aborted) throw cancelled();
       if (n > 0) {
         stats.fallbacks++;
         log(`${method}: falling back to ${where} after: ${lastError?.message ?? lastError}`);
       }
       for (let attempt = 0; ; attempt++) {
+        if (signal?.aborted) throw cancelled();
         if (stats.rpc_calls >= maxCalls) throw new RpcBudgetError(maxCalls);
         const pause = lastAt + gap(url) - Date.now();
         if (pause > 0) await sleep(pause);
+        if (signal?.aborted) throw cancelled();
         lastAt = Date.now();
         stats.rpc_calls++;
         let retryAfter = 0;
@@ -95,7 +127,7 @@ export function createRpc({
             method: 'POST',
             headers,
             body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-            signal: AbortSignal.timeout(timeoutMs),
+            signal: signal ? anySignal([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
           });
           if (res.ok) {
             const json = await res.json();
@@ -112,11 +144,14 @@ export function createRpc({
             retryAfter = Number(res.headers?.get?.('retry-after')) * 1000 || 0;
           }
         } catch (e) {
+          // Cancelled by the caller: no retry and no fallback.
+          if (signal?.aborted) throw cancelled();
           // A network error, a timeout or a body that is not JSON: retried.
           const what = e?.name === 'TimeoutError' ? `timed out after ${timeoutMs} ms` : redact(e?.message ?? e);
           lastError = new RpcError(`${method} on ${where}: ${what}`, { method, endpoint: where });
         }
         if (!retryable || attempt >= retryMs.length) break;
+        if (signal?.aborted) throw cancelled();
         stats.retries++;
         await sleep(Math.max(retryMs[attempt], retryAfter));
       }

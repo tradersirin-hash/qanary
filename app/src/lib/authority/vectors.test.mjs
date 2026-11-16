@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { CORAL_MULTISIG, SQUADS_V3, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './constants.mjs';
 import { base64ToBytes, bytesEqual, bytesToBase64, bytesToHex, concatBytes, hexToBytes, maskBytes, u16le, u32le, u32leBytes, u64le, utf8 } from './bytes.mjs';
 import { decodeBuffer, decodeLoaderV4, decodeProgramAccount, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP, upgradeableKind } from './program.mjs';
-import { decodeMintBase, decodeSplMultisig, MINT_KEEP, mintAuthorityFields, splMultisigFromParsed, splMultisigSummary, tokenAccountType } from './token.mjs';
+import { decodeMintBase, decodeSplMultisig, decodeTokenAccountBase, MINT_KEEP, mintAuthorityFields, splMultisigFromParsed, splMultisigSummary, tokenAccountType } from './token.mjs';
 import {
   decodeSquadsV3, decodeSquadsV3Kept, decodeSquadsV4, decodeSquadsV4Kept, permissionNames, SQUADS_V3_KEEP, SQUADS_V4_KEEP, summarizeSquadsV3, summarizeSquadsV4,
 } from './squads.mjs';
 import { decodeCoral } from './coral.mjs';
-import { governanceLoggers } from './governance.mjs';
-import { decodeStakePoolHead } from './stakePool.mjs';
+import { decodeGovernance, governanceLoggers, SPL_GOVERNANCE } from './governance.mjs';
+import { decodeStakePool, decodeStakePoolHead } from './stakePool.mjs';
 import { keyKind } from './keys.mjs';
 import {
   bufferBytes, coralBytes, key, KEYS, loaderV4Bytes, mintBytes, prng, programAccountBytes, programDataBytes, randomBytes, splMultisigBytes, squadsV3Bytes, squadsV4Bytes,
+  tokenAccountBytes,
 } from './fixtures/vectors.mjs';
 
 const A = key(7);
@@ -159,6 +160,45 @@ describe('token programs', () => {
     expect(maskBytes(handedOver, MINT_KEEP)).not.toEqual(maskBytes(before, MINT_KEEP));
     expect(maskBytes(frozenToo, MINT_KEEP)).not.toEqual(maskBytes(before, MINT_KEEP));
     expect(decodeMintBase(maskBytes(before, MINT_KEEP))).toEqual({ ...decodeMintBase(before), supply: 0n });
+  });
+
+  it('decodes the base token account with every optional field set', () => {
+    const bytes = tokenAccountBytes({
+      mint: A, owner: B, amount: 2n ** 64n - 1n, delegate: key(3), state: 1, isNative: 2_039_280, delegatedAmount: 5, closeAuthority: key(4),
+    });
+    expect(bytes).toHaveLength(165);
+    expect(decodeTokenAccountBase(bytes)).toEqual({
+      mint: A, owner: B, amount: 2n ** 64n - 1n, delegate: key(3), state: 'initialized', isNative: 2_039_280n, delegatedAmount: 5n, closeAuthority: key(4),
+    });
+  });
+
+  it('decodes a token account without a delegate, native amount or close authority, in each state', () => {
+    const none = { mint: A, owner: B, amount: 7n, delegate: null, isNative: null, delegatedAmount: 0n, closeAuthority: null };
+    expect(decodeTokenAccountBase(tokenAccountBytes({ mint: A, owner: B, amount: 7 }))).toEqual({ ...none, state: 'initialized' });
+    expect(decodeTokenAccountBase(tokenAccountBytes({ mint: A, owner: B, amount: 7, state: 2 }))).toEqual({ ...none, state: 'frozen' });
+    expect(decodeTokenAccountBase(tokenAccountBytes({ mint: A, owner: B, amount: 7, state: 0 }))).toEqual({ ...none, state: 'uninitialized' });
+    // A tag of 0 leaves whatever the slot holds unread.
+    expect(decodeTokenAccountBase(tokenAccountBytes({ delegate: A, delegateTag: 0, closeAuthority: B, closeTag: 0, isNative: 9, nativeTag: 0 }))).toMatchObject({
+      delegate: null, closeAuthority: null, isNative: null,
+    });
+  });
+
+  it('decodes the base of an extended Token-2022 account', () => {
+    const extended = tokenAccountBytes({ mint: A, owner: B, amount: 3, closeAuthority: key(5), size: 182 });
+    expect(extended).toHaveLength(182);
+    expect(tokenAccountType({ owner: TOKEN_2022_PROGRAM, bytes: extended })).toBe('account');
+    expect(decodeTokenAccountBase(extended)).toMatchObject({ mint: A, owner: B, amount: 3n, closeAuthority: key(5), state: 'initialized' });
+  });
+
+  it('refuses a short token account, a tag other than 0 or 1 and a state above 2', () => {
+    expect(decodeTokenAccountBase(tokenAccountBytes().slice(0, 164))).toBeNull();
+    for (const tag of [2, 256, 2 ** 32 - 1]) {
+      expect(decodeTokenAccountBase(tokenAccountBytes({ delegate: A, delegateTag: tag }))).toBeNull();
+      expect(decodeTokenAccountBase(tokenAccountBytes({ isNative: 1, nativeTag: tag }))).toBeNull();
+      expect(decodeTokenAccountBase(tokenAccountBytes({ closeAuthority: A, closeTag: tag }))).toBeNull();
+    }
+    for (const state of [3, 255]) expect(decodeTokenAccountBase(tokenAccountBytes({ state }))).toBeNull();
+    for (const input of [undefined, null, [...tokenAccountBytes()], 'AAAA', {}]) expect(decodeTokenAccountBase(input)).toBeNull();
   });
 
   it('decodes an SPL Token multisig of 355 bytes', () => {
@@ -338,7 +378,8 @@ describe('decoders on arbitrary input', () => {
     const decoders = [
       decodeProgramAccount, decodeProgramData, decodeBuffer, decodeLoaderV4, upgradeableKind, decodeMintBase, decodeSplMultisig, decodeSquadsV4Kept, decodeSquadsV3Kept,
       (b) => decodeSquadsV4({ owner: SQUADS_V4, bytes: b }), (b) => decodeSquadsV3({ owner: SQUADS_V3, bytes: b }), (b) => decodeCoral({ owner: CORAL_MULTISIG, bytes: b }),
-      (b) => tokenAccountType({ owner: TOKEN_2022_PROGRAM, bytes: b }), decodeStakePoolHead, governanceLoggers,
+      (b) => tokenAccountType({ owner: TOKEN_2022_PROGRAM, bytes: b }), decodeStakePoolHead, governanceLoggers, decodeTokenAccountBase,
+      (b) => decodeGovernance({ owner: SPL_GOVERNANCE, bytes: b }), (b) => decodeStakePool({ owner: 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy', bytes: b }),
     ];
     const inputs = [undefined, null, 'AAAA', [3, 0, 0, 0], {}, new Uint8Array(0)];
     for (let i = 0; i < 400; i++) {

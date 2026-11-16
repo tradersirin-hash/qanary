@@ -66,6 +66,16 @@ export const GOVERNANCE_PROGRAMS = frozenSet([
   'dgov7NC8iaumWw3k8TkmLDybvZBCmd1qwxgLAGAsWxf', 'GovRp7uazvmYkQ7gqjdfjKFwr6pHDcYFWH3SP9DHzdtR',
 ]);
 
+/** spl-governance GovernanceAccountType values of a governance account (program/src/state/enums.rs): GovernanceV1 3,
+ *  ProgramGovernanceV1 4, MintGovernanceV1 9, TokenGovernanceV1 10, GovernanceV2 18, ProgramGovernanceV2 19,
+ *  MintGovernanceV2 20, TokenGovernanceV2 21. Realms, proposals, vote records and the other accounts of the program
+ *  carry other values. */
+export const GOVERNANCE_ACCOUNT_TYPES = frozenSet([3, 4, 9, 10, 18, 19, 20, 21]);
+
+/** The SPL stake pool program. A scanned pool is recognised under this id only; a pool found through a transaction
+ *  may belong to any program, as in readiness.mjs, and is confirmed by derivation and layout. */
+export const STAKE_POOL_PROGRAMS = frozenSet(['SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy']);
+
 /** Runtime, token and loader programs: they execute a PDA's signature but never hold one, so they are never named
  *  as the controller of a PDA, and Watch follows nothing at these addresses. */
 export const PLUMBING = frozenSet([
@@ -123,8 +133,12 @@ export const UNRESOLVED_CLASSES = Object.freeze(['missing', 'error']);
 // ---------------------------------------------------------------------------------------------------------------
 // RPC
 
-/** The engine only reads. Anything else is refused before a request is made. */
-export const READ_METHODS = frozenSet(['getAccountInfo', 'getMultipleAccounts', 'getSignaturesForAddress', 'getTransaction', 'getSlot', 'getTokenSupply']);
+/** The engine only reads. Anything else is refused before a request is made. getFirstAvailableBlock and getBlockTime
+ *  give the start of the history an RPC serves. */
+export const READ_METHODS = frozenSet([
+  'getAccountInfo', 'getMultipleAccounts', 'getSignaturesForAddress', 'getTransaction', 'getSlot', 'getTokenSupply',
+  'getFirstAvailableBlock', 'getBlockTime',
+]);
 /** JSON-RPC errors worth retrying on the same endpoint (node behind, block not yet available, internal error). */
 export const RETRYABLE_RPC_CODES = frozenSet([-32004, -32005, -32014, -32603]);
 /** getMultipleAccounts takes at most this many addresses per call. */

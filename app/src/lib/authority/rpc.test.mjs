@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bytesToBase64 } from './bytes.mjs';
-import { createReaders, createRpc, endpointOrigin, RpcBudgetError, RpcError } from './rpc.mjs';
+import { anySignal, createReaders, createRpc, endpointOrigin, RpcBudgetError, RpcError } from './rpc.mjs';
 import { KEYS } from './fixtures/vectors.mjs';
 
 // A keyed endpoint: its path and query must never show up in a log line or an error.
@@ -179,6 +179,149 @@ describe('createRpc', () => {
     expect(endpointOrigin('https://solana-rpc.publicnode.com')).toBe('https://solana-rpc.publicnode.com');
     expect(endpointOrigin('not a url')).toBe('an endpoint URL that does not parse');
   });
+});
+
+/** A fetch that never answers: it rejects with the reason of its init signal once that aborts. */
+function hangingFetch(calls, onStart = () => {}) {
+  return (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body), init });
+    onStart(calls.length);
+    return new Promise((resolve, reject) => {
+      if (init.signal.aborted) reject(init.signal.reason);
+      init.signal.addEventListener('abort', () => reject(init.signal.reason));
+    });
+  };
+}
+
+describe('createRpc with a signal', () => {
+  it('throws a cancelled RpcError and makes no request once the signal has aborted', async () => {
+    const controller = new AbortController();
+    controller.abort(new Error('the scan was replaced'));
+    const { rpc, calls } = setup(() => ok(1), { signal: controller.signal });
+    const error = await rpc.call('getSlot', []).catch((e) => e);
+    expect(error).toBeInstanceOf(RpcError);
+    expect(error).toMatchObject({ code: 'cancelled', method: 'getSlot', endpoint: 'https://keyed.example' });
+    expect(error.message).toBe('getSlot on https://keyed.example: cancelled');
+    expect(calls).toHaveLength(0);
+    expect(rpc.stats).toEqual({ rpc_calls: 0, retries: 0, fallbacks: 0 });
+  });
+
+  it('aborts a request in flight and neither retries it nor falls back', async () => {
+    const controller = new AbortController();
+    const calls = [];
+    const logs = [];
+    const sleeps = [];
+    const rpc = createRpc({
+      endpoints: [KEYED, PUBLIC], retryMs: [10, 20], minGapMs: 0, sleep: async (ms) => void sleeps.push(ms), log: (line) => logs.push(line),
+      fetch: hangingFetch(calls, () => queueMicrotask(() => controller.abort(new Error('cancelled by the page')))), signal: controller.signal,
+    });
+    const error = await rpc.call('getTransaction', ['sig', {}]).catch((e) => e);
+    expect(error).toMatchObject({ name: 'RpcError', code: 'cancelled', endpoint: 'https://keyed.example' });
+    expect(calls).toHaveLength(1);
+    expect(sleeps).toEqual([]);
+    expect(logs).toEqual([]);
+    expect(rpc.stats).toEqual({ rpc_calls: 1, retries: 0, fallbacks: 0 });
+    // The request's own signal carried the abort.
+    expect(calls[0].init.signal.aborted).toBe(true);
+  });
+
+  it('stops at a retry when the signal aborts during the wait, and after an error before falling back', async () => {
+    const controller = new AbortController();
+    const { rpc, calls, logs } = setup(() => ({ status: 503 }), { signal: controller.signal, sleep: async () => controller.abort() });
+    await expect(rpc.call('getSlot', [])).rejects.toMatchObject({ code: 'cancelled' });
+    expect(calls).toHaveLength(1);
+    expect(logs).toEqual([]);
+
+    const second = new AbortController();
+    const refused = setup(() => {
+      second.abort();
+      return rpcError(-32602, 'invalid params');
+    }, { signal: second.signal });
+    await expect(refused.rpc.call('getSlot', [])).rejects.toMatchObject({ code: 'cancelled' });
+    expect(refused.calls).toHaveLength(1);
+    expect(refused.rpc.stats.fallbacks).toBe(0);
+    expect(refused.logs).toEqual([]);
+  });
+
+  it('still retries a request that timed out on its own', async () => {
+    const controller = new AbortController();
+    const calls = [];
+    const rpc = createRpc({ endpoints: [PUBLIC], retryMs: [0], minGapMs: 0, sleep: async () => {}, timeoutMs: 20, fetch: hangingFetch(calls), signal: controller.signal });
+    const error = await rpc.call('getSlot', []).catch((e) => e);
+    expect(error).toMatchObject({ name: 'RpcError', code: null });
+    expect(error.message).toBe('getSlot on https://public.example: timed out after 20 ms');
+    expect(calls).toHaveLength(2);
+    expect(rpc.stats.retries).toBe(1);
+    expect(controller.signal.aborted).toBe(false);
+  });
+
+  it('answers as before when the signal never aborts', async () => {
+    const controller = new AbortController();
+    const { rpc, calls } = setup(() => ok({ value: 1 }), { signal: controller.signal });
+    expect(await rpc.call('getSlot', [])).toEqual({ value: 1 });
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+    expect(calls[0].init.signal).not.toBe(controller.signal);
+    controller.abort();
+    expect(calls[0].init.signal.aborted).toBe(true);
+  });
+
+  it('without a signal gives each request its own timeout signal, as before', async () => {
+    const { rpc, calls } = setup(() => ok(1));
+    await rpc.call('getSlot', []);
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+    expect(calls[0].init.signal.aborted).toBe(false);
+    const hung = [];
+    const timed = createRpc({ endpoints: [PUBLIC], retryMs: [], minGapMs: 0, timeoutMs: 20, fetch: hangingFetch(hung) });
+    await expect(timed.call('getSlot', [])).rejects.toThrow('getSlot on https://public.example: timed out after 20 ms');
+    expect(hung[0].init.signal.reason?.name).toBe('TimeoutError');
+  });
+});
+
+describe('anySignal', () => {
+  /** Runs `body` once with the runtime's AbortSignal.any and once without it. */
+  async function bothWays(body) {
+    expect(typeof AbortSignal.any).toBe('function');
+    await body();
+    const any = AbortSignal.any;
+    AbortSignal.any = undefined;
+    try {
+      await body();
+    } finally {
+      AbortSignal.any = any;
+    }
+  }
+
+  it('aborts with the reason of the first signal that aborts, skipping null and undefined', () =>
+    bothWays(() => {
+      const a = new AbortController();
+      const b = new AbortController();
+      const signal = anySignal([null, a.signal, undefined, b.signal]);
+      expect(signal.aborted).toBe(false);
+      const reason = new Error('b first');
+      b.abort(reason);
+      expect(signal.aborted).toBe(true);
+      expect(signal.reason).toBe(reason);
+      a.abort(new Error('a later'));
+      expect(signal.reason).toBe(reason);
+    }));
+
+  it('is aborted at once when a signal already is, and never with no signals', () =>
+    bothWays(() => {
+      const done = new AbortController();
+      done.abort('gone');
+      const signal = anySignal([new AbortController().signal, done.signal]);
+      expect(signal.aborted).toBe(true);
+      expect(signal.reason).toBe('gone');
+      expect(anySignal([]).aborted).toBe(false);
+      expect(anySignal([null, undefined]).aborted).toBe(false);
+    }));
+
+  it('follows a timeout signal', () =>
+    bothWays(async () => {
+      const signal = anySignal([new AbortController().signal, AbortSignal.timeout(5)]);
+      await new Promise((resolve) => signal.addEventListener('abort', resolve));
+      expect(signal.reason?.name).toBe('TimeoutError');
+    }));
 });
 
 describe('createReaders', () => {

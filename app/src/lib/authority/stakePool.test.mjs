@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getProgramDerivedAddress } from '@solana/kit';
 import { addressBytes, findProgramAddress } from './keys.mjs';
-import { decodeStakePoolHead, STAKE_POOL_HEAD_LENGTH, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
+import { STAKE_POOL_PROGRAMS } from './constants.mjs';
+import { decodeStakePool, decodeStakePoolHead, STAKE_POOL_HEAD_LENGTH, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
 import { key, KEYS, stakePoolBytes } from './fixtures/vectors.mjs';
 
 const fields = {
@@ -42,6 +43,29 @@ describe('stake pool head', () => {
     const bytes = stakePoolBytes(fields);
     for (let n = 0; n < 194; n++) expect(decodeStakePoolHead(bytes.slice(0, n))).toBeNull();
     for (const input of [undefined, null, [...bytes], { bytes }, 'AQ==']) expect(decodeStakePoolHead(input)).toBeNull();
+  });
+});
+
+describe('decodeStakePool', () => {
+  const SPL_STAKE_POOL = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
+
+  it('decodes the head of a pool owned by a listed program and names that program', () => {
+    expect([...STAKE_POOL_PROGRAMS]).toEqual([SPL_STAKE_POOL]);
+    expect(() => STAKE_POOL_PROGRAMS.add(key(9))).toThrow(TypeError);
+    const bytes = stakePoolBytes({ ...fields, tail: 100 });
+    expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes })).toEqual({ ...decodeStakePoolHead(bytes), program: SPL_STAKE_POOL });
+  });
+
+  it('refuses another owner unless the caller lists it, and anything decodeStakePoolHead refuses', () => {
+    const bytes = stakePoolBytes(fields);
+    expect(decodeStakePool({ owner: key(9), bytes })).toBeNull();
+    expect(decodeStakePool({ owner: key(9), bytes }, new Set([key(9)]))).toMatchObject({ program: key(9), poolMint: key(6), stakeWithdrawBumpSeed: 253 });
+    expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes }, new Set([key(9)]))).toBeNull();
+    expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes: stakePoolBytes({ ...fields, accountType: 2 }) })).toBeNull();
+    expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes: bytes.slice(0, 193) })).toBeNull();
+    for (const account of [undefined, null, {}, { owner: SPL_STAKE_POOL }, { owner: SPL_STAKE_POOL, bytes: [...bytes] }]) expect(decodeStakePool(account)).toBeNull();
+    expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes }, undefined)).not.toBeNull();
+    expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes }, null)).toBeNull();
   });
 });
 

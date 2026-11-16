@@ -1,5 +1,5 @@
-// SPL Token and Token-2022 layouts: account type, the base mint (the same 82 bytes in both programs) and the SPL
-// Token multisig; plus the pure halves of readiness.mjs's jsonParsed mint and multisig reads.
+// SPL Token and Token-2022 layouts: account type, the base mint (the same 82 bytes in both programs), the base token
+// account and the SPL Token multisig; plus the pure halves of readiness.mjs's jsonParsed mint and multisig reads.
 
 import { EXTENSION_DETAILS, NO_MULTISIG_FIELDS, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, TOKEN_SIZES } from './constants.mjs';
 import { isBytes, u32le, u64le } from './bytes.mjs';
@@ -40,6 +40,32 @@ export function decodeMintBase(b) {
     decimals: b[44],
     initialized: b[45] === 1,
     freezeAuthority: freezeTag === 1 ? addrAt(b, 50) : null,
+  };
+}
+
+const TOKEN_ACCOUNT_STATES = Object.freeze(['uninitialized', 'initialized', 'frozen']);
+
+/** The base token account, 165 bytes in both token programs: mint @0 | owner @32 | amount u64 @64 | COption<Pubkey>
+ *  delegate (u32 tag @72, key @76) | state u8 @108 (0 uninitialized, 1 initialized, 2 frozen) | COption<u64>
+ *  is_native (u32 tag @109, u64 @113) | delegated_amount u64 @121 | COption<Pubkey> close_authority (u32 tag @129,
+ *  key @133). An extended Token-2022 account carries the same base. Never throws: null when the bytes are short, a
+ *  tag is not 0 or 1, or the state is above 2. */
+export function decodeTokenAccountBase(b) {
+  if (!isBytes(b) || b.length < TOKEN_SIZES.account) return null;
+  const delegateTag = u32le(b, 72);
+  const nativeTag = u32le(b, 109);
+  const closeTag = u32le(b, 129);
+  const state = b[108];
+  if (delegateTag > 1 || nativeTag > 1 || closeTag > 1 || state > 2) return null;
+  return {
+    mint: addrAt(b, 0),
+    owner: addrAt(b, 32),
+    amount: u64le(b, 64),
+    delegate: delegateTag === 1 ? addrAt(b, 76) : null,
+    state: TOKEN_ACCOUNT_STATES[state],
+    isNative: nativeTag === 1 ? u64le(b, 113) : null,
+    delegatedAmount: u64le(b, 121),
+    closeAuthority: closeTag === 1 ? addrAt(b, 133) : null,
   };
 }
 

@@ -82,6 +82,24 @@ export function mintBytes({
   return out;
 }
 
+/** A base token account (165 bytes): mint | owner | amount | COption delegate | state | COption is_native |
+ *  delegated_amount | COption close authority. The tags follow the values unless overridden; `size` pads it, as
+ *  Token-2022 does for an extended account, and `accountType` then goes at 165. */
+export function tokenAccountBytes({
+  mint = key(1), owner = key(2), amount = 0, delegate = null, state = 1, isNative = null, delegatedAmount = 0, closeAuthority = null,
+  delegateTag = delegate === null ? 0 : 1, nativeTag = isNative === null ? 0 : 1, closeTag = closeAuthority === null ? 0 : 1, size = 165, accountType = 2,
+} = {}) {
+  const base = concatBytes(
+    pubkey(mint), pubkey(owner), u64(amount), u32(delegateTag), pubkey(delegate), u8(state), u32(nativeTag), u64(isNative ?? 0), u64(delegatedAmount),
+    u32(closeTag), pubkey(closeAuthority),
+  );
+  if (size === 165) return base;
+  const out = new Uint8Array(size);
+  out.set(base);
+  if (size > 165) out[165] = accountType;
+  return out;
+}
+
 /** An SPL Token multisig (355 bytes): m, n, initialized, then 11 signer slots. */
 export function splMultisigBytes({ m, n, initialized = 1, signers = [] }) {
   const slots = zeros(11 * 32);
@@ -121,6 +139,18 @@ export function coralBytes({ owners = [], threshold = 1, nonce = 255, seqno = 0,
   if (size === undefined) return struct;
   const out = new Uint8Array(size);
   out.set(struct);
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// SPL Governance
+
+/** A governance account: account_type u8 | realm | governed_account, then zeros up to `length` (236 bytes, the
+ *  size of the self-test's GovernanceV2 account) for the config that follows. */
+export function governanceBytes({ type = 18, realm = key(1), governed = key(2), length = 236 } = {}) {
+  const head = concatBytes(u8(type), pubkey(realm), pubkey(governed));
+  const out = new Uint8Array(Math.max(length, 0));
+  out.set(head.subarray(0, out.length));
   return out;
 }
 
