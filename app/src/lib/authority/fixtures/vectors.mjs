@@ -155,6 +155,44 @@ export function governanceBytes({ type = 18, realm = key(1), governed = key(2), 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// jsonParsed transactions (synthetic: no real transaction is recorded)
+
+/** An unparsed or partially decoded instruction: its program and account list. Outer instructions carry a null
+ *  stack height, inner ones their height (2 for a CPI from an outer instruction, 3 one level deeper). */
+export const ixAccounts = (programId, accounts, stackHeight = null) => ({ accounts: [...accounts], data: '', programId, stackHeight });
+
+/** An instruction the RPC parsed: { program, programId, parsed: { type, info }, stackHeight }. */
+export const ixParsed = (program, programId, type, info, stackHeight = null) => ({ parsed: { info, type }, program, programId, stackHeight });
+
+/** A getTransaction result in jsonParsed encoding. `inner` is [{ index, instructions }], `logs` the log messages;
+ *  `version` is 'legacy', 0 or 1. The account keys list every account the instructions name, signer first. */
+export function parsedTx({ instructions, inner = [], logs = [], version = 'legacy', blockTime = null, slot = 1, signature = 'sig1', err = null }) {
+  const keys = [];
+  const note = (a) => {
+    if (typeof a === 'string' && !keys.includes(a)) keys.push(a);
+  };
+  for (const ix of [...instructions, ...inner.flatMap((g) => g?.instructions ?? [])]) {
+    if (!ix || typeof ix !== 'object') continue;
+    note(ix.programId);
+    for (const a of Array.isArray(ix.accounts) ? ix.accounts : Object.values(ix.parsed?.info ?? {})) note(a);
+  }
+  return {
+    blockTime,
+    meta: { err, fee: 5000, innerInstructions: inner, logMessages: logs, postBalances: [], preBalances: [], status: err === null ? { Ok: null } : { Err: err } },
+    slot,
+    transaction: {
+      message: {
+        accountKeys: keys.map((pubkey, i) => ({ pubkey, signer: i === 0, source: 'transaction', writable: i === 0 })),
+        instructions,
+        recentBlockhash: key(250),
+      },
+      signatures: [signature],
+    },
+    version,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Stake pool
 
 /** The head of a StakePool account: account_type u8 | manager | staker | stake_deposit_authority |
