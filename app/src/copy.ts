@@ -163,6 +163,7 @@ const copy = {
     "These keys can mint supply, freeze holders or, for a permanent delegate, move anyone's balance. Ed25519 keys here, alone or in a multisig, could be taken over by a quantum attacker.",
   tokenAccountTitle: 'Token account',
   tokenAccountBody: 'These keys can move tokens out of this account, a delegate only up to its allowance:',
+  tokenFrozen: "Frozen: the token program refuses transfers out of this account until the mint's freeze authority thaws it.",
   stakeTitle: 'Stake account',
   stakeBody: 'The withdrawer key can take the staked SOL out; the staker key can only delegate or deactivate it.',
   voteTitle: 'Vote account',

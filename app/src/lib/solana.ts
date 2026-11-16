@@ -151,6 +151,9 @@ type ControlledCard = {
   /** Mint: supply. Token account: balance. */
   value?: TokenValue;
   lockup?: Lockup;
+  /** Token accounts: the account's state is frozen, so the token program refuses transfers out of it until the mint's
+   *  freeze authority thaws it. Its rows still show who holds each authority once it is thawed. */
+  frozen?: true;
 };
 type AccountCard = { kind: 'account'; owner: Address; ownerControl: ProgramControl };
 type Card = WalletCard | ProgramCard | ControlledCard | AccountCard;
@@ -623,6 +626,7 @@ async function scanCard(r: Reader, a: Address): Promise<Scanned> {
           kind: 'controlled', title: 'tokenAccountTitle', body: 'tokenAccountBody', subject: 'holding',
           rows: allowance ? rows.map((row) => (row.label === 'rowDelegate' ? { ...row, allowance } : row)) : rows,
           scanTarget: addressOf(parsed.info.owner), mintTarget: mint, value: values?.value,
+          ...(parsed.info.state === 'frozen' && { frozen: true }),
         },
         jupiter: values?.value.price === 'ok' ? 'prices' : 'none',
       };

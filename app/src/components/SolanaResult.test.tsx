@@ -230,6 +230,15 @@ describe('SolanaResult', () => {
     expect(textOf(render(mint))).toContain(t('valTokens', { amount: '18,446,744,073,709.551615' }));
   });
 
+  it('says a frozen token account is frozen, and keeps who holds each authority', () => {
+    const [name, open] = CARDS[14];
+    expect(name).toBe('token account with a delegate');
+    const frozen = textOf(render({ ...open, frozen: true } as SolanaReport));
+    expect(frozen).toContain(t('tokenFrozen'));
+    expect(frozen).toContain(t('rowDelegate'));
+    expect(textOf(render(open))).not.toContain(t('tokenFrozen'));
+  });
+
   it('shows the lockup end date of a stake account', () => {
     expect(textOf(render(CARDS[16][1]))).toContain(t('lockupUntil', { date: '2027-01-01 00:00 UTC' }));
     expect(sourceLine(render(CARDS[16][1]))).toContain('slot 7 ·');

@@ -98,7 +98,7 @@ describe('Solana result copy (Scan v2)', () => {
   const SOURCE: Key[] = ['srcSolana', 'srcSlot', 'srcSlots', 'srcRpc', 'srcPrices', 'srcHoldings', 'srcBalances'];
   const V2_KEYS: Key[] = [
     ...KEYS.filter((k) => V2_PREFIX.test(k)),
-    'authNotRead', 'setsVerdict', 'custodyNotChecked', 'codeCheckBound', 'scanMint', ...SOURCE,
+    'authNotRead', 'setsVerdict', 'custodyNotChecked', 'codeCheckBound', 'scanMint', 'tokenFrozen', ...SOURCE,
   ];
   const VARS = {
     m: 2, n: 3, k: 2, row: 'Mint authority', label: 'x', level: 'not identified', amount: '1', usd: '$1', date: 'd', epoch: '1', current: '1',

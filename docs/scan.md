@@ -9,7 +9,7 @@ A result reads from top to bottom:
 1. the header: the kind of account, its address and who controls it;
 2. the list "Who controls it", "Quantum exposure" and "Today";
 3. "What to do today";
-4. what the account holds or controls: the value, every authority row, the stake lockup;
+4. what the account holds or controls: the value, whether a token account is frozen, every authority row, the stake lockup;
 5. "Not covered by this result";
 6. the source line.
 
@@ -205,13 +205,15 @@ What each kind of result reads, and how many calls it makes.
 | Program, BPF loader 1 or 2, native or unknown loader | The loader alone | 1 | 0 |
 | ProgramData or buffer account | Its upgrade or buffer authority | 1 | 0 |
 | Mint | Mint, freeze and extension authorities, SPL Token multisigs among them, and the supply | 2, plus 0 to 1 multisig lookup (retried once on failure); plus 1 supply call only for a scaling mint with an authority that acts on the supply (any supply or fund authority but the close mint and withheld fee authorities) when `VITE_SOLANA_RPC` is set | 0 to 1 price, only with an authority that acts on the supply, an amount above 0 and no price cached in the last 60 seconds |
-| Token account | Owner, delegate and allowance, close authority, balance | 3 (the owner is always looked up as a possible multisig) | 0 to 1, only for a balance above 0 and no cached price |
+| Token account | Owner, delegate and allowance, close authority, balance, and whether it is frozen | 3 (the owner is always looked up as a possible multisig) | 0 to 1, only for a balance above 0 and no cached price |
 | SPL Token multisig, stake or vote account | Its signers, or its withdrawer, staker, custodian and lockup, or its withdrawer and voter | 2 | 0 |
 | Program-owned account, owner upgradeable | Its owner program's upgrade authority | 3 | 0 |
 | Program-owned account, owner loader v4 | Its owner program's authority | 2 | 0 |
 | Program-owned account, owner built in or BPF loader 2 | Its owner program's loader | 2 | 0 |
 
 A program-owned account whose owner is the token, stake or vote program, but whose type did not match, adds one more read.
+
+**A frozen token account.** When the token account's state is frozen, a line above its authority rows says so (`tokenFrozen`): the token program refuses transfers out of it until the mint's freeze authority thaws it. The state comes from the same account read, with no extra call. The rows stay as they are: their keys hold each authority once the account is thawed, and where a program controls the mint's freeze authority, as for many NFTs, that program can let the account's delegate thaw it and move the tokens in one transaction. So the line never says that no key can move the tokens.
 
 ## 13. Exact wording
 
@@ -287,6 +289,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `lockupEnded` | No lockup in force: it ended {date}. |
 | `lockupEndedEpoch` | No lockup in force: it ended at epoch {epoch}. |
 | `lockupEndedBoth` | No lockup in force: it ended {date} and at epoch {epoch}. |
+| `tokenFrozen` | Frozen: the token program refuses transfers out of this account until the mint's freeze authority thaws it. |
 | `covTitle` | Not covered by this result |
 | `covPdaNotIdentified` | Not identified: the program, multisig or DAO behind each program-derived address shown here. |
 | `covMetadata` | Not checked: a metadata account outside the mint (such as Metaplex) and its update authority, which can change the token's name, symbol and image. |

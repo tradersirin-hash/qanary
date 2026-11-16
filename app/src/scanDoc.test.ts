@@ -10,6 +10,7 @@ const DOC_PREFIX = /^(axis|ctl|q[A-Z]|ev[A-Z]|act|prio|val[A-Z]|lockup|cov)/;
 const DOC_EXTRA: Key[] = [
   'vProgramControlled', 'vImmutable', 'vBuiltin', 'vClosed', 'vNoCriticalAuthority', 'authNotRead', 'setsVerdict', 'todayKey', 'todayMultisig',
   'notChecked', 'custodyNotChecked', 'codeCheckBound', 'srcSolana', 'srcSlot', 'srcSlots', 'srcRpc', 'srcPrices', 'srcHoldings', 'srcBalances',
+  'tokenFrozen',
 ];
 const want = new Set<Key>([...KEYS.filter((k) => DOC_PREFIX.test(k)), ...DOC_EXTRA]);
 const rows = new Map([...scanDoc.matchAll(/^\| `(\w+)` \| (.*) \|$/gm)].map((m) => [m[1], m[2]]));

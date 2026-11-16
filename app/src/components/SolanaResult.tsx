@@ -229,6 +229,8 @@ function CardBody({
     return (
       <>
         {report.value && <ValueBlock value={report.value} />}
+        {/* Before the body, whose colon leads into the rows: the rows hold each authority once the account is thawed. */}
+        {report.frozen && <p className={`mt-4 ${BODY}`}>{t('tokenFrozen')}</p>}
         <p className={`mb-3 mt-4 ${BODY}`}>{t(report.body)}</p>
         {report.rows.map((row, i) => (
           <AuthorityRow

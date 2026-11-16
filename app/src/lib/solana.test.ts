@@ -711,6 +711,18 @@ describe('token account value', () => {
     expect(rowOf(report, 'rowDelegate')?.allowance).toMatchObject({ amount: 1.00004, amountText: '1.00004', exceedsBalance: true });
   });
 
+  it('says when the account is frozen, from the same read, and keeps its rows', async () => {
+    putTokenAccount(account, { mint, state: 'frozen', ...delegated });
+    const frozen = await scanSolana(account);
+    expect(frozen).toMatchObject({ kind: 'controlled', title: 'tokenAccountTitle', frozen: true });
+    expect(labels(frozen)).toEqual(['rowOwner', 'rowDelegate']);
+    expect(calls('getAccountInfo') + calls('getMultipleAccounts')).toBe(3);
+
+    putTokenAccount(account, { mint, state: 'initialized' });
+    const open = await scanSolana(account);
+    expect(open.kind === 'controlled' && 'frozen' in open).toBe(false);
+  });
+
   it('shows the close authority of a native account, whose mint is wrapped SOL', async () => {
     putTokenAccount(account, {
       isNative: true, mint: WSOL_MINT, closeAuthority: OTHER_KEY,
