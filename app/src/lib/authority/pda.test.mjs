@@ -76,6 +76,22 @@ describe('derivedIndexFinder', () => {
     expect(cache.get(`v4:${multisig}`)).toHaveLength(4);
   });
 
+  it('takes a highest index per search, which replaces maxIndex for that search only', async () => {
+    let derivations = 0;
+    const derive = async (i) => {
+      derivations++;
+      return `pda${i}`;
+    };
+    const find = derivedIndexFinder({ maxIndex: 1 });
+    expect(await find('k', derive, 'pda3')).toBe(-1);
+    expect(derivations).toBe(2);
+    expect(await find('k', derive, 'pda3', 3)).toBe(3);
+    expect(derivations).toBe(4);
+    expect(await find('k', derive, 'pda0', 0)).toBe(0);
+    expect(await find('k', derive, 'pda1', 0)).toBe(-1);
+    expect(derivations).toBe(4);
+  });
+
   it('keeps each finder\'s derivations to itself unless a cache is shared', async () => {
     let derivations = 0;
     const derive = async (i) => {

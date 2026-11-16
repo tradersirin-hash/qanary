@@ -174,12 +174,13 @@ export async function findProgramAddress(seeds, programId) {
 
 /** A search for the index `i` in 0..maxIndex whose `derive(i)` equals `target`. The derived lists are kept per `key`
  *  (such as a multisig) in `cache`, which belongs to the caller's run, so later searches reuse earlier derivations.
+ *  A search may pass its own highest index as a fourth argument (`max`), which replaces maxIndex for that search.
  *  Returns -1 when no index matches. */
 export function derivedIndexFinder({ maxIndex, cache = new Map() }) {
-  return async (key, derive, target) => {
+  return async (key, derive, target, max = maxIndex) => {
     let list = cache.get(key);
     if (!list) cache.set(key, (list = []));
-    for (let i = 0; i <= maxIndex; i++) {
+    for (let i = 0; i <= max; i++) {
       if (list[i] === undefined) list[i] = await derive(i);
       if (list[i] === target) return i;
     }
