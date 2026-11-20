@@ -306,7 +306,7 @@ const gapped = (gap: ControllerGap): Authority => ({ ...PDA!, gap });
 const NO_HISTORY = gapped({ code: 'no_history', floor: { slot: 469_336_118, time: 1_794_661_086_000, full: false } });
 const V3_CARD = controlled('squadsV3Title', 'squadsV3Body', 'authority', [
   row('rowMembers', behind({
-    type: 'squads_v3', program: addr('SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu'), multisig: V3_MULTISIG, role: 'self', index: 0, threshold: 4,
+    type: 'squads_v3', program: addr('SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu'), multisig: V3_MULTISIG, role: 'multisig', index: null, threshold: 4,
     members: Array.from({ length: 6 }, (_, i) => member(i)), memberKeys: 4, timeLockSeconds: null, configAuthority: null, found: { source: 'account' },
   }, V3_MULTISIG)),
 ], {
@@ -443,15 +443,19 @@ describe('SolanaResult with controllers', () => {
       { code: 'not_matched', examined: 4, oldestTime: 1_794_661_086_000 }, { code: 'not_matched', examined: 4, oldestTime: null },
       { code: 'not_matched', examined: 1, oldestTime: 1_794_661_086_000 }, { code: 'not_matched', examined: 0, oldestTime: null },
       { code: 'calls', limit: 12 }, { code: 'time', limit: 6 }, { code: 'derivations', limit: 1500 }, { code: 'rpc_refused' }, { code: 'rpc_error' },
-      { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'no_crypto' },
+      { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'v3_multisig_account' },
+      { code: 'no_crypto' },
     ];
     for (const gap of GAPS) {
       const text = textOf(render({ ...base, kind: 'program', control: gapped(gap) }));
       expect(text, gap.code).toContain(t(...gapLine(gap)));
       expect(text, gap.code).not.toMatch(/\{\w+\}/);
       expect(text, gap.code).toContain('verified on-chain · controller not identified');
-      const hint = !['not_tried', 'skipped', 'v4_multisig_account'].includes(gap.code);
+      // A multisig account is itself the thing to scan: a Scan button instead of the hint.
+      const multisigAccount = gap.code === 'v4_multisig_account' || gap.code === 'v3_multisig_account';
+      const hint = !['not_tried', 'skipped'].includes(gap.code) && !multisigAccount;
       expect(text.includes(t('ctlrScanHint')), gap.code).toBe(hint);
+      expect(text.includes(t('ctlrScan')), gap.code).toBe(multisigAccount);
     }
     expect(textOf(render(CONTROLLER_CARDS[5][1]))).toContain('this RPC serves transactions from 2026-11-14 12:58 UTC on');
   });

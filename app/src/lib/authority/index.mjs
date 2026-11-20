@@ -124,7 +124,7 @@ function failureOf(error, signal) {
  *   { source: 'transaction', signature } } or { address, status: 'not_identified', gap };
  * - gap codes: no_history (see floor), not_matched { examined, oldestTime }, calls { limit }, time { limitMs },
  *   derivations { limit }, rpc_refused, rpc_error, not_tried, skipped { limit }, account_cut { read, space },
- *   v4_multisig_account, no_crypto;
+ *   v4_multisig_account, v3_multisig_account, no_crypto;
  * - floor { slot, time (ms or null), full (slot 0) } from getFirstAvailableBlock and getBlockTime, or null;
  * - slots { min, max } of the account reads; transactions: getTransaction replies examined;
  * - stats { calls, byMethod, derivations, missing (null transactions), ms }.
@@ -252,19 +252,23 @@ async function resolveRun({ endpoints, historyEndpoints, fetch, L }, requests, {
     if (!q.settled) q.settled = { address: q.address, status: 'verified', controller: { ...facts, role: how.role, index: how.index }, found };
   };
 
-  // Phase A: the address's own account. A Squads v3 multisig signs as itself and a governance account for itself;
-  // a Squads v4 multisig account is not one of its vaults, and nothing read here shows what signs as it.
+  // Phase A: the address's own account. A governance account signs for itself. A Squads v4 multisig account is not
+  // one of its vaults, and nothing read here shows what signs as it. A Squads v3 multisig account is authority 0,
+  // which the Squads v3 program signs as only to run the multisig's own instructions: squads-mpl's add_instruction
+  // and execute_transaction refuse any other program at that index, so no vote of its members makes it sign for a
+  // mint or an upgrade. Neither multisig account gets a history pass. (readiness.mjs counts a Squads v3 multisig
+  // account as its own controller; the census switch has to settle which rule it takes.)
   async function phaseA(q, account) {
     if (q.settled || !account) return;
     const facts = controllerOfAccount(q.address, account);
     if (!facts) return noteCut(q, account, defaultPrograms);
-    if (facts.type === 'squads_v4') {
-      q.settled = { address: q.address, status: 'not_identified', gap: { code: 'v4_multisig_account' } };
+    if (facts.type === 'squads_v4' || facts.type === 'squads_v3') {
+      q.settled = { address: q.address, status: 'not_identified', gap: { code: facts.type === 'squads_v4' ? 'v4_multisig_account' : 'v3_multisig_account' } };
       return;
     }
-    if (facts.type === 'squads_v3' || facts.type === 'governance') {
+    if (facts.type === 'governance') {
       const how = await signsAs(facts, q.address, derivationOptions);
-      if (how && (how.role === 'self' || how.role === 'governance')) verify(q, facts, how, { source: 'account' });
+      if (how?.role === 'governance') verify(q, facts, how, { source: 'account' });
     }
   }
 

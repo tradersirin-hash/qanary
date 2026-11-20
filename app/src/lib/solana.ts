@@ -91,8 +91,9 @@ export type ThresholdController = {
   type: 'squads_v4' | 'squads_v3' | 'coral';
   program: Address;
   multisig: Address;
-  /** vault (v4), authority (v3 >= 1), self (v3 index 0), signer (Coral), multisig (the scanned v4 or Coral account itself) */
-  role: 'vault' | 'authority' | 'self' | 'signer' | 'multisig';
+  /** vault (v4), authority (v3 >= 1), signer (Coral), multisig (the scanned multisig account itself). A Squads v3
+   *  multisig's own address (authority 0) is signed as only for its own instructions, so it controls no authority. */
+  role: 'vault' | 'authority' | 'signer' | 'multisig';
   index: number | null;
   threshold: number;
   members: Member[];
@@ -130,6 +131,7 @@ export type GapCode =
   | 'skipped'
   | 'account_cut'
   | 'v4_multisig_account'
+  | 'v3_multisig_account'
   | 'no_crypto';
 /** Why the controller of a program-derived address is not identified. */
 export type ControllerGap = {
@@ -483,7 +485,7 @@ function controllerOf(
     case 'squads_v4':
     case 'squads_v3':
     case 'coral': {
-      if (role !== 'vault' && role !== 'authority' && role !== 'self' && role !== 'signer' && role !== 'multisig') return null;
+      if (role !== 'vault' && role !== 'authority' && role !== 'signer' && role !== 'multisig') return null;
       const v4 = facts.type === 'squads_v4' ? facts : null;
       const config = v4?.configAuthority;
       return {
@@ -1027,11 +1029,9 @@ async function controllerCard(r: Reader, a: Address, facts: ControllerFacts, own
   const rows: ControlRow[] = [];
   switch (facts.type) {
     case 'squads_v4':
+    case 'squads_v3':
     case 'coral':
       rows.push({ label: 'rowMembers', authority: { ...self, controller: controllerOf(facts, 'multisig', null, found)! }, critical: true });
-      break;
-    case 'squads_v3':
-      rows.push({ label: 'rowMembers', authority: { ...self, controller: controllerOf(facts, 'self', 0, found)! }, critical: true });
       break;
     case 'governance':
       rows.push({ label: 'rowGovernance', authority: { ...self, controller: controllerOf(facts, 'governance', null, found)! }, critical: true });

@@ -174,15 +174,16 @@ describe('signsAs', () => {
     expect(await signsAs(facts(V4_KAMINO), VAULT_0)).toEqual({ role: 'vault', index: 0 });
     expect(await signsAs(facts(V4_JUPITER), JUPITER_VAULT_0)).toEqual({ role: 'vault', index: 0 });
     expect(await signsAs(facts(V3), V3_AUTHORITY_1)).toEqual({ role: 'authority', index: 1 });
-    expect(await signsAs(facts(V3), V3)).toEqual({ role: 'self', index: 0 });
     expect(await signsAs(facts(CORAL), CORAL_SIGNER)).toEqual({ role: 'signer', index: null });
     expect(await signsAs(facts(POOL), WITHDRAW)).toEqual({ role: 'withdraw_authority', index: null });
     expect(await signsAs(facts(GOVERNANCE, forkOnly), TREASURY)).toEqual({ role: 'treasury', index: null });
     expect(await signsAs(facts(GOVERNANCE, forkOnly), GOVERNANCE)).toEqual({ role: 'governance', index: null });
   });
 
-  it('refuses a v4 multisig as its own signer, a vault past maxIndex and the derived Squads v3 index 0', async () => {
+  it('refuses a v4 or v3 multisig as its own signer, a vault past maxIndex and the derived Squads v3 index 0', async () => {
     expect(await signsAs(facts(V4_KAMINO), V4_KAMINO)).toBeNull();
+    // Squads v3 signs as the multisig itself (authority 0) only to run the multisig's own instructions.
+    expect(await signsAs(facts(V3), V3)).toBeNull();
     const vault3 = await v4VaultPda(V4_KAMINO, 3);
     expect(await signsAs(facts(V4_KAMINO), vault3, { maxIndex: 2 })).toBeNull();
     expect(await signsAs(facts(V4_KAMINO), vault3, { maxIndex: 3 })).toEqual({ role: 'vault', index: 3 });

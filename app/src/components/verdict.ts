@@ -637,6 +637,8 @@ export function gapLine(gap: ControllerGap): [Key, Record<string, string | numbe
       return ['nidCut', { read: (gap.read ?? LOOKUP_LIMITS.accountBytes).toLocaleString('en-US') }];
     case 'v4_multisig_account':
       return ['nidV4Multisig'];
+    case 'v3_multisig_account':
+      return ['nidV3Multisig'];
     case 'no_crypto':
       return ['nidNoCrypto'];
   }
@@ -645,7 +647,7 @@ export function gapLine(gap: ControllerGap): [Key, Record<string, string | numbe
 /** Every key gapLine can return. */
 export const GAP_KEYS: readonly Key[] = [
   'nidFull', 'nidFrom', 'nidFromSlot', 'nidNone', 'nidNotMatched', 'nidNotMatchedNoTime', 'nidNotMatchedOne', 'nidNotMatchedOneNoTime', 'nidNoneRead', 'nidCalls', 'nidTime', 'nidDerivations',
-  'nidRefused', 'nidFailed', 'nidNotTried', 'nidSkipped', 'nidCut', 'nidV4Multisig', 'nidNoCrypto',
+  'nidRefused', 'nidFailed', 'nidNotTried', 'nidSkipped', 'nidCut', 'nidV4Multisig', 'nidV3Multisig', 'nidNoCrypto',
 ];
 
 const JUPITER_SOURCE: Readonly<Record<Exclude<ReadInfo['jupiter'], 'none'>, Key>> = {

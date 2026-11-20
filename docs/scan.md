@@ -122,7 +122,7 @@ Every authority row, and the "Who controls it" line, states how it was read, in 
 | not read | The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None". |
 | inferred from history | Watch's word for a controller found in transaction history and not confirmed. Scan does not produce it. |
 
-**"controller verified on-chain"** needs all of this: Scan read the controller's account (a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool), checked the program that owns it and its layout, and either the address is that account, or Scan derived the address from it exactly: a Squads v4 vault, a Squads v3 authority (1 or above; authority 0 is the multisig's own address), the Coral signer from the nonce the account stores, the governance account's native SOL treasury, or the pool's withdraw authority from the bump it stores. A transaction that names both only tells Scan where to look; it is never the evidence.
+**"controller verified on-chain"** needs all of this: Scan read the controller's account (a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool), checked the program that owns it and its layout, and either the address is that account, or Scan derived the address from it exactly: a Squads v4 vault, a Squads v3 authority (1 or above: the Squads v3 program signs as the multisig's own address, authority 0, only to run the multisig's own instructions), the Coral signer from the nonce the account stores, the governance account's native SOL treasury, or the pool's withdraw authority from the bump it stores. A transaction that names both only tells Scan where to look; it is never the evidence.
 
 A token amount in a value line is verified on-chain and written out exactly, never rounded, so a tiny balance never reads as 0; its USD value is Jupiter's price, not an on-chain read.
 
@@ -133,14 +133,14 @@ A program-derived address has no private key: a program signs as it. For every p
 **Controllers Scan decodes:**
 
 - a Squads v4 multisig: its threshold, time lock and config authority, and each member's key kind and permissions (propose, vote, execute). It signs as its vaults;
-- a Squads v3 multisig: its threshold and each member's key kind. It signs as its own address (authority 0) and as its authorities 1 and above;
+- a Squads v3 multisig: its threshold and each member's key kind. It signs as its authorities 1 and above, and as its own address (authority 0) only to run the multisig's own instructions;
 - a Coral (Serum) multisig: its threshold and each owner's key kind. It signs as the signer address derived from the nonce it stores;
 - an SPL Governance governance account: its program, its realm, and whether the program is in the Realms program list (a program outside it counts only when it prints SPL Governance's instruction log lines). It signs as itself and as its native SOL treasury;
 - a stake pool of the SPL stake pool program: its manager, staker and pool mint. It signs as its withdraw authority, which holds the pool's stake and mints its pool token.
 
 **Where a controller comes from:**
 
-- the address's own account: a Squads v3 multisig or a governance account used as an authority is its own controller. A mint or token-account result reads it with its other authorities, so this costs no request;
+- the address's own account: a governance account used as an authority is its own controller. A mint or token-account result reads it with its other authorities, so this costs no request;
 - the address's latest transactions on the same RPC: a transaction that lists the address next to a Squads, Coral, SPL Governance or stake-pool instruction names a candidate, as does a Squads multisig in the same transaction. Scan then reads the candidate's account and derives the address from it;
 - a scanned controller: scanning a multisig, governance account or stake pool shows a card that lists every address it signs as (a Squads v4 multisig's vaults 0 to 3; a Squads v3 multisig's own address and its authorities 1 to 4), with their SOL and a Scan button.
 
@@ -169,9 +169,12 @@ A program-derived address has no private key: a program signs as it. For every p
 | A third supply or fund authority, or more. | `nidSkipped` |
 | A controller account larger than the 4,096 bytes Scan reads did not decode. | `nidCut` |
 | The address is a Squads v4 multisig account. | `nidV4Multisig` |
+| The address is a Squads v3 multisig account. | `nidV3Multisig` |
 | The browser has no Web Crypto, which deriving addresses needs. | `nidNoCrypto` |
 
 **A Squads v4 multisig account used as an authority** is not identified. The Squads v4 program signs as the multisig's vaults, and nothing Scan reads shows it signing as the multisig account itself. Scanning the multisig shows its members and its vaults.
+
+**A Squads v3 multisig account used as an authority** is not identified either. It is the multisig's authority 0, and the Squads v3 program signs as it only to run the multisig's own instructions, such as a change of members: it refuses any other program's instruction at that index, so no vote of the members makes it sign for a mint, an upgrade or any other program. The members' transactions sign as its authorities 1 and above. Scanning the multisig shows its members and the authorities it signs as.
 
 **Not read:** Squads v4 spending limits; a DAO's vote thresholds, council, hold-up time and who holds its voting power; who can upgrade the program behind a controller (scan that program to see it); the controllers of program-derived members, config authorities, managers and stakers; transactions older than the RPC serves or beyond the latest few of each address.
 
@@ -451,7 +454,6 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `codeCheckBound` | Whoever can upgrade the code can also replace every check it makes, post-quantum signature checks included. |
 | `ctlrV4Vault` | Vault {index} of Squads v4 multisig |
 | `ctlrV3Authority` | Authority {index} of Squads v3 multisig |
-| `ctlrV3Self` | This address is a Squads v3 multisig, which signs as its own address (authority 0). |
 | `ctlrCoralSigner` | Signer of Coral multisig |
 | `ctlrGovAccount` | This address is an SPL Governance governance account, which signs for itself. |
 | `ctlrGovTreasury` | SOL treasury of SPL Governance account |
@@ -481,7 +483,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `ctlrSignsAs` | Signs as |
 | `ctlrRoleVault` | Vault {index} |
 | `ctlrRoleAuthority` | Authority {index} |
-| `ctlrRoleSelf` | This multisig (authority 0) |
+| `ctlrRoleSelf` | This multisig (authority 0), only for the multisig's own instructions |
 | `ctlrRoleSigner` | Signer |
 | `ctlrRoleGovernance` | This governance account |
 | `ctlrRoleTreasury` | SOL treasury |
@@ -510,6 +512,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `nidSkipped` | Controller not looked up: Scan looks in the history of at most {n} addresses per result. |
 | `nidCut` | Controller not identified: an account it would need is larger than the {read} bytes Scan reads of it. |
 | `nidV4Multisig` | This address is a Squads v4 multisig account, not one of its vaults, and Scan does not identify what can sign as it. Scan it to see its members and the vaults it signs as. |
+| `nidV3Multisig` | This address is a Squads v3 multisig account. The Squads v3 program signs as it (authority 0) only to run the multisig's own instructions, never another program's, so Scan names no controller for it. Scan it to see its members and the authorities it signs as. |
 | `nidNoCrypto` | Controller not identified: this page cannot derive addresses (no Web Crypto). |
 | `srcSolana` | Read-only · Solana mainnet |
 | `srcSlot` | slot {slot} |

@@ -152,6 +152,7 @@ describe('Solana result copy (Scan v2)', () => {
   it('states the time lock and the controller gaps in their exact words', () => {
     expect(t('tlWaits', { duration: '24 h' })).toBe('An approved transaction waits 24 h before it can run.');
     expect(t('nidV4Multisig')).toMatch(/^This address is a Squads v4 multisig account, not one of its vaults/);
+    expect(t('nidV3Multisig')).toMatch(/^This address is a Squads v3 multisig account\. The Squads v3 program signs as it \(authority 0\) only to run the multisig's own instructions/);
     expect(t('nidFrom', { date: '2026-11-14 12:58 UTC' })).toBe(
       'Controller not identified: this RPC serves transactions from 2026-11-14 12:58 UTC on, and none of them lists this address.',
     );

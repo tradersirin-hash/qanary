@@ -45,6 +45,8 @@ export type StakePoolFacts = {
 export type ControllerFacts = SquadsV4Facts | SquadsV3Facts | CoralFacts | GovernanceFacts | StakePoolFacts;
 export type ControllerType = ControllerFacts['type'];
 
+/** 'self': a Squads v3 multisig's own address (authority 0), which its program signs as only for the multisig's own
+ *  instructions; signerAddresses lists it, and resolve() never verifies it as a controller. */
 export type SignerRole = 'vault' | 'self' | 'authority' | 'signer' | 'governance' | 'treasury' | 'withdraw_authority';
 export type SignerAddress = { role: SignerRole; index: number | null; address: string };
 
@@ -76,6 +78,7 @@ export type Gap =
   | { code: 'skipped'; limit: number }
   | { code: 'account_cut'; read: number; space: number }
   | { code: 'v4_multisig_account' }
+  | { code: 'v3_multisig_account' }
   | { code: 'no_crypto' };
 export type GapCode = Gap['code'];
 

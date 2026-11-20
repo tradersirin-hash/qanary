@@ -114,12 +114,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Phase A: the address\'s own account', () => {
-  it('a known Squads v3 multisig signs as itself, with no request', async () => {
+  it('a known Squads v3 multisig account is not identified as its own controller and gets no history pass', async () => {
+    // Squads v3 signs as the multisig itself (authority 0) only to run the multisig's own instructions.
     const chain = chainOf();
     const { node, result } = await resolveOne(chain, { address: V3, known: recorded(V3), history: true });
-    expect(node).toMatchObject({ address: V3, status: 'verified', found: { source: 'account' } });
-    expect(node.controller).toMatchObject({ type: 'squads_v3', multisig: V3, threshold: 4, authorityIndex: 1, role: 'self', index: 0 });
-    expect(node.controller.members).toHaveLength(6);
+    expect(node).toEqual({ address: V3, status: 'not_identified', gap: { code: 'v3_multisig_account' } });
     expect(chain.requests).toHaveLength(0);
     expect(result).toMatchObject({ floor: null, slots: null, transactions: 0, stats: { calls: 0, byMethod: {}, derivations: 0, missing: 0 } });
   });
@@ -142,7 +141,7 @@ describe('Phase A: the address\'s own account', () => {
   it('reads an account it was not given in one request, at the slice and commitment of the limits', async () => {
     const chain = chainOf({ accounts: { [V3]: recorded(V3) } });
     const result = await engineOn(chain).resolve([{ address: V3 }, { address: VAULT_0 }]);
-    expect(result.nodes.get(V3)).toMatchObject({ status: 'verified', controller: { role: 'self' } });
+    expect(result.nodes.get(V3)).toEqual({ address: V3, status: 'not_identified', gap: { code: 'v3_multisig_account' } });
     expect(result.nodes.get(VAULT_0)).toEqual({ address: VAULT_0, status: 'not_identified', gap: { code: 'not_tried' } });
     expect(chain.counts()).toEqual({ getMultipleAccounts: 1 });
     expect(chain.requests[0].params).toEqual([[V3, VAULT_0], { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 0, length: 4096 } }]);
@@ -597,7 +596,7 @@ describe('random histories', () => {
       for (const node of result.nodes.values()) {
         expect(['verified', 'not_identified']).toContain(node.status);
         if (node.status === 'verified') expect(node.controller.role).toBeTruthy();
-        else expect(node.gap.code).toMatch(/^(no_history|not_matched|calls|time|derivations|rpc_refused|rpc_error|not_tried|skipped|account_cut|v4_multisig_account)$/);
+        else expect(node.gap.code).toMatch(/^(no_history|not_matched|calls|time|derivations|rpc_refused|rpc_error|not_tried|skipped|account_cut|v4_multisig_account|v3_multisig_account)$/);
       }
     }
   }, 60_000);

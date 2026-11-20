@@ -38,8 +38,6 @@ function roleLine(c: Controller): ReactNode {
       return <>{t('ctlrV4Vault', { index: c.index ?? 0 })} {chip(c.multisig)}</>;
     case 'authority':
       return <>{t('ctlrV3Authority', { index: c.index ?? 0 })} {chip(c.multisig)}</>;
-    case 'self':
-      return t('ctlrV3Self');
     case 'signer':
       return <>{t('ctlrCoralSigner')} {chip(c.multisig)}</>;
     case 'governance':
@@ -140,13 +138,14 @@ function Found({ c }: { c: Controller }) {
 }
 
 function GapLines({ gap, address, onScan, busy }: { gap: ControllerGap; address: Address; onScan: (addr: string) => void; busy: boolean }) {
-  // A Squads v4 multisig account is itself the thing to scan; a row that was not looked up has nothing to try.
-  const hint = gap.code !== 'not_tried' && gap.code !== 'skipped' && gap.code !== 'v4_multisig_account';
+  // A Squads v4 or v3 multisig account is itself the thing to scan; a row that was not looked up has nothing to try.
+  const multisigAccount = gap.code === 'v4_multisig_account' || gap.code === 'v3_multisig_account';
+  const hint = gap.code !== 'not_tried' && gap.code !== 'skipped' && !multisigAccount;
   return (
     <>
       <p className={LINE}>{t(...gapLine(gap))}</p>
       {hint && <p className={LINE}>{t('ctlrScanHint')}</p>}
-      {gap.code === 'v4_multisig_account' && (
+      {multisigAccount && (
         <div>
           <Button size="sm" disabled={busy} onClick={() => onScan(address)}>
             {t('ctlrScan')}

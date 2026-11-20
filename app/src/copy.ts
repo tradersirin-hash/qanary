@@ -216,7 +216,7 @@ const copy = {
   squadsV4Body: 'A Squads v4 multisig. The Squads program signs as its vaults, listed below, when the members approve a transaction.',
   squadsV3Title: 'Squads v3 multisig',
   squadsV3Body:
-    'A Squads v3 multisig. The Squads program signs as this address and as its authorities, listed below, when the members approve a transaction.',
+    "A Squads v3 multisig. When the members approve a transaction, the Squads program signs as one of its authorities, listed below. It signs as this address (authority 0) only to run the multisig's own instructions, such as a change of members.",
   coralTitle: 'Coral multisig',
   coralBody: 'A Coral multisig. Its program signs as the signer address below when the owners approve a transaction.',
   governanceTitle: 'SPL Governance account',
@@ -369,7 +369,6 @@ const copy = {
   // Solana result: the controller behind a program-derived address, as the lookup found it.
   ctlrV4Vault: 'Vault {index} of Squads v4 multisig',
   ctlrV3Authority: 'Authority {index} of Squads v3 multisig',
-  ctlrV3Self: 'This address is a Squads v3 multisig, which signs as its own address (authority 0).',
   ctlrCoralSigner: 'Signer of Coral multisig',
   ctlrGovAccount: 'This address is an SPL Governance governance account, which signs for itself.',
   ctlrGovTreasury: 'SOL treasury of SPL Governance account',
@@ -400,7 +399,7 @@ const copy = {
   ctlrSignsAs: 'Signs as',
   ctlrRoleVault: 'Vault {index}',
   ctlrRoleAuthority: 'Authority {index}',
-  ctlrRoleSelf: 'This multisig (authority 0)',
+  ctlrRoleSelf: "This multisig (authority 0), only for the multisig's own instructions",
   ctlrRoleSigner: 'Signer',
   ctlrRoleGovernance: 'This governance account',
   ctlrRoleTreasury: 'SOL treasury',
@@ -436,6 +435,8 @@ const copy = {
   nidCut: 'Controller not identified: an account it would need is larger than the {read} bytes Scan reads of it.',
   nidV4Multisig:
     'This address is a Squads v4 multisig account, not one of its vaults, and Scan does not identify what can sign as it. Scan it to see its members and the vaults it signs as.',
+  nidV3Multisig:
+    "This address is a Squads v3 multisig account. The Squads v3 program signs as it (authority 0) only to run the multisig's own instructions, never another program's, so Scan names no controller for it. Scan it to see its members and the authorities it signs as.",
   nidNoCrypto: 'Controller not identified: this page cannot derive addresses (no Web Crypto).',
 
   evmTitle: 'EVM address',

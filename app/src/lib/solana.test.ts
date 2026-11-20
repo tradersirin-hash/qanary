@@ -1086,9 +1086,10 @@ describe('controller lookup: what it finds', () => {
     const mint = synthetic(0x22);
     putRecorded(V3);
     putMint(mint, { mintAuthority: V3 });
-    expect(rowOf(await scanSolana(mint), 'rowMintAuthority')?.authority).toMatchObject({
-      address: V3, controller: { type: 'squads_v3', multisig: V3, role: 'self', index: 0, threshold: 4, timeLockSeconds: null, found: { source: 'account' } },
-    });
+    // Squads v3 signs as the multisig itself (authority 0) only to run the multisig's own instructions.
+    const v3 = await scanSolana(mint);
+    expect(rowOf(v3, 'rowMintAuthority')?.authority).toEqual({ address: V3, kind: 'pda', gap: { code: 'v3_multisig_account' } });
+    expect(verdictOf(v3)).toMatchObject({ tone: 'warn', control: 'program', quantum: 'pda', evidence: { level: 'verified', controller: 'not_identified' } });
     expect(lookups()).toBe(0);
 
     chain.state.accounts.set(GOVERNANCE, { owner: SPL_GOVERNANCE, data: governanceBytes({ realm: key(31), governed: mint }) });
@@ -1352,7 +1353,7 @@ describe('scanned controllers', () => {
     putRecorded(V3);
     const report = await scanSolana(V3);
     expect(counts()).toEqual({ kit: 3, lookup: 0 });
-    expect(report).toMatchObject({ title: 'squadsV3Title', rows: [{ label: 'rowMembers', authority: { controller: { type: 'squads_v3', role: 'self', index: 0 } } }], ownerControl: undefined });
+    expect(report).toMatchObject({ title: 'squadsV3Title', rows: [{ label: 'rowMembers', authority: { controller: { type: 'squads_v3', role: 'multisig', index: null } } }], ownerControl: undefined });
     expect(signs(report).slice(0, 2).map((s) => [s.role, s.index, s.address])).toEqual([['self', 0, V3], ['authority', 1, V3_AUTHORITY_1]]);
     expect(verdictOf(report)).toMatchObject({ control: 'multisig', counts: { m: 4, n: 6 }, quantum: 'members', keys: 4 });
   });

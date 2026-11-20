@@ -824,7 +824,8 @@ describe('gapLine', () => {
     expect(words({ code: 'derivations', limit: 1500 })).toContain('limit of 1,500 address derivations');
     expect(words({ code: 'skipped', limit: 2 })).toContain('at most 2 addresses per result');
     expect(words({ code: 'account_cut', read: 4096 })).toContain('the 4,096 bytes Scan reads of it');
-    for (const code of ['rpc_refused', 'rpc_error', 'not_tried', 'v4_multisig_account', 'no_crypto'] as const) expect(words({ code })).not.toMatch(/\{\w+\}/);
+    for (const code of ['rpc_refused', 'rpc_error', 'not_tried', 'v4_multisig_account', 'v3_multisig_account', 'no_crypto'] as const) expect(words({ code })).not.toMatch(/\{\w+\}/);
+    expect(gapLine({ code: 'v3_multisig_account' })).toEqual(['nidV3Multisig']);
   });
 
   it('returns only the keys GAP_KEYS lists, and every one of them', () => {
@@ -834,7 +835,8 @@ describe('gapLine', () => {
       { code: 'not_matched', examined: 2, oldestTime: 1 }, { code: 'not_matched', examined: 2, oldestTime: null }, { code: 'not_matched', examined: 1, oldestTime: 1 },
       { code: 'not_matched', examined: 1, oldestTime: null }, { code: 'not_matched', examined: 0, oldestTime: null },
       { code: 'calls', limit: 12 }, { code: 'time', limit: 6 }, { code: 'derivations', limit: 1500 }, { code: 'rpc_refused' }, { code: 'rpc_error' },
-      { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'no_crypto' },
+      { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'v3_multisig_account' },
+      { code: 'no_crypto' },
     ];
     expect(new Set(GAPS.map((g) => gapLine(g)[0]))).toEqual(new Set(GAP_KEYS));
   });

@@ -134,8 +134,9 @@ const ownFinder = () => derivedIndexFinder({ maxIndex: MAX_VAULT_INDEX });
  * does not. Never throws: a derivation error gives null.
  * - squads_v4: target is not the multisig, and vault index i in 0..maxIndex (at most 255) has v4VaultPda = target
  *   → { role: 'vault', index: i }.
- * - squads_v3: target = the multisig → { role: 'self', index: 0 }; else i in 1..v3MaxIndex with v3AuthorityPda =
- *   target → { role: 'authority', index: i }. The derived index-0 PDA is never accepted.
+ * - squads_v3: i in 1..v3MaxIndex with v3AuthorityPda = target → { role: 'authority', index: i }. The multisig itself
+ *   gives null: it is authority 0, which the program signs as only to run the multisig's own instructions. The
+ *   derived index-0 PDA is never accepted either.
  * - coral: coralSignerFromNonce(multisig, the stored nonce) = target → { role: 'signer', index: null }.
  * - governance: target = the governance account → { role: 'governance', index: null }; its native treasury =
  *   target → { role: 'treasury', index: null }.
@@ -153,7 +154,7 @@ export async function signsAs(facts, target, { findIndex = ownFinder(), maxIndex
         return i >= 0 ? { role: 'vault', index: i } : null;
       }
       case 'squads_v3': {
-        if (target === facts.multisig) return { role: 'self', index: 0 };
+        if (target === facts.multisig) return null;
         const i = await findIndex(CACHE_KEYS.v3(facts.multisig), authoritiesOf(facts.multisig), target, v3MaxIndex);
         return i >= 1 ? { role: 'authority', index: i } : null;
       }
@@ -231,9 +232,10 @@ export async function candidateAccounts(candidate, target, { findIndex = ownFind
 
 /**
  * Every address a scanned controller signs as: Squads v4 vaults 0..vaults - 1; Squads v3 the multisig itself
- * (role 'self', index 0) and authorities 1..v3Authorities; the Coral signer from its stored nonce (left out when
- * the nonce gives no program-derived address); the governance account and its native treasury; the pool's withdraw
- * authority from its stored bump (left out likewise). Each entry is { role, index: number | null, address }.
+ * (role 'self', index 0: only for the multisig's own instructions) and authorities 1..v3Authorities; the Coral signer
+ * from its stored nonce (left out when the nonce gives no program-derived address); the governance account and its
+ * native treasury; the pool's withdraw authority from its stored bump (left out likewise). Each entry is
+ * { role, index: number | null, address }.
  * Never throws: [] when a derivation fails.
  */
 export async function signerAddresses(facts, { vaults = 4, v3Authorities = 4 } = {}) {
