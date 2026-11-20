@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Authority, Controller, ControllerGap, ControlRow, KeyKind, Member, MemberKind, Multisig, ProgramControl, ReadInfo, SolanaReport } from '../lib/solana';
 import type { Tone } from './ui';
 import { t } from '../copy';
+import { SCAN_LIMITS } from '../lib/authority/index.mjs';
 import {
   accountAxes,
   ACTION_LINE,
@@ -19,6 +20,7 @@ import {
   EVIDENCE_LABEL,
   GAP_KEYS,
   gapLine,
+  LOOKUP_LIMITS,
   holds,
   keysToAct,
   PRIORITY_LINE,
@@ -796,6 +798,13 @@ describe('controllers: not covered by this result', () => {
 });
 
 describe('gapLine', () => {
+  it("states the engine's own limits", () => {
+    expect(LOOKUP_LIMITS).toEqual({
+      calls: SCAN_LIMITS.maxCalls, seconds: SCAN_LIMITS.deadlineMs / 1000, historyTargets: SCAN_LIMITS.historyTargets, transactions: SCAN_LIMITS.txsTotal,
+      accountBytes: SCAN_LIMITS.accountSlice, derivations: SCAN_LIMITS.maxDerivations,
+    });
+  });
+
   const words = (gap: ControllerGap) => t(...gapLine(gap));
   it('says why a controller is not identified, in the result\'s own limits', () => {
     expect(words({ code: 'no_history', floor: { slot: 0, time: null, full: true } })).toMatch(/^Controller not identified: this RPC reports its full history/);

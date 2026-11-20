@@ -597,8 +597,10 @@ export function timeLockLine(f: TimeLockFact): [Key, Record<string, string>?] {
   return [TIME_LOCK_LINE[f.kind]];
 }
 
-/** Scan's lookup limits, as the gap lines state them. */
-export const LOOKUP_LIMITS = { calls: 12, seconds: 6, historyTargets: 2, transactions: 6, accountBytes: 4096 } as const;
+/** Scan's lookup limits, as the gap lines state them when a gap does not carry its own. They repeat the engine's
+ *  SCAN_LIMITS, which this module does not import so that the engine loads only with a Solana scan; verdict.test.ts
+ *  keeps the two equal. */
+export const LOOKUP_LIMITS = { calls: 12, seconds: 6, historyTargets: 2, transactions: 6, accountBytes: 4096, derivations: 1500 } as const;
 
 /** The line that says why a controller is not identified, and its slots. */
 export function gapLine(gap: ControllerGap): [Key, Record<string, string | number>?] {
@@ -622,7 +624,7 @@ export function gapLine(gap: ControllerGap): [Key, Record<string, string | numbe
     case 'time':
       return ['nidTime', { seconds: gap.limit ?? LOOKUP_LIMITS.seconds }];
     case 'derivations':
-      return ['nidDerivations', { n: (gap.limit ?? 1500).toLocaleString('en-US') }];
+      return ['nidDerivations', { n: (gap.limit ?? LOOKUP_LIMITS.derivations).toLocaleString('en-US') }];
     case 'rpc_refused':
       return ['nidRefused'];
     case 'rpc_error':
