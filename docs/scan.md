@@ -40,7 +40,7 @@ The other rows (interest rate, metadata update and metadata pointer authorities,
 |---|---|
 | Single-key controlled | One Ed25519 key holds the authority that sets the header: an ordinary wallet address, a program's upgrade authority, or an authority row. |
 | {m}-of-{n} multisig | An SPL Token multisig holds it: any m of its n signer slots can act. A signer listed twice fills two slots, as the token program counts them. Or a Squads v4, Squads v3 or Coral multisig controls it ([section 7](#7-who-stands-behind-a-program-derived-address)): m is its threshold and n the members who can vote; in Squads v3 and Coral every member can. |
-| Time-locked {m}-of-{n} multisig | A Squads v4 multisig controls it, with a time lock above 0 and no config authority, so an approved transaction waits before it can run ([section 4](#4-time-lock)). |
+| Time-locked {m}-of-{n} multisig | A Squads v4 multisig controls it, with a time lock above 0 and no config authority that can sign, so an approved transaction waits before it can run ([section 4](#4-time-lock)). |
 | DAO-controlled | A verified SPL Governance account controls it: the authority is the governance account itself or its native SOL treasury. |
 | Program-controlled | A program-derived address holds it; such an address has no private key. That includes a stake pool's withdraw authority and a program-derived address whose controller is not identified. A program-owned account is always program-controlled, because its owner program's code decides what can move. |
 | Authority revoked or never set | Every supply or fund authority of the account is unset. The RPC writes a revoked and a never-set authority alike, as null, so the two cannot be told apart. A small-order address, which no key can sign for, counts as unset. |
@@ -91,14 +91,14 @@ The third line of the list, shown when the authority that sets the header has a 
 
 | Shown when | Line |
 |---|---|
-| A Squads v4 multisig with a time lock above 0 and no config authority. | `tlWaits` |
-| A Squads v4 multisig with a time lock of 0 and no config authority. | `tlNone` |
-| A Squads v4 multisig with a config authority and a time lock above 0. | `tlConfig` |
-| A Squads v4 multisig with a config authority and a time lock of 0. | `tlConfigNone` |
+| A Squads v4 multisig with a time lock above 0 and no config authority, or one no key can sign for. | `tlWaits` |
+| A Squads v4 multisig with a time lock of 0 and no config authority, or one no key can sign for. | `tlNone` |
+| A Squads v4 multisig with an Ed25519 or program-derived config authority and a time lock above 0. | `tlConfig` |
+| A Squads v4 multisig with an Ed25519 or program-derived config authority and a time lock of 0. | `tlConfigNone` |
 | A Squads v3 or Coral multisig, which has no time lock. | `tlNoneType` |
 | An SPL Governance account: Scan does not read its hold-up time. | `tlNotRead` |
 
-**The config authority.** A Squads v4 multisig's config authority can change its members, threshold and time lock without a vote. A time lock it can change does not hold back that authority, so the header says "Time-locked" only when no config authority is set.
+**The config authority.** A Squads v4 multisig's config authority can change its members, threshold and time lock without a vote. A time lock it can change does not hold back that authority, so the header says "Time-locked" only when no config authority is set. All zeros means none: the members then vote on such changes. Any other config authority has to sign every change, so one set to an address no key can sign for (a small-order address) can never make one: the members, threshold and time lock stay as they are. Scan treats it as no config authority for the header, the keys to act and the time lock, says so under the row (`ctlrConfigBurned`), and suggests no time lock.
 
 A duration is written in days (d), hours (h), minutes (min) and seconds (s), hours being the largest unit below 48 hours, with at most two units: 86,400 seconds is "24 h", 183,600 seconds "2 d 3 h". When the two units leave a remainder out, the exact seconds follow, as in "1 h 1 min (3,661 s)".
 
@@ -183,7 +183,7 @@ A program-derived address has no private key: a program signs as it. For every p
 - a Squads v4 member can hold any of three permissions: propose, vote and execute. A transaction needs a member who can propose, threshold-many votes from members who can vote, and a member who can execute. Squads v3 members and Coral owners hold all three;
 - the count is the threshold when the members who vote can also propose and execute; one more when one more member is needed to propose or to execute (one member can do both); two more when two are needed;
 - members that are program-derived addresses, or addresses no key can sign for, are not counted. When the Ed25519 members cannot reach the threshold, or no Ed25519 member can propose or execute, there is no count (`qMembersPda`);
-- an Ed25519 config authority can change the members alone, so such a multisig counts as one key (`qConfigKey`). A config authority that is a program-derived address leaves only a count of one standing (`qConfigPda` otherwise);
+- an Ed25519 config authority can change the members alone, so such a multisig counts as one key (`qConfigKey`). A config authority that is a program-derived address leaves only a count of one standing (`qConfigPda` otherwise). A config authority no key can sign for changes nothing, so the members' count stands;
 - a DAO and a stake pool have no count: their programs' own checks decide.
 
 **Scanned controller cards.** Scanning a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool shows what it is (its threshold and members, its realm, or its manager and staker), a "Signs as" list with each address's SOL, and its program's upgrade authority. It takes 3 calls and no lookup.
@@ -216,7 +216,7 @@ Every result has this block. Its first sentence gives the priority in words; the
 **Wallets and the accounts a holder owns** (token, stake, vote and nonce accounts):
 
 - an Ed25519 key or an SPL Token multisig of them: `helpSolPlan` and the canary line (`helpSolWatch`, or `helpSolWatchLive` once the canary runs on mainnet). In the canary line, `{canary}` and `{vault}` are links to the Bounty and Vault pages (`helpCanaryLink`, `helpVaultLink`), and `{vaultCluster}` is the cluster the vault runs on. An Ed25519 wallet that holds something opens with `helpSolCalm` instead of the priority sentence;
-- a Squads or Coral multisig controller whose Ed25519 members can act: `actConfigAuthority` when its config authority is an Ed25519 key, `actTimeLock` for a Squads v4 multisig without a time lock, `actTimeLockV4` for a Squads v3 or Coral multisig, then `actMigrationOrder` and the canary line;
+- a Squads or Coral multisig controller whose Ed25519 members can act: `actConfigAuthority` when its config authority is an Ed25519 key, `actTimeLock` for a Squads v4 multisig without a time lock (unless its config authority is an address no key can sign for, which keeps it at none), `actTimeLockV4` for a Squads v3 or Coral multisig, then `actMigrationOrder` and the canary line;
 - a program-derived address whose controller is not identified, an SPL Token multisig whose Ed25519 signers cannot meet its threshold, or a multisig controller whose members cannot act on their own or whose config authority is a program-derived address: `actController` and `actMigrationOrder`. A stake pool's withdraw authority gets `actMigrationOrder` only;
 - a DAO: `actDaoRules` and `actMigrationOrder`.
 
@@ -225,7 +225,7 @@ Every result has this block. Its first sentence gives the priority in words; the
 - `actMultisig` when a lone key holds one;
 - `actThreshold` when an SPL Token multisig one key can use holds one, or a multisig controller one member can act for alone;
 - `actConfigAuthority` when a Squads v4 multisig with an Ed25519 config authority holds one;
-- `actTimeLock` when a Squads v4 multisig with a time lock of 0 holds one;
+- `actTimeLock` when a Squads v4 multisig with a time lock of 0 holds one, unless its config authority is an address no key can sign for;
 - `actTimeLockV4` when a Squads v3 or Coral multisig holds one;
 - `actController` when a program-derived address whose controller is not identified holds one, or a multisig controller whose members cannot act on their own or whose config authority is a program-derived address;
 - `actDaoRules` when a DAO holds one;
@@ -468,6 +468,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `ctlrConfigNone` | No config authority: changing the members, threshold or time lock takes a member vote. |
 | `ctlrConfigKey` | Config authority: one Ed25519 key, which can change the members, threshold and time lock without a vote. |
 | `ctlrConfigPda` | Config authority: a program-derived address, which can change the members, threshold and time lock without a vote. Its controller is not identified. |
+| `ctlrConfigBurned` | Config authority: an address no key can sign for. Every change to the members, threshold or time lock needs its signature, so none of them can change. |
 | `ctlrShowMembers` | Show the {n} members |
 | `ctlrNoVote` | cannot vote |
 | `ctlrNoInitiate` | cannot propose |

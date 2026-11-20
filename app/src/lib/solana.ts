@@ -101,8 +101,9 @@ export type ThresholdController = {
   memberKeys: number | null;
   /** v4 seconds; null for v3 and Coral, which cannot hold one. */
   timeLockSeconds: number | null;
-  /** v4 only; null when none. */
-  configAuthority: { address: Address; kind: KeyKind } | null;
+  /** v4 only; null when none. 'burned': an address no key can sign for, which every config change needs, so the
+   *  members, threshold and time lock can never change. */
+  configAuthority: { address: Address; kind: MemberKind } | null;
 };
 export type DaoController = { type: 'governance'; program: Address; governance: Address; role: 'governance' | 'treasury'; realm: Address; listed: boolean };
 export type PoolController = {
@@ -493,7 +494,7 @@ function controllerOf(
         members: facts.members.map((m) => ({ ...keyRef(m), initiate: m.initiate, vote: m.vote, execute: m.execute })),
         memberKeys: memberKeysToAct(facts),
         timeLockSeconds: v4 ? v4.timeLockSeconds : null,
-        configAuthority: config ? { address: config.address as Address, kind: config.kind === 'pda' ? 'pda' : 'exposed' } : null,
+        configAuthority: config ? keyRef(config) : null,
         found,
       };
     }

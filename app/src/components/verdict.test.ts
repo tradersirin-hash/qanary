@@ -701,6 +701,30 @@ describe('controllers: one authority', () => {
   });
 });
 
+describe('controllers: a config authority no key can sign for', () => {
+  // A small-order key other than all zeros: Squads v4 then needs its signature for every config change, which no key
+  // can give, so the members, threshold and time lock can never change.
+  const BURNED = { address: addr('BurnedConfigAuthority'), kind: 'burned' } as const;
+  const FROZEN = behind(v4(2, members(3), 2, { configAuthority: BURNED }));
+  const FROZEN_TL = behind(v4(2, members(3), 2, { timeLockSeconds: 3600, configAuthority: BURNED }));
+
+  it('counts as no config authority for the header, the keys to act and the time lock', () => {
+    expect(keysToAct(FROZEN)).toBe(2);
+    expect(authorityAxes(FROZEN)).toMatchObject({ tone: 'warn', control: 'multisig', counts: { m: 2, n: 3 }, quantum: 'members', keys: 2, timeLock: { kind: 'none' } });
+    expect(authorityAxes(FROZEN_TL)).toMatchObject({ tone: 'warn', control: 'time_locked', quantum: 'members', keys: 2, timeLock: { kind: 'waits', seconds: 3600 } });
+    expect(authorityBadge(FROZEN_TL)).toEqual(['warn', 'authV4Locked']);
+    expect(timeLockOf(FROZEN)).toEqual({ kind: 'none' });
+    expect(todayNote([FROZEN])).toBe('todayMultisig');
+    expect(rowsAxes(critical(FROZEN_TL, V4_2OF3)).control).toBe('time_locked');
+  });
+
+  it('suggests neither a time lock nor removing the config authority, since neither can change', () => {
+    expect(actionPlan(mintReport(critical(FROZEN)))).toEqual({ priority: 'plan', walletCalm: false, lines: ['migrationOrder'], audience: 'team' });
+    expect(actionPlan(walletBehind(FROZEN)).lines).toEqual(['migrationOrder', 'walletWatch']);
+    expect(actionPlan(mintReport(critical(FROZEN, V4_2OF3))).lines).toEqual(['timeLock', 'migrationOrder']);
+  });
+});
+
 describe('controllers: R11 over two critical rows', () => {
   type Want = [Tone, string, { m: number; n: number } | undefined, string, number | undefined, number | null, number | null];
   const TABLE: [string, (Authority | undefined)[], Want][] = [
@@ -872,7 +896,7 @@ describe('R11 and the controller rules, over every card', () => {
       if (rows.some((r) => r.critical && r.authority === undefined) && ['revoked', 'no_upgrade_key', 'no_critical'].includes(v.control)) fail(`claims ${v.control} with an unread critical row`);
       const basisController = basis?.controller;
       if (v.control === 'time_locked') {
-        const ok = basisController?.type === 'squads_v4' && (basisController.timeLockSeconds ?? 0) > 0 && basisController.configAuthority === null;
+        const ok = basisController?.type === 'squads_v4' && (basisController.timeLockSeconds ?? 0) > 0 && (basisController.configAuthority?.kind ?? 'burned') === 'burned';
         if (!ok) fail('time-locked without a time-locked Squads v4 basis');
       }
       if (v.control === 'dao' && basisController?.type !== 'governance') fail('DAO-controlled without a governance basis');
@@ -886,7 +910,7 @@ describe('R11 and the controller rules, over every card', () => {
       if (lines.includes('multisig') && !lines.includes('migrationOrder')) fail('multisig line without the migration order line');
       if (lines.length === 1 && lines[0] === 'retry') continue;
       const heldControllers = held.flatMap((h) => (h.a?.controller ? [h.a.controller] : []));
-      const v4TimeLock0 = heldControllers.some((x) => x.type === 'squads_v4' && (x.timeLockSeconds ?? 0) === 0);
+      const v4TimeLock0 = heldControllers.some((x) => x.type === 'squads_v4' && (x.timeLockSeconds ?? 0) === 0 && x.configAuthority?.kind !== 'burned');
       const v3OrCoral = heldControllers.some((x) => x.type === 'squads_v3' || x.type === 'coral');
       if (lines.includes('timeLock') !== v4TimeLock0) fail('timeLock line differs from a held Squads v4 without a time lock');
       if (lines.includes('timeLockV4') !== v3OrCoral) fail('timeLockV4 line differs from a held Squads v3 or Coral');

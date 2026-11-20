@@ -28,8 +28,10 @@ const keyOf = (address) => ({ address, kind: keyKind(address) });
  * What an account read at `address` is as a controller, or null: for anything else, for bytes that are null or not
  * a Uint8Array, and when a decoder refuses the bytes. Never throws.
  * - owner Squads v4 and decodeSquadsV4 → { type: 'squads_v4', program, multisig, threshold, timeLockSeconds,
- *   configAuthority: { address, kind: 'single_key' | 'pda' } | null (null when all zeros or a small-order key, which
- *   no key can sign for), members }
+ *   configAuthority: { address, kind: 'single_key' | 'pda' | 'burned' } | null, members }. null when all zeros,
+ *   Squads v4's "no config authority": config changes then take a member vote. Any other key, a small-order one
+ *   ('burned') included, must sign every config change; no key can sign for a burned one, so that config never
+ *   changes.
  * - owner Squads v3 and decodeSquadsV3 → { type: 'squads_v3', program, multisig, threshold, authorityIndex, members }
  * - owner Coral and decodeCoral → { type: 'coral', program, multisig, threshold, nonce, ownerSetSeqno, members }
  * - decodeGovernance(account, governancePrograms) → { type: 'governance', program, governance, accountType, realm,
@@ -46,7 +48,7 @@ export function controllerOfAccount(address, account, { governancePrograms = GOV
     if (owner === SQUADS_V4) {
       const d = decodeSquadsV4(account);
       if (!d) return null;
-      const config = d.configAuthority === null || keyKind(d.configAuthority) === 'burned' ? null : keyOf(d.configAuthority);
+      const config = d.configAuthority === null ? null : keyOf(d.configAuthority);
       return {
         type: 'squads_v4', program: SQUADS_V4, multisig: address, threshold: d.threshold, timeLockSeconds: d.timeLockSeconds, configAuthority: config,
         members: d.members.map((m) => member(m.key, maskPermissions(m.mask))),

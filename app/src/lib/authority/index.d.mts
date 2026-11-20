@@ -16,8 +16,9 @@ export type SquadsV4Facts = {
   multisig: string;
   threshold: number;
   timeLockSeconds: number;
-  /** null when all zeros or a small-order key: then changing the config takes a member vote. */
-  configAuthority: { address: string; kind: KeyKind } | null;
+  /** null when all zeros: then changing the config takes a member vote. 'burned': a small-order key, which must sign
+   *  every config change and no key can sign for, so the config never changes. */
+  configAuthority: { address: string; kind: MemberKind } | null;
   members: Member[];
 };
 export type SquadsV3Facts = { type: 'squads_v3'; program: string; multisig: string; threshold: number; authorityIndex: number; members: Member[] };

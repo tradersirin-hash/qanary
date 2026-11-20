@@ -384,6 +384,8 @@ const copy = {
   ctlrConfigKey: 'Config authority: one Ed25519 key, which can change the members, threshold and time lock without a vote.',
   ctlrConfigPda:
     'Config authority: a program-derived address, which can change the members, threshold and time lock without a vote. Its controller is not identified.',
+  ctlrConfigBurned:
+    'Config authority: an address no key can sign for. Every change to the members, threshold or time lock needs its signature, so none of them can change.',
   ctlrShowMembers: 'Show the {n} members',
   ctlrNoVote: 'cannot vote',
   ctlrNoInitiate: 'cannot propose',

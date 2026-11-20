@@ -425,6 +425,16 @@ describe('SolanaResult with controllers', () => {
     expect(text).toContain(t('actConfigAuthority'));
   });
 
+  it('says a config authority no key can sign for leaves the config as it is, and suggests no time lock', () => {
+    const frozen = behind(v4(2, [member(1), member(2), member(3)], 2, { configAuthority: { address: addr('BurnedConfigAuthority'), kind: 'burned' } }));
+    const text = textOf(render(controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', frozen), row('rowFreezeAuthority', null)])));
+    expect(text).toContain(t('ctlrConfigBurned'));
+    expect(text).not.toContain(t('ctlrConfigNone'));
+    expect(text).toContain(t('tlNone'));
+    expect(text).not.toContain(t('actTimeLock'));
+    expect(text).not.toContain(t('actConfigAuthority'));
+  });
+
   it('shows a program-derived wallet\'s stake pool, its manager and staker, and the transactions read', () => {
     const html = render(CONTROLLER_CARDS[4][1]);
     const text = textOf(html);

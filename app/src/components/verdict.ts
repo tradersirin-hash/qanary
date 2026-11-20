@@ -32,8 +32,16 @@ export function thresholdOf(c: Controller | undefined): Threshold | null {
   return c && (c.type === 'squads_v4' || c.type === 'squads_v3' || c.type === 'coral') ? c : null;
 }
 
+/** A Squads v4 config authority that can sign: an Ed25519 key or a program-derived address. One that no key can sign
+ *  for counts as none here: it can change nothing, and every config change needs it, so the config never changes. */
+const configSigner = (c: Threshold) => (c.configAuthority?.kind === 'burned' ? null : c.configAuthority);
+
 /** A Squads v4 multisig whose approved transactions wait: a time lock above 0 that no config authority can change. */
-const timeLocked = (c: Threshold) => c.type === 'squads_v4' && (c.timeLockSeconds ?? 0) > 0 && c.configAuthority === null;
+const timeLocked = (c: Threshold) => c.type === 'squads_v4' && (c.timeLockSeconds ?? 0) > 0 && configSigner(c) === null;
+
+/** A Squads v4 multisig without a time lock that one can still be set on: by a member vote, or by its config
+ *  authority. A config authority no key can sign for keeps it at 0. */
+const timeLockSettable = (c: Threshold) => c.type === 'squads_v4' && (c.timeLockSeconds ?? 0) === 0 && c.configAuthority?.kind !== 'burned';
 
 /** m and n of a threshold controller: its threshold, and the members who can vote (Squads v4) or all its members
  *  (Squads v3, Coral). */
@@ -184,7 +192,8 @@ export type CardVerdict = Axes & {
 /** Distinct Ed25519 keys that can use `a`: 1 for a lone key, keysNeeded() for a multisig of kind 'exposed'; null for a
  *  PDA, a pda-kind multisig, null and undefined. A threshold controller: 1 when an Ed25519 config authority can act
  *  alone, its members' keys to act otherwise (a config authority whose controller is not identified leaves only a
- *  count of 1 standing); null for a DAO or a stake pool, whose programs' own checks decide. */
+ *  count of 1 standing; one no key can sign for changes nothing); null for a DAO or a stake pool, whose programs' own
+ *  checks decide. */
 export function keysToAct(a: Authority | undefined): number | null {
   const c = a?.controller;
   if (c) {
@@ -198,13 +207,14 @@ export function keysToAct(a: Authority | undefined): number | null {
   return a.multisig ? keysNeeded(a.multisig) : 1;
 }
 
-/** The time lock of the controller behind `a`; null without a controller, or for a stake pool. */
+/** The time lock of the controller behind `a`; null without a controller, or for a stake pool. A config authority no
+ *  key can sign for cannot change it, so it reads as a time lock without a config authority. */
 export function timeLockOf(a: Authority | undefined): TimeLockFact | null {
   const c = a?.controller;
   if (!c) return null;
   if (c.type === 'squads_v4') {
     const seconds = c.timeLockSeconds ?? 0;
-    if (c.configAuthority) return { kind: 'config', seconds };
+    if (configSigner(c)) return { kind: 'config', seconds };
     return seconds > 0 ? { kind: 'waits', seconds } : { kind: 'none' };
   }
   if (c.type === 'squads_v3' || c.type === 'coral') return { kind: 'none_type' };
@@ -371,7 +381,7 @@ function controllerLines(c: Controller | undefined): ActionId[] {
   if (!threshold) return [];
   const lines: ActionId[] = [];
   if (threshold.configAuthority?.kind === 'exposed') lines.push('configAuthority');
-  if (threshold.type === 'squads_v4' && (threshold.timeLockSeconds ?? 0) === 0) lines.push('timeLock');
+  if (timeLockSettable(threshold)) lines.push('timeLock');
   if (threshold.type !== 'squads_v4') lines.push('timeLockV4');
   return lines;
 }
@@ -422,7 +432,7 @@ export function actionPlan(r: SolanaReport, v: CardVerdict = verdictOf(r)): Acti
   when('multisig', acted.some((a) => !a.controller && a.kind === 'exposed' && !a.multisig));
   when('threshold', acted.some((a) => !a.controller && a.kind === 'exposed' && a.multisig && keysNeeded(a.multisig) === 1) || thresholds.some((c) => c.memberKeys === 1));
   when('configAuthority', thresholds.some((c) => c.configAuthority?.kind === 'exposed'));
-  when('timeLock', thresholds.some((c) => c.type === 'squads_v4' && (c.timeLockSeconds ?? 0) === 0));
+  when('timeLock', thresholds.some(timeLockSettable));
   when('timeLockV4', thresholds.some((c) => c.type !== 'squads_v4'));
   when('controller', acted.some((a) => !a.controller && a.kind === 'pda') || thresholds.some((c) => c.memberKeys === null || c.configAuthority?.kind === 'pda'));
   when('daoRules', acted.some((a) => a.controller?.type === 'governance'));

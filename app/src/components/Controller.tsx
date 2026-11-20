@@ -29,6 +29,9 @@ export function memberKinds(members: Member[]): string {
 /** The badge of a key a controller lists: an Ed25519 key, a program-derived address, or an address no key signs for. */
 const KIND_BADGE: Readonly<Record<MemberKind, [Tone, Key]>> = { exposed: ['bad', 'authExposed'], pda: ['warn', 'vPda'], burned: ['muted', 'ctlrBurned'] };
 
+/** The line of a Squads v4 config authority, by its kind. */
+const CONFIG_LINE: Readonly<Record<MemberKind, Key>> = { exposed: 'ctlrConfigKey', pda: 'ctlrConfigPda', burned: 'ctlrConfigBurned' };
+
 const chip = (address: Address) => <AddressChip value={address} href={solscan(address)} />;
 
 /** What the address is to its controller, and the controller's own address. Nothing for the scanned multisig itself. */
@@ -93,7 +96,7 @@ function ThresholdFacts({ a, c }: { a: NonNullable<Authority>; c: NonNullable<Re
       {c.type === 'squads_v4' &&
         (c.configAuthority ? (
           <p className={`${LINE} ${ROW}`}>
-            <span>{t(c.configAuthority.kind === 'exposed' ? 'ctlrConfigKey' : 'ctlrConfigPda')}</span>
+            <span>{t(CONFIG_LINE[c.configAuthority.kind])}</span>
             {chip(c.configAuthority.address)}
           </p>
         ) : (

@@ -106,7 +106,7 @@ describe('controllerOfAccount', () => {
     }
   });
 
-  it('keeps a config authority that a key or a program-derived address holds, and drops one no key can sign for', () => {
+  it('keeps a config authority that a key, a program-derived address or no key holds, and reads all zeros as none', () => {
     const patched = (address) => {
       const bytes = account(V4_KAMINO).bytes.slice();
       bytes.set(addressBytes(address), 40);
@@ -114,7 +114,12 @@ describe('controllerOfAccount', () => {
     };
     expect(patched(KEY)).toEqual({ address: KEY, kind: 'single_key' });
     expect(patched(PDA)).toEqual({ address: PDA, kind: 'pda' });
-    for (const burned of SMALL_ORDER) expect(patched(burned)).toBeNull();
+    // All zeros (Pubkey::default()) is Squads v4's "no config authority". Any other small-order key is a config
+    // authority no key can sign for: the config can then never change, which is not the same as none.
+    expect(patched(SYSTEM_PROGRAM)).toBeNull();
+    const others = [...SMALL_ORDER].filter((a) => a !== SYSTEM_PROGRAM);
+    expect(others).toHaveLength(6);
+    for (const burned of others) expect(patched(burned)).toEqual({ address: burned, kind: 'burned' });
   });
 
   it('takes each Squads v4 member\'s permissions from its mask', () => {

@@ -1349,6 +1349,20 @@ describe('scanned controllers', () => {
     expect(verdictOf(report)).toMatchObject({ tone: 'warn', control: 'time_locked', counts: { m: 5, n: 10 } });
   });
 
+  it('a Squads v4 multisig whose config authority no key can sign for keeps its time lock and shows that authority', async () => {
+    putRecorded(V4_KAMINO);
+    const recorded = chain.state.accounts.get(V4_KAMINO)!;
+    // A small-order key other than all zeros, which Squads v4 reads as no config authority.
+    const smallOrder = getAddressDecoder().decode(Uint8Array.of(1, ...new Array<number>(31).fill(0)));
+    const data = recorded.data!.slice();
+    data.set(getAddressEncoder().encode(smallOrder), 40);
+    chain.state.accounts.set(V4_KAMINO, { ...recorded, data });
+    const report = await scanSolana(V4_KAMINO);
+    expect(rowOf(report, 'rowMembers')?.authority?.controller).toMatchObject({ type: 'squads_v4', timeLockSeconds: 86_400, configAuthority: { address: smallOrder, kind: 'burned' } });
+    expect(verdictOf(report)).toMatchObject({ control: 'time_locked', counts: { m: 5, n: 10 }, timeLock: { kind: 'waits', seconds: 86_400 } });
+    expect(actionPlan(report).lines).not.toContain('configAuthority');
+  });
+
   it('a Squads v3 multisig signs as itself and its authorities', async () => {
     putRecorded(V3);
     const report = await scanSolana(V3);
