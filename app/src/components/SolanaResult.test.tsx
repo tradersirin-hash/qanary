@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../copy';
 import { RECORD } from '../data/qday';
 import { usd } from '../lib/format';
-import type { Authority, ControlRow, Lockup, ReadInfo, SolanaReport, TokenValue } from '../lib/solana';
+import type { Authority, Controller, ControllerGap, ControlRow, Found, Lockup, Member, MemberKind, ReadInfo, SolanaReport, ThresholdController, TokenValue } from '../lib/solana';
 import { lockupText } from './Evidence';
 import { SolanaResult } from './SolanaResult';
-import { coverageNotes, verdictOf } from './verdict';
+import { coverageNotes, gapLine, verdictOf } from './verdict';
 
 const KEY: Authority = { address: 'BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG' as Address, kind: 'exposed' };
 const OTHER_KEY: Authority = { address: '7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar' as Address, kind: 'exposed' };
@@ -267,5 +267,211 @@ describe('lockupText', () => {
 
   it('gives the raw unix time for a date no calendar line can write', () => {
     expect(lockupText(lockup({ unixTimestamp: 9223372036854775807n, inForce: true }))).toMatch(/^Locked until unix time 9223372036854775807\. /);
+  });
+});
+
+// Controllers the lookup identified, and the reasons one was not.
+
+const addr = (s: string) => s as Address;
+const member = (n: number, kind: MemberKind = 'exposed', flags = 7): Member => ({
+  address: addr(`Member${n}${kind}`), kind, initiate: (flags & 1) !== 0, vote: (flags & 2) !== 0, execute: (flags & 4) !== 0,
+});
+const SIG = '5xKq3nE8wYbq2tRz7uVd9pLm4cHs6aJf1gWk8eNr3TyUq2vXb7oP9iMd4sZa6hGc';
+const V4_MULTISIG = addr('6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM');
+const V3_MULTISIG = addr('BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ');
+const v4 = (threshold: number, list: Member[], memberKeys: number | null, extra: Partial<ThresholdController & { found: Found }> = {}): Controller => ({
+  type: 'squads_v4', program: addr('SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf'), multisig: V4_MULTISIG, role: 'vault', index: 0, threshold, members: list,
+  memberKeys, timeLockSeconds: 0, configAuthority: null, found: { source: 'account' }, ...extra,
+});
+const VAULT = 'GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW';
+const behind = (controller: Controller, address = VAULT): Authority => ({ address: addr(address), kind: 'pda', controller });
+/** 5 of the 10 members who can vote, a 24 h time lock; one member is a program-derived address that cannot execute,
+ *  and one cannot vote. */
+const V4_TL = behind(v4(5, [...Array.from({ length: 9 }, (_, i) => member(i)), member(9, 'pda', 3), member(10, 'exposed', 5)], 5, { timeLockSeconds: 86_400, found: { source: 'transaction', signature: SIG } }));
+const V4_2OF3 = behind(v4(2, [member(1), member(2), member(3, 'exposed', 3)], 2));
+const V4_CFG_KEY = behind(v4(3, Array.from({ length: 5 }, (_, i) => member(i)), 3, { timeLockSeconds: 3600, configAuthority: { address: KEY!.address, kind: 'exposed' } }));
+const DAO = behind(
+  {
+    type: 'governance', program: addr('GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf'), governance: addr('6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF'), role: 'treasury',
+    realm: addr('7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar'), listed: false, found: { source: 'account' },
+  },
+  'HF7gCq7BMB6cFfhharTGGm31sqDdpmvLTgF4WEoW8y9n',
+);
+const POOL_CONTROLLER: Controller = {
+  type: 'stake_pool', program: addr('SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy'), pool: addr('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb'), role: 'withdraw_authority',
+  manager: { address: addr('CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ'), kind: 'pda' }, staker: { address: KEY!.address, kind: 'exposed' },
+  poolMint: MINT, poolMintMatches: true, mintAuthorityMatches: null, found: { source: 'transaction', signature: SIG },
+};
+const gapped = (gap: ControllerGap): Authority => ({ ...PDA!, gap });
+const NO_HISTORY = gapped({ code: 'no_history', floor: { slot: 469_336_118, time: 1_794_661_086_000, full: false } });
+const V3_CARD = controlled('squadsV3Title', 'squadsV3Body', 'authority', [
+  row('rowMembers', behind({
+    type: 'squads_v3', program: addr('SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu'), multisig: V3_MULTISIG, role: 'self', index: 0, threshold: 4,
+    members: Array.from({ length: 6 }, (_, i) => member(i)), memberKeys: 4, timeLockSeconds: null, configAuthority: null, found: { source: 'account' },
+  }, V3_MULTISIG)),
+], {
+  address: V3_MULTISIG,
+  signsAs: [
+    { role: 'self', index: 0, address: V3_MULTISIG, sol: 0.5 },
+    { role: 'authority', index: 1, address: addr('AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz'), sol: 12 },
+  ],
+  owner: addr('SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu'), ownerControl: KEY,
+});
+
+const CONTROLLER_CARDS: [string, SolanaReport][] = [
+  ['program behind a time-locked Squads v4 vault', { ...base, kind: 'program', control: V4_TL }],
+  ['mint behind a DAO treasury', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', DAO), row('rowFreezeAuthority', null)])],
+  ['mint behind a PDA and a 2-of-3', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', PDA), row('rowFreezeAuthority', V4_2OF3)])],
+  ['mint behind a config authority', controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', V4_CFG_KEY), row('rowFreezeAuthority', null)])],
+  ['program-derived wallet behind a stake pool', {
+    ...base, kind: 'wallet', key: 'pda', sol: 3, tokens: [], tokensAvailable: true, pricesPartial: false, pricesFailed: false, symbolsFailed: false, controller: POOL_CONTROLLER,
+    read: { ...READ, transactions: 2 },
+  }],
+  ['program with no history in the RPC', { ...base, kind: 'program', control: NO_HISTORY }],
+  ['scanned Squads v3 multisig', V3_CARD],
+];
+
+describe('SolanaResult with controllers', () => {
+  for (const [name, report] of CONTROLLER_CARDS) {
+    describe(name, () => {
+      const html = render(report);
+      const text = textOf(html);
+      const v = verdictOf(report);
+
+      it('fills every placeholder and keeps one list of axes', () => {
+        expect(text).not.toMatch(/\{\w+\}/);
+        expect(count(html, '<dl')).toBe(1);
+      });
+
+      it('states the time lock in the list exactly when the controller has one', () => {
+        const dl = textOf(html.match(/<dl[^>]*>(.*?)<\/dl>/s)?.[1] ?? '');
+        expect(dl.includes(t('axisTimeLock'))).toBe(v.timeLock !== undefined);
+      });
+
+      it('claims no post-quantum control, no inference and no RPC path', () => {
+        expect(html).not.toMatch(/post-quantum[- ]controlled/i);
+        expect(text).not.toContain(t('evInferred'));
+        expect(html).not.toMatch(/publicnode\.com\/|api-key/);
+        expect(sourceLine(html)).not.toMatch(/\?|\//);
+      });
+
+      it('marks the row that sets the verdict only when one does (R11)', () => {
+        expect(count(text, t('setsVerdict'))).toBe(v.decidingRow !== null ? 1 : 0);
+      });
+    });
+  }
+
+  it('heads a time-locked Squads v4 vault and says how long an approved transaction waits', () => {
+    const html = render(CONTROLLER_CARDS[0][1]);
+    const text = textOf(html);
+    expect(text).toContain('Time-locked 5-of-10 multisig');
+    expect(text).toContain(`${t('upgradeAuthority')}: Time-locked 5-of-10 multisig`);
+    const dl = textOf(html.match(/<dl[^>]*>(.*?)<\/dl>/s)?.[1] ?? '');
+    expect(dl).toContain('An approved transaction waits 24 h before it can run.');
+    expect(dl).toContain('verified on-chain · controller verified on-chain');
+    expect(text).toContain(t('authV4Locked', { m: 5, n: 10 }));
+    expect(text).toContain(t('ctlrV4Vault', { index: 0 }));
+    expect(text).toContain(t('ctlrApprove', { m: 5, n: 10 }));
+    expect(text).toContain(t('ctlrNonVoting', { n: 1 }));
+    expect(text).toContain(t('ctlrMembers', { kinds: '10 Ed25519 keys, 1 program-derived address' }));
+    expect(text).toContain(t('ctlrConfigNone'));
+    expect(text).toContain(t('covSpendingLimits'));
+    expect(text).toContain(t('covHistory'));
+  });
+
+  it('lists the members collapsed, each with its kind and the permissions it lacks', () => {
+    const html = render(CONTROLLER_CARDS[0][1]);
+    expect(count(html, '<details')).toBe(1);
+    expect(html).not.toMatch(/<details[^>]* open/);
+    const members = textOf(html.match(/<details[^>]*>(.*?)<\/details>/s)?.[1] ?? '');
+    expect(members).toContain(t('ctlrShowMembers', { n: 11 }));
+    expect(count(members, t('vPda'))).toBe(1);
+    expect(count(members, t('ctlrNoExecute'))).toBe(1);
+    expect(count(members, t('ctlrNoVote'))).toBe(1);
+    expect(members).not.toContain(t('ctlrNoInitiate'));
+  });
+
+  it('links the transaction it was found in on Solscan', () => {
+    const html = render(CONTROLLER_CARDS[0][1]);
+    expect(html).toContain(`href="https://solscan.io/tx/${SIG}"`);
+    expect(textOf(html)).toContain(`Found in transaction ${SIG.slice(0, 4)}…${SIG.slice(-4)}: Scan derived this address`);
+    expect(textOf(render(CONTROLLER_CARDS[1][1]))).toContain(t('ctlrFoundAccount'));
+  });
+
+  it('heads a mint behind a DAO treasury "DAO-controlled", and says the program is not in the Realms list', () => {
+    const text = textOf(render(CONTROLLER_CARDS[1][1]));
+    expect(text).toContain('DAO-controlled');
+    expect(text).toContain(t('tlNotRead'));
+    expect(text).toContain(t('ctlrGovTreasury'));
+    expect(text).toContain(t('ctlrNotListed'));
+    expect(text).toContain(t('actDaoRules'));
+    expect(text).toContain(t('covDaoRules'));
+  });
+
+  it('marks the 2-of-3 as the row that sets the verdict over a program-derived address', () => {
+    const text = textOf(render(CONTROLLER_CARDS[2][1]));
+    expect(text).toContain(`${t('rowFreezeAuthority')}${t('setsVerdict')}`);
+    expect(text).toContain(t('ctlMultisig', { m: 2, n: 3 }));
+    expect(text).toContain(t('actTimeLock'));
+  });
+
+  it('never calls a multisig whose config authority can change its time lock time-locked', () => {
+    const text = textOf(render(CONTROLLER_CARDS[3][1]));
+    expect(text).not.toContain('Time-locked');
+    expect(text).not.toContain('time-locked');
+    expect(text).toContain(t('tlConfig', { duration: '1 h' }));
+    expect(text).toContain(t('ctlrConfigKey'));
+    expect(text).toContain(t('qConfigKey'));
+    expect(text).toContain(t('actConfigAuthority'));
+  });
+
+  it('shows a program-derived wallet\'s stake pool, its manager and staker, and the transactions read', () => {
+    const html = render(CONTROLLER_CARDS[4][1]);
+    const text = textOf(html);
+    expect(text).toContain(t('ctlrPoolWithdraw'));
+    expect(text).toContain(t('ctlrManagerNote'));
+    expect(text).toContain(t('ctlrPoolMint'));
+    expect(text).not.toContain(t('ctlrPoolMintAuthority'));
+    expect(text).toContain(t('ctlrScan'));
+    expect(sourceLine(html)).toContain(' · 2 transactions read');
+  });
+
+  it('says why a controller is not identified, and what to try when it can help', () => {
+    const GAPS: ControllerGap[] = [
+      { code: 'no_history', floor: { slot: 0, time: null, full: true } }, { code: 'no_history', floor: { slot: 469_336_118, time: 1_794_661_086_000, full: false } },
+      { code: 'no_history', floor: { slot: 469_336_118, time: null, full: false } }, { code: 'no_history', floor: null },
+      { code: 'not_matched', examined: 4, oldestTime: 1_794_661_086_000 }, { code: 'not_matched', examined: 4, oldestTime: null },
+      { code: 'not_matched', examined: 1, oldestTime: 1_794_661_086_000 }, { code: 'not_matched', examined: 0, oldestTime: null },
+      { code: 'calls', limit: 12 }, { code: 'time', limit: 6 }, { code: 'derivations', limit: 1500 }, { code: 'rpc_refused' }, { code: 'rpc_error' },
+      { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'no_crypto' },
+    ];
+    for (const gap of GAPS) {
+      const text = textOf(render({ ...base, kind: 'program', control: gapped(gap) }));
+      expect(text, gap.code).toContain(t(...gapLine(gap)));
+      expect(text, gap.code).not.toMatch(/\{\w+\}/);
+      expect(text, gap.code).toContain('verified on-chain · controller not identified');
+      const hint = !['not_tried', 'skipped', 'v4_multisig_account'].includes(gap.code);
+      expect(text.includes(t('ctlrScanHint')), gap.code).toBe(hint);
+    }
+    expect(textOf(render(CONTROLLER_CARDS[5][1]))).toContain('this RPC serves transactions from 2026-11-14 12:58 UTC on');
+  });
+
+  it('lists what a scanned multisig signs as, with a Scan button for each address but its own, and who can upgrade its program', () => {
+    const html = render(V3_CARD);
+    const text = textOf(html);
+    expect(text).toContain(t('ctlrSignsAs'));
+    expect(text).toContain(t('ctlrRoleSelf'));
+    expect(text).toContain(t('ctlrRoleAuthority', { index: 1 }));
+    expect(text).toContain('12 SOL');
+    expect(count(html, `>${t('scan')}</button>`)).toBe(1);
+    expect(text).not.toContain(t('ctlrScan'));
+    expect(text).toContain(t('ownerProgram'));
+    expect(text).toContain(`${t('ownerUpgrade')}`);
+    expect(text).toContain(t('authExposed'));
+    // The members row is the scanned address, so it carries no address chip of its own: the header has the only one.
+    expect(count(html, `title="${V3_MULTISIG}"`)).toBe(2);
+    expect(text).toContain(t('authV3', { m: 4, n: 6 }));
+    expect(text).toContain(t('tlNoneType'));
+    expect(text).toContain(t('actTimeLockV4'));
   });
 });

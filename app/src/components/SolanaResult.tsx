@@ -3,7 +3,8 @@ import { SHOWN_TOKENS, VAULT_CLUSTER } from '../lib/constants';
 import { amount, decimalText, short, usd } from '../lib/format';
 import { solscan } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
-import type { Authority, SolanaReport, TokenValue } from '../lib/solana';
+import type { Authority, SignsAs, SolanaReport, TokenValue } from '../lib/solana';
+import { ControllerBlock } from './Controller';
 import { Coverage, DecidingMark, EvidenceTag, LockupLine, SourceLine, ValueBlock, VerdictAxes } from './Evidence';
 import { AddressChip, Badge, Button, Callout, Card, ResultHeader, type Tone } from './ui';
 import {
@@ -37,6 +38,19 @@ function allowanceText(allowance: TokenValue): string | null {
   return value ? t('valAllowanceUsd', { amount: tokens, usd: value }) : t('valAllowance', { amount: tokens });
 }
 
+/** Rows whose authority is the scanned address itself, so its address chip is left out. */
+const SELF_ROWS = new Set<Key>(['rowSigners', 'rowMembers', 'rowGovernance']);
+
+const ROLE_LABEL: Readonly<Record<SignsAs['role'], Key>> = {
+  vault: 'ctlrRoleVault',
+  authority: 'ctlrRoleAuthority',
+  self: 'ctlrRoleSelf',
+  signer: 'ctlrRoleSigner',
+  governance: 'ctlrRoleGovernance',
+  treasury: 'ctlrRoleTreasury',
+  withdraw_authority: 'ctlrRoleWithdraw',
+};
+
 function AuthorityRow({
   label,
   authority,
@@ -45,6 +59,9 @@ function AuthorityRow({
   evidence,
   deciding = false,
   allowance,
+  onScan,
+  busy = false,
+  onCard = false,
 }: {
   label: Key;
   authority: Authority | undefined;
@@ -55,6 +72,11 @@ function AuthorityRow({
   deciding?: boolean;
   /** Delegate rows: the most this delegate can move. */
   allowance?: TokenValue;
+  /** Scans a controller from its block. */
+  onScan?: (addr: string) => void;
+  busy?: boolean;
+  /** The card is the scanned controller itself. */
+  onCard?: boolean;
 }) {
   const [tone, text] = badge;
   const multisig = authority?.multisig;
@@ -89,6 +111,35 @@ function AuthorityRow({
           ))}
         </div>
       )}
+      {authority && !multisig && (authority.controller || authority.gap) && (
+        <ControllerBlock authority={authority} onScan={onScan ?? (() => {})} busy={busy} onCard={onCard} />
+      )}
+    </div>
+  );
+}
+
+/** A scanned controller's "Signs as" list: each address with its SOL, and a Scan button for every one but the
+ *  scanned address. */
+function SignsAsList({ items, self, onScan, busy }: { items: SignsAs[]; self: string; onScan: (addr: string) => void; busy: boolean }) {
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <p className={EYEBROW}>{t('ctlrSignsAs')}</p>
+      <ul className="mt-1 divide-y divide-line">
+        {items.map((s) => (
+          <li key={`${s.role}-${s.index}-${s.address}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <span className="text-sm text-fg-muted">{t(ROLE_LABEL[s.role], { index: s.index ?? 0 })}</span>
+            <span className="flex max-w-full flex-wrap items-center gap-2">
+              <AddressChip value={s.address} href={solscan(s.address)} />
+              {s.sol !== null && <span className="font-mono text-xs tabular-nums text-fg-muted">{amount(s.sol)} SOL</span>}
+              {s.address !== self && (
+                <Button size="sm" disabled={busy} onClick={() => onScan(s.address)}>
+                  {t('scan')}
+                </Button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -142,6 +193,11 @@ function CardBody({
     return (
       <>
         <p className={`mt-4 ${BODY}`}>{t(exposed ? 'walletExposedBody' : 'walletPdaBody')}</p>
+        {!exposed && (report.controller || report.gap) && (
+          <div className="mt-3 flex flex-wrap">
+            <ControllerBlock authority={{ address: report.address, kind: 'pda', controller: report.controller, gap: report.gap }} onScan={onScan} busy={busy} />
+          </div>
+        )}
         {empty && report.tokensAvailable ? (
           <p className={`mt-4 ${BODY}`}>{t(exposed ? 'walletEmpty' : 'walletPdaEmpty')}</p>
         ) : (
@@ -219,7 +275,7 @@ function CardBody({
       <>
         {control !== 'closed' && control !== 'builtin' && (
           <div className="mt-4">
-            <AuthorityRow label="upgradeAuthority" authority={control} evidence={controlEvidence(control)} />
+            <AuthorityRow label="upgradeAuthority" authority={control} evidence={controlEvidence(control)} onScan={onScan} busy={busy} />
           </div>
         )}
         <p className={`mt-3 ${BODY}`}>{t(programAxes(report.control).body)}</p>
@@ -239,12 +295,32 @@ function CardBody({
             key={row.label}
             label={row.label}
             authority={row.authority}
-            showAddress={row.label !== 'rowSigners'}
+            showAddress={!SELF_ROWS.has(row.label)}
             evidence={rowEvidence(row.authority)}
             deciding={i === decidingRow}
             allowance={row.allowance}
+            onScan={onScan}
+            busy={busy}
+            onCard={report.signsAs !== undefined}
           />
         ))}
+        {report.signsAs && report.signsAs.length > 0 && <SignsAsList items={report.signsAs} self={report.address} onScan={onScan} busy={busy} />}
+        {report.owner && (
+          <div className="mt-4 border-t border-line pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="text-sm text-fg-muted">{t('ownerProgram')}</span>
+              <AddressChip value={report.owner} href={solscan(report.owner)} />
+            </div>
+            {report.ownerControl !== undefined && (
+              <AuthorityRow
+                label="ownerUpgrade"
+                authority={report.ownerControl === 'closed' || report.ownerControl === 'builtin' ? null : report.ownerControl}
+                badge={controlBadge(report.ownerControl)}
+                evidence={controlEvidence(report.ownerControl)}
+              />
+            )}
+          </div>
+        )}
         {report.lockup && <LockupLine lockup={report.lockup} />}
         {report.sol !== undefined && report.sol > 0 && <p className="mt-3 font-mono text-sm tabular-nums text-fg-muted">{amount(report.sol)} SOL</p>}
         {(report.scanTarget || report.mintTarget) && (
@@ -277,6 +353,8 @@ function CardBody({
         authority={report.ownerControl === 'closed' || report.ownerControl === 'builtin' ? null : report.ownerControl}
         badge={controlBadge(report.ownerControl)}
         evidence={controlEvidence(report.ownerControl)}
+        onScan={onScan}
+        busy={busy}
       />
     </>
   );

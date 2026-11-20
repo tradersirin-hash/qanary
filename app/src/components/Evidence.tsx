@@ -11,6 +11,7 @@ import {
   EVIDENCE_LABEL,
   QUANTUM_LINE,
   sourceParts,
+  timeLockLine,
   type CardVerdict,
   type CoverageId,
   type RowEvidence,
@@ -22,12 +23,12 @@ import {
 const BODY = 'text-sm leading-6 text-fg-muted';
 const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
 
-/** "verified on-chain", "verified on-chain · controller not identified" or "not read". The check glyph appears only
- *  when everything the tag names was verified. */
+/** "verified on-chain", "verified on-chain · controller verified on-chain", "verified on-chain · controller not
+ *  identified" or "not read". The check glyph appears only when everything the tag names was verified. */
 export function EvidenceTag({ evidence }: { evidence: RowEvidence }) {
   const level = t(EVIDENCE_LABEL[evidence.level]);
   const text = evidence.controller ? `${level} · ${t('evController', { level: t(EVIDENCE_LABEL[evidence.controller]) })}` : level;
-  const Glyph = evidence.level === 'verified' && evidence.controller === null ? Check : Info;
+  const Glyph = evidence.level === 'verified' && (evidence.controller === null || evidence.controller === 'verified') ? Check : Info;
   return (
     <span className="inline-flex max-w-full items-center gap-1 text-xs text-fg-muted">
       <Glyph className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
@@ -45,7 +46,8 @@ export function DecidingMark() {
   );
 }
 
-/** Who controls it, its quantum exposure and the Today line. Stacked on phones, label beside value from sm up. */
+/** Who controls it, its quantum exposure, the controller's time lock and the Today line. Stacked on phones, label
+ *  beside value from sm up. */
 export function VerdictAxes({ verdict, rowLabel }: { verdict: CardVerdict; rowLabel?: Key }) {
   const label = t(CONTROL_LABEL[verdict.control], verdict.counts);
   const rows: [Key, ReactNode][] = [
@@ -60,6 +62,7 @@ export function VerdictAxes({ verdict, rowLabel }: { verdict: CardVerdict; rowLa
     ],
     ['axisQuantum', t(QUANTUM_LINE[verdict.quantum], verdict.keys !== undefined ? { k: verdict.keys } : undefined)],
   ];
+  if (verdict.timeLock) rows.push(['axisTimeLock', t(...timeLockLine(verdict.timeLock))]);
   if (verdict.today) rows.push(['axisToday', t(verdict.today, { bits: RECORD.bits, target: RECORD.targetBits })]);
   return (
     <dl className="space-y-3">
