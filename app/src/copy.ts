@@ -206,6 +206,25 @@ const copy = {
   rowBufferAuthority: 'Buffer authority',
   rowSigners: 'Signers',
   rowExtensions: 'Token-2022 extensions',
+  rowMembers: 'Members',
+  rowGovernance: 'Governance',
+  rowWithdrawAuthority: 'Withdraw authority',
+  rowManager: 'Manager',
+
+  // Scanned controllers: a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance account or a stake pool.
+  squadsV4Title: 'Squads v4 multisig',
+  squadsV4Body: 'A Squads v4 multisig. The Squads program signs as its vaults, listed below, when the members approve a transaction.',
+  squadsV3Title: 'Squads v3 multisig',
+  squadsV3Body:
+    'A Squads v3 multisig. The Squads program signs as this address and as its authorities, listed below, when the members approve a transaction.',
+  coralTitle: 'Coral multisig',
+  coralBody: 'A Coral multisig. Its program signs as the signer address below when the owners approve a transaction.',
+  governanceTitle: 'SPL Governance account',
+  governanceBody:
+    'An SPL Governance governance account. Its program signs as this account, and as its SOL treasury below, when a proposal passes and is executed.',
+  stakePoolTitle: 'Stake pool',
+  stakePoolBody:
+    "A stake pool. Its program signs as the withdraw authority below, which holds the pool's stake and mints its pool token, under the pool's rules.",
 
   accountTitle: 'Program-owned account',
   accountBody: "A program owns this account, so that program's code decides who can change or move what it holds. Below is who can upgrade that code.",
@@ -217,6 +236,12 @@ const copy = {
   authPda: 'Program-derived, check its controller',
   authMultisigExposed: '{m}-of-{n} multisig · quantum-exposed signers',
   authMultisigPda: '{m}-of-{n} multisig, check its signers',
+  authV4: 'Squads v4 · {m}-of-{n}',
+  authV4Locked: 'Squads v4 · time-locked {m}-of-{n}',
+  authV3: 'Squads v3 · {m}-of-{n}',
+  authCoral: 'Coral · {m}-of-{n}',
+  authDao: 'DAO · SPL Governance',
+  authStakePool: 'Stake pool program',
   multisigSigners: 'Any {m} of these {n} signers can act:',
   authNone: 'None',
   todayKey:
@@ -225,7 +250,6 @@ const copy = {
     'Not exploitable today: a quantum attacker would have to derive enough signer keys to meet the multisig threshold, and no quantum computer can derive even one Ed25519 key yet. The largest elliptic-curve key broken on one so far has {bits} bits; Ed25519 keys have {target}.',
 
   // Solana result: who controls it (the header label), its quantum exposure, and how each authority was read.
-  // ctlTimeLocked and ctlDao wait for the census-engine slice: no Scan result shows them yet.
   ctlSingleKey: 'Single-key controlled',
   ctlMultisig: '{m}-of-{n} multisig',
   ctlTimeLocked: 'Time-locked {m}-of-{n} multisig',
@@ -235,6 +259,7 @@ const copy = {
   axisControl: 'Who controls it',
   axisQuantum: 'Quantum exposure',
   axisToday: 'Today',
+  axisTimeLock: 'Time lock',
   axisControlRow: '{row}: {label}',
   qKey: 'Ed25519 key: quantum-exposed. Its address is its public key.',
   qMultisigOne: 'Ed25519 signer keys: quantum-exposed. One of them can meet the threshold alone.',
@@ -249,6 +274,21 @@ const copy = {
   qOwnerPda: "Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide.",
   qOwnerNone: 'No key can upgrade its owner program.',
   qOwnerNotRead: 'Not determined: Scan could not read who can upgrade its owner program.',
+  qMembersOne: 'Ed25519 member keys: quantum-exposed. One of them can propose, approve and execute a transaction alone.',
+  qMembers: 'Ed25519 member keys: quantum-exposed. Proposing, approving and executing a transaction takes {k} of them.',
+  qMembersPda:
+    "Its Ed25519 members cannot propose, approve and execute a transaction on their own; the other members it needs are program-derived addresses, whose programs' own checks decide, or addresses no key can sign for.",
+  qConfigKey: "One Ed25519 key, the multisig's config authority, can change its members, threshold and time lock without a vote: quantum-exposed.",
+  qConfigPda:
+    'Its config authority, a program-derived address whose controller is not identified, can change its members, threshold and time lock without a vote.',
+  qDao: 'No private key holds it: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read.',
+  // A controller's time lock (R12, R48).
+  tlWaits: 'An approved transaction waits {duration} before it can run.',
+  tlNone: 'None: an approved transaction can run at once.',
+  tlConfig: '{duration}, which the config authority can change without a vote.',
+  tlConfigNone: 'None, and the config authority can set one or change the members without a vote.',
+  tlNoneType: 'None: this kind of multisig cannot hold a time lock.',
+  tlNotRead: "Not read: the DAO's hold-up time.",
   // The evidence words of the authority engine (authority/evidence.mjs EVIDENCE_TEXT), which Watch uses too.
   evVerified: 'verified on-chain',
   evInferred: 'inferred from history',
@@ -273,7 +313,12 @@ const copy = {
   actMigrationOrder:
     'Write down every key that controls this, starting with the ones on this scan, and the order you would move them in once Solana supports post-quantum accounts.',
   actController:
-    'Find out which multisig or program controls each program-derived address here, and check its signers and threshold. Scan does not identify it.',
+    'Find out which multisig or program controls each program-derived address here whose controller is not identified, and check its signers and threshold.',
+  actConfigAuthority: "Remove the multisig's config authority, so that changing its members, threshold or time lock takes a member vote.",
+  actTimeLock: 'Set a time lock on the Squads v4 multisig, so that an approved transaction waits on-chain for a set time before it can run.',
+  actTimeLockV4:
+    'This kind of multisig cannot hold a time lock. To add one, move the authority to a multisig that can, such as a Squads v4 multisig with a time lock set.',
+  actDaoRules: "Check the DAO's vote thresholds, council and hold-up time in its governance settings. Scan does not read them.",
   actProgramState: 'Check who holds the admin keys the program keeps in its own state. Scan does not read them.',
   actRetry: 'Scan could not read who controls this, so it suggests no action. Try again in a moment.',
 
@@ -305,7 +350,14 @@ const copy = {
 
   // Solana result: what it does not cover.
   covTitle: 'Not covered by this result',
-  covPdaNotIdentified: 'Not identified: the program, multisig or DAO behind each program-derived address shown here.',
+  covPdaNotIdentified: 'Not identified: the program, multisig or DAO behind each program-derived address shown here without a named controller.',
+  covHistory:
+    "Not read: transactions older than this RPC serves, or beyond the latest few of each address. Scan names a controller only when it derives the address from that controller and reads the controller's account.",
+  covExtensionsNotRead: "Not read: this account's Token-2022 extensions, because the RPC returned the account undecoded.",
+  covSpendingLimits: 'Not checked: Squads v4 spending limits, which can let named members move set amounts out of a vault without a vote or time lock.',
+  covDaoRules: "Not read: the DAO's vote thresholds, council, hold-up time and who holds its voting power.",
+  covControllerProgram:
+    'Not followed here: who can upgrade the multisig, governance or stake pool program behind a controller shown here. Scan that program to see it.',
   covMetadata:
     "Not checked: a metadata account outside the mint (such as Metaplex) and its update authority, which can change the token's name, symbol and image.",
   covTokenAccountMint:
@@ -313,6 +365,78 @@ const copy = {
   custodyNotChecked:
     'Not visible on-chain: how each key shown here is kept and who holds it (a hardware wallet, a custodian, a browser wallet).',
   codeCheckBound: 'Whoever can upgrade the code can also replace every check it makes, post-quantum signature checks included.',
+
+  // Solana result: the controller behind a program-derived address, as the lookup found it.
+  ctlrV4Vault: 'Vault {index} of Squads v4 multisig',
+  ctlrV3Authority: 'Authority {index} of Squads v3 multisig',
+  ctlrV3Self: 'This address is a Squads v3 multisig, which signs as its own address (authority 0).',
+  ctlrCoralSigner: 'Signer of Coral multisig',
+  ctlrGovAccount: 'This address is an SPL Governance governance account, which signs for itself.',
+  ctlrGovTreasury: 'SOL treasury of SPL Governance account',
+  ctlrPoolWithdraw: 'Withdraw authority of stake pool',
+  ctlrProgram: 'Program',
+  ctlrRealm: 'Realm',
+  ctlrNotListed: "This program is not in the Realms program list; it prints SPL Governance's instruction log lines.",
+  ctlrApprove: '{m} of the {n} members who can vote must approve.',
+  ctlrApproveAll: '{m} of the {n} members must approve.',
+  ctlrNonVoting: 'Members without a vote: {n}.',
+  ctlrMembers: 'Members: {kinds}.',
+  ctlrConfigNone: 'No config authority: changing the members, threshold or time lock takes a member vote.',
+  ctlrConfigKey: 'Config authority: one Ed25519 key, which can change the members, threshold and time lock without a vote.',
+  ctlrConfigPda:
+    'Config authority: a program-derived address, which can change the members, threshold and time lock without a vote. Its controller is not identified.',
+  ctlrShowMembers: 'Show the {n} members',
+  ctlrNoVote: 'cannot vote',
+  ctlrNoInitiate: 'cannot propose',
+  ctlrNoExecute: 'cannot execute',
+  ctlrBurned: 'No key can sign',
+  ctlrManagerNote: "The manager sets the pool's fees and its staker; the staker moves stake between validators.",
+  ctlrPoolMint: 'Its pool token is the mint scanned here.',
+  ctlrPoolMintAuthority: "The pool token's mint authority is this withdraw authority.",
+  ctlrFoundAccount: "Read from this address's own account.",
+  ctlrFoundTx: "Found in transaction {sig}: Scan derived this address from the controller and read the controller's account.",
+  ctlrScanHint: 'If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as.',
+  ctlrScan: 'Scan controller',
+  ctlrSignsAs: 'Signs as',
+  ctlrRoleVault: 'Vault {index}',
+  ctlrRoleAuthority: 'Authority {index}',
+  ctlrRoleSelf: 'This multisig (authority 0)',
+  ctlrRoleSigner: 'Signer',
+  ctlrRoleGovernance: 'This governance account',
+  ctlrRoleTreasury: 'SOL treasury',
+  ctlrRoleWithdraw: 'Withdraw authority',
+  kindKey: '1 Ed25519 key',
+  kindKeys: '{n} Ed25519 keys',
+  kindPda: '1 program-derived address',
+  kindPdas: '{n} program-derived addresses',
+  kindBurned: '1 address no key can sign for',
+  kindBurnedMany: '{n} addresses no key can sign for',
+  // Why a controller is not identified, or was not looked up.
+  nidFull: 'Controller not identified: this RPC reports its full history and returned no transaction that lists this address.',
+  nidFrom: 'Controller not identified: this RPC serves transactions from {date} on, and none of them lists this address.',
+  nidFromSlot: 'Controller not identified: this RPC serves transactions from slot {slot} on, and none of them lists this address.',
+  nidNone: 'Controller not identified: this RPC returned no transaction that lists this address.',
+  nidNotMatched:
+    'Controller not identified: none of the {n} latest transactions of this address, back to {time}, names a multisig, DAO or stake pool account from which this address is derived.',
+  nidNotMatchedNoTime:
+    'Controller not identified: none of the {n} latest transactions of this address names a multisig, DAO or stake pool account from which this address is derived.',
+  nidNotMatchedOne:
+    'Controller not identified: the latest transaction of this address, from {time}, names no multisig, DAO or stake pool account from which this address is derived.',
+  nidNotMatchedOneNoTime:
+    'Controller not identified: the latest transaction of this address names no multisig, DAO or stake pool account from which this address is derived.',
+  nidNoneRead:
+    "Controller not identified: none of this address's latest transactions was read, because each one failed on-chain or this result's limit of {n} transactions was already used.",
+  nidCalls: "Controller not identified: the lookup used this result's {calls} requests before it could finish.",
+  nidTime: "Controller not identified: the lookup reached this result's time limit of {seconds} seconds.",
+  nidDerivations: "Controller not identified: the lookup reached this result's limit of {n} address derivations.",
+  nidRefused: "Controller not identified: this RPC refused the lookup's account or transaction history reads.",
+  nidFailed: "Controller not identified: the lookup's account or transaction history reads failed. Try again in a moment.",
+  nidNotTried: 'Controller not looked up: Scan looks in transaction history for supply and fund authorities only.',
+  nidSkipped: 'Controller not looked up: Scan looks in the history of at most {n} addresses per result.',
+  nidCut: 'Controller not identified: an account it would need is larger than the {read} bytes Scan reads of it.',
+  nidV4Multisig:
+    'This address is a Squads v4 multisig account, not one of its vaults, and Scan does not identify what can sign as it. Scan it to see its members and the vaults it signs as.',
+  nidNoCrypto: 'Controller not identified: this page cannot derive addresses (no Web Crypto).',
 
   evmTitle: 'EVM address',
   evmExposedBody:
@@ -338,6 +462,8 @@ const copy = {
   srcPrices: 'prices from Jupiter',
   srcHoldings: 'token balances and prices from Jupiter',
   srcBalances: 'token balances from Jupiter',
+  srcTransaction: '1 transaction read',
+  srcTransactions: '{n} transactions read',
   srcEvm: 'Read-only · {chains}',
   evmTableCaption: 'Exposure and native balance per EVM chain',
   copyAddress: 'Copy address',

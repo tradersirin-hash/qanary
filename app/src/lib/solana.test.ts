@@ -1,6 +1,6 @@
 import { address, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type Address } from '@solana/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { actionPlan, rowsAxes } from '../components/verdict';
+import { actionPlan, coverageNotes, rowsAxes, verdictOf } from '../components/verdict';
 import selftest from './authority/fixtures/selftest-accounts.json';
 import { governanceBytes, ixAccounts, ixParsed, key, mintBytes, parsedTx, splMultisigBytes, tokenAccountBytes } from './authority/fixtures/vectors.mjs';
 import { scanSolana, type SolanaReport } from './solana';
@@ -1280,5 +1280,133 @@ describe('malformed replies', () => {
       expect(actionPlan(report).lines, String(authority)).toEqual(['retry']);
     }
     expect(lookups()).toBe(0);
+  });
+});
+
+describe('controller lookup: the header', () => {
+  it('heads a program whose upgrade authority is a time-locked Squads v4 vault "Time-locked 5-of-10 multisig"', async () => {
+    putUpgradeable(KLEND, synthetic(0x88), VAULT_0);
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    const report = await scanSolana(KLEND);
+    const v = verdictOf(report);
+    expect([v.tone, v.control, v.counts, v.quantum, v.keys]).toEqual(['warn', 'time_locked', { m: 5, n: 10 }, 'members', 5]);
+    expect(v.timeLock).toEqual({ kind: 'waits', seconds: 86_400 });
+    expect(v.evidence).toEqual({ level: 'verified', controller: 'verified' });
+    expect(coverageNotes(report)).toEqual(['history', 'notChecked', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']);
+  });
+
+  it('keeps a stake pool\'s withdraw authority program-controlled, and says history was read', async () => {
+    putMint(POOL_MINT, { mintAuthority: WITHDRAW, supply: '1000000000', decimals: 9 });
+    putRecorded(POOL);
+    putHistory(WITHDRAW, [parsedTx({ instructions: [ixAccounts(STAKE_POOL_PROGRAM, [POOL, WITHDRAW, key(71), key(72), key(73), key(74), key(75)])], blockTime: FIRST_BLOCK_TIME + 100 })]);
+    const report = await scanSolana(POOL_MINT);
+    expect(verdictOf(report)).toMatchObject({ tone: 'warn', control: 'program', quantum: 'pda', basisRow: 0, decidingRow: null });
+    expect(coverageNotes(report)).toContain('history');
+  });
+
+  it('heads a mint behind a governance account "DAO-controlled"', async () => {
+    const mint = synthetic(0x22);
+    chain.state.accounts.set(GOVERNANCE, { owner: SPL_GOVERNANCE, data: governanceBytes({ realm: key(31), governed: mint }) });
+    putMint(mint, { mintAuthority: GOVERNANCE });
+    const report = await scanSolana(mint);
+    expect(verdictOf(report)).toMatchObject({ tone: 'warn', control: 'dao', quantum: 'dao', timeLock: { kind: 'not_read' } });
+    expect(coverageNotes(report)).toContain('daoRules');
+  });
+
+  it('heads a program-derived wallet with its vault\'s multisig: "Time-locked 6-of-10 multisig"', async () => {
+    putWallet(JUPITER_VAULT_0, 5_000_000_000n);
+    putRecorded(V4_JUPITER);
+    putHistory(JUPITER_VAULT_0, [
+      parsedTx({
+        instructions: [ixAccounts(SQUADS_V4, [V4_JUPITER, key(81)]), ixParsed('system', SYSTEM_PROGRAM, 'transfer', { source: key(82), destination: JUPITER_VAULT_0, lamports: 1 })],
+        blockTime: FIRST_BLOCK_TIME + 100,
+      }),
+    ]);
+    const v = verdictOf(await scanSolana(JUPITER_VAULT_0));
+    expect([v.control, v.counts, v.timeLock]).toEqual(['time_locked', { m: 6, n: 10 }, { kind: 'waits', seconds: 43_200 }]);
+  });
+});
+
+describe('scanned controllers', () => {
+  const counts = () => ({ kit: kitCalls(), lookup: lookups() });
+  const signs = (report: SolanaReport) => (report.kind === 'controlled' ? (report.signsAs ?? []) : []);
+
+  it('a Squads v4 multisig: its members, its first four vaults with their SOL, and its program\'s upgrade authority, in 3 calls', async () => {
+    putRecorded(V4_KAMINO);
+    putUpgradeable(address(SQUADS_V4), synthetic(0x88), OTHER_KEY);
+    putWallet(VAULT_0, 2_000_000_000n);
+    const report = await scanSolana(V4_KAMINO);
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
+    expect(report).toMatchObject({
+      kind: 'controlled', title: 'squadsV4Title', body: 'squadsV4Body', subject: 'authority', owner: SQUADS_V4, ownerControl: { address: OTHER_KEY, kind: 'exposed' },
+      rows: [{ label: 'rowMembers', critical: true, authority: { address: V4_KAMINO, controller: { type: 'squads_v4', role: 'multisig', index: null, threshold: 5, timeLockSeconds: 86_400, found: { source: 'account' } } } }],
+    });
+    expect(signs(report).map((s) => [s.role, s.index])).toEqual([['vault', 0], ['vault', 1], ['vault', 2], ['vault', 3]]);
+    expect(signs(report)[0]).toEqual({ role: 'vault', index: 0, address: VAULT_0, sol: 2 });
+    expect(signs(report)[1].sol).toBe(0);
+    expect(verdictOf(report)).toMatchObject({ tone: 'warn', control: 'time_locked', counts: { m: 5, n: 10 } });
+  });
+
+  it('a Squads v3 multisig signs as itself and its authorities', async () => {
+    putRecorded(V3);
+    const report = await scanSolana(V3);
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
+    expect(report).toMatchObject({ title: 'squadsV3Title', rows: [{ label: 'rowMembers', authority: { controller: { type: 'squads_v3', role: 'self', index: 0 } } }], ownerControl: undefined });
+    expect(signs(report).slice(0, 2).map((s) => [s.role, s.index, s.address])).toEqual([['self', 0, V3], ['authority', 1, V3_AUTHORITY_1]]);
+    expect(verdictOf(report)).toMatchObject({ control: 'multisig', counts: { m: 4, n: 6 }, quantum: 'members', keys: 4 });
+  });
+
+  it('a Coral multisig, whose own address is on the curve, is never read as a lone key', async () => {
+    const CORAL = address('magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed');
+    putRecorded(CORAL);
+    const report = await scanSolana(CORAL);
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
+    expect(rowOf(report, 'rowMembers')?.authority).toMatchObject({ address: CORAL, kind: 'exposed', controller: { type: 'coral', role: 'multisig', threshold: 6 } });
+    expect(signs(report)).toEqual([{ role: 'signer', index: null, address: CORAL_SIGNER, sol: 0 }]);
+    expect(verdictOf(report)).toMatchObject({ tone: 'warn', control: 'multisig', counts: { m: 6, n: 13 }, quantum: 'members', keys: 6, today: 'todayMultisig' });
+    expect(actionPlan(report).lines).toEqual(['timeLockV4', 'migrationOrder']);
+  });
+
+  it('a stake pool signs as its withdraw authority, which is its pool token\'s mint authority', async () => {
+    putRecorded(POOL);
+    putRecorded(POOL_MINT);
+    const report = await scanSolana(POOL);
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
+    expect(labels(report)).toEqual(['rowWithdrawAuthority', 'rowManager', 'rowStaker']);
+    expect(rowOf(report, 'rowWithdrawAuthority')).toMatchObject({
+      critical: true, authority: { address: WITHDRAW, kind: 'pda', controller: { type: 'stake_pool', pool: POOL, poolMint: POOL_MINT, mintAuthorityMatches: true, poolMintMatches: null } },
+    });
+    expect(rowOf(report, 'rowManager')).toMatchObject({ critical: false, authority: { kind: 'pda' } });
+    expect(signs(report).map((s) => [s.role, s.address])).toEqual([['withdraw_authority', WITHDRAW]]);
+    expect(verdictOf(report)).toMatchObject({ control: 'program', quantum: 'pda' });
+  });
+
+  it('a governance account signs as itself and its SOL treasury', async () => {
+    chain.state.accounts.set(GOVERNANCE, { owner: SPL_GOVERNANCE, data: governanceBytes({ realm: key(31) }) });
+    putUpgradeable(address(SPL_GOVERNANCE), synthetic(0x88), VAULT_0);
+    const report = await scanSolana(GOVERNANCE);
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
+    expect(report).toMatchObject({ title: 'governanceTitle', rows: [{ label: 'rowGovernance', authority: { controller: { type: 'governance', role: 'governance', listed: true } } }] });
+    expect(signs(report).map((s) => s.role)).toEqual(['governance', 'treasury']);
+    expect(signs(report)[0].address).toBe(GOVERNANCE);
+    // The program's upgrade authority is shown, not looked up.
+    expect(report).toMatchObject({ ownerControl: { address: VAULT_0, kind: 'pda' } });
+    expect(verdictOf(report)).toMatchObject({ control: 'dao' });
+  });
+
+  it('reads any other account of those programs, or one that does not decode, as a program-owned account in 3 calls', async () => {
+    const account = synthetic(0x99);
+    putUpgradeable(address(SQUADS_V4), synthetic(0x88), KEY);
+    chain.state.accounts.set(account, { owner: SQUADS_V4, data: Uint8Array.from(CODE) });
+    expect(await scanSolana(account)).toMatchObject({ kind: 'account', owner: SQUADS_V4, ownerControl: { address: KEY } });
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
+
+    chain.state.calls = {};
+    // A Squads v4 multisig's first 48 bytes, and nothing after them.
+    const head = Uint8Array.from(atob(RECORDED[V4_KAMINO].data), (c) => c.charCodeAt(0)).slice(0, 48);
+    chain.state.accounts.set(account, { owner: SQUADS_V4, data: head });
+    expect(await scanSolana(account)).toMatchObject({ kind: 'account', owner: SQUADS_V4, ownerControl: { address: KEY } });
+    expect(counts()).toEqual({ kit: 3, lookup: 0 });
   });
 });

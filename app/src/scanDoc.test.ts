@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import scanDoc from '../../docs/scan.md?raw';
 import { KEYS, t, type Key } from './copy';
-import { ACTION_LINE, CONTROL_LABEL, COVERAGE_LINE, EVIDENCE_LABEL, PRIORITY_LINE, QUANTUM_LINE } from './components/verdict';
+import { ACTION_LINE, CONTROL_LABEL, COVERAGE_LINE, EVIDENCE_LABEL, GAP_KEYS, PRIORITY_LINE, QUANTUM_LINE, TIME_LOCK_LINE } from './components/verdict';
 
 // docs/scan.md explains every label and line of a Solana result. Its wording table must list exactly the keys below,
 // each with the text copy.ts has, so the doc and the site never drift apart in either direction.
 
-const DOC_PREFIX = /^(axis|ctl|q[A-Z]|ev[A-Z]|act|prio|val[A-Z]|lockup|cov)/;
+const DOC_PREFIX = /^(axis|ctl|q[A-Z]|ev[A-Z]|act|prio|val[A-Z]|lockup|cov|tl[A-Z]|nid[A-Z]|kind[A-Z])/;
 const DOC_EXTRA: Key[] = [
   'vProgramControlled', 'vImmutable', 'vBuiltin', 'vClosed', 'vNoCriticalAuthority', 'authNotRead', 'setsVerdict', 'todayKey', 'todayMultisig',
   'notChecked', 'custodyNotChecked', 'codeCheckBound', 'srcSolana', 'srcSlot', 'srcSlots', 'srcRpc', 'srcPrices', 'srcHoldings', 'srcBalances',
+  'srcTransaction', 'srcTransactions',
   'tokenFrozen',
   // The holder action lines, which ACTION_LINE maps to, the live canary line, and the link texts that fill the canary line.
   'helpSolCalm', 'helpSolPlan', 'helpSolWatch', 'helpSolWatchLive', 'helpCanaryLink', 'helpVaultLink',
@@ -24,8 +25,8 @@ describe('docs/scan.md', () => {
     for (const key of want) expect(rows.get(key), key).toBe(t(key));
   });
 
-  it('covers every header label, quantum line, evidence word, priority, action line and coverage line Scan can show', () => {
-    const shown = [CONTROL_LABEL, QUANTUM_LINE, EVIDENCE_LABEL, PRIORITY_LINE, ACTION_LINE, COVERAGE_LINE].flatMap((map) => Object.values(map));
+  it('covers every header label, quantum line, evidence word, priority, action line, coverage line, time-lock line and gap line Scan can show', () => {
+    const shown = [...[CONTROL_LABEL, QUANTUM_LINE, EVIDENCE_LABEL, PRIORITY_LINE, ACTION_LINE, COVERAGE_LINE, TIME_LOCK_LINE].flatMap((map) => Object.values(map)), ...GAP_KEYS];
     for (const key of shown) expect(want.has(key), key).toBe(true);
   });
 

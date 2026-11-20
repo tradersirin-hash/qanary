@@ -4,7 +4,18 @@ import { MAINNET_PUBLIC_RPC, mainnetEpochOfSlot, rpcHost } from './cluster';
 import { SHOWN_TOKENS } from './constants';
 import { exactUnits } from './format';
 import { fetchHoldings, fetchSymbols, fetchUsdPrices, jupiterDeadline, WSOL_MINT, type Holdings } from './jupiter';
-import { createAuthorityEngine, decodeMintBase, decodeSplMultisig, decodeTokenAccountBase, memberKeysToAct, tokenAccountType } from './authority/index.mjs';
+import {
+  controllerOfAccount,
+  controllerTypeOfHead,
+  createAuthorityEngine,
+  decodeMintBase,
+  decodeSplMultisig,
+  decodeTokenAccountBase,
+  memberKeysToAct,
+  SCAN_LIMITS,
+  signerAddresses,
+  tokenAccountType,
+} from './authority/index.mjs';
 import type {
   ControllerFacts,
   Found as EngineFound,
@@ -591,6 +602,11 @@ function optionAuthority(bytes: Uint8Array, at: number): Authority | undefined {
   return authorityOf(addressDecoder.decode(bytes.slice(at + 1, at + 33)));
 }
 
+/** The ProgramData address in an upgradeable program account (u32 tag 2 + address); undefined for anything else. */
+function programDataOf(bytes: Uint8Array): Address | undefined {
+  return bytes.length >= 36 && bytes[0] === 2 ? addressDecoder.decode(bytes.slice(4, 36)) : undefined;
+}
+
 /** Upgrade authority stored in a ProgramData account: u32 tag (3) + u64 slot + Option<Pubkey>. undefined when the
  *  account is too short to hold it. */
 function programDataAuthority(bytes: Uint8Array): Authority | undefined {
@@ -621,8 +637,8 @@ async function programControl(r: Reader, program: Address, loader: string, bytes
 
   if (loader === LOADER_UPGRADEABLE) {
     // Program account: u32 tag (2 = Program) + programdata address.
-    if (head.length < 36 || head[0] !== 2) return { control: undefined };
-    const programData = addressDecoder.decode(head.slice(4, 36));
+    const programData = programDataOf(head);
+    if (!programData) return { control: undefined };
     const pd = await r.head(programData);
     if (!pd) return { control: 'closed' };
     return { control: programDataAuthority(pd.bytes), related: deployedAt(programData, pd.bytes) };
@@ -963,6 +979,86 @@ async function rawTokenCard(r: Reader, a: Address, owner: string, raw: Raw, opti
   return null;
 }
 
+/** The card of each kind of scanned controller. */
+const CONTROLLER_CARD: Readonly<Record<ControllerFacts['type'], { title: Key; body: Key }>> = {
+  squads_v4: { title: 'squadsV4Title', body: 'squadsV4Body' },
+  squads_v3: { title: 'squadsV3Title', body: 'squadsV3Body' },
+  coral: { title: 'coralTitle', body: 'coralBody' },
+  governance: { title: 'governanceTitle', body: 'governanceBody' },
+  stake_pool: { title: 'stakePoolTitle', body: 'stakePoolBody' },
+};
+
+/** Bytes of a mint read for its mint authority, and of a ProgramData account for its upgrade authority. */
+const MINT_BYTES = 82;
+
+/** Who can upgrade the owner program of a scanned controller, from its account and, for the upgradeable loader, its
+ *  ProgramData account (null: closed), both already read. */
+function ownerControlOf(ownerAccount: Head | null, programData: Head | null | undefined): ProgramControl {
+  if (!ownerAccount) return undefined;
+  const loader = ownerAccount.owner;
+  if (loader === NATIVE_LOADER) return 'builtin';
+  if (LOADERS_IMMUTABLE.has(loader)) return null;
+  if (loader === LOADER_UPGRADEABLE) {
+    if (programData === undefined) return undefined;
+    return programData ? programDataAuthority(programData.bytes) : 'closed';
+  }
+  if (loader !== LOADER_V4 || ownerAccount.bytes.length < 48) return undefined;
+  if (ownerAccount.bytes[40] === 2) return null;
+  return authorityOf(addressDecoder.decode(ownerAccount.bytes.slice(8, 40)));
+}
+
+/** A scanned Squads v4 or v3 multisig, Coral multisig, SPL Governance account or stake pool: what it is, every
+ *  address it signs as with its SOL, and who can upgrade its program. Three calls in all, as the account card: the
+ *  head, this account with its owner program, then the ProgramData, the signs-as addresses and a pool's mint. No
+ *  lookup: its members, config authority, manager and staker are shown as they are. */
+async function controllerCard(r: Reader, a: Address, facts: ControllerFacts, owner: Address, ownerAccount: Head | null): Promise<Card> {
+  const signs = await signerAddresses(facts).catch(() => []);
+  const programData = ownerAccount?.owner === LOADER_UPGRADEABLE ? programDataOf(ownerAccount.bytes) : undefined;
+  const poolMint = facts.type === 'stake_pool' ? address(facts.poolMint) : undefined;
+  const wanted = [...(programData ? [programData] : []), ...signs.map((s) => address(s.address)), ...(poolMint ? [poolMint] : [])];
+  const read = wanted.length > 0 ? await r.many(wanted, MINT_BYTES) : [];
+  const at = (x: Address | undefined) => (x === undefined ? undefined : (read[wanted.indexOf(x)] ?? null));
+  const signsAs: SignsAs[] = signs.map((s) => {
+    const account = at(address(s.address));
+    return { role: s.role, index: s.index, address: address(s.address), sol: account === undefined ? null : account ? Number(account.lamports) / 1e9 : 0 };
+  });
+  const self = { address: a, kind: keyKind(a) };
+  const found = { source: 'account' as const };
+  const rows: ControlRow[] = [];
+  switch (facts.type) {
+    case 'squads_v4':
+    case 'coral':
+      rows.push({ label: 'rowMembers', authority: { ...self, controller: controllerOf(facts, 'multisig', null, found)! }, critical: true });
+      break;
+    case 'squads_v3':
+      rows.push({ label: 'rowMembers', authority: { ...self, controller: controllerOf(facts, 'self', 0, found)! }, critical: true });
+      break;
+    case 'governance':
+      rows.push({ label: 'rowGovernance', authority: { ...self, controller: controllerOf(facts, 'governance', null, found)! }, critical: true });
+      break;
+    case 'stake_pool': {
+      const withdraw = signs.find((s) => s.role === 'withdraw_authority');
+      const mintAuthority = poolMint ? decodeMintBase(at(poolMint)?.bytes)?.mintAuthority : undefined;
+      const authority = withdraw && address(withdraw.address);
+      rows.push(
+        {
+          label: 'rowWithdrawAuthority',
+          authority: authority
+            ? { address: authority, kind: keyKind(authority), controller: controllerOf(facts, 'withdraw_authority', null, found, { mintAuthorityMatches: mintAuthority === authority })! }
+            : undefined,
+          critical: true,
+        },
+        { label: 'rowManager', authority: authorityOf(facts.manager.address), critical: false },
+        { label: 'rowStaker', authority: authorityOf(facts.staker.address), critical: false },
+      );
+      break;
+    }
+  }
+  return {
+    kind: 'controlled', ...CONTROLLER_CARD[facts.type], subject: 'authority', rows, signsAs, owner, ownerControl: ownerControlOf(ownerAccount, programData && at(programData)),
+  };
+}
+
 async function scanCard(r: Reader, a: Address, options: ScanOptions): Promise<Scanned> {
   const head = await r.head(a);
   const sol = head ? Number(head.lamports) / 1e9 : 0;
@@ -1023,9 +1119,20 @@ async function scanCard(r: Reader, a: Address, options: ScanOptions): Promise<Sc
     }
   }
 
-  // Any other program-owned account: only its owner program's upgrade authority is read, not keys in its state.
+  // A Squads, Coral, governance or stake-pool account: its first bytes say so, and the whole account is read only then,
+  // together with its owner program's account.
   const owner = address(head.owner);
-  const ownerHead = await r.head(owner);
+  let ownerHead: Head | null;
+  if (controllerTypeOfHead({ owner: head.owner, bytes: head.bytes })) {
+    const [self, ownerAccount] = await r.many([a, owner], SCAN_LIMITS.accountSlice);
+    const facts = self ? controllerOfAccount(a, { owner: self.owner, bytes: self.bytes, space: self.space }) : null;
+    if (facts) return chainOnly(await controllerCard(r, a, facts, owner, ownerAccount));
+    ownerHead = ownerAccount;
+  } else {
+    ownerHead = await r.head(owner);
+  }
+
+  // Any other program-owned account: only its owner program's upgrade authority is read, not keys in its state.
   const ownerControl = ownerHead ? await lookupControl(r, await programControl(r, owner, ownerHead.owner, ownerHead.bytes), options) : undefined;
   return chainOnly({ kind: 'account', owner, ownerControl });
 }

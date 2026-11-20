@@ -59,13 +59,23 @@ describe('scan copy', () => {
   const BADGES: Key[] = [
     'vExposed', 'vNoAuthority', 'vNoCriticalAuthority', 'vImmutable', 'authExposed', 'authMultisigExposed', 'authNone',
     'ctlSingleKey', 'ctlMultisig', 'ctlRevoked', 'ctlNotIdentified', 'authNotRead',
+    'authV4', 'authV4Locked', 'authV3', 'authCoral', 'authDao', 'authStakePool',
   ];
 
   it('calls an Ed25519 key quantum-exposed, never bare "Exposed", and calls nothing safe', () => {
     expect(t('vExposed')).toBe('Quantum-exposed');
     expect(t('authExposed')).toBe('Ed25519 key · quantum-exposed');
     expect(t('authMultisigExposed', { m: 2, n: 4 })).toBe('2-of-4 multisig · quantum-exposed signers');
-    for (const key of BADGES) expect(t(key, { m: 2, n: 4 }), key).not.toMatch(/safe|^exposed$/i);
+    for (const key of BADGES) expect(t(key, { m: 2, n: 4 }), key).not.toMatch(/safe|^exposed$|\{\w+\}/i);
+  });
+
+  it('names each kind of controller in its badge, with its threshold', () => {
+    expect(t('authV4', { m: 5, n: 10 })).toBe('Squads v4 · 5-of-10');
+    expect(t('authV4Locked', { m: 5, n: 10 })).toBe('Squads v4 · time-locked 5-of-10');
+    expect(t('authV3', { m: 4, n: 6 })).toBe('Squads v3 · 4-of-6');
+    expect(t('authCoral', { m: 6, n: 13 })).toBe('Coral · 6-of-13');
+    expect(t('authDao')).toBe('DAO · SPL Governance');
+    expect(t('authStakePool')).toBe('Stake pool program');
   });
 
   it('says quantum-exposed keys are not exploitable today', () => {
@@ -94,15 +104,16 @@ describe('scan copy', () => {
 });
 
 describe('Solana result copy (Scan v2)', () => {
-  const V2_PREFIX = /^(axis|ctl|q[A-Z]|ev[A-Z]|act|prio|val[A-Z]|lockup|cov)/;
-  const SOURCE: Key[] = ['srcSolana', 'srcSlot', 'srcSlots', 'srcRpc', 'srcPrices', 'srcHoldings', 'srcBalances'];
+  const V2_PREFIX = /^(axis|ctl|q[A-Z]|ev[A-Z]|act|prio|val[A-Z]|lockup|cov|tl[A-Z]|nid[A-Z]|kind[A-Z])/;
+  const SOURCE: Key[] = ['srcSolana', 'srcSlot', 'srcSlots', 'srcRpc', 'srcPrices', 'srcHoldings', 'srcBalances', 'srcTransaction', 'srcTransactions'];
   const V2_KEYS: Key[] = [
     ...KEYS.filter((k) => V2_PREFIX.test(k)),
-    'authNotRead', 'setsVerdict', 'custodyNotChecked', 'codeCheckBound', 'scanMint', 'tokenFrozen', ...SOURCE,
+    'authNotRead', 'setsVerdict', 'custodyNotChecked', 'codeCheckBound', 'scanMint', 'tokenFrozen', 'scanningControllers', ...SOURCE,
   ];
   const VARS = {
     m: 2, n: 3, k: 2, row: 'Mint authority', label: 'x', level: 'not identified', amount: '1', usd: '$1', date: 'd', epoch: '1', current: '1',
     slot: '1', min: '1', max: '2', host: 'h',
+    index: 0, kinds: 'x', duration: '24 h', sig: 'ab…cd', time: 't', calls: 12, seconds: 6, read: 4096,
   };
 
   it('names the control axis in the header (R53)', () => {
@@ -138,6 +149,17 @@ describe('Solana result copy (Scan v2)', () => {
     expect(t('evController', { level: 'not identified' })).toBe('controller not identified');
   });
 
+  it('states the time lock and the controller gaps in their exact words', () => {
+    expect(t('tlWaits', { duration: '24 h' })).toBe('An approved transaction waits 24 h before it can run.');
+    expect(t('nidV4Multisig')).toMatch(/^This address is a Squads v4 multisig account, not one of its vaults/);
+    expect(t('nidFrom', { date: '2026-11-14 12:58 UTC' })).toBe(
+      'Controller not identified: this RPC serves transactions from 2026-11-14 12:58 UTC on, and none of them lists this address.',
+    );
+    expect(t('actController')).toBe(
+      'Find out which multisig or program controls each program-derived address here whose controller is not identified, and check its signers and threshold.',
+    );
+  });
+
   it('builds a source line that can carry no URL path, query or key', () => {
     expect(t('srcSolana')).toBe('Read-only · Solana mainnet');
     for (const key of SOURCE) {
@@ -146,7 +168,7 @@ describe('Solana result copy (Scan v2)', () => {
   });
 
   it('states facts only: no risk words, scores, rankings or post-quantum claims, and no unfilled slot', () => {
-    expect(V2_KEYS.length).toBeGreaterThan(60);
+    expect(V2_KEYS.length).toBeGreaterThan(150);
     for (const key of V2_KEYS) {
       const text = t(key);
       expect(text, key).not.toMatch(/danger|unsafe|risk|vulnerab|critical|\bsafe|secure|score|rank/i);

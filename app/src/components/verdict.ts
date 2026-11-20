@@ -1,6 +1,7 @@
+import type { Address } from '@solana/kit';
 import { t, type Key } from '../copy';
-import { bigintText, utcMinute } from '../lib/format';
-import type { Authority, ControlRow, KeyKind, Multisig, ProgramControl, ReadInfo, SolanaReport } from '../lib/solana';
+import { bigintText, durationText, utcMinute } from '../lib/format';
+import type { Authority, Controller, ControllerGap, ControlRow, KeyKind, Multisig, ProgramControl, ReadInfo, SolanaReport, ThresholdController } from '../lib/solana';
 import type { Tone } from './ui';
 
 // An Ed25519 key is quantum-exposed, not exploitable today. An authority one derived key can use (a lone key, or a
@@ -21,15 +22,54 @@ function keysNeeded({ m, signers }: Multisig): number {
   return keys;
 }
 
+// A controller the lookup identified always comes before the key kind: a Coral multisig account is on the curve, so
+// its kind is 'exposed', and it must never count as a lone key.
+
+type Threshold = ThresholdController & { found: Controller['found'] };
+
+/** A Squads v4 or v3 or Coral controller, or null. */
+export function thresholdOf(c: Controller | undefined): Threshold | null {
+  return c && (c.type === 'squads_v4' || c.type === 'squads_v3' || c.type === 'coral') ? c : null;
+}
+
+/** A Squads v4 multisig whose approved transactions wait: a time lock above 0 that no config authority can change. */
+const timeLocked = (c: Threshold) => c.type === 'squads_v4' && (c.timeLockSeconds ?? 0) > 0 && c.configAuthority === null;
+
+/** m and n of a threshold controller: its threshold, and the members who can vote (Squads v4) or all its members
+ *  (Squads v3, Coral). */
+export function controllerCounts(c: Threshold): { m: number; n: number } {
+  return { m: c.threshold, n: c.type === 'squads_v4' ? c.members.filter((x) => x.vote).length : c.members.length };
+}
+
+/** The m and n a row's badge shows: a threshold controller's or an SPL Token multisig's. */
+export function authorityCounts(a: Authority | undefined): { m: number; n: number } | undefined {
+  const c = thresholdOf(a?.controller);
+  if (c) return controllerCounts(c);
+  return a?.multisig ? { m: a.multisig.m, n: a.multisig.signers.length } : undefined;
+}
+
 /** A quantum-exposed authority that a single derived key can use. */
 function oneKey(authority: Authority | undefined): boolean {
-  return authority?.kind === 'exposed' && (!authority.multisig || keysNeeded(authority.multisig) === 1);
+  return keysToAct(authority) === 1;
 }
+
+const CONTROLLER_BADGE: Readonly<Record<Controller['type'], Key>> = {
+  squads_v4: 'authV4',
+  squads_v3: 'authV3',
+  coral: 'authCoral',
+  governance: 'authDao',
+  stake_pool: 'authStakePool',
+};
 
 /** The badge of one authority row. An authority that was not read says so, never "None". */
 export function authorityBadge(authority: Authority | undefined): [Tone, Key] {
   if (authority === undefined) return ['muted', 'authNotRead'];
   if (authority === null) return ['good', 'authNone'];
+  const c = authority.controller;
+  if (c) {
+    const threshold = thresholdOf(c);
+    return [oneKey(authority) ? 'bad' : 'warn', threshold && timeLocked(threshold) ? 'authV4Locked' : CONTROLLER_BADGE[c.type]];
+  }
   if (authority.multisig) return [oneKey(authority) ? 'bad' : 'warn', authority.kind === 'exposed' ? 'authMultisigExposed' : 'authMultisigPda'];
   return authority.kind === 'exposed' ? ['bad', 'authExposed'] : ['warn', 'authPda'];
 }
@@ -41,10 +81,16 @@ export function controlBadge(control: ProgramControl): [Tone, Key] {
   return authorityBadge(control);
 }
 
-/** The "not exploitable today" note for a result that shows quantum-exposed keys, or null if it shows none. */
+/** The "not exploitable today" note for a result that shows quantum-exposed keys, or null if it shows none: todayKey
+ *  when one key can act, todayMultisig when several Ed25519 keys together can (an SPL Token multisig of Ed25519
+ *  signers, or multisig members). */
 export function todayNote(authorities: (Authority | undefined)[]): Key | null {
   if (authorities.some(oneKey)) return 'todayKey';
-  return authorities.some((a) => a?.kind === 'exposed') ? 'todayMultisig' : null;
+  const several = (a: Authority | undefined) => {
+    if (a?.controller) return (thresholdOf(a.controller)?.memberKeys ?? 0) >= 2;
+    return a?.kind === 'exposed';
+  };
+  return authorities.some(several) ? 'todayMultisig' : null;
 }
 
 // The two-axis verdict: who controls an address, and how quantum-exposed those keys are. Every value states what was
@@ -58,10 +104,12 @@ export type RowEvidence = { level: Evidence; controller: Evidence | null };
 
 const verified = (): RowEvidence => ({ level: 'verified', controller: null });
 
-/** How an authority was read: not read when the field was missing; otherwise verified on-chain, and for a lone
- *  program-derived address the controller behind it is not identified. */
+/** How an authority was read: not read when the field was missing; otherwise verified on-chain. A controller the
+ *  lookup identified is verified on-chain too (its account read, the address derived from it); for any other lone
+ *  program-derived address the controller is not identified. */
 export function rowEvidence(a: Authority | undefined): RowEvidence {
   if (a === undefined) return { level: 'not_read', controller: null };
+  if (a?.controller) return { level: 'verified', controller: 'verified' };
   if (a && !a.multisig && a.kind === 'pda') return { level: 'verified', controller: 'not_identified' };
   return verified();
 }
@@ -72,10 +120,12 @@ export function controlEvidence(c: ProgramControl): RowEvidence {
   return c === 'closed' || c === 'builtin' ? verified() : rowEvidence(c);
 }
 
-/** Header classes. No time-locked or DAO class until the census-engine slice. */
+/** Header classes. */
 export type ControlClass =
   | 'single_key'
   | 'multisig'
+  | 'time_locked'
+  | 'dao'
   | 'program'
   | 'revoked'
   | 'no_upgrade_key'
@@ -89,6 +139,12 @@ export type QuantumClass =
   | 'multisig_one'
   | 'multisig'
   | 'multisig_pda'
+  | 'members_one'
+  | 'members'
+  | 'members_pda'
+  | 'config_key'
+  | 'config_pda'
+  | 'dao'
   | 'pda'
   | 'none'
   | 'other_rows'
@@ -98,16 +154,22 @@ export type QuantumClass =
   | 'owner_none'
   | 'owner_not_read';
 
+/** What a controller's time lock is: a Squads v4 multisig waits, holds none, or has one a config authority can change;
+ *  Squads v3 and Coral cannot hold one; a DAO's hold-up time is not read. */
+export type TimeLockFact = { kind: 'waits'; seconds: number } | { kind: 'none' } | { kind: 'config'; seconds: number } | { kind: 'none_type' } | { kind: 'not_read' };
+
 export type Axes = {
   tone: Tone;
   control: ControlClass;
-  /** multisig: m and signers.length. */
+  /** multisig: m and signers.length; a threshold controller: its threshold and the members who can vote. */
   counts?: { m: number; n: number };
   /** Of the authority that sets the control axis. */
   evidence: RowEvidence;
   quantum: QuantumClass;
-  /** Exposed-kind multisig: distinct Ed25519 keys that meet m. */
+  /** Exposed-kind multisig: distinct Ed25519 keys that meet m; a threshold controller: its members' keys to act. */
   keys?: number;
+  /** The controller behind the authority that sets the control axis: its time lock. */
+  timeLock?: TimeLockFact;
 };
 
 export type CardVerdict = Axes & {
@@ -120,10 +182,50 @@ export type CardVerdict = Axes & {
 };
 
 /** Distinct Ed25519 keys that can use `a`: 1 for a lone key, keysNeeded() for a multisig of kind 'exposed'; null for a
- *  PDA, a pda-kind multisig, null and undefined. */
+ *  PDA, a pda-kind multisig, null and undefined. A threshold controller: 1 when an Ed25519 config authority can act
+ *  alone, its members' keys to act otherwise (a config authority whose controller is not identified leaves only a
+ *  count of 1 standing); null for a DAO or a stake pool, whose programs' own checks decide. */
 export function keysToAct(a: Authority | undefined): number | null {
+  const c = a?.controller;
+  if (c) {
+    const threshold = thresholdOf(c);
+    if (!threshold) return null;
+    if (threshold.configAuthority?.kind === 'exposed') return 1;
+    if (threshold.configAuthority?.kind === 'pda') return threshold.memberKeys === 1 ? 1 : null;
+    return threshold.memberKeys;
+  }
   if (!a || a.kind !== 'exposed') return null;
   return a.multisig ? keysNeeded(a.multisig) : 1;
+}
+
+/** The time lock of the controller behind `a`; null without a controller, or for a stake pool. */
+export function timeLockOf(a: Authority | undefined): TimeLockFact | null {
+  const c = a?.controller;
+  if (!c) return null;
+  if (c.type === 'squads_v4') {
+    const seconds = c.timeLockSeconds ?? 0;
+    if (c.configAuthority) return { kind: 'config', seconds };
+    return seconds > 0 ? { kind: 'waits', seconds } : { kind: 'none' };
+  }
+  if (c.type === 'squads_v3' || c.type === 'coral') return { kind: 'none_type' };
+  return c.type === 'governance' ? { kind: 'not_read' } : null;
+}
+
+/** Both axes for the controller behind an authority (R145: verified on-chain, controller verified). */
+function controllerAxes(a: NonNullable<Authority>, c: Controller): Axes {
+  const tone = authorityBadge(a)[0];
+  const evidence: RowEvidence = { level: 'verified', controller: 'verified' };
+  const lock = timeLockOf(a);
+  const timeLock = lock ? { timeLock: lock } : {};
+  if (c.type === 'governance') return { tone, control: 'dao', evidence, quantum: 'dao', ...timeLock };
+  if (c.type === 'stake_pool') return { tone, control: 'program', evidence, quantum: 'pda', ...timeLock };
+  const counts = controllerCounts(c);
+  const control = timeLocked(c) ? 'time_locked' : 'multisig';
+  if (c.configAuthority?.kind === 'exposed') return { tone, control: 'multisig', counts, evidence, quantum: 'config_key', ...timeLock };
+  if (c.memberKeys === 1) return { tone, control, counts, evidence, quantum: 'members_one', keys: 1, ...timeLock };
+  if (c.configAuthority?.kind === 'pda') return { tone, control: 'multisig', counts, evidence, quantum: 'config_pda', ...timeLock };
+  if (c.memberKeys === null) return { tone, control, counts, evidence, quantum: 'members_pda', ...timeLock };
+  return { tone, control, counts, evidence, quantum: 'members', keys: c.memberKeys, ...timeLock };
 }
 
 /** Both axes for one authority. The tone always equals authorityBadge(a)[0]. */
@@ -132,6 +234,7 @@ export function authorityAxes(a: Authority | undefined): Axes {
   const evidence = rowEvidence(a);
   if (a === undefined) return { tone, control: 'not_identified', evidence, quantum: 'not_read' };
   if (a === null) return { tone, control: 'revoked', evidence, quantum: 'none' };
+  if (a.controller) return controllerAxes(a, a.controller);
   if (a.multisig) {
     const counts = { m: a.multisig.m, n: a.multisig.signers.length };
     if (a.kind !== 'exposed') return { tone, control: 'multisig', counts, evidence, quantum: 'multisig_pda' };
@@ -189,8 +292,13 @@ export function accountAxes(owner: ProgramControl): CardVerdict {
   return { ...base, tone: 'info', quantum: 'owner_none', today: null };
 }
 
-/** A system-owned address: an Ed25519 key, or a program-derived address whose controller is not identified. */
-export function walletAxes(key: KeyKind): CardVerdict {
+/** A system-owned address: an Ed25519 key, or a program-derived address, with the controller the lookup identified or
+ *  with its controller not identified. `address` is the wallet's own, which the controller signs as. */
+export function walletAxes(key: KeyKind, controller?: Controller, address?: Address): CardVerdict {
+  if (key === 'pda' && controller) {
+    const a: Authority = { address: address ?? ('' as Address), kind: 'pda', controller };
+    return { ...authorityAxes(a), today: todayNote([a]), ...NO_ROW };
+  }
   return key === 'exposed'
     ? { tone: 'bad', control: 'single_key', evidence: verified(), quantum: 'key', today: 'todayKey', ...NO_ROW }
     : { tone: 'warn', control: 'program', evidence: { level: 'verified', controller: 'not_identified' }, quantum: 'pda', today: null, ...NO_ROW };
@@ -199,7 +307,7 @@ export function walletAxes(key: KeyKind): CardVerdict {
 export function verdictOf(r: SolanaReport): CardVerdict {
   switch (r.kind) {
     case 'wallet':
-      return walletAxes(r.key);
+      return walletAxes(r.key, r.controller, r.address);
     case 'program':
       return programAxes(r.control);
     case 'controlled':
@@ -227,7 +335,19 @@ export function holds(r: SolanaReport): 'none' | 'some' | 'unknown' {
   return 'unknown';
 }
 
-export type ActionId = 'walletPlan' | 'walletWatch' | 'multisig' | 'threshold' | 'controller' | 'programState' | 'migrationOrder' | 'retry';
+export type ActionId =
+  | 'walletPlan'
+  | 'walletWatch'
+  | 'multisig'
+  | 'threshold'
+  | 'configAuthority'
+  | 'timeLock'
+  | 'timeLockV4'
+  | 'controller'
+  | 'daoRules'
+  | 'programState'
+  | 'migrationOrder'
+  | 'retry';
 export type ActionPlan = {
   priority: 'step' | 'plan' | 'none';
   /** Ed25519 wallet that holds something: open with the existing calm wallet line instead of the priority sentence. */
@@ -245,64 +365,152 @@ function actedOn(r: SolanaReport): NonNullable<Authority>[] {
   return c && c !== 'closed' && c !== 'builtin' ? [c] : [];
 }
 
-/** What to do today (R10, R54, R55, R57). Lines are collected from every critical authority, not only the deciding one. */
+/** What to do about the controller behind one authority: its config authority, its time lock. */
+function controllerLines(c: Controller | undefined): ActionId[] {
+  const threshold = thresholdOf(c);
+  if (!threshold) return [];
+  const lines: ActionId[] = [];
+  if (threshold.configAuthority?.kind === 'exposed') lines.push('configAuthority');
+  if (threshold.type === 'squads_v4' && (threshold.timeLockSeconds ?? 0) === 0) lines.push('timeLock');
+  if (threshold.type !== 'squads_v4') lines.push('timeLockV4');
+  return lines;
+}
+
+/** The controller behind the authority a holder card's axes describe: a wallet's own, or the basis row's. */
+function basisController(r: SolanaReport, v: CardVerdict): Controller | undefined {
+  if (r.kind === 'wallet') return r.controller;
+  if (r.kind === 'controlled' && v.basisRow !== null) return r.rows[v.basisRow]?.authority?.controller;
+  return undefined;
+}
+
+/** What to do today (R10, R54, R55, R56, R57). Lines are collected from every critical authority, not only the
+ *  deciding one. A time lock never changes the priority: `step` stays "one key can act". */
 export function actionPlan(r: SolanaReport, v: CardVerdict = verdictOf(r)): ActionPlan {
   if (r.kind === 'wallet' || (r.kind === 'controlled' && r.subject === 'holding')) {
     const holder = (priority: ActionPlan['priority'], lines: ActionId[], walletCalm = false): ActionPlan => ({ priority, walletCalm, lines, audience: 'holder' });
     if (holds(r) === 'none') return holder('none', []);
-    if (v.quantum === 'not_read') return holder('none', ['retry']);
-    if (v.quantum === 'key' || v.quantum === 'multisig_one' || v.quantum === 'multisig') return holder('plan', ['walletPlan', 'walletWatch'], r.kind === 'wallet');
-    if (v.quantum === 'pda' || v.quantum === 'multisig_pda') return holder('plan', ['controller', 'migrationOrder']);
-    return holder('none', []);
+    const basis = basisController(r, v);
+    switch (v.quantum) {
+      case 'not_read':
+        return holder('none', ['retry']);
+      case 'key':
+      case 'multisig_one':
+      case 'multisig':
+        return holder('plan', ['walletPlan', 'walletWatch'], r.kind === 'wallet');
+      case 'members_one':
+      case 'members':
+      case 'config_key':
+        return holder('plan', [...controllerLines(basis), 'migrationOrder', 'walletWatch']);
+      case 'pda':
+        return holder('plan', basis?.type === 'stake_pool' ? ['migrationOrder'] : ['controller', 'migrationOrder']);
+      case 'multisig_pda':
+      case 'members_pda':
+      case 'config_pda':
+        return holder('plan', ['controller', 'migrationOrder']);
+      case 'dao':
+        return holder('plan', ['daoRules', 'migrationOrder']);
+      default:
+        return holder('none', []);
+    }
   }
 
   if (v.quantum === 'not_read' || v.quantum === 'owner_not_read') return { priority: 'none', walletCalm: false, lines: ['retry'], audience: 'team' };
   const acted = actedOn(r);
+  const thresholds = acted.flatMap((a) => thresholdOf(a.controller) ?? []);
   const lines: ActionId[] = [];
-  if (acted.some((a) => a.kind === 'exposed' && !a.multisig)) lines.push('multisig');
-  if (acted.some((a) => a.kind === 'exposed' && a.multisig && keysNeeded(a.multisig) === 1)) lines.push('threshold');
-  if (acted.some((a) => a.kind === 'pda')) lines.push('controller');
-  if ((r.kind === 'program' && r.control === null) || (r.kind === 'account' && (r.ownerControl === null || r.ownerControl === 'builtin'))) {
-    lines.push('programState');
-  }
-  if (acted.length > 0) lines.push('migrationOrder');
-  const priority = lines.includes('multisig') || lines.includes('threshold') ? 'step' : lines.length > 0 ? 'plan' : 'none';
-  return { priority, walletCalm: false, lines, audience: 'team' };
+  const when = (id: ActionId, on: boolean) => on && lines.push(id);
+  when('multisig', acted.some((a) => !a.controller && a.kind === 'exposed' && !a.multisig));
+  when('threshold', acted.some((a) => !a.controller && a.kind === 'exposed' && a.multisig && keysNeeded(a.multisig) === 1) || thresholds.some((c) => c.memberKeys === 1));
+  when('configAuthority', thresholds.some((c) => c.configAuthority?.kind === 'exposed'));
+  when('timeLock', thresholds.some((c) => c.type === 'squads_v4' && (c.timeLockSeconds ?? 0) === 0));
+  when('timeLockV4', thresholds.some((c) => c.type !== 'squads_v4'));
+  when('controller', acted.some((a) => !a.controller && a.kind === 'pda') || thresholds.some((c) => c.memberKeys === null || c.configAuthority?.kind === 'pda'));
+  when('daoRules', acted.some((a) => a.controller?.type === 'governance'));
+  when('programState', (r.kind === 'program' && r.control === null) || (r.kind === 'account' && (r.ownerControl === null || r.ownerControl === 'builtin')));
+  when('migrationOrder', acted.length > 0);
+  const step = lines.includes('multisig') || lines.includes('threshold') || lines.includes('configAuthority');
+  return { priority: step ? 'step' : lines.length > 0 ? 'plan' : 'none', walletCalm: false, lines, audience: 'team' };
 }
 
-export type CoverageId = 'pdaNotIdentified' | 'notChecked' | 'metadata' | 'tokenAccountMint' | 'custody' | 'codeCheckBound';
+export type CoverageId =
+  | 'pdaNotIdentified'
+  | 'history'
+  | 'notChecked'
+  | 'metadata'
+  | 'tokenAccountMint'
+  | 'extensionsNotRead'
+  | 'spendingLimits'
+  | 'daoRules'
+  | 'controllerProgram'
+  | 'custody'
+  | 'codeCheckBound';
 
-/** Every authority the card shows: each row's (critical or not), or the program's or owner program's upgrade authority. */
+/** A scanned Squads, Coral, governance or stake-pool account: the card lists what it signs as. */
+const isControllerCard = (r: SolanaReport) => r.kind === 'controlled' && r.signsAs !== undefined;
+
+/** Every authority the card shows: each row's (critical or not), the program's or owner program's upgrade authority,
+ *  and a controller card's owner program's. */
 function shownAuthorities(r: SolanaReport): NonNullable<Authority>[] {
-  if (r.kind === 'controlled') return r.rows.flatMap((row) => (row.authority ? [row.authority] : []));
+  if (r.kind === 'controlled') {
+    const owner = r.ownerControl && r.ownerControl !== 'closed' && r.ownerControl !== 'builtin' ? [r.ownerControl] : [];
+    return [...r.rows.flatMap((row) => (row.authority ? [row.authority] : [])), ...owner];
+  }
   return actedOn(r);
 }
 
-/** What this result does not cover (X1-1, X2-1), in display order. */
+/** Keys and addresses a controller shows with it: its members and config authority, or a pool's manager and staker. */
+function controllerKeys(c: Controller): { kind: string }[] {
+  if (c.type === 'stake_pool') return [c.manager, c.staker];
+  const threshold = thresholdOf(c);
+  return threshold ? [...threshold.members, ...(threshold.configAuthority ? [threshold.configAuthority] : [])] : [];
+}
+
+/** Gaps that say how far the transaction history lookup went. */
+const HISTORY_GAPS = new Set<ControllerGap['code']>(['no_history', 'not_matched', 'calls', 'time', 'derivations']);
+
+/** What this result does not cover (X1-1, X2-1), in display order. A controller is checked before the key kind. */
 export function coverageNotes(r: SolanaReport): CoverageId[] {
   const shown = shownAuthorities(r);
-  const pda = (r.kind === 'wallet' && r.key === 'pda') || shown.some((a) => (!a.multisig && a.kind === 'pda') || a.multisig?.signers.some((s) => s.kind === 'pda'));
-  const custody = (r.kind === 'wallet' && r.key === 'exposed') || shown.some((a) => a.multisig !== undefined || a.kind === 'exposed');
+  const wallet = r.kind === 'wallet' ? r : null;
+  const controllers = [...shown.flatMap((a) => (a.controller ? [a.controller] : [])), ...(wallet?.controller ? [wallet.controller] : [])];
+  const gaps = [...shown.flatMap((a) => (a.gap ? [a.gap] : [])), ...(wallet?.gap ? [wallet.gap] : [])];
+  const pdaSigner = (a: NonNullable<Authority>) => a.multisig?.signers.some((s) => s.kind === 'pda') ?? false;
+  const controllerPda = controllers.some((c) => controllerKeys(c).some((k) => k.kind === 'pda'));
+  const pdaShown = (wallet?.key === 'pda') || shown.some((a) => (!a.multisig && a.kind === 'pda') || pdaSigner(a)) || controllerPda;
+  const pdaNotIdentified =
+    (wallet?.key === 'pda' && !wallet.controller) || shown.some((a) => (!a.multisig && !a.controller && a.kind === 'pda') || pdaSigner(a)) || controllerPda;
+  const custody =
+    wallet?.key === 'exposed' ||
+    shown.some((a) => (a.controller ? controllerKeys(a.controller).some((k) => k.kind === 'exposed') : a.multisig !== undefined || a.kind === 'exposed')) ||
+    (wallet?.controller ? controllerKeys(wallet.controller).some((k) => k.kind === 'exposed') : false);
   const upgradeShown =
     ((r.kind === 'program' || r.kind === 'account') && shown.length > 0) ||
-    (r.kind === 'controlled' && r.title === 'programDataTitle' && r.rows.some((row) => row.label === 'rowUpgradeAuthority' && row.authority));
+    (r.kind === 'controlled' && r.title === 'programDataTitle' && r.rows.some((row) => row.label === 'rowUpgradeAuthority' && row.authority)) ||
+    (isControllerCard(r) && r.kind === 'controlled' && !!r.ownerControl && r.ownerControl !== 'closed' && r.ownerControl !== 'builtin');
   const notes: [CoverageId, boolean][] = [
-    ['pdaNotIdentified', pda],
+    ['pdaNotIdentified', pdaNotIdentified],
+    ['history', controllers.some((c) => c.found.source === 'transaction') || gaps.some((g) => HISTORY_GAPS.has(g.code))],
     ['notChecked', (r.kind === 'program' && r.control !== 'closed') || r.kind === 'account'],
     ['metadata', r.kind === 'controlled' && r.title === 'mintTitle' && !r.rows.some((row) => row.label === 'rowMetadataUpdate')],
     ['tokenAccountMint', r.kind === 'controlled' && r.title === 'tokenAccountTitle'],
+    ['extensionsNotRead', r.kind === 'controlled' && r.extensionsNotRead === true],
+    ['spendingLimits', controllers.some((c) => c.type === 'squads_v4')],
+    ['daoRules', controllers.some((c) => c.type === 'governance')],
+    ['controllerProgram', !isControllerCard(r) && controllers.length > 0],
     ['custody', custody],
-    ['codeCheckBound', upgradeShown || pda],
+    ['codeCheckBound', upgradeShown || pdaShown],
   ];
   return notes.flatMap(([id, on]) => (on ? [id] : []));
 }
 
 // The words for each class. Each map covers its whole type, so a class without words fails the type check.
 
-/** The header label. ctlTimeLocked and ctlDao are not here: no Scan result can show them until the census-engine slice. */
+/** The header label. */
 export const CONTROL_LABEL: Readonly<Record<ControlClass, Key>> = {
   single_key: 'ctlSingleKey',
   multisig: 'ctlMultisig',
+  time_locked: 'ctlTimeLocked',
+  dao: 'ctlDao',
   program: 'vProgramControlled',
   revoked: 'ctlRevoked',
   no_upgrade_key: 'vImmutable',
@@ -317,6 +525,12 @@ export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
   multisig_one: 'qMultisigOne',
   multisig: 'qMultisig',
   multisig_pda: 'qMultisigPda',
+  members_one: 'qMembersOne',
+  members: 'qMembers',
+  members_pda: 'qMembersPda',
+  config_key: 'qConfigKey',
+  config_pda: 'qConfigPda',
+  dao: 'qDao',
   pda: 'qPda',
   none: 'qNone',
   other_rows: 'qOtherRows',
@@ -342,7 +556,11 @@ export const ACTION_LINE: Readonly<Record<ActionId, Key>> = {
   walletWatch: 'helpSolWatch',
   multisig: 'actMultisig',
   threshold: 'actThreshold',
+  configAuthority: 'actConfigAuthority',
+  timeLock: 'actTimeLock',
+  timeLockV4: 'actTimeLockV4',
   controller: 'actController',
+  daoRules: 'actDaoRules',
   programState: 'actProgramState',
   migrationOrder: 'actMigrationOrder',
   retry: 'actRetry',
@@ -350,12 +568,83 @@ export const ACTION_LINE: Readonly<Record<ActionId, Key>> = {
 
 export const COVERAGE_LINE: Readonly<Record<CoverageId, Key>> = {
   pdaNotIdentified: 'covPdaNotIdentified',
+  history: 'covHistory',
   notChecked: 'notChecked',
   metadata: 'covMetadata',
   tokenAccountMint: 'covTokenAccountMint',
+  extensionsNotRead: 'covExtensionsNotRead',
+  spendingLimits: 'covSpendingLimits',
+  daoRules: 'covDaoRules',
+  controllerProgram: 'covControllerProgram',
   custody: 'custodyNotChecked',
   codeCheckBound: 'codeCheckBound',
 };
+
+/** The time-lock line of each TimeLockFact; config_none is a config authority with a time lock of 0. */
+export const TIME_LOCK_LINE: Readonly<Record<TimeLockFact['kind'] | 'config_none', Key>> = {
+  waits: 'tlWaits',
+  none: 'tlNone',
+  config: 'tlConfig',
+  config_none: 'tlConfigNone',
+  none_type: 'tlNoneType',
+  not_read: 'tlNotRead',
+};
+
+/** The time-lock line and its slots. */
+export function timeLockLine(f: TimeLockFact): [Key, Record<string, string>?] {
+  if (f.kind === 'waits') return [TIME_LOCK_LINE.waits, { duration: durationText(f.seconds) }];
+  if (f.kind === 'config') return f.seconds > 0 ? [TIME_LOCK_LINE.config, { duration: durationText(f.seconds) }] : [TIME_LOCK_LINE.config_none];
+  return [TIME_LOCK_LINE[f.kind]];
+}
+
+/** Scan's lookup limits, as the gap lines state them. */
+export const LOOKUP_LIMITS = { calls: 12, seconds: 6, historyTargets: 2, transactions: 6, accountBytes: 4096 } as const;
+
+/** The line that says why a controller is not identified, and its slots. */
+export function gapLine(gap: ControllerGap): [Key, Record<string, string | number>?] {
+  switch (gap.code) {
+    case 'no_history': {
+      const floor = gap.floor;
+      if (!floor) return ['nidNone'];
+      if (floor.full) return ['nidFull'];
+      const date = floor.time !== null ? utcMinute(floor.time) : null;
+      return date ? ['nidFrom', { date }] : ['nidFromSlot', { slot: bigintText(BigInt(floor.slot)) }];
+    }
+    case 'not_matched': {
+      const n = gap.examined ?? 0;
+      if (n === 0) return ['nidNoneRead', { n: LOOKUP_LIMITS.transactions }];
+      const time = gap.oldestTime != null ? utcMinute(gap.oldestTime) : null;
+      if (n === 1) return time ? ['nidNotMatchedOne', { time }] : ['nidNotMatchedOneNoTime'];
+      return time ? ['nidNotMatched', { n, time }] : ['nidNotMatchedNoTime', { n }];
+    }
+    case 'calls':
+      return ['nidCalls', { calls: gap.limit ?? LOOKUP_LIMITS.calls }];
+    case 'time':
+      return ['nidTime', { seconds: gap.limit ?? LOOKUP_LIMITS.seconds }];
+    case 'derivations':
+      return ['nidDerivations', { n: (gap.limit ?? 1500).toLocaleString('en-US') }];
+    case 'rpc_refused':
+      return ['nidRefused'];
+    case 'rpc_error':
+      return ['nidFailed'];
+    case 'not_tried':
+      return ['nidNotTried'];
+    case 'skipped':
+      return ['nidSkipped', { n: gap.limit ?? LOOKUP_LIMITS.historyTargets }];
+    case 'account_cut':
+      return ['nidCut', { read: (gap.read ?? LOOKUP_LIMITS.accountBytes).toLocaleString('en-US') }];
+    case 'v4_multisig_account':
+      return ['nidV4Multisig'];
+    case 'no_crypto':
+      return ['nidNoCrypto'];
+  }
+}
+
+/** Every key gapLine can return. */
+export const GAP_KEYS: readonly Key[] = [
+  'nidFull', 'nidFrom', 'nidFromSlot', 'nidNone', 'nidNotMatched', 'nidNotMatchedNoTime', 'nidNotMatchedOne', 'nidNotMatchedOneNoTime', 'nidNoneRead', 'nidCalls', 'nidTime', 'nidDerivations',
+  'nidRefused', 'nidFailed', 'nidNotTried', 'nidSkipped', 'nidCut', 'nidV4Multisig', 'nidNoCrypto',
+];
 
 const JUPITER_SOURCE: Readonly<Record<Exclude<ReadInfo['jupiter'], 'none'>, Key>> = {
   prices: 'srcPrices',
@@ -375,6 +664,7 @@ export function sourceParts(read: ReadInfo): { text: string; dateTime?: string }
   const time = utcMinute(read.at);
   if (time) parts.push({ text: time, dateTime: new Date(read.at).toISOString() });
   if (read.rpcHost) parts.push({ text: t('srcRpc', { host: read.rpcHost }) });
+  if (read.transactions) parts.push({ text: read.transactions === 1 ? t('srcTransaction') : t('srcTransactions', { n: read.transactions }) });
   if (read.jupiter !== 'none') parts.push({ text: t(JUPITER_SOURCE[read.jupiter]) });
   return parts;
 }

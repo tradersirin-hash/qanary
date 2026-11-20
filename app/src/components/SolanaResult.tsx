@@ -9,6 +9,7 @@ import { AddressChip, Badge, Button, Callout, Card, ResultHeader, type Tone } fr
 import {
   actionPlan,
   authorityBadge,
+  authorityCounts,
   CONTROL_LABEL,
   controlBadge,
   controlEvidence,
@@ -57,7 +58,8 @@ function AuthorityRow({
 }) {
   const [tone, text] = badge;
   const multisig = authority?.multisig;
-  const counts = multisig && { m: multisig.m, n: multisig.signers.length };
+  // A threshold controller's m and n, or an SPL Token multisig's.
+  const counts = authorityCounts(authority);
   const allowed = allowance && allowanceText(allowance);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 first:border-t-0">

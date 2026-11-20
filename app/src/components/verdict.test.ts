@@ -1,6 +1,6 @@
 import type { Address } from '@solana/kit';
 import { describe, expect, it } from 'vitest';
-import type { Authority, ControlRow, KeyKind, Multisig, ProgramControl, ReadInfo, SolanaReport } from '../lib/solana';
+import type { Authority, Controller, ControllerGap, ControlRow, KeyKind, Member, MemberKind, Multisig, ProgramControl, ReadInfo, SolanaReport } from '../lib/solana';
 import type { Tone } from './ui';
 import { t } from '../copy';
 import {
@@ -9,6 +9,7 @@ import {
   actionPlan,
   authorityAxes,
   authorityBadge,
+  authorityCounts,
   CONTROL_LABEL,
   controlBadge,
   controlEvidence,
@@ -16,6 +17,8 @@ import {
   coverageNotes,
   decidingRow,
   EVIDENCE_LABEL,
+  GAP_KEYS,
+  gapLine,
   holds,
   keysToAct,
   PRIORITY_LINE,
@@ -24,6 +27,9 @@ import {
   rowEvidence,
   rowsAxes,
   sourceParts,
+  TIME_LOCK_LINE,
+  timeLockLine,
+  timeLockOf,
   todayNote,
   verdictOf,
   walletAxes,
@@ -47,6 +53,59 @@ const REPEATED = multisig(2, [KEY, KEY, OTHER_KEY]);
 const ONE_OF_TWO = multisig(1, [KEY, OTHER_KEY]);
 /** 2-of-3 with one Ed25519 key: the program-derived signers are needed, so it is of kind 'pda', as multisigAuthority sets it. */
 const PDA_MS: Authority = { ...multisig(2, [KEY, PDA, PDA]), kind: 'pda' };
+
+// Controllers the lookup identified (census-engine slice). memberKeys is what the engine's memberKeysToAct gives for
+// the members listed.
+const addr = (s: string) => s as Address;
+/** A member with permission flags: 1 propose, 2 vote, 4 execute. */
+const member = (n: number, kind: MemberKind = 'exposed', flags = 7): Member => ({
+  address: addr(`Member${n}${kind}`), kind, initiate: (flags & 1) !== 0, vote: (flags & 2) !== 0, execute: (flags & 4) !== 0,
+});
+const members = (n: number) => Array.from({ length: n }, (_, i) => member(i));
+const ACCOUNT = { source: 'account' } as const;
+const SQUADS_V4 = addr('SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf');
+const v4 = (threshold: number, list: Member[], memberKeys: number | null, extra: Partial<Extract<Controller, { type: 'squads_v4' | 'squads_v3' | 'coral' }>> = {}): Controller => ({
+  type: 'squads_v4', program: SQUADS_V4, multisig: addr('6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM'), role: 'vault', index: 0, threshold, members: list, memberKeys,
+  timeLockSeconds: 0, configAuthority: null, found: ACCOUNT, ...extra,
+});
+/** A program-derived authority with the controller the lookup identified. */
+const behind = (controller: Controller, address = 'GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW'): Authority => ({ address: addr(address), kind: 'pda', controller });
+
+/** 6hhB…: 5 of 10, a 24 h time lock, no config authority; found in a transaction. */
+const V4_TL = behind(v4(5, members(10), 5, { timeLockSeconds: 86_400, found: { source: 'transaction', signature: 'sig0' } }));
+const V4_2OF3 = behind(v4(2, members(3), 2));
+const V4_1OF2 = behind(v4(1, members(2), 1));
+const V4_CFG_KEY = behind(v4(3, members(5), 3, { configAuthority: { address: KEY!.address, kind: 'exposed' } }));
+const V4_CFG_PDA = behind(v4(2, members(3), 2, { configAuthority: { address: PDA!.address, kind: 'pda' } }));
+const V4_PDA_MEMBERS = behind(v4(2, [member(1), member(2, 'pda'), member(3, 'pda')], null));
+/** Threshold 1: one member votes only, another proposes and executes, so two keys act. */
+const V4_ROLES = behind(v4(1, [member(1, 'exposed', 2), member(2, 'exposed', 5)], 2));
+/** BnD5…: a Squads v3 4 of 6, here as its authority 1. */
+const V3 = behind(
+  { type: 'squads_v3', program: addr('SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu'), multisig: addr('BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ'), role: 'authority', index: 1, threshold: 4, members: members(6), memberKeys: 4, timeLockSeconds: null, configAuthority: null, found: ACCOUNT },
+  'AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz',
+);
+/** magr…: a Coral 6 of 13, as its signer. */
+const CORAL = behind(
+  { type: 'coral', program: addr('msigmtwzgXJHj2ext4XJjCDmpbcMuufFb5cHuwg6Xdt'), multisig: addr('magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed'), role: 'signer', index: null, threshold: 6, members: members(13), memberKeys: 6, timeLockSeconds: null, configAuthority: null, found: ACCOUNT },
+  '551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp',
+);
+/** The native treasury of governance 6rFU…. */
+const DAO = behind(
+  { type: 'governance', program: addr('GoVERLMGbGF8kwAwhyNgF1BQ2uyQPawHCWbnFRmLZCf'), governance: addr('6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF'), role: 'treasury', realm: addr('Realm'), listed: false, found: ACCOUNT },
+  'HF7gCq7BMB6cFfhharTGGm31sqDdpmvLTgF4WEoW8y9n',
+);
+/** Jito4…'s withdraw authority; its manager and staker are program-derived addresses. */
+const POOL = behind(
+  {
+    type: 'stake_pool', program: addr('SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy'), pool: addr('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb'), role: 'withdraw_authority',
+    manager: { address: addr('Manager'), kind: 'pda' }, staker: { address: addr('Staker'), kind: 'pda' }, poolMint: addr('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn'),
+    poolMintMatches: null, mintAuthorityMatches: null, found: ACCOUNT,
+  },
+  '6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS',
+);
+const NID_HISTORY: Authority = { ...PDA!, gap: { code: 'no_history', floor: { slot: 469_318_960, time: 1_794_661_086_000, full: false } } };
+const NID_V4: Authority = { ...PDA!, gap: { code: 'v4_multisig_account' } };
 
 const row = (label: ControlRow['label'], authority: Authority | undefined, critical = true): ControlRow => ({ label, authority, critical });
 
@@ -326,7 +385,10 @@ function oracleTone(rows: ControlRow[]): Tone {
   return 'good';
 }
 
-const QUANTUM_VALUES = ['key', 'multisig_one', 'multisig', 'multisig_pda', 'pda', 'none', 'other_rows', 'not_read', 'owner_key', 'owner_pda', 'owner_none', 'owner_not_read'];
+const QUANTUM_VALUES = [
+  'key', 'multisig_one', 'multisig', 'multisig_pda', 'members_one', 'members', 'members_pda', 'config_key', 'config_pda', 'dao', 'pda', 'none', 'other_rows',
+  'not_read', 'owner_key', 'owner_pda', 'owner_none', 'owner_not_read',
+];
 
 describe('R11: the row that sets the verdict, over every card', () => {
   it('holds on all 6,561 mint cards of nine authorities in mint, freeze, permanent delegate and metadata rows', () => {
@@ -467,10 +529,12 @@ describe('coverageNotes', () => {
 });
 
 describe('word maps', () => {
-  it('labels every control class, and none as time-locked or DAO-controlled until the census-engine slice', () => {
+  it('labels every control class, time-locked and DAO-controlled included', () => {
     const labels = Object.values(CONTROL_LABEL);
-    expect(labels).not.toContain('ctlTimeLocked');
-    expect(labels).not.toContain('ctlDao');
+    expect(labels).toContain('ctlTimeLocked');
+    expect(labels).toContain('ctlDao');
+    expect(t(CONTROL_LABEL.time_locked, { m: 5, n: 10 })).toBe('Time-locked 5-of-10 multisig');
+    expect(t(CONTROL_LABEL.dao)).toBe('DAO-controlled');
     expect(new Set(labels).size).toBe(labels.length);
     expect(t(CONTROL_LABEL.multisig, { m: 2, n: 3 })).toBe('2-of-3 multisig');
     expect(t(CONTROL_LABEL.no_upgrade_key)).toBe('No upgrade key');
@@ -485,7 +549,7 @@ describe('word maps', () => {
     expect(Object.values(EVIDENCE_LABEL).map((k) => t(k))).toEqual(['verified on-chain', 'inferred from history', 'not identified', 'not read']);
     expect(Object.keys(PRIORITY_LINE)).toEqual(['step', 'plan', 'none']);
     expect(ACTION_LINE.walletWatch).toBe('helpSolWatch');
-    expect(Object.keys(ACTION_LINE)).toHaveLength(8);
+    expect(Object.keys(ACTION_LINE)).toHaveLength(12);
     expect(COVERAGE_LINE.custody).toBe('custodyNotChecked');
     expect(COVERAGE_LINE.codeCheckBound).toBe('codeCheckBound');
   });
@@ -517,9 +581,306 @@ describe('sourceParts', () => {
     expect(line({ rpcHost: 'mainnet.helius-rpc.com' })).toContain('RPC: mainnet.helius-rpc.com');
   });
 
+  it('counts the transactions the controller lookup read, after the RPC host', () => {
+    expect(line({ transactions: 3, jupiter: 'prices' })).toMatch(/ · RPC: solana-rpc\.publicnode\.com · 3 transactions read · prices from Jupiter$/);
+    expect(line({ transactions: 1 })).toMatch(/ · 1 transaction read$/);
+    expect(line({ transactions: 0 })).not.toMatch(/transaction/);
+    expect(line({})).not.toMatch(/transaction/);
+  });
+
   it('writes the whole line', () => {
     expect(line({ slots: { min: 466_443_963n, max: 466_443_963n }, rpcHost: 'solana-rpc.publicnode.com', jupiter: 'prices' })).toBe(
       'Read-only · Solana mainnet · slot 466,443,963 · 2026-11-23 14:05 UTC · RPC: solana-rpc.publicnode.com · prices from Jupiter',
     );
+  });
+});
+// The census-engine slice: controllers behind program-derived authorities.
+
+/** A program-derived wallet whose controller the lookup identified. */
+const walletBehind = (a: Authority, sol = 1) => ({ ...walletReport('pda', sol), controller: a!.controller! }) as SolanaReport;
+const VERIFIED_CONTROLLER: RowEvidence = { level: 'verified', controller: 'verified' };
+
+describe('controllers: one authority', () => {
+  type Want = { tone: Tone; control: string; counts?: { m: number; n: number }; quantum: string; keys?: number };
+  const TABLE: [string, Authority, Want, number | null][] = [
+    ['config authority an Ed25519 key', V4_CFG_KEY, { tone: 'bad', control: 'multisig', counts: { m: 3, n: 5 }, quantum: 'config_key' }, 1],
+    ['one member acts alone', V4_1OF2, { tone: 'bad', control: 'multisig', counts: { m: 1, n: 2 }, quantum: 'members_one', keys: 1 }, 1],
+    ['config authority program-derived', V4_CFG_PDA, { tone: 'warn', control: 'multisig', counts: { m: 2, n: 3 }, quantum: 'config_pda' }, null],
+    ['members cannot act alone', V4_PDA_MEMBERS, { tone: 'warn', control: 'multisig', counts: { m: 2, n: 3 }, quantum: 'members_pda' }, null],
+    ['2 of 3, no time lock', V4_2OF3, { tone: 'warn', control: 'multisig', counts: { m: 2, n: 3 }, quantum: 'members', keys: 2 }, 2],
+    ['5 of 10, time-locked', V4_TL, { tone: 'warn', control: 'time_locked', counts: { m: 5, n: 10 }, quantum: 'members', keys: 5 }, 5],
+    ['threshold 1, voter and executor apart', V4_ROLES, { tone: 'warn', control: 'multisig', counts: { m: 1, n: 1 }, quantum: 'members', keys: 2 }, 2],
+    ['Squads v3', V3, { tone: 'warn', control: 'multisig', counts: { m: 4, n: 6 }, quantum: 'members', keys: 4 }, 4],
+    ['Coral', CORAL, { tone: 'warn', control: 'multisig', counts: { m: 6, n: 13 }, quantum: 'members', keys: 6 }, 6],
+    ['DAO', DAO, { tone: 'warn', control: 'dao', quantum: 'dao' }, null],
+    ['stake pool', POOL, { tone: 'warn', control: 'program', quantum: 'pda' }, null],
+  ];
+  for (const [name, a, want, keys] of TABLE) {
+    it(`${name}: ${want.control}, ${want.quantum}`, () => {
+      const v = authorityAxes(a);
+      expect({ tone: v.tone, control: v.control, counts: v.counts, quantum: v.quantum, keys: v.keys }).toEqual(want);
+      expect(v.evidence).toEqual(VERIFIED_CONTROLLER);
+      expect(v.tone).toBe(authorityBadge(a)[0]);
+      expect(keysToAct(a)).toBe(keys);
+      expect(rowEvidence(a)).toEqual(VERIFIED_CONTROLLER);
+    });
+  }
+
+  it('checks the controller before the key kind: a Coral multisig account is on the curve', () => {
+    const coralAccount: Authority = { ...CORAL!, address: addr('magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed'), kind: 'exposed' };
+    expect(keysToAct(coralAccount)).toBe(6);
+    expect(authorityBadge(coralAccount)).toEqual(['warn', 'authCoral']);
+    expect(authorityAxes(coralAccount).control).toBe('multisig');
+    expect(todayNote([coralAccount])).toBe('todayMultisig');
+    expect(actionPlan(mintReport(critical(coralAccount))).lines).toEqual(['timeLockV4', 'migrationOrder']);
+  });
+
+  it('keeps the axes of a program-derived address whose controller is not identified', () => {
+    for (const a of [NID_HISTORY, NID_V4]) {
+      expect(authorityAxes(a)).toEqual(authorityAxes(PDA));
+      expect(rowEvidence(a)).toEqual({ level: 'verified', controller: 'not_identified' });
+      expect(keysToAct(a)).toBeNull();
+    }
+  });
+
+  it('badges each controller with its kind and threshold', () => {
+    expect(authorityBadge(V4_TL)).toEqual(['warn', 'authV4Locked']);
+    expect(authorityBadge(V4_2OF3)).toEqual(['warn', 'authV4']);
+    expect(authorityBadge(V4_1OF2)).toEqual(['bad', 'authV4']);
+    expect(authorityBadge(V4_CFG_KEY)).toEqual(['bad', 'authV4']);
+    expect(authorityBadge(V3)).toEqual(['warn', 'authV3']);
+    expect(authorityBadge(CORAL)).toEqual(['warn', 'authCoral']);
+    expect(authorityBadge(DAO)).toEqual(['warn', 'authDao']);
+    expect(authorityBadge(POOL)).toEqual(['warn', 'authStakePool']);
+    expect(authorityCounts(V4_TL)).toEqual({ m: 5, n: 10 });
+    expect(authorityCounts(V4_ROLES)).toEqual({ m: 1, n: 1 });
+    expect(authorityCounts(MULTISIG)).toEqual({ m: 2, n: 4 });
+    expect(authorityCounts(DAO)).toBeUndefined();
+  });
+
+  it('states each time lock, and none for a stake pool or an address without a controller', () => {
+    expect(timeLockOf(V4_TL)).toEqual({ kind: 'waits', seconds: 86_400 });
+    expect(timeLockOf(V4_2OF3)).toEqual({ kind: 'none' });
+    expect(timeLockOf(V4_CFG_KEY)).toEqual({ kind: 'config', seconds: 0 });
+    expect(timeLockOf(behind(v4(2, members(3), 2, { timeLockSeconds: 3600, configAuthority: { address: KEY!.address, kind: 'exposed' } })))).toEqual({ kind: 'config', seconds: 3600 });
+    expect(timeLockOf(V3)).toEqual({ kind: 'none_type' });
+    expect(timeLockOf(CORAL)).toEqual({ kind: 'none_type' });
+    expect(timeLockOf(DAO)).toEqual({ kind: 'not_read' });
+    for (const a of [POOL, NID_HISTORY, KEY, PDA, MULTISIG, null, undefined]) expect(timeLockOf(a)).toBeNull();
+    expect(authorityAxes(V4_TL).timeLock).toEqual({ kind: 'waits', seconds: 86_400 });
+    expect('timeLock' in authorityAxes(POOL)).toBe(false);
+    expect('timeLock' in authorityAxes(KEY)).toBe(false);
+  });
+
+  it('words each time lock', () => {
+    expect(t(...timeLockLine({ kind: 'waits', seconds: 86_400 }))).toBe('An approved transaction waits 24 h before it can run.');
+    expect(timeLockLine({ kind: 'config', seconds: 3661 })).toEqual(['tlConfig', { duration: '1 h 1 min (3,661 s)' }]);
+    expect(timeLockLine({ kind: 'config', seconds: 0 })).toEqual(['tlConfigNone']);
+    expect(timeLockLine({ kind: 'none' })).toEqual(['tlNone']);
+    expect(timeLockLine({ kind: 'none_type' })).toEqual(['tlNoneType']);
+    expect(timeLockLine({ kind: 'not_read' })).toEqual(['tlNotRead']);
+    expect(Object.values(TIME_LOCK_LINE).sort()).toEqual(['tlConfig', 'tlConfigNone', 'tlNone', 'tlNoneType', 'tlNotRead', 'tlWaits']);
+  });
+
+  it('says not exploitable today for members who can act, and nothing for a DAO or a stake pool', () => {
+    expect(todayNote([V4_1OF2])).toBe('todayKey');
+    expect(todayNote([V4_CFG_KEY])).toBe('todayKey');
+    expect(todayNote([V4_TL, null])).toBe('todayMultisig');
+    expect(todayNote([V4_CFG_PDA])).toBe('todayMultisig');
+    expect(todayNote([V4_PDA_MEMBERS, DAO, POOL, NID_HISTORY])).toBeNull();
+  });
+
+  it('heads a program-derived wallet with its controller', () => {
+    const v = walletAxes('pda', V4_TL!.controller);
+    expect([v.tone, v.control, v.counts, v.quantum, v.keys, v.today]).toEqual(['warn', 'time_locked', { m: 5, n: 10 }, 'members', 5, 'todayMultisig']);
+    expect(verdictOf(walletBehind(DAO)).control).toBe('dao');
+    expect(verdictOf(walletBehind(V4_1OF2)).tone).toBe('bad');
+    expect(walletAxes('pda')).toEqual(walletAxes('pda', undefined));
+  });
+});
+
+describe('controllers: R11 over two critical rows', () => {
+  type Want = [Tone, string, { m: number; n: number } | undefined, string, number | undefined, number | null, number | null];
+  const TABLE: [string, (Authority | undefined)[], Want][] = [
+    ['[V4_2OF3, KEY]', [V4_2OF3, KEY], ['bad', 'single_key', undefined, 'key', undefined, 1, 1]],
+    ['[V4_TL, null]', [V4_TL, null], ['warn', 'time_locked', { m: 5, n: 10 }, 'members', 5, 0, null]],
+    ['[PDA, V4_2OF3]', [PDA, V4_2OF3], ['warn', 'multisig', { m: 2, n: 3 }, 'members', 2, 1, 1]],
+    ['[DAO, null]', [DAO, null], ['warn', 'dao', undefined, 'dao', undefined, 0, null]],
+    ['[DAO, PDA]', [DAO, PDA], ['warn', 'dao', undefined, 'dao', undefined, 0, 0]],
+    ['[POOL, null]', [POOL, null], ['warn', 'program', undefined, 'pda', undefined, 0, null]],
+    ['[V4_CFG_KEY, V4_2OF3]', [V4_CFG_KEY, V4_2OF3], ['bad', 'multisig', { m: 3, n: 5 }, 'config_key', undefined, 0, 0]],
+    ['[V4_CFG_PDA, KEY]', [V4_CFG_PDA, KEY], ['bad', 'single_key', undefined, 'key', undefined, 1, 1]],
+    ['[V4_PDA_MEMBERS, V3]', [V4_PDA_MEMBERS, V3], ['warn', 'multisig', { m: 4, n: 6 }, 'members', 4, 1, 1]],
+    ['[V4_ROLES, null]', [V4_ROLES, null], ['warn', 'multisig', { m: 1, n: 1 }, 'members', 2, 0, null]],
+    ['[undefined, V4_2OF3]', [undefined, V4_2OF3], ['muted', 'not_identified', undefined, 'not_read', undefined, 0, null]],
+    ['[undefined, V4_1OF2]', [undefined, V4_1OF2], ['bad', 'multisig', { m: 1, n: 2 }, 'members_one', 1, 1, null]],
+    ['[CORAL, V3]', [CORAL, V3], ['warn', 'multisig', { m: 4, n: 6 }, 'members', 4, 1, 1]],
+  ];
+  for (const [name, authorities, want] of TABLE) {
+    it(name, () => {
+      const v = rowsAxes(critical(...authorities));
+      expect([v.tone, v.control, v.counts, v.quantum, v.keys, v.basisRow, v.decidingRow]).toEqual(want);
+    });
+  }
+
+  it('leaves the time lock out of the count: a time-locked multisig ties with the same threshold without one', () => {
+    const untimed = behind(v4(5, members(10), 5));
+    expect(rowsAxes(critical(V4_TL, untimed)).decidingRow).toBe(0);
+    expect(rowsAxes(critical(untimed, V4_TL)).decidingRow).toBe(0);
+    expect(rowsAxes(critical(untimed, V4_TL)).control).toBe('multisig');
+  });
+});
+
+describe('controllers: what to do today', () => {
+  const plan = (priority: ActionPlan['priority'], lines: ActionPlan['lines'], audience: ActionPlan['audience'] = 'team'): ActionPlan => ({ priority, walletCalm: false, lines, audience });
+  const TEAM: [string, SolanaReport, ActionPlan][] = [
+    ['Mint [V4_TL]', mintReport(critical(V4_TL)), plan('plan', ['migrationOrder'])],
+    ['Mint [V4_2OF3]', mintReport(critical(V4_2OF3)), plan('plan', ['timeLock', 'migrationOrder'])],
+    ['Mint [V4_1OF2]', mintReport(critical(V4_1OF2)), plan('step', ['threshold', 'timeLock', 'migrationOrder'])],
+    ['Mint [V4_CFG_KEY]', mintReport(critical(V4_CFG_KEY)), plan('step', ['configAuthority', 'timeLock', 'migrationOrder'])],
+    ['Mint [V4_CFG_PDA]', mintReport(critical(V4_CFG_PDA)), plan('plan', ['timeLock', 'controller', 'migrationOrder'])],
+    ['Mint [V4_PDA_MEMBERS]', mintReport(critical(V4_PDA_MEMBERS)), plan('plan', ['timeLock', 'controller', 'migrationOrder'])],
+    ['Mint [V3, CORAL]', mintReport(critical(V3, CORAL)), plan('plan', ['timeLockV4', 'migrationOrder'])],
+    ['Mint [DAO]', mintReport(critical(DAO)), plan('plan', ['daoRules', 'migrationOrder'])],
+    ['Mint [POOL]', mintReport(critical(POOL)), plan('plan', ['migrationOrder'])],
+    ['Mint [NID_HISTORY, KEY]', mintReport(critical(NID_HISTORY, KEY)), plan('step', ['multisig', 'controller', 'migrationOrder'])],
+    ['Program V4_TL', programReport(V4_TL), plan('plan', ['migrationOrder'])],
+    ['Program V4_2OF3', programReport(V4_2OF3), plan('plan', ['timeLock', 'migrationOrder'])],
+  ];
+  const HOLDER: [string, SolanaReport, ActionPlan][] = [
+    ['Wallet behind V4_TL', walletBehind(V4_TL), plan('plan', ['migrationOrder', 'walletWatch'], 'holder')],
+    ['Wallet behind V4_2OF3', walletBehind(V4_2OF3), plan('plan', ['timeLock', 'migrationOrder', 'walletWatch'], 'holder')],
+    ['Wallet behind V4_1OF2', walletBehind(V4_1OF2), plan('plan', ['timeLock', 'migrationOrder', 'walletWatch'], 'holder')],
+    ['Wallet behind V4_CFG_KEY', walletBehind(V4_CFG_KEY), plan('plan', ['configAuthority', 'timeLock', 'migrationOrder', 'walletWatch'], 'holder')],
+    ['Wallet behind V3', walletBehind(V3), plan('plan', ['timeLockV4', 'migrationOrder', 'walletWatch'], 'holder')],
+    ['Wallet behind CORAL', walletBehind(CORAL), plan('plan', ['timeLockV4', 'migrationOrder', 'walletWatch'], 'holder')],
+    ['Wallet behind V4_PDA_MEMBERS', walletBehind(V4_PDA_MEMBERS), plan('plan', ['controller', 'migrationOrder'], 'holder')],
+    ['Wallet behind V4_CFG_PDA', walletBehind(V4_CFG_PDA), plan('plan', ['controller', 'migrationOrder'], 'holder')],
+    ['Wallet behind DAO', walletBehind(DAO), plan('plan', ['daoRules', 'migrationOrder'], 'holder')],
+    ['Wallet behind POOL', walletBehind(POOL), plan('plan', ['migrationOrder'], 'holder')],
+    ['Empty wallet behind V4_TL', walletBehind(V4_TL, 0), plan('none', [], 'holder')],
+    ['Token account owned behind V4_1OF2', tokenAccountReport(V4_1OF2, 3), plan('plan', ['timeLock', 'migrationOrder', 'walletWatch'], 'holder')],
+    ['Stake withdrawer behind DAO', stakeReport(DAO, 2), plan('plan', ['daoRules', 'migrationOrder'], 'holder')],
+  ];
+  for (const [name, report, want] of [...TEAM, ...HOLDER]) {
+    it(name, () => expect(actionPlan(report)).toEqual(want));
+  }
+});
+
+describe('controllers: not covered by this result', () => {
+  const controllerCard = (rows: ControlRow[], ownerControl: ProgramControl): SolanaReport => ({
+    kind: 'controlled', title: 'squadsV4Title', body: 'squadsV4Body', subject: 'authority', rows, address: ADDRESS, read: READ,
+    signsAs: [{ role: 'vault', index: 0, address: addr('GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW'), sol: 1 }], owner: SQUADS_V4, ownerControl,
+  });
+  const TABLE: [string, SolanaReport, CoverageId[]][] = [
+    ['program, controller not found in history', programReport(NID_HISTORY), ['pdaNotIdentified', 'history', 'notChecked', 'codeCheckBound']],
+    ['program, Squads v4 found in a transaction', programReport(V4_TL), ['history', 'notChecked', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
+    ['program, v4 multisig account as authority', programReport(NID_V4), ['pdaNotIdentified', 'notChecked', 'codeCheckBound']],
+    ['mint behind a DAO', mintReport(critical(DAO, null)), ['metadata', 'daoRules', 'controllerProgram', 'codeCheckBound']],
+    ['mint behind program-derived members', mintReport(critical(V4_PDA_MEMBERS, null)), ['pdaNotIdentified', 'metadata', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
+    ['mint behind a stake pool', mintReport(critical(POOL, null)), ['pdaNotIdentified', 'metadata', 'controllerProgram', 'codeCheckBound']],
+    ['mint with undecoded extensions', { ...mintReport(critical(KEY, null, undefined)), extensionsNotRead: true } as SolanaReport, ['metadata', 'extensionsNotRead', 'custody']],
+    ['wallet behind Squads v4', walletBehind(V4_TL), ['history', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
+    ['wallet with a gap', { ...walletReport('pda', 1), gap: { code: 'not_matched', examined: 4, oldestTime: 1 } } as SolanaReport, ['pdaNotIdentified', 'history', 'codeCheckBound']],
+    ['wallet not looked up past the limit', { ...walletReport('pda', 1), gap: { code: 'skipped', limit: 2 } } as SolanaReport, ['pdaNotIdentified', 'codeCheckBound']],
+    ['scanned Squads v4 card, its program upgraded through a PDA', controllerCard([row('rowMembers', behind(v4(5, members(10), 5, { role: 'multisig', index: null })))], PDA), [
+      'pdaNotIdentified', 'spendingLimits', 'custody', 'codeCheckBound',
+    ]],
+    ['scanned Squads v4 card, its program immutable', controllerCard([row('rowMembers', behind(v4(5, members(10), 5, { role: 'multisig', index: null })))], null), [
+      'spendingLimits', 'custody', 'codeCheckBound',
+    ]],
+  ];
+  for (const [name, report, want] of TABLE) {
+    it(name, () => expect(coverageNotes(report)).toEqual(want));
+  }
+});
+
+describe('gapLine', () => {
+  const words = (gap: ControllerGap) => t(...gapLine(gap));
+  it('says why a controller is not identified, in the result\'s own limits', () => {
+    expect(words({ code: 'no_history', floor: { slot: 0, time: null, full: true } })).toMatch(/^Controller not identified: this RPC reports its full history/);
+    expect(words({ code: 'no_history', floor: { slot: 469_336_118, time: 1_794_661_086_000, full: false } })).toBe(
+      'Controller not identified: this RPC serves transactions from 2026-11-14 12:58 UTC on, and none of them lists this address.',
+    );
+    expect(words({ code: 'no_history', floor: { slot: 469_336_118, time: null, full: false } })).toContain('from slot 469,336,118 on');
+    expect(gapLine({ code: 'no_history', floor: null })).toEqual(['nidNone']);
+    expect(gapLine({ code: 'no_history' })).toEqual(['nidNone']);
+    expect(words({ code: 'not_matched', examined: 4, oldestTime: 1_794_661_086_000 })).toContain('none of the 4 latest transactions of this address, back to 2026-11-14 12:58 UTC,');
+    expect(gapLine({ code: 'not_matched', examined: 4, oldestTime: null })).toEqual(['nidNotMatchedNoTime', { n: 4 }]);
+    expect(gapLine({ code: 'not_matched', examined: 1, oldestTime: 1_794_661_086_000 })).toEqual(['nidNotMatchedOne', { time: '2026-11-14 12:58 UTC' }]);
+    expect(gapLine({ code: 'not_matched', examined: 1, oldestTime: null })).toEqual(['nidNotMatchedOneNoTime']);
+    expect(words({ code: 'not_matched', examined: 0, oldestTime: null })).toContain('limit of 6 transactions');
+    expect(words({ code: 'calls', limit: 12 })).toContain("this result's 12 requests");
+    expect(words({ code: 'time', limit: 6 })).toContain('time limit of 6 seconds');
+    expect(words({ code: 'derivations', limit: 1500 })).toContain('limit of 1,500 address derivations');
+    expect(words({ code: 'skipped', limit: 2 })).toContain('at most 2 addresses per result');
+    expect(words({ code: 'account_cut', read: 4096 })).toContain('the 4,096 bytes Scan reads of it');
+    for (const code of ['rpc_refused', 'rpc_error', 'not_tried', 'v4_multisig_account', 'no_crypto'] as const) expect(words({ code })).not.toMatch(/\{\w+\}/);
+  });
+
+  it('returns only the keys GAP_KEYS lists, and every one of them', () => {
+    const GAPS: ControllerGap[] = [
+      { code: 'no_history', floor: { slot: 0, time: null, full: true } }, { code: 'no_history', floor: { slot: 5, time: 1, full: false } },
+      { code: 'no_history', floor: { slot: 5, time: null, full: false } }, { code: 'no_history', floor: null },
+      { code: 'not_matched', examined: 2, oldestTime: 1 }, { code: 'not_matched', examined: 2, oldestTime: null }, { code: 'not_matched', examined: 1, oldestTime: 1 },
+      { code: 'not_matched', examined: 1, oldestTime: null }, { code: 'not_matched', examined: 0, oldestTime: null },
+      { code: 'calls', limit: 12 }, { code: 'time', limit: 6 }, { code: 'derivations', limit: 1500 }, { code: 'rpc_refused' }, { code: 'rpc_error' },
+      { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'no_crypto' },
+    ];
+    expect(new Set(GAPS.map((g) => gapLine(g)[0]))).toEqual(new Set(GAP_KEYS));
+  });
+});
+
+describe('R11 and the controller rules, over every card', () => {
+  it('hold on all 24,000 mint cards of twenty authorities in three critical rows and a metadata row', () => {
+    const AUTHORITIES: [string, Authority | undefined][] = [
+      ['undefined', undefined], ['null', null], ['KEY', KEY], ['OTHER_KEY', OTHER_KEY], ['PDA', PDA], ['MULTISIG', MULTISIG], ['REPEATED', REPEATED],
+      ['ONE_OF_TWO', ONE_OF_TWO], ['PDA_MS', PDA_MS], ['V4_TL', V4_TL], ['V4_1OF2', V4_1OF2], ['V4_CFG_KEY', V4_CFG_KEY], ['V4_CFG_PDA', V4_CFG_PDA],
+      ['V4_PDA_MEMBERS', V4_PDA_MEMBERS], ['V4_ROLES', V4_ROLES], ['V3', V3], ['CORAL', CORAL], ['DAO', DAO], ['POOL', POOL], ['NID_HISTORY', NID_HISTORY],
+    ];
+    const OTHER: [string, Authority][] = [['null', null], ['KEY', KEY], ['PDA', PDA]];
+    const LABELS: ControlRow['label'][] = ['rowMintAuthority', 'rowFreezeAuthority', 'rowPermanentDelegate'];
+    const keysFor = (a: Authority | undefined) => keysToAct(a) ?? Infinity;
+    const failures: string[] = [];
+    let cards = 0;
+    for (const a of AUTHORITIES) for (const b of AUTHORITIES) for (const c of AUTHORITIES) for (const d of OTHER) {
+      cards++;
+      const rows = [...[a, b, c].map(([, x], i) => row(LABELS[i], x)), row('rowMetadataUpdate', d[1], false)];
+      const fail = (what: string) => failures.push(`${[a[0], b[0], c[0], d[0]].join(', ')}: ${what}`);
+      const v = rowsAxes(rows);
+      const held = rows.flatMap((r, i) => (r.critical && r.authority ? [{ a: r.authority, i }] : []));
+      const basis = v.basisRow !== null ? rows[v.basisRow].authority : undefined;
+      if (v.decidingRow !== null) {
+        if (v.decidingRow !== v.basisRow) fail('marks a row other than the one the header describes');
+        if (!rows[v.decidingRow].critical) fail('marks a row that is not critical');
+        if (authorityBadge(rows[v.decidingRow].authority)[0] !== v.tone) fail('header tone differs from the marked row badge');
+        if (authorityAxes(rows[v.decidingRow].authority).control !== v.control) fail('header control differs from the marked row');
+        if (held.some((h) => keysFor(h.a) < keysFor(rows[v.decidingRow!].authority))) fail('marks a row that needs more keys than another');
+      }
+      if (held.length < 2 && v.decidingRow !== null) fail('marks a row with fewer than two critical authorities');
+      if (rows.some((r) => r.critical && r.authority === undefined) && ['revoked', 'no_upgrade_key', 'no_critical'].includes(v.control)) fail(`claims ${v.control} with an unread critical row`);
+      const basisController = basis?.controller;
+      if (v.control === 'time_locked') {
+        const ok = basisController?.type === 'squads_v4' && (basisController.timeLockSeconds ?? 0) > 0 && basisController.configAuthority === null;
+        if (!ok) fail('time-locked without a time-locked Squads v4 basis');
+      }
+      if (v.control === 'dao' && basisController?.type !== 'governance') fail('DAO-controlled without a governance basis');
+      if ((v.tone === 'bad') !== (keysToAct(basis) === 1)) fail(`tone ${v.tone} with keys to act ${keysToAct(basis)}`);
+      if (v.evidence.level === 'inferred' || v.evidence.controller === 'inferred') fail('inferred evidence');
+      for (const r of rows) {
+        const e = rowEvidence(r.authority);
+        if (e.level === 'inferred' || e.controller === 'inferred') fail('inferred row evidence');
+      }
+      const { lines } = actionPlan(mintReport(rows));
+      if (lines.includes('multisig') && !lines.includes('migrationOrder')) fail('multisig line without the migration order line');
+      if (lines.length === 1 && lines[0] === 'retry') continue;
+      const heldControllers = held.flatMap((h) => (h.a?.controller ? [h.a.controller] : []));
+      const v4TimeLock0 = heldControllers.some((x) => x.type === 'squads_v4' && (x.timeLockSeconds ?? 0) === 0);
+      const v3OrCoral = heldControllers.some((x) => x.type === 'squads_v3' || x.type === 'coral');
+      if (lines.includes('timeLock') !== v4TimeLock0) fail('timeLock line differs from a held Squads v4 without a time lock');
+      if (lines.includes('timeLockV4') !== v3OrCoral) fail('timeLockV4 line differs from a held Squads v3 or Coral');
+    }
+    expect(cards).toBe(24_000);
+    expect(failures.slice(0, 5)).toEqual([]);
   });
 });
