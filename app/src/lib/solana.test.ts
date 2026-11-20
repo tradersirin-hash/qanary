@@ -1,6 +1,8 @@
 import { address, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type Address } from '@solana/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rowsAxes } from '../components/verdict';
+import { actionPlan, rowsAxes } from '../components/verdict';
+import selftest from './authority/fixtures/selftest-accounts.json';
+import { governanceBytes, ixAccounts, ixParsed, key, mintBytes, parsedTx, splMultisigBytes, tokenAccountBytes } from './authority/fixtures/vectors.mjs';
 import { scanSolana, type SolanaReport } from './solana';
 
 /** An account as the test chain holds it. `data` answers base64 reads (dataSlice honoured); `parsed` answers
@@ -25,6 +27,20 @@ const chain = vi.hoisted(() => {
     /** getTokenSupply's value.uiAmountString, or an error to reject with. */
     supply: new Error('getTokenSupply is not set up') as string | Error,
     urls: [] as string[],
+    // The controller lookup's JSON-RPC (fetch), answered from the same accounts as plain JSON and counted apart from
+    // the kit calls above.
+    signatures: new Map<string, unknown>(),
+    transactions: new Map<string, unknown>(),
+    firstAvailable: 469_318_960,
+    blockTimes: new Map<number, number>(),
+    fail: {} as Partial<Record<string, { status?: number; code?: number }>>,
+    lookup: {} as Record<string, number>,
+    lookupUrls: [] as string[],
+    /** context.slot of the lookup's account reads. */
+    lookupSlot: 500,
+    /** Answers a lookup request instead of the chain when it returns a response. */
+    onLookup: null as null | ((method: string, init: RequestInit) => Promise<Response> | undefined),
+    unexpected: [] as string[],
   };
   const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
   /** Every reply as kit delivers it: context.slot, lamports and space are bigints. */
@@ -58,7 +74,45 @@ const chain = vi.hoisted(() => {
       },
     }),
   };
-  return { state, rpc };
+  const json = (body: object, status = 200) => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, ...body }), { status });
+  const fetch = async (url: string, init: RequestInit): Promise<Response> => {
+    const { method, params } = JSON.parse(String(init.body)) as { method: string; params: unknown[] };
+    state.lookupUrls.push(url);
+    state.lookup[method] = (state.lookup[method] ?? 0) + 1;
+    const custom = state.onLookup?.(method, init);
+    if (custom) return custom;
+    const failure = state.fail[method];
+    if (failure?.status) return new Response('{}', { status: failure.status });
+    if (failure?.code) return json({ error: { code: failure.code, message: 'refused' } });
+    switch (method) {
+      case 'getMultipleAccounts': {
+        const [addresses, config] = params as [string[], Encoding];
+        const value = addresses.map((a) => {
+          const f = state.accounts.get(a);
+          if (!f) return null;
+          const bytes = f.data ?? new Uint8Array();
+          const { offset = 0, length = bytes.length } = config.dataSlice ?? {};
+          return {
+            owner: f.owner, executable: f.executable ?? false, lamports: Number(f.lamports ?? 1_000_000n), rentEpoch: 0, space: Number(f.space ?? BigInt(bytes.length)),
+            data: [b64(bytes.slice(offset, offset + length)), 'base64'],
+          };
+        });
+        return json({ result: { context: { slot: state.lookupSlot }, value } });
+      }
+      case 'getSignaturesForAddress':
+        return json({ result: state.signatures.get(params[0] as string) ?? [] });
+      case 'getTransaction':
+        return json({ result: state.transactions.get(params[0] as string) ?? null });
+      case 'getFirstAvailableBlock':
+        return json({ result: state.firstAvailable });
+      case 'getBlockTime':
+        return json({ result: state.blockTimes.get(params[0] as number) ?? null });
+      default:
+        state.unexpected.push(method);
+        throw new Error(`unexpected lookup method ${method}`);
+    }
+  };
+  return { state, rpc, fetch };
 });
 
 const jup = vi.hoisted(() => ({
@@ -93,6 +147,50 @@ const STAKE_PROGRAM = 'Stake11111111111111111111111111111111111111';
 const VOTE_PROGRAM = 'Vote111111111111111111111111111111111111111';
 
 const calls = (method: string) => chain.state.calls[method] ?? 0;
+const kitCalls = () => Object.values(chain.state.calls).reduce((sum, n) => sum + n, 0);
+/** Controller lookup requests: of one method, or all of them. */
+const lookups = (method?: string) => (method ? chain.state.lookup[method] ?? 0 : Object.values(chain.state.lookup).reduce((sum, n) => sum + n, 0));
+
+const FIRST_BLOCK = 469_318_960;
+const FIRST_BLOCK_TIME = 1_794_661_086;
+const SQUADS_V4 = 'SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf';
+const STAKE_POOL_PROGRAM = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
+const SPL_GOVERNANCE = 'GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw';
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+// Recorded self-test accounts (fixtures/selftest-accounts.json) and the addresses readiness.mjs's self-test derives
+// from them.
+const V4_KAMINO = address('6hhBGCtmg7tPWUSgp3LG6X2rsmYWAc4tNsA6G4CnfQbM');
+const V4_JUPITER = address('5rD6j4PWHJLdCuiR8Nc5eyRcuRNS5ZyCBXqTmWV36xHg');
+const V3 = address('BnD53519LK7QM4ERBGvLedZDe1VoTPgtiBkGPWAACiMZ');
+const POOL = address('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb');
+const POOL_MINT = address('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn');
+const KLEND = address('KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD');
+const VAULT_0 = address('GzFgdRJXmawPhGeBsyRCDLx4jAKPsvbUqoqitzppkzkW');
+const JUPITER_VAULT_0 = address('A4CcB3kdi3w4fJgAim4sdN8DvadZnN4R4PPbECQqz6j7');
+const V3_AUTHORITY_1 = address('AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz');
+const CORAL_SIGNER = address('551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp');
+const WITHDRAW = address('6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS');
+const GOVERNANCE = address('6rFUnQik5dhUsxJaxN2dKGJRD3cX8kQM3cyLD1kbaoCF');
+
+const RECORDED = selftest.accounts as Record<string, { owner: string; space: number; data: string; lamports: number }>;
+/** A recorded account, served whole. */
+function putRecorded(a: Address) {
+  const { owner, space, data, lamports } = RECORDED[a];
+  chain.state.accounts.set(a, { owner, space: BigInt(space), lamports: BigInt(lamports), data: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)) });
+}
+
+/** A getSignaturesForAddress entry, newest first by slot. */
+const entry = (n: number) => ({ signature: `sig${n}`, slot: 469_400_000 - n, err: null, memo: null, blockTime: FIRST_BLOCK_TIME + 10_000 - n, confirmationStatus: 'confirmed' });
+/** `address`'s latest transactions: entries sig0, sig1, … with the transactions given (undefined: none recorded). */
+function putHistory(a: string, transactions: (Record<string, unknown> | undefined)[]) {
+  chain.state.signatures.set(a, transactions.map((_, n) => entry(n)));
+  transactions.forEach((tx, n) => tx && chain.state.transactions.set(`sig${n}`, tx));
+}
+/** A transaction that names `target` in a System transfer only: no controller candidate. */
+const plainTx = (target: string, n = 0) =>
+  parsedTx({ instructions: [ixParsed('system', SYSTEM_PROGRAM, 'transfer', { source: key(200), destination: target, lamports: 1 })], blockTime: FIRST_BLOCK_TIME + 10_000 - n });
+/** A Squads v4 vault transaction execute that passes `vault` to the program. */
+const squadsExecute = (multisig: string, vault: string) => parsedTx({ instructions: [ixAccounts(SQUADS_V4, [multisig, key(61), key(62), key(63), vault])], blockTime: FIRST_BLOCK_TIME + 5_000 });
 const jupiterCalls = () => jup.fetchHoldings.mock.calls.length + jup.fetchUsdPrices.mock.calls.length + jup.fetchSymbols.mock.calls.length;
 
 /** A wallet: system-owned, no data. */
@@ -181,6 +279,17 @@ beforeEach(() => {
   chain.state.slot = 100n;
   chain.state.calls = {};
   chain.state.supply = new Error('getTokenSupply is not set up');
+  chain.state.signatures.clear();
+  chain.state.transactions.clear();
+  chain.state.firstAvailable = FIRST_BLOCK;
+  chain.state.blockTimes = new Map([[FIRST_BLOCK, FIRST_BLOCK_TIME]]);
+  chain.state.fail = {};
+  chain.state.lookup = {};
+  chain.state.lookupUrls = [];
+  chain.state.lookupSlot = 500;
+  chain.state.onLookup = null;
+  chain.state.unexpected = [];
+  vi.stubGlobal('fetch', chain.fetch);
   jup.fetchHoldings.mockReset().mockResolvedValue(null);
   jup.fetchUsdPrices.mockReset().mockResolvedValue({ prices: {}, partial: false, failed: false });
   jup.fetchSymbols.mockReset().mockResolvedValue({ symbols: {}, failed: false });
@@ -191,6 +300,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  expect(chain.state.unexpected).toEqual([]);
 });
 
 describe('test keys', () => {
@@ -769,5 +880,405 @@ describe('subject', () => {
       parsed: { program: 'spl-token', type: 'multisig', info: { isInitialized: true, numRequiredSigners: 2, numValidSigners: 3, signers: [KEY, OTHER_KEY, synthetic(0x44)] } },
     });
     expect(await subject()).toBe('authority');
+  });
+});
+
+// The controller lookup: the authority engine, on the same RPC, through fetch. Slice 1's kit calls stay as they were;
+// the lookup's requests are counted apart (lookups()).
+
+describe('test addresses', () => {
+  it('uses program-derived addresses for every looked-up authority', () => {
+    for (const a of [VAULT_0, JUPITER_VAULT_0, V3_AUTHORITY_1, CORAL_SIGNER, WITHDRAW, GOVERNANCE, V3]) expect(isOffCurveAddress(a), a).toBe(true);
+  });
+});
+
+describe('controller lookup: calls per result kind', () => {
+  const [program, programData, account] = [synthetic(0x44), synthetic(0x88), synthetic(0x99)];
+  /** Kit calls and lookup requests of the last scan. */
+  const counts = () => ({ kit: kitCalls(), lookup: lookups() });
+  /** The requests of a lookup that found nothing in the RPC's window: [own account read,] signatures, first block, block time. */
+  const EMPTY = { getSignaturesForAddress: 1, getFirstAvailableBlock: 1, getBlockTime: 1 };
+
+  it('wallet, Ed25519: 1 call and no lookup; wallet, program-derived: +3 alongside Jupiter', async () => {
+    putWallet(KEY, 1n);
+    await scanSolana(KEY);
+    expect(counts()).toEqual({ kit: 1, lookup: 0 });
+
+    chain.state.calls = {};
+    putWallet(VAULT_0, 1n);
+    const report = await scanSolana(VAULT_0);
+    expect(counts()).toEqual({ kit: 1, lookup: 3 });
+    expect(chain.state.lookup).toEqual(EMPTY);
+    expect(report).toMatchObject({ kind: 'wallet', key: 'pda', gap: { code: 'no_history', floor: { slot: FIRST_BLOCK, time: FIRST_BLOCK_TIME * 1000, full: false } } });
+    expect(jup.fetchHoldings).toHaveBeenCalledTimes(2);
+  });
+
+  it('wallet, program-derived, found in its latest transaction: +4', async () => {
+    putWallet(VAULT_0, 1n);
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    const report = await scanSolana(VAULT_0);
+    expect(counts()).toEqual({ kit: 1, lookup: 4 });
+    expect(report).toMatchObject({ kind: 'wallet', controller: { type: 'squads_v4', multisig: V4_KAMINO, role: 'vault', index: 0, found: { source: 'transaction', signature: 'sig0' } } });
+    expect(report.read.transactions).toBe(1);
+  });
+
+  it('durable nonce, stake and vote: +4 (the authority account read, signatures, first block, block time)', async () => {
+    chain.state.accounts.set(account, {
+      owner: SYSTEM_PROGRAM, space: 80n, data: new Uint8Array(80),
+      parsed: { program: 'nonce', type: 'initialized', info: { authority: VAULT_0, blockhash: SYSTEM_PROGRAM, feeCalculator: { lamportsPerSignature: '5000' } } },
+    });
+    expect(rowOf(await scanSolana(account), 'rowNonceAuthority')?.authority).toMatchObject({ address: VAULT_0, gap: { code: 'no_history' } });
+    expect(counts()).toEqual({ kit: 2, lookup: 4 });
+    expect(chain.state.lookup).toEqual({ getMultipleAccounts: 1, ...EMPTY });
+
+    chain.state.calls = {};
+    chain.state.lookup = {};
+    putStake(account, { unixTimestamp: 0n, epoch: 0n });
+    chain.state.accounts.get(account)!.parsed!.info = { meta: { authorized: { staker: V3_AUTHORITY_1, withdrawer: VAULT_0 }, lockup: { custodian: SYSTEM_PROGRAM, unixTimestamp: 0n, epoch: 0n } } };
+    const stake = await scanSolana(account);
+    expect(counts()).toEqual({ kit: 2, lookup: 4 });
+    expect(rowOf(stake, 'rowWithdrawer')?.authority).toMatchObject({ gap: { code: 'no_history' } });
+    // The staker is not a supply or fund authority: read from its account only.
+    expect(rowOf(stake, 'rowStaker')?.authority).toMatchObject({ gap: { code: 'not_tried' } });
+
+    chain.state.calls = {};
+    chain.state.lookup = {};
+    chain.state.accounts.set(account, {
+      owner: VOTE_PROGRAM, data: new Uint8Array(200),
+      parsed: { program: 'vote', type: 'vote', info: { authorizedWithdrawer: VAULT_0, authorizedVoters: [{ authorizedVoter: KEY, epoch: 1079n }] } },
+    });
+    await scanSolana(account);
+    expect(counts()).toEqual({ kit: 2, lookup: 4 });
+  });
+
+  it('program, upgradeable: +4; found: +5', async () => {
+    putUpgradeable(program, programData, VAULT_0);
+    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: { address: VAULT_0, kind: 'pda', gap: { code: 'no_history' } } });
+    expect(counts()).toEqual({ kit: 2, lookup: 4 });
+
+    chain.state.calls = {};
+    chain.state.lookup = {};
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    expect(await scanSolana(program)).toMatchObject({ control: { controller: { type: 'squads_v4', role: 'vault', index: 0 } } });
+    expect(counts()).toEqual({ kit: 2, lookup: 5 });
+  });
+
+  it('program, loader v4: 1 + 4; BPF loader 2 and native: no lookup', async () => {
+    putLoaderV4(program, VAULT_0, 1);
+    await scanSolana(program);
+    expect(counts()).toEqual({ kit: 1, lookup: 4 });
+    for (const loader of [BPF_LOADER_2, NATIVE_LOADER]) {
+      chain.state.calls = {};
+      chain.state.lookup = {};
+      chain.state.accounts.set(program, { owner: loader, executable: true, data: Uint8Array.from(CODE) });
+      await scanSolana(program);
+      expect(counts(), loader).toEqual({ kit: 1, lookup: 0 });
+    }
+  });
+
+  it('ProgramData and buffer: 1 + 4', async () => {
+    chain.state.accounts.set(programData, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([3, 0, 0, 0, ...u64(9), 1, ...pubkey(VAULT_0), ...CODE]) });
+    expect(rowOf(await scanSolana(programData), 'rowUpgradeAuthority')?.authority).toMatchObject({ gap: { code: 'no_history' } });
+    expect(counts()).toEqual({ kit: 1, lookup: 4 });
+
+    chain.state.calls = {};
+    chain.state.lookup = {};
+    chain.state.accounts.set(programData, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([1, 0, 0, 0, 1, ...pubkey(VAULT_0), ...CODE]) });
+    await scanSolana(programData);
+    expect(counts()).toEqual({ kit: 1, lookup: 4 });
+  });
+
+  it('mint: +3 for one program-derived authority, +4 for two (their accounts come with the multisig lookup)', async () => {
+    const mint = synthetic(0x22);
+    putMint(mint, { mintAuthority: VAULT_0 });
+    await scanSolana(mint);
+    expect(counts()).toEqual({ kit: 3, lookup: 3 });
+
+    chain.state.calls = {};
+    chain.state.lookup = {};
+    putMint(mint, { mintAuthority: VAULT_0, freezeAuthority: V3_AUTHORITY_1 });
+    await scanSolana(mint);
+    expect(counts()).toEqual({ kit: 3, lookup: 4 });
+    expect(chain.state.lookup).toEqual({ getSignaturesForAddress: 2, getFirstAvailableBlock: 1, getBlockTime: 1 });
+  });
+
+  it('token account: 3 + 3; SPL Token multisig: 2 + 0', async () => {
+    putTokenAccount(account, { mint: synthetic(0x22), owner: VAULT_0, tokenAmount: { amount: '0', decimals: 6, uiAmount: 0, uiAmountString: '0' } });
+    await scanSolana(account);
+    expect(counts()).toEqual({ kit: 3, lookup: 3 });
+
+    chain.state.calls = {};
+    chain.state.lookup = {};
+    chain.state.accounts.set(account, {
+      owner: TOKEN_PROGRAM, data: new Uint8Array(355),
+      parsed: { program: 'spl-token', type: 'multisig', info: { isInitialized: true, numRequiredSigners: 2, numValidSigners: 3, signers: [KEY, OTHER_KEY, VAULT_0] } },
+    });
+    await scanSolana(account);
+    expect(counts()).toEqual({ kit: 2, lookup: 0 });
+  });
+
+  it('program-owned account with an upgradeable owner: 3 + 4', async () => {
+    putUpgradeable(program, programData, VAULT_0);
+    chain.state.accounts.set(account, { owner: program, data: Uint8Array.from(CODE) });
+    expect(await scanSolana(account)).toMatchObject({ kind: 'account', ownerControl: { address: VAULT_0, gap: { code: 'no_history' } } });
+    expect(counts()).toEqual({ kit: 3, lookup: 4 });
+  });
+
+  it('asks nothing for an Ed25519 authority or an Ed25519 wallet', async () => {
+    putUpgradeable(program, programData, KEY);
+    await scanSolana(program);
+    putWallet(OTHER_KEY, 5n);
+    await scanSolana(OTHER_KEY);
+    putMint(synthetic(0x22), { mintAuthority: KEY, freezeAuthority: OTHER_KEY });
+    await scanSolana(synthetic(0x22));
+    expect(chain.state.lookupUrls).toEqual([]);
+  });
+});
+
+describe('controller lookup: what it finds', () => {
+  it('states where the RPC history starts when it holds no transaction of the authority', async () => {
+    putUpgradeable(KLEND, synthetic(0x88), VAULT_0);
+    const report = await scanSolana(KLEND);
+    expect(report).toMatchObject({ control: { gap: { code: 'no_history', floor: { slot: FIRST_BLOCK, time: FIRST_BLOCK_TIME * 1000, full: false } } } });
+    expect(lookups()).toBe(4);
+    expect(report.read.transactions).toBeUndefined();
+  });
+
+  it('names the Squads v4 multisig behind an upgrade authority from its latest transaction, and widens the slots', async () => {
+    putUpgradeable(KLEND, synthetic(0x88), VAULT_0);
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    const report = await scanSolana(KLEND);
+    expect(report).toMatchObject({
+      kind: 'program',
+      control: {
+        address: VAULT_0, kind: 'pda',
+        controller: {
+          type: 'squads_v4', program: SQUADS_V4, multisig: V4_KAMINO, role: 'vault', index: 0, threshold: 5, timeLockSeconds: 86_400, configAuthority: null,
+          memberKeys: 5, found: { source: 'transaction', signature: 'sig0' },
+        },
+      },
+    });
+    const control = report.kind === 'program' ? report.control : undefined;
+    const members = control && control !== 'closed' && control !== 'builtin' && control.controller?.type === 'squads_v4' ? control.controller.members : [];
+    expect(members).toHaveLength(10);
+    expect(members.every((m) => m.kind === 'exposed' && m.initiate && m.vote && m.execute)).toBe(true);
+    expect(report.read.transactions).toBe(1);
+    expect(report.read.slots).toEqual({ min: 100n, max: 500n });
+  });
+
+  it('names the stake pool behind a mint authority, and says the pool mints this token', async () => {
+    putMint(POOL_MINT, { mintAuthority: WITHDRAW, supply: '1000000000', decimals: 9 });
+    putRecorded(POOL);
+    // A legacy transaction whose top-level SPoo1 instruction holds 7 accounts: the pool, its withdraw authority and others.
+    putHistory(WITHDRAW, [parsedTx({ instructions: [ixAccounts(STAKE_POOL_PROGRAM, [POOL, WITHDRAW, key(71), key(72), key(73), key(74), key(75)])], blockTime: FIRST_BLOCK_TIME + 100 })]);
+    const report = await scanSolana(POOL_MINT);
+    expect(rowOf(report, 'rowMintAuthority')?.authority).toMatchObject({
+      address: WITHDRAW,
+      controller: { type: 'stake_pool', program: STAKE_POOL_PROGRAM, pool: POOL, role: 'withdraw_authority', poolMint: POOL_MINT, poolMintMatches: true, mintAuthorityMatches: null },
+    });
+    expect(lookups()).toBe(4);
+  });
+
+  it('decides a mint authority that is a Squads v3 multisig or a governance account from the multisig lookup, with no request', async () => {
+    const mint = synthetic(0x22);
+    putRecorded(V3);
+    putMint(mint, { mintAuthority: V3 });
+    expect(rowOf(await scanSolana(mint), 'rowMintAuthority')?.authority).toMatchObject({
+      address: V3, controller: { type: 'squads_v3', multisig: V3, role: 'self', index: 0, threshold: 4, timeLockSeconds: null, found: { source: 'account' } },
+    });
+    expect(lookups()).toBe(0);
+
+    chain.state.accounts.set(GOVERNANCE, { owner: SPL_GOVERNANCE, data: governanceBytes({ realm: key(31), governed: mint }) });
+    putMint(mint, { mintAuthority: GOVERNANCE });
+    expect(rowOf(await scanSolana(mint), 'rowMintAuthority')?.authority).toMatchObject({
+      controller: { type: 'governance', program: SPL_GOVERNANCE, governance: GOVERNANCE, role: 'governance', realm: key(31), listed: true, found: { source: 'account' } },
+    });
+    expect(lookups()).toBe(0);
+  });
+
+  it('names the vault of a program-derived wallet from a multisig in the same transaction, alongside Jupiter', async () => {
+    putWallet(JUPITER_VAULT_0, 5_000_000_000n);
+    putRecorded(V4_JUPITER);
+    // The multisig appears in a Squads instruction, the vault only in a System transfer of the same transaction.
+    putHistory(JUPITER_VAULT_0, [
+      parsedTx({
+        instructions: [
+          ixAccounts(SQUADS_V4, [V4_JUPITER, key(81)]),
+          ixParsed('system', SYSTEM_PROGRAM, 'transfer', { source: key(82), destination: JUPITER_VAULT_0, lamports: 1 }),
+        ],
+        blockTime: FIRST_BLOCK_TIME + 100,
+      }),
+    ]);
+    // Jupiter's holdings answer only once the lookup has started: run one after the other, the scan would never end.
+    let started!: () => void;
+    const lookupStarted = new Promise<void>((resolve) => (started = resolve));
+    chain.state.onLookup = () => {
+      started();
+      return undefined;
+    };
+    jup.fetchHoldings.mockImplementation(async () => {
+      await lookupStarted;
+      return null;
+    });
+    const report = await scanSolana(JUPITER_VAULT_0);
+    expect(report).toMatchObject({ kind: 'wallet', controller: { type: 'squads_v4', multisig: V4_JUPITER, role: 'vault', index: 0, threshold: 6, timeLockSeconds: 43_200 } });
+    expect(lookups()).toBe(4);
+  });
+});
+
+describe('controller lookup: limits and failures', () => {
+  it('reads at most 4 transactions of an address and 12 requests in all', async () => {
+    putWallet(VAULT_0, 1n);
+    putHistory(VAULT_0, Array.from({ length: 40 }, (_, n) => plainTx(VAULT_0, n)));
+    const report = await scanSolana(VAULT_0);
+    expect(lookups('getTransaction')).toBeLessThanOrEqual(4);
+    expect(lookups()).toBeLessThanOrEqual(12);
+    expect(report).toMatchObject({ gap: { code: 'not_matched', examined: 4, oldestTime: (FIRST_BLOCK_TIME + 10_000 - 3) * 1000 } });
+    expect(report.read.transactions).toBe(4);
+  });
+
+  it('looks in the history of two supply or fund authorities, and says the third was skipped', async () => {
+    const mint = synthetic(0x22);
+    putMint(mint, { mintAuthority: VAULT_0, freezeAuthority: V3_AUTHORITY_1, extensions: [{ extension: 'permanentDelegate', state: { delegate: CORAL_SIGNER } }] });
+    const report = await scanSolana(mint);
+    expect(rowOf(report, 'rowMintAuthority')?.authority?.gap?.code).toBe('no_history');
+    expect(rowOf(report, 'rowFreezeAuthority')?.authority?.gap?.code).toBe('no_history');
+    expect(rowOf(report, 'rowPermanentDelegate')?.authority?.gap).toEqual({ code: 'skipped', limit: 2 });
+    expect(lookups('getSignaturesForAddress')).toBe(2);
+  });
+
+  it('reads a row outside the supply and fund authorities from its account only', async () => {
+    const mint = synthetic(0x22);
+    putMint(mint, { extensions: [{ extension: 'tokenMetadata', state: { updateAuthority: VAULT_0, name: 'x', symbol: 'x', uri: '' } }] });
+    const report = await scanSolana(mint);
+    expect(rowOf(report, 'rowMetadataUpdate')?.authority).toMatchObject({ address: VAULT_0, gap: { code: 'not_tried' } });
+    expect(chain.state.lookup).toEqual({ getMultipleAccounts: 1 });
+  });
+
+  it('shows the card with a refused history as a gap, never as a network error', async () => {
+    putUpgradeable(synthetic(0x44), synthetic(0x88), VAULT_0);
+    chain.state.fail = { getSignaturesForAddress: { status: 403 } };
+    expect(await scanSolana(synthetic(0x44))).toMatchObject({ kind: 'program', control: { address: VAULT_0, gap: { code: 'rpc_refused' } } });
+    chain.state.fail = { getSignaturesForAddress: { code: -32602 } };
+    expect(await scanSolana(synthetic(0x44))).toMatchObject({ control: { gap: { code: 'rpc_refused' } } });
+  });
+
+  it('rejects when its signal aborts, and starts no request after it', async () => {
+    putUpgradeable(synthetic(0x44), synthetic(0x88), VAULT_0);
+    const before = new AbortController();
+    before.abort(new Error('a newer scan'));
+    await expect(scanSolana(synthetic(0x44), { signal: before.signal })).rejects.toThrow('a newer scan');
+    expect(kitCalls() + lookups()).toBe(0);
+
+    const during = new AbortController();
+    const reason = new Error('a newer scan started');
+    let at = -1;
+    chain.state.onLookup = (method, init) => {
+      if (method !== 'getSignaturesForAddress') return undefined;
+      during.abort(reason);
+      at = chain.state.lookupUrls.length;
+      return Promise.reject(init.signal?.reason);
+    };
+    await expect(scanSolana(synthetic(0x44), { signal: during.signal })).rejects.toBe(reason);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(at).toBeGreaterThan(0);
+    expect(chain.state.lookupUrls.length).toBe(at);
+  });
+
+  it('reports the controller stage once for a card with a program-derived authority, never for a key', async () => {
+    const onStage = vi.fn();
+    putUpgradeable(synthetic(0x44), synthetic(0x88), VAULT_0);
+    await scanSolana(synthetic(0x44), { onStage });
+    expect(onStage.mock.calls).toEqual([['controllers']]);
+    onStage.mockClear();
+    putUpgradeable(synthetic(0x44), synthetic(0x88), KEY);
+    await scanSolana(synthetic(0x44), { onStage });
+    putWallet(KEY, 1n);
+    await scanSolana(KEY, { onStage });
+    expect(onStage).not.toHaveBeenCalled();
+  });
+
+  it('asks only the configured RPC, and the result never carries its key', async () => {
+    const { scanSolana: scanKeyed } = await load(KEYED_RPC);
+    putUpgradeable(synthetic(0x44), synthetic(0x88), VAULT_0);
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    const report: SolanaReport = await scanKeyed(synthetic(0x44));
+    expect(chain.state.lookupUrls.length).toBe(5);
+    for (const url of chain.state.lookupUrls) expect(url).toBe(KEYED_RPC);
+    const text = JSON.stringify(report, (_k, v) => (typeof v === 'bigint' ? String(v) : v));
+    expect(text).not.toContain('SECRET');
+    expect(text).not.toContain('api-key');
+  });
+});
+
+describe('malformed replies', () => {
+  it('reads a signature list that is not an array as no history, and a transaction without a message as one read', async () => {
+    putWallet(VAULT_0, 1n);
+    chain.state.signatures.set(VAULT_0, 'not a list');
+    expect(await scanSolana(VAULT_0)).toMatchObject({ gap: { code: 'no_history' } });
+
+    putHistory(VAULT_0, [{ blockTime: FIRST_BLOCK_TIME, meta: null, transaction: {} }]);
+    expect(await scanSolana(VAULT_0)).toMatchObject({ gap: { code: 'not_matched', examined: 1, oldestTime: FIRST_BLOCK_TIME * 1000 } });
+  });
+
+  it('reads a mint the RPC returned undecoded from its bytes', async () => {
+    const mint = synthetic(0x22);
+    chain.state.accounts.set(mint, { owner: TOKEN_PROGRAM, data: mintBytes({ mintAuthority: KEY, supply: 5_000_000, decimals: 6 }) });
+    const report = await scanSolana(mint);
+    expect(report).toMatchObject({ kind: 'controlled', title: 'mintTitle', value: { scope: 'supply', amount: 5, amountText: '5' } });
+    expect(labels(report)).toEqual(['rowMintAuthority', 'rowFreezeAuthority']);
+    expect(rowOf(report, 'rowMintAuthority')?.authority).toEqual({ address: KEY, kind: 'exposed' });
+    expect(rowOf(report, 'rowFreezeAuthority')?.authority).toBeNull();
+    expect(report.kind === 'controlled' && report.extensionsNotRead).toBeUndefined();
+  });
+
+  it('claims nothing about the extensions of an undecoded Token-2022 mint', async () => {
+    const mint = synthetic(0x22);
+    chain.state.accounts.set(mint, { owner: TOKEN_2022, data: mintBytes({ size: 300, accountType: 1 }) });
+    const report = await scanSolana(mint);
+    expect(report).toMatchObject({ kind: 'controlled', title: 'mintTitle', extensionsNotRead: true });
+    expect(rowOf(report, 'rowExtensions')).toEqual({ label: 'rowExtensions', authority: undefined, critical: true });
+    expect(report.kind === 'controlled' && report.value).toBeUndefined();
+    expect(report.kind === 'controlled' && rowsAxes(report.rows).control).toBe('not_identified');
+    expect(jupiterCalls()).toBe(0);
+
+    // A lone key still decides.
+    chain.state.accounts.set(mint, { owner: TOKEN_2022, data: mintBytes({ mintAuthority: KEY, size: 300, accountType: 1 }) });
+    const keyed = await scanSolana(mint);
+    expect(keyed.kind === 'controlled' && rowsAxes(keyed.rows).control).toBe('single_key');
+  });
+
+  it('reads an undecoded SPL Token multisig and token account from their bytes', async () => {
+    const account = synthetic(0x77);
+    chain.state.accounts.set(account, { owner: TOKEN_PROGRAM, data: splMultisigBytes({ m: 2, n: 3, signers: [KEY, OTHER_KEY, VAULT_0] }) });
+    expect(await scanSolana(account)).toMatchObject({
+      title: 'multisigTitle', rows: [{ label: 'rowSigners', authority: { address: account, kind: 'exposed', multisig: { m: 2, signers: [{ address: KEY }, { address: OTHER_KEY }, { address: VAULT_0, kind: 'pda' }] } } }],
+    });
+
+    const mint = synthetic(0x22);
+    chain.state.accounts.set(account, { owner: TOKEN_PROGRAM, data: tokenAccountBytes({ mint, owner: KEY, amount: 7, delegate: OTHER_KEY, delegatedAmount: 3, state: 2 }) });
+    const report = await scanSolana(account);
+    expect(report).toMatchObject({ kind: 'controlled', title: 'tokenAccountTitle', subject: 'holding', scanTarget: KEY, mintTarget: mint, frozen: true });
+    expect(labels(report)).toEqual(['rowOwner', 'rowDelegate']);
+    expect(report.kind === 'controlled' && report.value).toBeUndefined();
+    expect(jupiterCalls()).toBe(0);
+  });
+
+  it('reads a missing or non-base58 authority as not read, and suggests only a retry when it is the only one', async () => {
+    const account = synthetic(0x77);
+    for (const authority of [undefined, 'not-base58']) {
+      chain.state.accounts.set(account, {
+        owner: SYSTEM_PROGRAM, space: 80n, data: new Uint8Array(80), lamports: 5_000_000_000n,
+        parsed: { program: 'nonce', type: 'initialized', info: { authority, blockhash: SYSTEM_PROGRAM } },
+      });
+      const report = await scanSolana(account);
+      expect(rowOf(report, 'rowNonceAuthority')?.authority, String(authority)).toBeUndefined();
+      expect(actionPlan(report).lines, String(authority)).toEqual(['retry']);
+    }
+    expect(lookups()).toBe(0);
   });
 });

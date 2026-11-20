@@ -38,6 +38,7 @@ const copy = {
   scanTrust: 'Read-only. No wallet, no signature, nothing sent on-chain.',
   scanDone: 'Scan complete. Results are below.',
   scanningCaption: 'Reading public chain data: the key, balances and on-chain authorities…',
+  scanningControllers: 'Looking up the controllers of program-derived addresses: their accounts and recent transactions…',
   retry: 'Try again',
   radarCaption: 'Illustration',
   tryLabel: 'Try:',
@@ -204,6 +205,7 @@ const copy = {
   rowUpgradeAuthority: 'Upgrade authority',
   rowBufferAuthority: 'Buffer authority',
   rowSigners: 'Signers',
+  rowExtensions: 'Token-2022 extensions',
 
   accountTitle: 'Program-owned account',
   accountBody: "A program owns this account, so that program's code decides who can change or move what it holds. Below is who can upgrade that code.",
