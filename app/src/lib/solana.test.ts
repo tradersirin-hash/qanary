@@ -210,19 +210,21 @@ function putMint(a: Address, info: Record<string, unknown> = {}) {
 }
 
 const pubkey = (a: Address) => [...getAddressEncoder().encode(a)];
-const u64 = (n: number) => [n, 0, 0, 0, 0, 0, 0, 0];
+/** A little-endian u64. */
+const u64 = (n: number) => Array.from({ length: 8 }, (_, i) => Number((BigInt(n) >> BigInt(8 * i)) & 0xffn));
 const CODE = new Array<number>(100).fill(0xaa);
 
-/** An upgradeable program and its ProgramData account (u32 tag 3, u64 slot, Option<Pubkey>, then the code). */
-function putUpgradeable(program: Address, programData: Address, authority: Address | null) {
+/** An upgradeable program and its ProgramData account (u32 tag 3, u64 slot of the last deploy, Option<Pubkey>, then
+ *  the code). */
+function putUpgradeable(program: Address, programData: Address, authority: Address | null, deploySlot = 9) {
   chain.state.accounts.set(program, { owner: LOADER_UPGRADEABLE, executable: true, data: Uint8Array.from([2, 0, 0, 0, ...pubkey(programData)]) });
   const option = authority ? [1, ...pubkey(authority)] : [0];
-  chain.state.accounts.set(programData, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([3, 0, 0, 0, ...u64(9), ...option, ...CODE]) });
+  chain.state.accounts.set(programData, { owner: LOADER_UPGRADEABLE, data: Uint8Array.from([3, 0, 0, 0, ...u64(deploySlot), ...option, ...CODE]) });
 }
 
-/** A loader v4 program: u64 slot, authority, u64 status (1 deployed, 2 finalized), then the code. */
-const putLoaderV4 = (program: Address, authority: Address, status: number) =>
-  chain.state.accounts.set(program, { owner: LOADER_V4, executable: true, data: Uint8Array.from([...u64(9), ...pubkey(authority), ...u64(status), ...CODE]) });
+/** A loader v4 program: u64 slot of the last deploy, authority, u64 status (1 deployed, 2 finalized), then the code. */
+const putLoaderV4 = (program: Address, authority: Address, status: number, slot = 9) =>
+  chain.state.accounts.set(program, { owner: LOADER_V4, executable: true, data: Uint8Array.from([...u64(slot), ...pubkey(authority), ...u64(status), ...CODE]) });
 
 /** The row with `label` on a controlled result. */
 function rowOf(report: SolanaReport, label: string) {
@@ -1213,6 +1215,77 @@ describe('controller lookup: limits and failures', () => {
     const text = JSON.stringify(report, (_k, v) => (typeof v === 'bigint' ? String(v) : v));
     expect(text).not.toContain('SECRET');
     expect(text).not.toContain('api-key');
+  });
+});
+
+describe('controller lookup: the history of the ProgramData or the program itself (pass 2)', () => {
+  const [program, programData, account] = [synthetic(0x44), synthetic(0x88), synthetic(0x99)];
+  /** A last deploy inside the RPC's history, and one before it. */
+  const IN_WINDOW = FIRST_BLOCK + 5_000;
+  const BEFORE_WINDOW = FIRST_BLOCK - 1;
+  /** The upgrade authority's latest transactions: `n` that name no controller. */
+  const busyAuthority = (n: number) => putHistory(VAULT_0, Array.from({ length: n }, (_, i) => plainTx(VAULT_0, i)));
+  /** `a`'s history: one transaction, the multisig's execute that passes the vault, as an upgrade does. */
+  const upgradeIn = (a: string) => {
+    chain.state.signatures.set(a, [{ ...entry(100), signature: 'upgrade' }]);
+    chain.state.transactions.set('upgrade', squadsExecute(V4_KAMINO, VAULT_0));
+  };
+  /** The addresses whose signature lists the lookup asks for, in order. */
+  const signatureTargets = () => {
+    const targets: string[] = [];
+    chain.state.onLookup = (method, init) => {
+      if (method === 'getSignaturesForAddress') targets.push((JSON.parse(String(init.body)) as { params: [string] }).params[0]);
+      return undefined;
+    };
+    return targets;
+  };
+  const upgradeAuthority = (report: SolanaReport) =>
+    report.kind === 'program' ? report.control : report.kind === 'account' ? report.ownerControl : rowOf(report, 'rowUpgradeAuthority')?.authority;
+
+  /** Each result kind that passes a related account to the lookup: the scanned address, and the account whose history
+   *  pass 2 reads. */
+  const SITES: [string, (slot: number) => Address, Address][] = [
+    ['an upgradeable program', (slot) => (putUpgradeable(program, programData, VAULT_0, slot), program), programData],
+    ['a ProgramData account', (slot) => (putUpgradeable(program, programData, VAULT_0, slot), programData), programData],
+    ['a loader-v4 program', (slot) => (putLoaderV4(program, VAULT_0, 1, slot), program), program],
+    ['a program-owned account', (slot) => {
+      putUpgradeable(program, programData, VAULT_0, slot);
+      chain.state.accounts.set(account, { owner: program, data: Uint8Array.from(CODE) });
+      return account;
+    }, programData],
+  ];
+  for (const [name, setup, related] of SITES) {
+    it(`${name}: after the authority's 40 latest transactions named no controller, finds the upgrade in the related history`, async () => {
+      const scanned = setup(IN_WINDOW);
+      putRecorded(V4_KAMINO);
+      busyAuthority(40);
+      upgradeIn(related);
+      const targets = signatureTargets();
+      const authority = upgradeAuthority(await scanSolana(scanned));
+      expect(authority).toMatchObject({ address: VAULT_0, controller: { type: 'squads_v4', multisig: V4_KAMINO, role: 'vault', index: 0, found: { source: 'transaction', signature: 'upgrade' } } });
+      expect(targets).toEqual([VAULT_0, related]);
+      expect(lookups()).toBeLessThanOrEqual(12);
+    });
+
+    it(`${name}: not for a last deploy older than the RPC's history`, async () => {
+      const scanned = setup(BEFORE_WINDOW);
+      busyAuthority(40);
+      upgradeIn(related);
+      const targets = signatureTargets();
+      expect(upgradeAuthority(await scanSolana(scanned))).toMatchObject({ address: VAULT_0, gap: { code: 'not_matched', examined: 4 } });
+      expect(targets).toEqual([VAULT_0]);
+    });
+  }
+
+  it('not after a list that was not full', async () => {
+    putUpgradeable(program, programData, VAULT_0, IN_WINDOW);
+    putRecorded(V4_KAMINO);
+    busyAuthority(39);
+    upgradeIn(programData);
+    const targets = signatureTargets();
+    expect(await scanSolana(program)).toMatchObject({ control: { address: VAULT_0, gap: { code: 'not_matched', examined: 4 } } });
+    expect(targets).toEqual([VAULT_0]);
+    expect(lookups('getSignaturesForAddress')).toBe(1);
   });
 });
 
