@@ -310,14 +310,16 @@ async function resolveRun({ endpoints, historyEndpoints, fetch, L }, requests, {
   }
 
   /** Looks for a controller of q in one transaction: candidates, the accounts they derive q from, one read of those
-   *  not read yet, then the account's owner, layout and derivation. The first confirmation wins. */
+   *  not read yet, then the account's owner, layout and derivation. The first confirmation wins. When the derivation
+   *  cap stops the candidates, the matches found before it are still read and confirmed: their derivations are done. */
   async function examine(q, signature, tx) {
     const { candidates } = transactionCandidates(tx, q.address, { stakePoolMaxAccounts: L.stakePoolMaxAccounts });
     const matches = [];
     for (const candidate of candidates) {
       const found = await candidateAccounts(candidate, q.address, derivationOptions);
-      if (run.stop || runSignal.aborted) return;
+      if (runSignal.aborted) return;
       matches.push(...found);
+      if (run.stop) break;
     }
     if (matches.length === 0) return;
     try {

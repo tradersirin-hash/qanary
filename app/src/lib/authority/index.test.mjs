@@ -407,6 +407,26 @@ describe('gaps', () => {
     expect(chain.count('getMultipleAccounts')).toBe(0);
   });
 
+  it('the derivation cap reached after a match: the match found before it is still read and confirmed', async () => {
+    // Two other multisigs' executes pass the vault first (vaults 0..255 each, no match), then V4_KAMINO's (vault 0, one
+    // derivation). The same-transaction search over the 64 other accounts (vaults 0..15 each) then passes 1,500.
+    const others = (from, n) => Array.from({ length: n }, (_, i) => key(from + i));
+    const tx = parsedTx({
+      instructions: [
+        ixAccounts(SQUADS_V4, [key(90), ...others(100, 18), VAULT_0]),
+        ixAccounts(SQUADS_V4, [key(91), ...others(120, 18), VAULT_0]),
+        ixAccounts(SQUADS_V4, [V4_KAMINO, ...others(140, 28), VAULT_0]),
+      ],
+      blockTime: FIRST_BLOCK_TIME,
+    });
+    const chain = chainOf({ accounts: { [V4_KAMINO]: recorded(V4_KAMINO) }, signatures: { [VAULT_0]: [entry(1)] }, transactions: { [sig(1)]: tx } });
+    const { node, result } = await resolveOne(chain, pdaRequest);
+    expect(result.stats.derivations).toBe(1500);
+    expect(node).toMatchObject({ status: 'verified', found: { source: 'transaction', signature: sig(1) }, controller: { type: 'squads_v4', multisig: V4_KAMINO, role: 'vault', index: 0 } });
+    expect(chain.counts()).toEqual({ getSignaturesForAddress: 1, getFirstAvailableBlock: 1, getTransaction: 1, getMultipleAccounts: 1 });
+    expect(chain.requests.find((r) => r.method === 'getMultipleAccounts').params[0]).toEqual([V4_KAMINO]);
+  });
+
   it('history for the first two addresses that ask, skipped for the third, not tried without history', async () => {
     const third = await v4VaultPda(V4_KAMINO, 2);
     const fourth = await v4VaultPda(V4_KAMINO, 3);
