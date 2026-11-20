@@ -41,6 +41,10 @@ const chain = vi.hoisted(() => {
     /** Answers a lookup request instead of the chain when it returns a response. */
     onLookup: null as null | ((method: string, init: RequestInit) => Promise<Response> | undefined),
     unexpected: [] as string[],
+    /** The abort signal each kit send was given, in order. */
+    sends: [] as { method: string; abortSignal: AbortSignal | undefined }[],
+    /** Runs while a counted kit call is in flight, before it replies. */
+    onKit: null as null | ((method: string, config?: Encoding) => void),
   };
   const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
   /** Every reply as kit delivers it: context.slot, lamports and space are bigints. */
@@ -58,20 +62,35 @@ const chain = vi.hoisted(() => {
     const { offset = 0, length = bytes.length } = config.dataSlice ?? {};
     return { ...base, data: [b64(bytes.slice(offset, offset + length)), 'base64'] };
   };
+  type SendOptions = { abortSignal?: AbortSignal };
+  /** One kit send, as kit's fetch transport behaves: a signal already aborted refuses the request before it is made
+   *  (not counted), and one that aborts while the request is in flight rejects it with its reason. */
+  const send = async <T>(method: string, options: SendOptions | undefined, config: Encoding | undefined, answer: () => T): Promise<T> => {
+    const abortSignal = options?.abortSignal;
+    state.sends.push({ method, abortSignal });
+    abortSignal?.throwIfAborted();
+    const result = answer();
+    state.onKit?.(method, config);
+    abortSignal?.throwIfAborted();
+    return result;
+  };
   const rpc = {
     getAccountInfo: (a: string, config?: Encoding) => ({
-      send: async () => reply('getAccountInfo', encoded(state.accounts.get(a), config), state.accounts.get(a)?.slot),
+      send: (options?: SendOptions) =>
+        send('getAccountInfo', options, config, () => reply('getAccountInfo', encoded(state.accounts.get(a), config), state.accounts.get(a)?.slot)),
     }),
     getMultipleAccounts: (addresses: string[], config?: Encoding) => ({
-      send: async () => reply('getMultipleAccounts', addresses.map((a) => encoded(state.accounts.get(a), config))),
+      send: (options?: SendOptions) =>
+        send('getMultipleAccounts', options, config, () => reply('getMultipleAccounts', addresses.map((a) => encoded(state.accounts.get(a), config)))),
     }),
-    getTokenAccountsByOwner: () => ({ send: async () => reply('getTokenAccountsByOwner', []) }),
+    getTokenAccountsByOwner: () => ({ send: (options?: SendOptions) => send('getTokenAccountsByOwner', options, undefined, () => reply('getTokenAccountsByOwner', [])) }),
     getTokenSupply: () => ({
-      send: async () => {
-        const res = reply('getTokenSupply', { amount: '0', decimals: 0, uiAmount: null, uiAmountString: state.supply });
-        if (state.supply instanceof Error) throw state.supply;
-        return res;
-      },
+      send: (options?: SendOptions) =>
+        send('getTokenSupply', options, undefined, () => {
+          const res = reply('getTokenSupply', { amount: '0', decimals: 0, uiAmount: null, uiAmountString: state.supply });
+          if (state.supply instanceof Error) throw state.supply;
+          return res;
+        }),
     }),
   };
   const json = (body: object, status = 200) => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, ...body }), { status });
@@ -291,6 +310,8 @@ beforeEach(() => {
   chain.state.lookupSlot = 500;
   chain.state.onLookup = null;
   chain.state.unexpected = [];
+  chain.state.sends = [];
+  chain.state.onKit = null;
   vi.stubGlobal('fetch', chain.fetch);
   jup.fetchHoldings.mockReset().mockResolvedValue(null);
   jup.fetchUsdPrices.mockReset().mockResolvedValue({ prices: {}, partial: false, failed: false });
@@ -1189,6 +1210,48 @@ describe('controller lookup: limits and failures', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(at).toBeGreaterThan(0);
     expect(chain.state.lookupUrls.length).toBe(at);
+  });
+
+  it('cancels the kit read in flight when its signal aborts, and starts no read after it', async () => {
+    const mint = synthetic(0x22);
+    putMint(mint, { mintAuthority: VAULT_0 });
+    const controller = new AbortController();
+    const reason = new Error('a newer scan started');
+    let atAbort = -1;
+    // The abort comes while the jsonParsed getMultipleAccounts of the mint's authority is in flight.
+    chain.state.onKit = (method, config) => {
+      if (method !== 'getMultipleAccounts' || config?.encoding !== 'jsonParsed' || atAbort >= 0) return;
+      controller.abort(reason);
+      atAbort = kitCalls();
+    };
+    await expect(scanSolana(mint, { signal: controller.signal })).rejects.toBe(reason);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The head, the parsed mint and that read; its retry is refused before it is made, and no lookup starts.
+    expect(atAbort).toBe(3);
+    expect(kitCalls()).toBe(atAbort);
+    expect(lookups()).toBe(0);
+    expect(chain.state.sends.map((s) => s.method)).toEqual(['getAccountInfo', 'getAccountInfo', 'getMultipleAccounts', 'getMultipleAccounts']);
+    expect(chain.state.sends.every((s) => s.abortSignal === controller.signal)).toBe(true);
+  });
+
+  it('gives the scan\'s signal to every kit read', async () => {
+    const { scanSolana: scanKeyed } = await load(KEYED_RPC);
+    const { signal } = new AbortController();
+    // A scaled mint on a configured RPC: its head, the parsed mint, its authority's multisig lookup and its UI supply.
+    const mint = synthetic(0x22);
+    putMint(mint, { mintAuthority: KEY, extensions: [{ extension: 'scaledUiAmountConfig', state: { authority: null, multiplier: '1.5' } }] });
+    chain.state.supply = '5';
+    await scanKeyed(mint, { signal });
+    // A scanned multisig: its head, then its account and its program's, then the addresses it signs as.
+    putRecorded(V4_KAMINO);
+    await scanKeyed(V4_KAMINO, { signal });
+    // A wallet whose Jupiter holdings fail, on a configured RPC: its head and its token accounts.
+    putWallet(KEY, 1n);
+    await scanKeyed(KEY, { signal });
+    expect(calls('getTokenSupply')).toBe(1);
+    expect(calls('getTokenAccountsByOwner')).toBe(2);
+    expect(chain.state.sends).toHaveLength(kitCalls());
+    expect(chain.state.sends.filter((s) => s.abortSignal !== signal)).toEqual([]);
   });
 
   it('reports the controller stage once for a card with a program-derived authority, never for a key', async () => {
