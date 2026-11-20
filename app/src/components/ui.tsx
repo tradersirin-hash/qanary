@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
 import { t, tOn, type Key } from '../copy';
 import type { Cluster } from '../lib/cluster';
 import { short } from '../lib/format';
@@ -6,6 +6,13 @@ import { explorer } from '../lib/links';
 import { AlertTriangle, ArrowUpRight, Branch, Check, Copy, Info, ShieldCheck } from './icons';
 
 export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+/** Fills {name} placeholders in a copy string with elements, such as in-text links. */
+export function rich(key: Key, parts: Record<string, ReactNode>) {
+  return t(key)
+    .split(/\{(\w+)\}/)
+    .map((piece, i) => <Fragment key={i}>{i % 2 ? parts[piece] : piece}</Fragment>);
+}
 export type Tone = 'bad' | 'warn' | 'good' | 'info' | 'muted';
 
 const toneClass: Record<Tone, string> = {

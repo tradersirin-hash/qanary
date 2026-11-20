@@ -1,20 +1,13 @@
-import { Fragment, useId, type ReactNode } from 'react';
-import { t, type Key } from '../copy';
+import { useId, type ReactNode } from 'react';
+import { t } from '../copy';
 import { RECORD } from '../data/qday';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from '../lib/constants';
 import { Link, PATHS } from '../lib/router';
-import { DotList } from './ui';
+import { DotList, rich } from './ui';
 import { ACTION_LINE, PRIORITY_LINE, type ActionId, type ActionPlan } from './verdict';
 
 const LINK = 'font-medium text-canary hover:underline';
 const record = () => t('helpRecord', { bits: RECORD.bits, target: RECORD.targetBits });
-
-/** Fills {name} placeholders in a copy string with elements, such as in-text links. */
-function rich(key: Key, parts: Record<string, ReactNode>) {
-  return t(key)
-    .split(/\{(\w+)\}/)
-    .map((piece, i) => <Fragment key={i}>{i % 2 ? parts[piece] : piece}</Fragment>);
-}
 
 /** A collapsed "What can I do?" answer under an exposed-wallet verdict. */
 function HelpDetails({ items }: { items: ReactNode[] }) {

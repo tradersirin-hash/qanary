@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amount, bigintText, decimalText, exactUnits, utcMinute } from './format';
+import { amount, bigintText, decimalText, durationText, exactUnits, utcMinute } from './format';
 
 describe('exactUnits', () => {
   it('writes a raw amount in units exactly, with no rounding', () => {
@@ -51,5 +51,21 @@ describe('bigintText', () => {
   it('groups thousands', () => {
     expect(bigintText(466443963n)).toBe('466,443,963');
     expect(bigintText(0n)).toBe('0');
+  });
+});
+
+describe('durationText', () => {
+  it('writes a time lock in at most two units, with the exact seconds when they leave a remainder out', () => {
+    const PINNED: [number, string][] = [
+      [0, '0 s'], [45, '45 s'], [90, '1 min 30 s'], [3600, '1 h'], [3661, '1 h 1 min (3,661 s)'], [43200, '12 h'], [86400, '24 h'],
+      [90000, '25 h'], [172800, '2 d'], [183600, '2 d 3 h'], [183660, '2 d 3 h (183,660 s)'], [604800, '7 d'],
+    ];
+    for (const [seconds, text] of PINNED) expect(durationText(seconds), String(seconds)).toBe(text);
+  });
+
+  it('keeps hours below 48 h and never drops seconds silently', () => {
+    expect(durationText(172799)).toBe('47 h 59 min (172,799 s)');
+    expect(durationText(3601)).toBe('1 h (3,601 s)');
+    expect(durationText(4_294_967_295)).toBe('49710 d 6 h (4,294,967,295 s)');
   });
 });
