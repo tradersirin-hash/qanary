@@ -389,7 +389,7 @@ function oracleTone(rows: ControlRow[]): Tone {
 
 const QUANTUM_VALUES = [
   'key', 'multisig_one', 'multisig', 'multisig_pda', 'members_one', 'members', 'members_pda', 'config_key', 'config_pda', 'dao', 'pda', 'none', 'other_rows',
-  'not_read', 'owner_key', 'owner_pda', 'owner_none', 'owner_not_read',
+  'not_read', 'owner_key', 'owner_members', 'owner_dao', 'owner_pda', 'owner_none', 'owner_not_read',
 ];
 
 describe('R11: the row that sets the verdict, over every card', () => {
@@ -699,6 +699,36 @@ describe('controllers: one authority', () => {
     expect(verdictOf(walletBehind(V4_1OF2)).tone).toBe('bad');
     expect(walletAxes('pda')).toEqual(walletAxes('pda', undefined));
   });
+});
+
+describe('controllers: the owner program of a program-owned account', () => {
+  type Want = { tone: Tone; quantum: string; keys?: number; today: string | null; timeLock?: unknown };
+  const TABLE: [string, Authority, Want][] = [
+    ['an Ed25519 upgrade key', KEY, { tone: 'bad', quantum: 'owner_key', today: 'todayKey' }],
+    ['a program-derived address whose controller is not identified', NID_HISTORY, { tone: 'info', quantum: 'owner_pda', today: null }],
+    ['a multisig one member can act for alone', V4_1OF2, { tone: 'bad', quantum: 'owner_key', today: 'todayKey', timeLock: { kind: 'none' } }],
+    ['a multisig with an Ed25519 config authority', V4_CFG_KEY, { tone: 'bad', quantum: 'owner_key', today: 'todayKey', timeLock: { kind: 'config', seconds: 0 } }],
+    ['a 2-of-3 multisig', V4_2OF3, { tone: 'info', quantum: 'owner_members', keys: 2, today: 'todayMultisig', timeLock: { kind: 'none' } }],
+    ['a time-locked 5-of-10 multisig', V4_TL, { tone: 'info', quantum: 'owner_members', keys: 5, today: 'todayMultisig', timeLock: { kind: 'waits', seconds: 86_400 } }],
+    ['a Squads v3 multisig', V3, { tone: 'info', quantum: 'owner_members', keys: 4, today: 'todayMultisig', timeLock: { kind: 'none_type' } }],
+    ['a multisig whose members cannot act alone', V4_PDA_MEMBERS, { tone: 'info', quantum: 'owner_pda', today: null, timeLock: { kind: 'none' } }],
+    ['a multisig with a program-derived config authority', V4_CFG_PDA, { tone: 'info', quantum: 'owner_pda', today: 'todayMultisig', timeLock: { kind: 'config', seconds: 0 } }],
+    ['a DAO', DAO, { tone: 'info', quantum: 'owner_dao', today: null, timeLock: { kind: 'not_read' } }],
+    ['a stake pool', POOL, { tone: 'info', quantum: 'owner_pda', today: null }],
+  ];
+  for (const [name, owner, want] of TABLE) {
+    it(`upgraded through ${name}: ${want.tone}, ${want.quantum}`, () => {
+      const v = accountAxes(owner);
+      expect({ tone: v.tone, quantum: v.quantum, keys: v.keys, today: v.today, timeLock: v.timeLock }).toEqual({ keys: undefined, timeLock: undefined, ...want });
+      expect([v.control, v.counts, v.basisRow, v.decidingRow]).toEqual(['program', undefined, null, null]);
+      expect(v.evidence).toEqual({ level: 'verified', controller: null });
+      // The header, the row's badge and the plan agree: red, and a step to take, exactly when one key can act.
+      expect(v.tone === 'bad').toBe(keysToAct(owner) === 1);
+      expect(controlBadge(owner)[0] === 'bad').toBe(v.tone === 'bad');
+      expect(actionPlan(accountReport(owner)).priority === 'step').toBe(v.tone === 'bad');
+      expect(verdictOf(accountReport(owner))).toEqual(v);
+    });
+  }
 });
 
 describe('controllers: a config authority no key can sign for', () => {

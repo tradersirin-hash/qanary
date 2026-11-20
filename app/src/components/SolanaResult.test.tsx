@@ -425,6 +425,26 @@ describe('SolanaResult with controllers', () => {
     expect(text).toContain(t('actConfigAuthority'));
   });
 
+  it('heads a program-owned account by the controller behind its owner program\'s upgrade authority', () => {
+    const account = (ownerControl: Authority): SolanaReport => ({ ...base, kind: 'account', owner: ADDRESS, ownerControl });
+    const dl = (report: SolanaReport) => textOf(render(report).match(/<dl[^>]*>(.*?)<\/dl>/s)?.[1] ?? '');
+    const oneOfTwo = dl(account(behind(v4(1, [member(1), member(2)], 1))));
+    expect(oneOfTwo).toContain(t('vProgramControlled'));
+    expect(oneOfTwo).toContain(t('qOwnerKey'));
+    expect(oneOfTwo).toContain(t('axisToday'));
+    expect(textOf(render(account(behind(v4(1, [member(1), member(2)], 1)))))).toContain(t('prioStep'));
+    const locked = dl(account(V4_TL));
+    expect(locked).toContain(t('qOwnerMembers', { k: 5 }));
+    expect(locked).toContain('An approved transaction waits 24 h before it can run.');
+    expect(textOf(render(account(V4_TL)))).toContain(t('prioPlan'));
+    const dao = dl(account(DAO));
+    expect(dao).toContain(t('qOwnerDao'));
+    expect(dao).toContain(t('tlNotRead'));
+    const pool = dl(account(behind(POOL_CONTROLLER)));
+    expect(pool).toContain(t('qOwnerPda'));
+    expect(pool).not.toContain(t('axisTimeLock'));
+  });
+
   it('says a config authority no key can sign for leaves the config as it is, and suggests no time lock', () => {
     const frozen = behind(v4(2, [member(1), member(2), member(3)], 2, { configAuthority: { address: addr('BurnedConfigAuthority'), kind: 'burned' } }));
     const text = textOf(render(controlled('mintTitle', 'mintBody', 'authority', [row('rowMintAuthority', frozen), row('rowFreezeAuthority', null)])));

@@ -158,6 +158,8 @@ export type QuantumClass =
   | 'other_rows'
   | 'not_read'
   | 'owner_key'
+  | 'owner_members'
+  | 'owner_dao'
   | 'owner_pda'
   | 'owner_none'
   | 'owner_not_read';
@@ -290,16 +292,20 @@ export function programAxes(c: ProgramControl): CardVerdict & { body: Key } {
 }
 
 /** A program-owned account. Its owner field was read, so it is always program-controlled; only the owner program's
- *  upgrade authority is read, never keys kept in its state. */
+ *  upgrade authority is read, never keys kept in its state. The quantum line, the Today line and the time lock are
+ *  that upgrade authority's, through the controller the lookup identified behind it (checked before its key kind):
+ *  red when one key can upgrade the owner program, blue when none can alone. */
 export function accountAxes(owner: ProgramControl): CardVerdict {
   const base = { control: 'program', evidence: verified(), ...NO_ROW } as const;
   if (owner === undefined) return { ...base, tone: 'muted', quantum: 'owner_not_read', today: null };
-  if (owner && owner !== 'closed' && owner !== 'builtin') {
-    return owner.kind === 'exposed'
-      ? { ...base, tone: 'bad', quantum: 'owner_key', today: todayNote([owner]) }
-      : { ...base, tone: 'info', quantum: 'owner_pda', today: null };
-  }
-  return { ...base, tone: 'info', quantum: 'owner_none', today: null };
+  if (owner === null || owner === 'closed' || owner === 'builtin') return { ...base, tone: 'info', quantum: 'owner_none', today: null };
+  const keys = keysToAct(owner);
+  const lock = timeLockOf(owner);
+  const facts = { ...base, today: todayNote([owner]), ...(lock && { timeLock: lock }) };
+  if (keys === 1) return { ...facts, tone: 'bad', quantum: 'owner_key' };
+  if (owner.controller?.type === 'governance') return { ...facts, tone: 'info', quantum: 'owner_dao' };
+  if (keys !== null) return { ...facts, tone: 'info', quantum: 'owner_members', keys };
+  return { ...facts, tone: 'info', quantum: 'owner_pda' };
 }
 
 /** A system-owned address: an Ed25519 key, or a program-derived address, with the controller the lookup identified or
@@ -546,6 +552,8 @@ export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
   other_rows: 'qOtherRows',
   not_read: 'qNotRead',
   owner_key: 'qOwnerKey',
+  owner_members: 'qOwnerMembers',
+  owner_dao: 'qOwnerDao',
   owner_pda: 'qOwnerPda',
   owner_none: 'qOwnerNone',
   owner_not_read: 'qOwnerNotRead',

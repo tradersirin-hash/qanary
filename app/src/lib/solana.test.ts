@@ -1297,6 +1297,20 @@ describe('controller lookup: the header', () => {
     expect(coverageNotes(report)).toEqual(['history', 'notChecked', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']);
   });
 
+  it('heads a program-owned account by the Squads v4 multisig behind its owner program\'s upgrade authority', async () => {
+    const account = synthetic(0x99);
+    putUpgradeable(KLEND, synthetic(0x88), VAULT_0);
+    chain.state.accounts.set(account, { owner: KLEND, data: Uint8Array.from(CODE) });
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    const report = await scanSolana(account);
+    expect(report).toMatchObject({ kind: 'account', ownerControl: { address: VAULT_0, controller: { type: 'squads_v4', multisig: V4_KAMINO, role: 'vault', index: 0 } } });
+    const v = verdictOf(report);
+    expect([v.tone, v.control, v.quantum, v.keys, v.today]).toEqual(['info', 'program', 'owner_members', 5, 'todayMultisig']);
+    expect(v.timeLock).toEqual({ kind: 'waits', seconds: 86_400 });
+    expect(actionPlan(report).priority).toBe('plan');
+  });
+
   it('keeps a stake pool\'s withdraw authority program-controlled, and says history was read', async () => {
     putMint(POOL_MINT, { mintAuthority: WITHDRAW, supply: '1000000000', decimals: 9 });
     putRecorded(POOL);

@@ -76,8 +76,10 @@ The second line of the list. It states whether the keys behind the header are Ed
 | No key holds the authority: revoked or never set, no upgrade key, built-in or closed. | `qNone` |
 | No supply or fund authority holds a key, but another row does. | `qOtherRows` |
 | The authority was not read. | `qNotRead` |
-| A program-owned account whose owner program has one Ed25519 upgrade key. | `qOwnerKey` |
-| A program-owned account whose owner program is upgraded through a program-derived address. | `qOwnerPda` |
+| A program-owned account whose owner program one Ed25519 key can upgrade: its upgrade key, or behind a program-derived upgrade authority a multisig one member can act for alone or whose config authority is an Ed25519 key. | `qOwnerKey` |
+| A program-owned account whose owner program is upgraded through a Squads or Coral multisig, and an upgrade takes k distinct Ed25519 members ([section 7](#7-who-stands-behind-a-program-derived-address)). | `qOwnerMembers` |
+| A program-owned account whose owner program is upgraded through an SPL Governance account. | `qOwnerDao` |
+| A program-owned account whose owner program is upgraded through any other program-derived address: one whose controller is not identified, a stake pool's withdraw authority, or a multisig whose Ed25519 members cannot act on their own or whose config authority is a program-derived address. | `qOwnerPda` |
 | A program-owned account whose owner program has no upgrade key, is built in or is closed. | `qOwnerNone` |
 | A program-owned account whose owner program's upgrade authority was not read. | `qOwnerNotRead` |
 
@@ -87,7 +89,7 @@ Whoever can upgrade a program can also replace every check it makes, post-quantu
 
 ## 4. Time lock
 
-The third line of the list, shown when the authority that sets the header has a Squads, Coral or SPL Governance controller. It states a fact; a time lock never changes the header's colour, the row marked "Sets the verdict" or the priority of what to do today.
+The third line of the list, shown when the authority that sets the header has a Squads, Coral or SPL Governance controller, and on a program-owned account when its owner program's upgrade authority has one. It states a fact; a time lock never changes the header's colour, the row marked "Sets the verdict" or the priority of what to do today.
 
 | Shown when | Line |
 |---|---|
@@ -377,6 +379,8 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `qOtherRows` | No supply or fund authority holds a key. The rows below show the kind of every other key. |
 | `qNotRead` | Not determined: Scan could not read who controls this. |
 | `qOwnerKey` | Its owner program can be upgraded by one Ed25519 key: quantum-exposed. |
+| `qOwnerMembers` | Its owner program is upgraded through a multisig: proposing, approving and executing an upgrade takes {k} of its Ed25519 member keys, which are quantum-exposed. |
+| `qOwnerDao` | Its owner program is upgraded through a DAO: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read. |
 | `qOwnerPda` | Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide. |
 | `qOwnerNone` | No key can upgrade its owner program. |
 | `qOwnerNotRead` | Not determined: Scan could not read who can upgrade its owner program. |

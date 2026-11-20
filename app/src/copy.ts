@@ -271,6 +271,10 @@ const copy = {
   qOtherRows: 'No supply or fund authority holds a key. The rows below show the kind of every other key.',
   qNotRead: 'Not determined: Scan could not read who controls this.',
   qOwnerKey: 'Its owner program can be upgraded by one Ed25519 key: quantum-exposed.',
+  qOwnerMembers:
+    'Its owner program is upgraded through a multisig: proposing, approving and executing an upgrade takes {k} of its Ed25519 member keys, which are quantum-exposed.',
+  qOwnerDao:
+    'Its owner program is upgraded through a DAO: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read.',
   qOwnerPda: "Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide.",
   qOwnerNone: 'No key can upgrade its owner program.',
   qOwnerNotRead: 'Not determined: Scan could not read who can upgrade its owner program.',
