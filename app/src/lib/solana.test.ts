@@ -1406,7 +1406,9 @@ describe('scanned controllers', () => {
     expect(rowOf(report, 'rowWithdrawAuthority')).toMatchObject({
       critical: true, authority: { address: WITHDRAW, kind: 'pda', controller: { type: 'stake_pool', pool: POOL, poolMint: POOL_MINT, mintAuthorityMatches: true, poolMintMatches: null } },
     });
-    expect(rowOf(report, 'rowManager')).toMatchObject({ critical: false, authority: { kind: 'pda' } });
+    // The manager and staker are program-derived addresses, which the card shows without looking them up, and says so.
+    expect(rowOf(report, 'rowManager')).toMatchObject({ critical: false, authority: { kind: 'pda', gap: { code: 'on_card' } } });
+    expect(rowOf(report, 'rowStaker')).toMatchObject({ critical: false, authority: { kind: 'pda', gap: { code: 'on_card' } } });
     expect(signs(report).map((s) => [s.role, s.address])).toEqual([['withdraw_authority', WITHDRAW]]);
     expect(verdictOf(report)).toMatchObject({ control: 'program', quantum: 'pda' });
   });
@@ -1419,8 +1421,8 @@ describe('scanned controllers', () => {
     expect(report).toMatchObject({ title: 'governanceTitle', rows: [{ label: 'rowGovernance', authority: { controller: { type: 'governance', role: 'governance', listed: true } } }] });
     expect(signs(report).map((s) => s.role)).toEqual(['governance', 'treasury']);
     expect(signs(report)[0].address).toBe(GOVERNANCE);
-    // The program's upgrade authority is shown, not looked up.
-    expect(report).toMatchObject({ ownerControl: { address: VAULT_0, kind: 'pda' } });
+    // The program's upgrade authority is shown, not looked up, and says so.
+    expect(report).toMatchObject({ ownerControl: { address: VAULT_0, kind: 'pda', gap: { code: 'on_card' } } });
     expect(verdictOf(report)).toMatchObject({ control: 'dao' });
   });
 

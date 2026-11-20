@@ -133,7 +133,9 @@ export type GapCode =
   | 'account_cut'
   | 'v4_multisig_account'
   | 'v3_multisig_account'
-  | 'no_crypto';
+  | 'no_crypto'
+  /** Scan's own: a row on a scanned controller's card, which looks up no controller. */
+  | 'on_card';
 /** Why the controller of a program-derived address is not identified. */
 export type ControllerGap = {
   code: GapCode;
@@ -1010,10 +1012,16 @@ function ownerControlOf(ownerAccount: Head | null, programData: Head | null | un
   return authorityOf(addressDecoder.decode(ownerAccount.bytes.slice(8, 40)));
 }
 
+/** A program-derived authority a scanned controller's card shows without a lookup, with the gap that says so. */
+function notLookedUp(a: Authority | undefined): Authority | undefined {
+  return lookedUp(a) ? { ...a, gap: { code: 'on_card' } } : a;
+}
+
 /** A scanned Squads v4 or v3 multisig, Coral multisig, SPL Governance account or stake pool: what it is, every
  *  address it signs as with its SOL, and who can upgrade its program. Three calls in all, as the account card: the
  *  head, this account with its owner program, then the ProgramData, the signs-as addresses and a pool's mint. No
- *  lookup: its members, config authority, manager and staker are shown as they are. */
+ *  lookup: its members, config authority, manager and staker are shown as they are, and a program-derived manager,
+ *  staker or program upgrade authority says its controller was not looked up here. */
 async function controllerCard(r: Reader, a: Address, facts: ControllerFacts, owner: Address, ownerAccount: Head | null): Promise<Card> {
   const signs = await signerAddresses(facts).catch(() => []);
   const programData = ownerAccount?.owner === LOADER_UPGRADEABLE ? programDataOf(ownerAccount.bytes) : undefined;
@@ -1049,14 +1057,16 @@ async function controllerCard(r: Reader, a: Address, facts: ControllerFacts, own
             : undefined,
           critical: true,
         },
-        { label: 'rowManager', authority: authorityOf(facts.manager.address), critical: false },
-        { label: 'rowStaker', authority: authorityOf(facts.staker.address), critical: false },
+        { label: 'rowManager', authority: notLookedUp(authorityOf(facts.manager.address)), critical: false },
+        { label: 'rowStaker', authority: notLookedUp(authorityOf(facts.staker.address)), critical: false },
       );
       break;
     }
   }
+  const control = ownerControlOf(ownerAccount, programData && at(programData));
   return {
-    kind: 'controlled', ...CONTROLLER_CARD[facts.type], subject: 'authority', rows, signsAs, owner, ownerControl: ownerControlOf(ownerAccount, programData && at(programData)),
+    kind: 'controlled', ...CONTROLLER_CARD[facts.type], subject: 'authority', rows, signsAs, owner,
+    ownerControl: control === 'closed' || control === 'builtin' ? control : notLookedUp(control),
   };
 }
 

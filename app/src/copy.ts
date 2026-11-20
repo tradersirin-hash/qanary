@@ -399,6 +399,7 @@ const copy = {
   ctlrPoolMint: 'Its pool token is the mint scanned here.',
   ctlrPoolMintAuthority: "The pool token's mint authority is this withdraw authority.",
   ctlrFoundAccount: "Read from this address's own account.",
+  ctlrFoundCard: 'Scan derived this address from the account scanned here and read that account.',
   ctlrFoundTx: "Found in transaction {sig}: Scan derived this address from the controller and read the controller's account.",
   ctlrScanHint: 'If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as.',
   ctlrScan: 'Scan controller',
@@ -444,6 +445,8 @@ const copy = {
   nidV3Multisig:
     "This address is a Squads v3 multisig account. The Squads v3 program signs as it (authority 0) only to run the multisig's own instructions, never another program's, so Scan names no controller for it. Scan it to see its members and the authorities it signs as.",
   nidNoCrypto: 'Controller not identified: this page cannot derive addresses (no Web Crypto).',
+  nidOnCard:
+    'Controller not looked up: Scan does not look up the controllers on the card of a scanned multisig, DAO or stake pool. Scan this address to look it up.',
 
   evmTitle: 'EVM address',
   evmExposedBody:

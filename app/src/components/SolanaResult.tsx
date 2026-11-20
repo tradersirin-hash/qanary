@@ -317,6 +317,8 @@ function CardBody({
                 authority={report.ownerControl === 'closed' || report.ownerControl === 'builtin' ? null : report.ownerControl}
                 badge={controlBadge(report.ownerControl)}
                 evidence={controlEvidence(report.ownerControl)}
+                onScan={onScan}
+                busy={busy}
               />
             )}
           </div>

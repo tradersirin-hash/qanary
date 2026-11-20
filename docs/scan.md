@@ -120,7 +120,7 @@ Every authority row, and the "Who controls it" line, states how it was read, in 
 | Word | In Scan |
 |---|---|
 | verified on-chain | Scan read the field in the account data of this result and decoded it: the key kind (an Ed25519 key or a program-derived address), a multisig's threshold and signers, or no authority. A closed or built-in program is read from the account itself. After it, "controller verified on-chain" names a controller Scan verified, as below. |
-| not identified | Shown as "controller not identified" after "verified on-chain" for a program-derived address: the address is verified to have no private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why ([section 7](#7-who-stands-behind-a-program-derived-address)). |
+| not identified | Shown as "controller not identified" after "verified on-chain" for a program-derived address: the address is verified to have no private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why ([section 7](#7-who-stands-behind-a-program-derived-address)). The program-derived signers of an SPL Token multisig, and the members, config authority, manager and staker a controller lists, carry no evidence word of their own; "Not covered by this result" names them (`covPdaNotIdentified`). |
 | not read | The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None". |
 | inferred from history | Watch's word for a controller found in transaction history and not confirmed. Scan does not produce it. |
 
@@ -130,7 +130,10 @@ A token amount in a value line is verified on-chain and written out exactly, nev
 
 ## 7. Who stands behind a program-derived address
 
-A program-derived address has no private key: a program signs as it. For every program-derived address on a result, except the signers of an SPL Token multisig, Scan looks up which controller that is.
+A program-derived address has no private key: a program signs as it. For a program-derived wallet, and for every program-derived address on an authority row, Scan looks up which controller that is, with these exceptions:
+
+- the signers of an SPL Token multisig, and the members, config authority, manager and staker a controller lists, are shown with their key kind only;
+- on a scanned multisig, governance account or stake pool's card, the manager, the staker and the program's upgrade authority are not looked up; when one is a program-derived address, its row says so (`nidOnCard`), and scanning that address looks it up.
 
 **Controllers Scan decodes:**
 
@@ -173,6 +176,7 @@ A program-derived address has no private key: a program signs as it. For every p
 | The address is a Squads v4 multisig account. | `nidV4Multisig` |
 | The address is a Squads v3 multisig account. | `nidV3Multisig` |
 | The browser has no Web Crypto, which deriving addresses needs. | `nidNoCrypto` |
+| A row on a scanned multisig, governance account or stake pool's card: its manager, its staker or its program's upgrade authority. | `nidOnCard` |
 
 **A Squads v4 multisig account used as an authority** is not identified. The Squads v4 program signs as the multisig's vaults, and nothing Scan reads shows it signing as the multisig account itself. Scanning the multisig shows its members and its vaults.
 
@@ -188,7 +192,7 @@ A program-derived address has no private key: a program signs as it. For every p
 - an Ed25519 config authority can change the members alone, so such a multisig counts as one key (`qConfigKey`). A config authority that is a program-derived address leaves only a count of one standing (`qConfigPda` otherwise). A config authority no key can sign for changes nothing, so the members' count stands;
 - a DAO and a stake pool have no count: their programs' own checks decide.
 
-**Scanned controller cards.** Scanning a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool shows what it is (its threshold and members, its realm, or its manager and staker), a "Signs as" list with each address's SOL, and its program's upgrade authority. It takes 3 calls and no lookup.
+**Scanned controller cards.** Scanning a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool shows what it is (its threshold and members, its realm, or its manager and staker), a "Signs as" list with each address's SOL, and its program's upgrade authority. It takes 3 calls and no lookup. A stake pool's withdraw authority row says Scan derived it from the scanned pool (`ctlrFoundCard`); the members, governance account and pool rows are the scanned account itself (`ctlrFoundAccount`).
 
 ## 8. "Sets the verdict"
 
@@ -482,6 +486,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `ctlrPoolMint` | Its pool token is the mint scanned here. |
 | `ctlrPoolMintAuthority` | The pool token's mint authority is this withdraw authority. |
 | `ctlrFoundAccount` | Read from this address's own account. |
+| `ctlrFoundCard` | Scan derived this address from the account scanned here and read that account. |
 | `ctlrFoundTx` | Found in transaction {sig}: Scan derived this address from the controller and read the controller's account. |
 | `ctlrScanHint` | If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as. |
 | `ctlrScan` | Scan controller |
@@ -519,6 +524,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `nidV4Multisig` | This address is a Squads v4 multisig account, not one of its vaults, and Scan does not identify what can sign as it. Scan it to see its members and the vaults it signs as. |
 | `nidV3Multisig` | This address is a Squads v3 multisig account. The Squads v3 program signs as it (authority 0) only to run the multisig's own instructions, never another program's, so Scan names no controller for it. Scan it to see its members and the authorities it signs as. |
 | `nidNoCrypto` | Controller not identified: this page cannot derive addresses (no Web Crypto). |
+| `nidOnCard` | Controller not looked up: Scan does not look up the controllers on the card of a scanned multisig, DAO or stake pool. Scan this address to look it up. |
 | `srcSolana` | Read-only · Solana mainnet |
 | `srcSlot` | slot {slot} |
 | `srcSlots` | slots {min} to {max} |

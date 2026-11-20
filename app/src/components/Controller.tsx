@@ -124,8 +124,13 @@ function KeyLine({ label, k }: { label: Key; k: { address: Address; kind: Member
   );
 }
 
-function Found({ c }: { c: Controller }) {
-  if (c.found.source === 'account') return <p className={LINE}>{t('ctlrFoundAccount')}</p>;
+/** Roles whose address is the controller account itself: a scanned multisig, or a governance account. */
+const OWN_ACCOUNT = new Set<Controller['role']>(['multisig', 'governance']);
+
+/** How the controller was found: from the address's own account, from the account scanned here (on a controller card,
+ *  a pool's withdraw authority is derived from the scanned pool), or in a transaction. */
+function Found({ c, onCard }: { c: Controller; onCard: boolean }) {
+  if (c.found.source === 'account') return <p className={LINE}>{t(onCard && !OWN_ACCOUNT.has(c.role) ? 'ctlrFoundCard' : 'ctlrFoundAccount')}</p>;
   const { signature } = c.found;
   return (
     <p className={`${LINE} wrap-anywhere`}>
@@ -141,17 +146,18 @@ function Found({ c }: { c: Controller }) {
 }
 
 function GapLines({ gap, address, onScan, busy }: { gap: ControllerGap; address: Address; onScan: (addr: string) => void; busy: boolean }) {
-  // A Squads v4 or v3 multisig account is itself the thing to scan; a row that was not looked up has nothing to try.
+  // A Squads v4 or v3 multisig account is itself the thing to scan, and so is a row a controller card did not look up;
+  // a row that was not looked up for the result's limits has nothing to try.
   const multisigAccount = gap.code === 'v4_multisig_account' || gap.code === 'v3_multisig_account';
-  const hint = gap.code !== 'not_tried' && gap.code !== 'skipped' && !multisigAccount;
+  const hint = gap.code !== 'not_tried' && gap.code !== 'skipped' && gap.code !== 'on_card' && !multisigAccount;
   return (
     <>
       <p className={LINE}>{t(...gapLine(gap))}</p>
       {hint && <p className={LINE}>{t('ctlrScanHint')}</p>}
-      {multisigAccount && (
+      {(multisigAccount || gap.code === 'on_card') && (
         <div>
           <Button size="sm" disabled={busy} onClick={() => onScan(address)}>
-            {t('ctlrScan')}
+            {t(multisigAccount ? 'ctlrScan' : 'scan')}
           </Button>
         </div>
       )}
@@ -210,7 +216,7 @@ export function ControllerBlock({
           {c.mintAuthorityMatches && <p className={LINE}>{t('ctlrPoolMintAuthority')}</p>}
         </>
       )}
-      <Found c={c} />
+      <Found c={c} onCard={onCard} />
       {!onCard && (
         <div>
           <Button size="sm" disabled={busy} onClick={() => onScan(controllerAddress(c))}>

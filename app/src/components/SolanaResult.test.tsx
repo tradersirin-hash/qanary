@@ -474,16 +474,17 @@ describe('SolanaResult with controllers', () => {
       { code: 'not_matched', examined: 1, oldestTime: 1_794_661_086_000 }, { code: 'not_matched', examined: 0, oldestTime: null },
       { code: 'calls', limit: 12 }, { code: 'time', limit: 6 }, { code: 'derivations', limit: 1500 }, { code: 'rpc_refused' }, { code: 'rpc_error' },
       { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'v3_multisig_account' },
-      { code: 'no_crypto' },
+      { code: 'no_crypto' }, { code: 'on_card' },
     ];
     for (const gap of GAPS) {
       const text = textOf(render({ ...base, kind: 'program', control: gapped(gap) }));
       expect(text, gap.code).toContain(t(...gapLine(gap)));
       expect(text, gap.code).not.toMatch(/\{\w+\}/);
       expect(text, gap.code).toContain('verified on-chain · controller not identified');
-      // A multisig account is itself the thing to scan: a Scan button instead of the hint.
+      // A multisig account is itself the thing to scan: a Scan button instead of the hint. A row a controller card did
+      // not look up names the address to scan instead.
       const multisigAccount = gap.code === 'v4_multisig_account' || gap.code === 'v3_multisig_account';
-      const hint = !['not_tried', 'skipped'].includes(gap.code) && !multisigAccount;
+      const hint = !['not_tried', 'skipped', 'on_card'].includes(gap.code) && !multisigAccount;
       expect(text.includes(t('ctlrScanHint')), gap.code).toBe(hint);
       expect(text.includes(t('ctlrScan')), gap.code).toBe(multisigAccount);
     }
@@ -507,5 +508,37 @@ describe('SolanaResult with controllers', () => {
     expect(text).toContain(t('authV3', { m: 4, n: 6 }));
     expect(text).toContain(t('tlNoneType'));
     expect(text).toContain(t('actTimeLockV4'));
+    // The members row is the scanned multisig's own account.
+    expect(text).toContain(t('ctlrFoundAccount'));
+  });
+
+  it('says a scanned stake pool\'s withdraw authority is derived from the pool, and why its program-derived rows have no controller', () => {
+    const pool = addr('Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb');
+    const withdraw = addr('6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS');
+    const notLookedUp = (a: Authority): Authority => ({ ...a!, gap: { code: 'on_card' } });
+    const card = controlled('stakePoolTitle', 'stakePoolBody', 'authority', [
+      row('rowWithdrawAuthority', behind({ ...POOL_CONTROLLER, poolMintMatches: null, mintAuthorityMatches: true, found: { source: 'account' } }, withdraw)),
+      row('rowManager', notLookedUp(PDA), false),
+      row('rowStaker', KEY, false),
+    ], {
+      address: pool,
+      signsAs: [{ role: 'withdraw_authority', index: null, address: withdraw, sol: 0 }],
+      owner: POOL_CONTROLLER.program, ownerControl: notLookedUp({ address: addr(VAULT), kind: 'pda' }),
+    });
+    const html = render(card);
+    const text = textOf(html);
+    // The withdraw authority is not the scanned account: it was derived from it.
+    expect(text).toContain(t('ctlrFoundCard'));
+    expect(text).not.toContain(t('ctlrFoundAccount'));
+    expect(text).toContain(t('ctlrPoolMintAuthority'));
+    // The manager and the program's upgrade authority, both program-derived: a line says why no controller is named,
+    // with a Scan button for each, and never the hint.
+    expect(count(text, 'verified on-chain · controller not identified')).toBe(2);
+    expect(count(text, t('nidOnCard'))).toBe(2);
+    expect(text).not.toContain(t('ctlrScanHint'));
+    expect(text).not.toContain(t('ctlrScan'));
+    // Those two, and the withdraw authority in the signs-as list.
+    expect(count(html, `>${t('scan')}</button>`)).toBe(3);
+    expect(text).toContain(t('covPdaNotIdentified'));
   });
 });

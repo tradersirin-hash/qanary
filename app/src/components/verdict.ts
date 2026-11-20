@@ -659,13 +659,15 @@ export function gapLine(gap: ControllerGap): [Key, Record<string, string | numbe
       return ['nidV3Multisig'];
     case 'no_crypto':
       return ['nidNoCrypto'];
+    case 'on_card':
+      return ['nidOnCard'];
   }
 }
 
 /** Every key gapLine can return. */
 export const GAP_KEYS: readonly Key[] = [
   'nidFull', 'nidFrom', 'nidFromSlot', 'nidNone', 'nidNotMatched', 'nidNotMatchedNoTime', 'nidNotMatchedOne', 'nidNotMatchedOneNoTime', 'nidNoneRead', 'nidCalls', 'nidTime', 'nidDerivations',
-  'nidRefused', 'nidFailed', 'nidNotTried', 'nidSkipped', 'nidCut', 'nidV4Multisig', 'nidV3Multisig', 'nidNoCrypto',
+  'nidRefused', 'nidFailed', 'nidNotTried', 'nidSkipped', 'nidCut', 'nidV4Multisig', 'nidV3Multisig', 'nidNoCrypto', 'nidOnCard',
 ];
 
 const JUPITER_SOURCE: Readonly<Record<Exclude<ReadInfo['jupiter'], 'none'>, Key>> = {

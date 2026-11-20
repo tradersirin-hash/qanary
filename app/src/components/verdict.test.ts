@@ -880,6 +880,7 @@ describe('gapLine', () => {
     expect(words({ code: 'account_cut', read: 4096 })).toContain('the 4,096 bytes Scan reads of it');
     for (const code of ['rpc_refused', 'rpc_error', 'not_tried', 'v4_multisig_account', 'v3_multisig_account', 'no_crypto'] as const) expect(words({ code })).not.toMatch(/\{\w+\}/);
     expect(gapLine({ code: 'v3_multisig_account' })).toEqual(['nidV3Multisig']);
+    expect(words({ code: 'on_card' })).toMatch(/^Controller not looked up: Scan does not look up the controllers on the card of a scanned multisig, DAO or stake pool\./);
   });
 
   it('returns only the keys GAP_KEYS lists, and every one of them', () => {
@@ -890,7 +891,7 @@ describe('gapLine', () => {
       { code: 'not_matched', examined: 1, oldestTime: null }, { code: 'not_matched', examined: 0, oldestTime: null },
       { code: 'calls', limit: 12 }, { code: 'time', limit: 6 }, { code: 'derivations', limit: 1500 }, { code: 'rpc_refused' }, { code: 'rpc_error' },
       { code: 'not_tried' }, { code: 'skipped', limit: 2 }, { code: 'account_cut', read: 4096 }, { code: 'v4_multisig_account' }, { code: 'v3_multisig_account' },
-      { code: 'no_crypto' },
+      { code: 'no_crypto' }, { code: 'on_card' },
     ];
     expect(new Set(GAPS.map((g) => gapLine(g)[0]))).toEqual(new Set(GAP_KEYS));
   });
