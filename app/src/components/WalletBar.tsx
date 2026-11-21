@@ -51,13 +51,13 @@ export function WalletBar({ w, cluster }: { w: WalletState; cluster: Cluster | n
 
   if (w.account) {
     return (
-      <div className="flex items-center gap-1 rounded-full border border-line bg-panel p-1">
+      <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-panel p-1">
         {cluster && (
           <span className="rounded-full bg-caution/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-orange-200 ring-1 ring-inset ring-caution/30">
             {clusterTag(cluster)}
           </span>
         )}
-        <span className="flex items-center gap-2 rounded-full bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-fg">
+        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-fg">
           {w.wallet && <img src={w.wallet.icon} alt="" width={16} height={16} className="hidden h-4 w-4 sm:block" />}
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-safe" />
           {short(w.account.address)}

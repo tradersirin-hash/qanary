@@ -312,15 +312,16 @@ export default function App() {
             />
             <span className="text-[17px] font-semibold tracking-[-0.02em]">Qanary</span>
           </Link>
-          <nav aria-label={t('navLabel')} className="hidden lg:block">
+          <nav aria-label={t('navLabel')} className="hidden xl:block">
             <NavLinks route={route} className="flex gap-1" />
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto shrink-0">
             <WalletBar w={wallet} cluster={walletCluster} />
           </div>
         </div>
-        {/* Below lg the page links get their own scrollable row, so every page is reachable on phones. */}
-        <nav aria-label={t('navLabel')} className="border-t border-line/60 lg:hidden">
+        {/* Below xl the page links get their own scrollable row, so every page is reachable on phones and the
+            header keeps room for a connected wallet (cluster tag, address and disconnect button) at 1024 px. */}
+        <nav aria-label={t('navLabel')} className="border-t border-line/60 xl:hidden">
           <NavLinks
             phone
             route={route}
