@@ -4,6 +4,7 @@ import type { Cluster } from '../lib/cluster';
 import { BOUNTY_PROGRAM_ID, CANARY_CLUSTER, RUST_TEST_COUNT, VAULT_CLUSTER, VAULT_PROGRAM_ID } from '../lib/constants';
 import { explorer } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
+import { HowWeKnow } from './HowWeKnow';
 import { Key as KeyIcon, Radar } from './icons';
 import { AddressChip, Card, LiveTag, Section } from './ui';
 
@@ -86,6 +87,7 @@ export function HowItWorks() {
         {t('howNote')}
         {RUST_TEST_COUNT > 0 && <> · {t('testsNote', { n: RUST_TEST_COUNT })}</>}
       </p>
+      <HowWeKnow />
     </Section>
   );
 }

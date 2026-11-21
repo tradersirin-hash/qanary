@@ -100,6 +100,19 @@ const copy = {
 
   // How we know (the evidence words, explained from docs/scan.md section 6)
   knowTitle: 'How we know',
+  knowSub: 'Every authority row on a Scan result says how it was read, in one of these words. Watch uses the same words in its alerts.',
+  knowVerified:
+    "Scan read the field in the account data of the result and decoded it: the key kind, a multisig's threshold and signers, or no authority.",
+  knowControllerVerified:
+    "Scan read the controller's account, checked the program that owns it and its layout, and either the address is that account or Scan derived the address from it exactly. A transaction that names both only tells Scan where to look; it is never the evidence.",
+  knowNotIdentified:
+    'The address is verified to have no private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why.',
+  knowNotRead: 'The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None".',
+  knowInferred: "Watch's word for a controller found in transaction history and not confirmed. Scan does not use it.",
+  knowCensus:
+    "The census follows the same rule: a controller counts as confirmed only when its address is re-derived from the controller's account. Any other controller is marked as inferred.",
+  knowNoPq: 'No result says a key is post-quantum: nothing Scan reads can show that. A multisig of Ed25519 keys is not post-quantum either.',
+  knowDocLink: 'Every label and line of a Scan result, explained',
 
   // Readiness census (docs/readiness/2026-11.md, aggregates only; readinessDoc.test.ts keeps the numbers equal)
   censusEyebrow: 'Readiness census',
