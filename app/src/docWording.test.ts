@@ -64,13 +64,16 @@ describe('published docs', () => {
     const bad = [
       'Protocol X is at risk.', 'a high-risk program', 'its risk score is 7', 'a quantum readiness score', 'This vault is unsafe.', 'a vulnerable multisig',
       'scored 4 of 10', 'a security rating of B', 'ranked as high', 'an A-grade setup', 'The key is exploitable today.', 'quantum-safe keys',
-      'a quantum resistant wallet',
+      'a quantum resistant wallet', 'This vault is quantum-proof.', 'a quantum proof design', 'The riskiest protocols on Solana.', 'a riskier setup',
+      'Protocol X is ranked worst.', 'ranked last of 25', 'ranked first', 'We rank protocols by risk.', 'ranking the tokens by exposure',
     ];
     const good = [
       'Scan gives no score and no ranking.', 'Not exploitable today: no quantum computer can derive it yet.',
       'liquid-staking tokens on stake-pool programs, risk curators', 'tokens on the verified list, ranked by on-chain supply',
       'Excluded before ranking: wrapped SOL', 'exactly as safe as that key', 'its upgrade authority', 'does not rate any single protocol or token',
       'There are no USD thresholds and no score.', 'Global Risk Institute survey', 'The mark states a count of keys; it is not a ranking.',
+      'Qanary does not make Solana, or any SPL token, quantum-proof.', 'We rank tokens by on-chain supply to pick the set.',
+      'protocols ranked by listed Solana TVL',
     ];
     for (const s of bad) expect(RISK_WORDING.some((re) => re.test(s)), s).toBe(true);
     for (const s of good) expect(RISK_WORDING.some((re) => re.test(s)), s).toBe(false);
