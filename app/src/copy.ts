@@ -758,9 +758,9 @@ const copy = {
   modelEyebrow: 'Roadmap',
   modelTitle: 'Plan and funding',
   modelSub:
-    'Everything Qanary runs is free and open source. Below is what runs today, what is in a closed pilot and what is paused. No launch dates are promised.',
+    'Everything Qanary runs is free and open source. Below is what runs today, what is built but not running yet, and what is paused. No launch dates are promised.',
   phaseLive: 'Live',
-  phasePilot: 'Closed pilot',
+  phaseBuilt: 'Built, not running',
   phaseDevnet: 'Devnet',
   phasePaused: 'Paused',
   roadScanTitle: 'Qanary Scan',
@@ -771,7 +771,7 @@ const copy = {
     "Who can change the programs behind Solana's largest DeFi protocols, and who can mint or freeze large tokens, in aggregates only, from an open script anyone can re-run. The first edition is from November 2026; the plan is a new edition every quarter.",
   roadWatchTitle: 'Qanary Watch',
   roadWatchBody:
-    'Telegram alerts for the programs and tokens a team depends on but does not run: an upgrade, an authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read. A closed pilot beta, not open to the public.',
+    'Telegram alerts for the programs and tokens a team depends on but does not run: an upgrade, an authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read. Built for a closed pilot beta, not open to the public; the pilot is not running yet.',
   roadCanaryTitle: 'Qanary Bounty (the canary)',
   roadCanaryBody:
     'A SOL bounty behind an Ed25519 key nobody holds. Claiming it flips a public on-chain flag that any program can read. It runs on devnet and moves to mainnet only if a grant pays for it.',

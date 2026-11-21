@@ -4,22 +4,22 @@ import { CANARY_CLUSTER, VAULT_CLUSTER } from '../lib/constants';
 import { Bell, FileText, Lock, Radar } from './icons';
 import { Callout, Card, cn, DotList, Section } from './ui';
 
-type Phase = 'live' | 'pilot' | 'devnet' | 'paused';
+type Phase = 'live' | 'built' | 'devnet' | 'paused';
 
 const PHASE: Record<Phase, { label: Key; className: string }> = {
   live: { label: 'phaseLive', className: 'bg-safe/10 text-emerald-300 ring-safe/25' },
-  pilot: { label: 'phasePilot', className: 'bg-canary/10 text-canary ring-canary/25' },
+  built: { label: 'phaseBuilt', className: 'bg-white/5 text-fg-muted ring-white/15' },
   devnet: { label: 'phaseDevnet', className: 'bg-info/10 text-sky-300 ring-info/25' },
   paused: { label: 'phasePaused', className: 'bg-caution/10 text-orange-200 ring-caution/30' },
 };
 
 type Item = { phase: Phase; icon: ReactNode; title: Key; body: Key };
 
-// What runs today, what is in a closed pilot and what is paused. No launch dates.
+// What runs today, what is built but not running yet (Watch, until its closed pilot starts) and what is paused. No launch dates.
 const ITEMS: Item[] = [
   { phase: 'live', icon: <Radar className="h-5 w-5" />, title: 'roadScanTitle', body: 'roadScanBody' },
   { phase: 'live', icon: <FileText className="h-5 w-5" />, title: 'roadCensusTitle', body: 'roadCensusBody' },
-  { phase: 'pilot', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
+  { phase: 'built', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
   {
     phase: CANARY_CLUSTER === 'mainnet' ? 'live' : 'devnet',
     icon: <img src="/qanary.svg" alt="" width={24} height={24} className="h-6 w-6 opacity-70" />,

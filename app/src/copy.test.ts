@@ -105,9 +105,14 @@ describe('scan copy', () => {
     for (const key of KEYS) expect(t(key), key).not.toMatch(/picked Falcon|Falcon (was|has been) (picked|chosen|selected)/i);
   });
 
-  it('calls the monitoring pilot Qanary Watch, a closed pilot beta', () => {
+  it('calls the monitoring pilot Qanary Watch, built for a closed pilot beta that is not running yet', () => {
     expect(t('roadWatchTitle')).toBe('Qanary Watch');
-    expect(t('roadWatchBody')).toMatch(/A closed pilot beta, not open to the public\.$/);
+    expect(t('roadWatchBody')).toMatch(/Built for a closed pilot beta, not open to the public; the pilot is not running yet\.$/);
+    expect(t('phaseBuilt')).toBe('Built, not running');
+    // Watch v0.1 is not deployed: nothing may say a pilot runs today.
+    for (const key of KEYS.filter((k) => /^(road|model|phase|funding)/.test(k))) {
+      expect(t(key), key).not.toMatch(/in a closed pilot|pilot is running|^closed pilot$/i);
+    }
   });
 });
 

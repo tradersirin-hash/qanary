@@ -61,7 +61,7 @@ The canary stays on devnet for now and moves to mainnet only if a grant pays for
 
 ## Prior art and how Qanary differs
 
-Qanary Scan, Qanary Vault and Qanary Watch (a closed pilot beta) each have prior art:
+Qanary Scan, Qanary Vault and Qanary Watch (built for a closed pilot beta, not running yet) each have prior art:
 
 - **Change monitors.** [Helius Watchtower](https://github.com/helius-labs/watchtower), the Solana Foundation's [Solana Microscope](https://github.com/solana-foundation/solana-microscope), the Squads [multisig monitor](https://github.com/Solana-Multisig-Tools/multisig-monitor) and [Range](https://docs.range.org/alerting/introduction) alert a team when the programs and multisigs it watches change: upgrades, authority transfers, and member, threshold or time-lock changes.
 - **Post-quantum vaults.** Blueshift published a [Winternitz vault](https://github.com/blueshift-gg/solana-winternitz-vault) for Solana in January 2025, holding lamports behind hash-based one-time signatures. Qanary Vault is another design in this space (a devnet demo, unaudited, with new work paused) and doubles as the reference program that reads the canary.

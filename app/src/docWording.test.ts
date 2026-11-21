@@ -38,6 +38,11 @@ describe('published docs', () => {
     for (const [name, text] of [['README.md', readme], ['docs/scan.md', scanDoc]]) expect(text, name).not.toMatch(/Q-Day (page|clock)/i);
   });
 
+  it('the README does not present Watch as running: it is built for a closed pilot beta that has not started', () => {
+    expect(readme).not.toMatch(/Qanary Watch \(a closed pilot beta\)/);
+    expect(readme).toContain('Qanary Watch (built for a closed pilot beta, not running yet)');
+  });
+
   it('the checks catch what they are meant to', () => {
     const bad = [
       'Protocol X is at risk.', 'a high-risk program', 'its risk score is 7', 'a quantum readiness score', 'This vault is unsafe.', 'a vulnerable multisig',

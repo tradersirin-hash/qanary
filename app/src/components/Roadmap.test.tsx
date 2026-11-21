@@ -11,7 +11,7 @@ describe('Roadmap page', () => {
   it('shows the plan: Scan, the census, Watch, the canary and the vault, with their default phases', () => {
     for (const k of [
       'roadScanTitle', 'roadScanBody', 'roadCensusTitle', 'roadCensusBody', 'roadWatchTitle', 'roadWatchBody', 'roadCanaryTitle', 'roadCanaryBody',
-      'roadVaultTitle', 'roadVaultBody', 'phaseLive', 'phasePilot', 'phaseDevnet', 'phasePaused',
+      'roadVaultTitle', 'roadVaultBody', 'phaseLive', 'phaseBuilt', 'phaseDevnet', 'phasePaused',
     ] as Key[]) expect(text, k).toContain(t(k));
   });
 
