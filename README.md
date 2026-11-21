@@ -1,6 +1,6 @@
 # Qanary
 
-**The quantum canary for Solana.** Qanary shows who can change the Solana programs and tokens you rely on (one key, a multisig or a program) and which of those keys a future quantum computer could break. It also keeps funds behind hash-based post-quantum signatures, and gives every program a public on-chain flag that flips once someone proves elliptic-curve keys can be broken.
+**The quantum canary for Solana.** Qanary shows who can change the Solana programs and tokens you rely on (one key, a multisig or a program), how strong that control is, which of those keys a future quantum computer could break, and how each fact was read. Its readiness census publishes the same answers for Solana's largest protocols and tokens, in aggregates only. On devnet it also runs a public on-chain flag that flips once someone proves elliptic-curve keys can be broken, and a post-quantum vault demo.
 
 **Live:** https://qanary.xyz (Scan on mainnet, read-only; Vault and Bounty on devnet) · **X:** [@Qanaryxyz](https://x.com/Qanaryxyz)
 
@@ -8,9 +8,9 @@ Every standard Solana address *is* an Ed25519 public key. Google Quantum AI esti
 
 | Part | What it does | Code |
 |---|---|---|
-| **Qanary Scan** | Paste a Solana or EVM address. See whether its key is exposed, how much value sits behind it, and which authorities (upgrade, mint, freeze, permanent delegate, stake withdrawer, ...) are Ed25519 keys, alone or as the signers of an SPL Token multisig, and, for program-derived addresses, the Squads, Coral, SPL Governance or stake-pool controller with its threshold, member key kinds and time lock. Includes a sourced Q-Day clock. Each result names who controls the address and how that was read, then its quantum exposure, what to do today and what it does not cover ([docs/scan.md](docs/scan.md)). | `app/` |
-| **Qanary Vault** | Holds SOL (the program also handles SPL / Token-2022 tokens, with the exceptions under Honest claims; the web app moves SOL only) behind **LM-OTS one-time signatures** (RFC 8554, NIST SP 800-208 parameter set `LMOTS_SHA256_N24_W8`). Each action is signed by the current one-time key and commits to the next, so keys never repeat while the vault address stays fixed. An optional Ed25519 owner, added only by a post-quantum signature, can withdraw day to day while the canary lives. | `onchain/programs/qanary_vault` |
-| **Qanary Bounty** | The canary: a SOL bounty behind an Ed25519 key that nobody knows the private key of (a nothing-up-my-sleeve point). Claiming it requires breaking Ed25519 and permanently sets a public `tripped` flag. A honeypot balance at the same key also trips the flag once anyone runs the watchdog after it drops. | `onchain/programs/qanary_bounty` |
+| **Qanary Scan** | Paste a Solana or EVM address. See whether its key is exposed, how much value sits behind it, and which authorities (upgrade, mint, freeze, permanent delegate, stake withdrawer, ...) are Ed25519 keys, alone or as the signers of an SPL Token multisig, and, for program-derived addresses, the Squads, Coral, SPL Governance or stake-pool controller with its threshold, member key kinds and time lock. Includes a dated, sourced page on the status of Solana's post-quantum migration. Each result names who controls the address and how that was read, then its quantum exposure, what to do today and what it does not cover ([docs/scan.md](docs/scan.md)). | `app/` |
+| **Qanary Vault** | A devnet demo, unaudited; new work is paused until an audit is funded. Holds SOL (the program also handles SPL / Token-2022 tokens, with the exceptions under Honest claims; the web app moves SOL only) behind **LM-OTS one-time signatures** (RFC 8554, NIST SP 800-208 parameter set `LMOTS_SHA256_N24_W8`). Each action is signed by the current one-time key and commits to the next, so keys never repeat while the vault address stays fixed. An optional Ed25519 owner, added only by a post-quantum signature, can withdraw day to day while the canary lives. | `onchain/programs/qanary_vault` |
+| **Qanary Bounty** | The canary: a SOL bounty behind an Ed25519 key that nobody knows the private key of (a nothing-up-my-sleeve point). Claiming it requires breaking Ed25519 and permanently sets a public `tripped` flag. A honeypot balance at the same key also trips the flag once anyone runs the watchdog after it drops. It runs on devnet, and moves to mainnet only if a grant pays for it. | `onchain/programs/qanary_bounty` |
 
 ## How the pieces fit
 
@@ -44,7 +44,7 @@ cd app && npm install && npm run dev
 cd onchain && bash scripts/wsl-build.sh
 ```
 
-`app/.npmrc` disables install scripts; dependencies are pinned exactly. The web app has one page per part (`/`, `/how`, `/vault`, `/bounty`, `/qday`, `/roadmap`); `app/vercel.json` serves `index.html` for those paths and sets the security headers. Its Content-Security-Policy allows scripts only from the site itself, and `fetch` requests (`connect-src`) only to the site itself and the listed RPC and price hosts. That makes it harder for injected code to send a recovery phrase elsewhere, but a CSP cannot stop a page from navigating to another site, so it is a second line of defense, not a guarantee. A new RPC host (for example through `VITE_SOLANA_RPC` or `VITE_DEVNET_RPC`) must be added to `connect-src` there, and the build fails until it is. `npm test` runs the app's unit tests. CI checks the packages the site ships against npm's advisory database, and the whole tree, build tools included, for high-severity advisories.
+`app/.npmrc` disables install scripts; dependencies are pinned exactly. The web app has one page per part (`/`, `/readiness`, `/how`, `/vault`, `/bounty`, `/qday`, `/roadmap`); `app/vercel.json` serves `index.html` for every path outside `/assets/` and `/api/`, so a new page needs no change there, and sets the security headers. Its Content-Security-Policy allows scripts only from the site itself, and `fetch` requests (`connect-src`) only to the site itself and the listed RPC and price hosts. That makes it harder for injected code to send a recovery phrase elsewhere, but a CSP cannot stop a page from navigating to another site, so it is a second line of defense, not a guarantee. A new RPC host (for example through `VITE_SOLANA_RPC` or `VITE_DEVNET_RPC`) must be added to `connect-src` there, and the build fails until it is. `npm test` runs the app's unit tests. CI checks the packages the site ships against npm's advisory database, and the whole tree, build tools included, for high-severity advisories.
 
 `wsl-build.sh` builds only from the committed `Cargo.lock` and fails if the lock is stale or the build changes it; `onchain/Anchor.toml` pins Anchor 1.2.1 and Agave 4.3.0. CI (`.github/workflows/ci.yml`) builds both programs for SBF the same way and runs every Rust test against them, the LiteSVM suites included, and fails if the test count shown on the site is out of date. CI also checks formatting against `onchain/rustfmt.toml` and runs clippy with warnings as errors.
 
@@ -52,7 +52,7 @@ Two build settings choose where the devnet panels point: `VITE_CANARY_CLUSTER` (
 
 ## Mainnet, canary first
 
-The plan is to launch the Bounty on mainnet first and keep the unaudited Vault on devnet until an audit. Mainnet reuses the devnet program ids. The release build is optimized for size (`opt-level = "z"`, with the vault at level 2 so its verifier keeps the same speed; a test fails above 1.2M CU), which brings the Bounty to 138,136 bytes: about 0.703 SOL of rent at 5,080 lamports per byte, returned only if the program is closed. Both programs embed a [security.txt](https://github.com/neodyme-labs/solana-security-txt) pointing to [SECURITY.md](SECURITY.md).
+The canary stays on devnet for now and moves to mainnet only if a grant pays for it; the Vault stays a devnet demo. If the canary does launch, these are the steps. Mainnet reuses the devnet program ids. The release build is optimized for size (`opt-level = "z"`, with the vault at level 2 so its verifier keeps the same speed; a test fails above 1.2M CU), which brings the Bounty to 138,136 bytes: about 0.703 SOL of rent at 5,080 lamports per byte, returned only if the program is closed. Both programs embed a [security.txt](https://github.com/neodyme-labs/solana-security-txt) pointing to [SECURITY.md](SECURITY.md).
 
 1. `QANARY_MAINNET_PAYER=<payer.json> bash onchain/scripts/deploy-mainnet.sh` is a dry run: it prints the exact rent, fees and payer balance, checks every security.txt link, and refuses the default Solana CLI keypair. Add `--yes` to deploy. The Vault needs both its name as an argument and `QANARY_ALLOW_UNAUDITED_VAULT=1`. `QANARY_UPGRADE_AUTHORITY` hands the upgrade authority to another key after the deploy.
 2. `node app/scripts/canary-setup.mjs --cluster mainnet --keypair <payer.json> --pool <lamports> --honeypot <lamports>` is also a dry run until `--yes`. It initializes the canary and funds the pool and the honeypot in one transaction, and refuses an existing mainnet canary.
@@ -61,10 +61,10 @@ The plan is to launch the Bounty on mainnet first and keep the unaudited Vault o
 
 ## Prior art and how Qanary differs
 
-Qanary Scan, Qanary Vault and the planned Qanary Watch each have prior art:
+Qanary Scan, Qanary Vault and Qanary Watch (a closed pilot beta) each have prior art:
 
 - **Change monitors.** [Helius Watchtower](https://github.com/helius-labs/watchtower), the Solana Foundation's [Solana Microscope](https://github.com/solana-foundation/solana-microscope), the Squads [multisig monitor](https://github.com/Solana-Multisig-Tools/multisig-monitor) and [Range](https://docs.range.org/alerting/introduction) alert a team when the programs and multisigs it watches change: upgrades, authority transfers, and member, threshold or time-lock changes.
-- **Post-quantum vaults.** Blueshift published a [Winternitz vault](https://github.com/blueshift-gg/solana-winternitz-vault) for Solana in January 2025, holding lamports behind hash-based one-time signatures. Qanary Vault is another design in this space (devnet only, unaudited) and doubles as the reference program that reads the canary.
+- **Post-quantum vaults.** Blueshift published a [Winternitz vault](https://github.com/blueshift-gg/solana-winternitz-vault) for Solana in January 2025, holding lamports behind hash-based one-time signatures. Qanary Vault is another design in this space (a devnet demo, unaudited, with new work paused) and doubles as the reference program that reads the canary.
 - **Exposure checks.** [QuantumTrace](https://quantumtrace.vercel.app) offers a free, read-only quantum-exposure check for Solana and EVM addresses.
 
 What Qanary adds:
@@ -73,9 +73,15 @@ What Qanary adds:
 - **A repeatable public census.** [Solana quantum readiness](docs/readiness/2026-11.md) publishes aggregates only, from an open script that anyone can re-run, so the same questions can be asked again and changes show over time. November 2026 is the first edition.
 - **A canary flag that programs can read.** The bounty's `tripped` flag is set on-chain by proof that someone can sign with an Ed25519 key nobody holds (a bounty claim, or a drop in that key's honeypot), not by a trusted signer. It runs on devnet for now, where any program can read it and close its classical paths.
 
-## Business model
+## Funding and independence
 
-Scan stays free and the canary flag stays a public good. The plan, none of it live yet: a **Qanary API** for wallets, exchanges and custodians; **Qanary Watch**, alerts in Telegram, free while in beta, for the programs and tokens a team depends on but does not run; **quantum-readiness reports** for protocols and treasuries; paid **canary integration** for protocols, multisigs and DAOs once the canary is audited and immutable on mainnet; and **Qanary Vault Pro** with treasury policies, only after an independent audit. Canary alerts will be free for everyone, and a share of paid revenue is meant to top up the bounty pool. See the site's Roadmap page.
+Qanary is free and open source under the Apache-2.0 license, and everything it runs is free to use: Scan, the readiness census, the devnet canary and the devnet vault demo. No paid tiers are offered, and nothing is for sale.
+
+So far Qanary has been funded by small prizes. It is applying for grants. The census publishes aggregates only and does not rate any single protocol or token.
+
+Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.
+
+The plan, with no dates promised: a readiness census every quarter; Scan v2, which leads each result with who can change the address; Qanary Watch as a closed pilot beta, not open to the public; the canary on devnet, moving to mainnet only if a grant pays for it; and the Vault as a devnet demo, with research paused until an audit is funded. The site's Roadmap page shows the same plan.
 
 ## Honest claims
 
@@ -91,7 +97,7 @@ Scan stays free and the canary flag stays a public good. The plan, none of it li
 
 ## Reports
 
-- [Solana quantum readiness, November 2026](docs/readiness/2026-11.md): who can upgrade the 62 programs behind Solana's 25 largest DeFi protocols, and who can mint or freeze 22 large Solana tokens. Read-only, re-runnable with `app/scripts/readiness.mjs`.
+- [Solana quantum readiness, November 2026](docs/readiness/2026-11.md): who can upgrade the 62 programs behind Solana's 25 largest DeFi protocols, and who can mint or freeze 22 large Solana tokens. Aggregates only, read-only, re-runnable with `app/scripts/readiness.mjs`. The site shows the same figures at [qanary.xyz/readiness](https://qanary.xyz/readiness), and a test keeps them equal to the report.
 
 ## License
 
