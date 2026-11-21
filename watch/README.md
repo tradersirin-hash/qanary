@@ -1,8 +1,8 @@
 # Qanary Watch
 
-Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint or a multisig (Squads v4, Squads v3 or Coral) changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free while in beta.
+Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint or a multisig (Squads v4, Squads v3 or Coral) changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free to use.
 
-Status: version 0.1, built for a closed beta and not deployed yet. `/watch` works for the admin chat and for chats that open the invite link; the public opening is planned after 2026-12-05.
+Status: version 0.1, built for a closed pilot beta and not deployed yet. `/watch` works for the admin chat and for chats that open the invite link; no public opening is planned.
 
 ## What Watch follows
 

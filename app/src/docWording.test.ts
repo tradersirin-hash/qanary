@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
 import scanDoc from '../../docs/scan.md?raw';
 import submission from '../../docs/SUBMISSION.md?raw';
+import watchReadme from '../../watch/README.md?raw';
 import { RISK_WORDING, riskWordingHits } from './riskWording';
 
 // The published docs follow the same rule as the site's copy: aggregates only, no risk labels, scores or ratings, and
@@ -41,6 +42,12 @@ describe('published docs', () => {
   it('the README does not present Watch as running: it is built for a closed pilot beta that has not started', () => {
     expect(readme).not.toMatch(/Qanary Watch \(a closed pilot beta\)/);
     expect(readme).toContain('Qanary Watch (built for a closed pilot beta, not running yet)');
+  });
+
+  it('watch/README.md promises no public opening: Watch stays a closed pilot beta', () => {
+    expect(watchReadme).not.toMatch(/(?<!\bno )public (opening|launch)[^.]*planned|free while in beta/i);
+    expect(watchReadme).toContain('built for a closed pilot beta and not deployed yet');
+    expect(watchReadme).toContain('no public opening is planned');
   });
 
   it('the checks catch what they are meant to', () => {
