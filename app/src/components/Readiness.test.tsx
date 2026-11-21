@@ -82,5 +82,13 @@ describe('Readiness page', () => {
     expect(html).toContain('Value<span class="sr-only"> (mint authority)</span>');
   });
 
+  it('keeps the hidden header qualifiers inside the scroll box of their table, so a phone never scrolls the page sideways', () => {
+    // `sr-only` is absolutely positioned: unless the scroll box is its containing block, the qualifier of the last
+    // column sits past the box's right edge and widens the page (545 px on a 375 px phone).
+    const boxes = [...html.matchAll(/<div role="region"[^>]*class="([^"]+)"[^>]*><table/g)].map((m) => m[1].split(' '));
+    expect(boxes).toHaveLength(CENSUS.tables.length);
+    for (const classes of boxes) expect(classes, classes.join(' ')).toEqual(expect.arrayContaining(['relative', 'overflow-x-auto']));
+  });
+
   it('shows no address', () => expect(html.replaceAll(CENSUS.sha256, '')).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,44}/));
 });

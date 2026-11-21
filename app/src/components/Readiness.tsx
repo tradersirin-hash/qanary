@@ -10,7 +10,11 @@ const H2 = 'text-xl font-semibold tracking-tight';
 const PROSE = 'max-w-3xl text-sm leading-6 text-fg-muted';
 const EXTERNAL = 'inline-flex items-center gap-1 font-medium text-canary hover:underline';
 
-/** One census table, as the report has it. It scrolls inside its own box, so a phone never scrolls the page sideways. */
+/**
+ * One census table, as the report has it. It scrolls inside its own box, so a phone never scrolls the page sideways.
+ * The box is `relative` so it is the containing block of the hidden header qualifiers (`sr-only` is absolutely
+ * positioned): without it they sit outside the scroll box and widen the whole page on a phone.
+ */
 function CensusTableView({ table, id }: { table: CensusTable; id: string }) {
   const align = (k: number) => table.numeric.includes(k) && 'text-right';
   // A header the table repeats (the token table's two "Value" columns) gets a hidden qualifier from the column before
@@ -26,7 +30,7 @@ function CensusTableView({ table, id }: { table: CensusTable; id: string }) {
         role="region"
         aria-labelledby={id}
         tabIndex={0}
-        className="mt-3 overflow-x-auto rounded-card border border-line bg-panel focus:outline-hidden focus-visible:ring-2 focus-visible:ring-canary/40"
+        className="relative mt-3 overflow-x-auto rounded-card border border-line bg-panel focus:outline-hidden focus-visible:ring-2 focus-visible:ring-canary/40"
       >
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead>
