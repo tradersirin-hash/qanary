@@ -72,12 +72,18 @@ export function Readiness() {
       sub={t('censusSub', { programs: c.programs, protocols: c.protocols, tokens: c.tokens, readAt: c.readAt, slot: c.slot })}
     >
       <h2 className={H2}>{t('censusSummaryTitle')}</h2>
+      {/* Five cells: in two columns the last one spans the row, so the grid's divider color never shows as an empty cell. */}
       <StatGrid className="mt-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label={t('censusStatPrograms')} value={of(c.upgradeable, c.programs)} foot={t('censusFootUpgradeable')} />
         <Stat label={t('censusStatProtocols')} value={of(c.protocolsNoTimeLock, c.protocols)} foot={t('censusFootNoTimeLock')} />
         <Stat label={t('censusStatTokens')} value={of(c.mintAuthority, c.tokens)} foot={t('censusFootMint', { value: c.mintAuthorityValue })} />
         <Stat label={t('censusStatTokens')} value={of(c.singleKeyMint, c.tokens)} foot={t('censusFootSingleKey', { value: c.singleKeyMintValue })} />
-        <Stat label={t('censusStatMultisigs')} value={String(c.multisigs)} foot={t('censusFootMultisigs')} />
+        <Stat
+          label={t('censusStatMultisigs')}
+          value={String(c.multisigs)}
+          foot={t('censusFootMultisigs')}
+          className="sm:col-span-2 lg:col-span-1"
+        />
       </StatGrid>
       <p className={cn('mt-4', PROSE)}>{t('censusScope', { tvl: c.protocolsTvl, value: c.tokensValue })}</p>
       <Callout tone="info" className="mt-6 max-w-3xl">

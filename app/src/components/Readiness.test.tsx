@@ -51,5 +51,26 @@ describe('Readiness page', () => {
     for (const name of NAMES) expect(new RegExp(`(^|[^A-Za-z0-9])${escapeRe(name)}([^A-Za-z0-9]|$)`).test(words), name).toBe(false);
   });
 
+  it('fills every row of the summary grid at every width, so no empty filled cell shows', () => {
+    const [, dlClass, inner] = html.match(/<dl class="([^"]+)">(.*?)<\/dl>/s)!;
+    const cells = [...inner.matchAll(/<div class="([^"]+)"><dt/g)].map((m) => m[1].split(' '));
+    expect(cells).toHaveLength(5);
+    // Mobile-first: a class without a prefix applies from 0, then sm: and lg: override it.
+    const at = (classes: string[], bp: number, re: RegExp, base: number) => {
+      let v = base;
+      for (const [i, prefix] of ['', 'sm:', 'lg:'].entries()) {
+        if (i > bp) break;
+        const hit = classes.find((c) => c.startsWith(prefix) && re.test(c.slice(prefix.length)) && (prefix || !c.includes(':')));
+        if (hit) v = Number(hit.match(/(\d+)$/)![1]);
+      }
+      return v;
+    };
+    for (const bp of [0, 1, 2]) {
+      const cols = at(dlClass.split(' '), bp, /^grid-cols-\d+$/, 1);
+      const lastSpan = at(cells.at(-1)!, bp, /^col-span-\d+$/, 1);
+      expect(((cells.length - 1) % cols) + lastSpan, `breakpoint ${bp}`).toBe(cols);
+    }
+  });
+
   it('shows no address', () => expect(html.replaceAll(CENSUS.sha256, '')).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,44}/));
 });

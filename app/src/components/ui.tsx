@@ -191,10 +191,23 @@ export function StatGrid({ className, children }: { className?: string; children
   return <dl className={cn('grid gap-px overflow-hidden rounded-xl border border-line bg-line', className)}>{children}</dl>;
 }
 
-/** `valueClass` replaces the default value style (font, size, weight, color) as a whole. */
-export function Stat({ label, value, foot, valueClass }: { label: string; value: ReactNode; foot?: ReactNode; valueClass?: string }) {
+/** `valueClass` replaces the default value style (font, size, weight, color) as a whole; `className` adds to the cell
+ *  (a column span, for instance). */
+export function Stat({
+  label,
+  value,
+  foot,
+  valueClass,
+  className,
+}: {
+  label: string;
+  value: ReactNode;
+  foot?: ReactNode;
+  valueClass?: string;
+  className?: string;
+}) {
   return (
-    <div className="min-w-0 bg-ink-2 p-4">
+    <div className={cn('min-w-0 bg-ink-2 p-4', className)}>
       <dt className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle">{label}</dt>
       <dd className={cn('mt-1.5 min-w-0 tabular-nums', valueClass ?? 'font-mono text-2xl font-medium text-fg')}>{value}</dd>
       {foot && <dd className="mt-1 text-xs leading-5 text-fg-subtle">{foot}</dd>}
