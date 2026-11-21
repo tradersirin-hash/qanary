@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { KEYS } from './copy';
+import { PATHS } from './lib/router';
+import { NAV, PAGE_META } from './pages';
+
+describe('pages', () => {
+  it('links every page once from the header, in order', () =>
+    expect(NAV.map((n) => n.page)).toEqual(['home', 'how', 'vault', 'bounty', 'qday', 'roadmap']));
+
+  it('covers every path', () => expect(new Set(NAV.map((n) => n.page))).toEqual(new Set(Object.keys(PATHS))));
+
+  it('gives every route an h1 id and a title', () => {
+    expect(Object.keys(PAGE_META).sort()).toEqual([...Object.keys(PATHS), 'notFound'].sort());
+    for (const meta of Object.values(PAGE_META)) {
+      expect(meta.heading).toMatch(/^[a-z]+-title$/);
+      expect(KEYS).toContain(meta.title);
+    }
+  });
+});

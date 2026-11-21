@@ -15,12 +15,13 @@ import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
 import { detectAddress } from './lib/detect';
 import type { EvmReport } from './lib/evm';
 import { SITE_URL } from './lib/links';
-import { Link, parseRoute, PATHS, useRoute, type Page, type Route } from './lib/router';
+import { Link, parseRoute, PATHS, useRoute, type Route } from './lib/router';
 import { countScan } from './lib/scanCount';
 import { addressFromUrl, addressOnHashChange, urlWithAddress } from './lib/scanLink';
 import type { ScanStage, SolanaReport } from './lib/solana';
 import { knownCanary, useCanary } from './lib/useCanary';
 import { useWallet } from './lib/useWallet';
+import { NAV, PAGE_META } from './pages';
 
 // The Vault and Bounty panels pull in @solana/kit, bip39 and LM-OTS; they load as their own chunks.
 const VaultPanel = lazy(() => import('./components/VaultPanel').then((m) => ({ default: m.VaultPanel })));
@@ -37,26 +38,6 @@ const EXAMPLES: { label: Key; value: string; chain: 'SOL' | 'EVM' }[] = [
   { label: 'exWsolMint', value: 'So11111111111111111111111111111111111111112', chain: 'SOL' },
   { label: 'exAtaProgram', value: 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL', chain: 'SOL' },
 ];
-
-const NAV: { page: Page; label: Key }[] = [
-  { page: 'home', label: 'navScan' },
-  { page: 'how', label: 'navHow' },
-  { page: 'vault', label: 'navVault' },
-  { page: 'bounty', label: 'navBounty' },
-  { page: 'qday', label: 'navQday' },
-  { page: 'roadmap', label: 'navRoadmap' },
-];
-
-/** Each page's h1 (focused after client-side navigation) and the word used in its document title. */
-const PAGE_META: Record<Route, { heading: string; title: Key }> = {
-  home: { heading: 'hero-title', title: 'pageTitleHome' },
-  how: { heading: 'how-title', title: 'navHow' },
-  vault: { heading: 'vault-title', title: 'navVault' },
-  bounty: { heading: 'bounty-title', title: 'navBounty' },
-  qday: { heading: 'qday-title', title: 'pageTitleQday' },
-  roadmap: { heading: 'roadmap-title', title: 'navRoadmap' },
-  notFound: { heading: 'notfound-title', title: 'notFoundTitle' },
-};
 
 /** The scanned address in the page's URL (#a=, or an older link's ?a=). */
 function readQuery(): string {
