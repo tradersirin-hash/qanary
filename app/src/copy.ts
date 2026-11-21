@@ -9,6 +9,7 @@ const copy = {
   // nav + hero
   navLabel: 'Pages',
   navScan: 'Scan',
+  navReadiness: 'Readiness',
   navHow: 'How it works',
   navVault: 'Vault',
   navBounty: 'Bounty',
@@ -96,6 +97,49 @@ const copy = {
   vaultEyebrow: 'Protect',
   bountyEyebrow: 'Watch',
   qdayEyebrow: 'Evidence',
+
+  // How we know (the evidence words, explained from docs/scan.md section 6)
+  knowTitle: 'How we know',
+
+  // Readiness census (docs/readiness/2026-11.md, aggregates only; readinessDoc.test.ts keeps the numbers equal)
+  censusEyebrow: 'Readiness census',
+  censusTitle: 'Solana quantum readiness, November 2026',
+  censusSub:
+    'Who can change the {programs} programs that hold or move user funds for the {protocols} largest Solana DeFi protocols, and who can mint or freeze {tokens} large Solana tokens. Read from Solana mainnet on {readAt}, slot {slot}.',
+  censusSummaryTitle: 'Summary',
+  censusOf: '{n} of {total}',
+  censusStatPrograms: 'Programs',
+  censusStatProtocols: 'Protocols',
+  censusStatTokens: 'Tokens',
+  censusStatMultisigs: 'Multisigs',
+  censusFootUpgradeable: 'can be upgraded',
+  censusFootNoTimeLock: 'depend on at least one program that can be upgraded with no time lock',
+  censusFootMint: 'have a mint authority ({value})',
+  censusFootSingleKey: 'can be minted by a single Ed25519 key on its own ({value})',
+  censusFootMultisigs: 'Squads and Coral multisigs found; every member is a plain Ed25519 key',
+  censusScope:
+    "The protocols' listed Solana TVL adds up to {tvl}, with some overlap. The tokens' full supply comes to {value} at the prices read in the same run.",
+  censusContext:
+    "None of this is a flaw under today's threat model. Upgradeable programs, multisigs and issuer-controlled mints are normal practice, and no quantum computer that can break Ed25519 exists. This report maps which keys such a machine would target, so that a migration can be planned before it is urgent. It publishes aggregates only and does not rate any single protocol or token.",
+  censusEvidence:
+    "A controller behind a program-derived address counts as confirmed only when its address is re-derived from the controller's account; the others are marked as inferred. See {link}.",
+  censusLimitsTitle: 'Limits',
+  censusLimitSnapshot:
+    'A snapshot: every figure describes the chain at slot {slot}. Authorities, members, thresholds and time locks can change at any time after the read.',
+  censusLimitCoverage:
+    "{protocols} protocols and {tokens} tokens, not all of Solana. The census reads who can replace a program's code, not the admin keys a program keeps in its own state.",
+  censusLimitTvl: 'The TVL columns are a sum of listings, not distinct value: some value is counted twice.',
+  censusLimitInferred:
+    'Some program-derived controllers were inferred from transactions or from the program that owns the address, not confirmed by derivation. The report lists each case.',
+  censusLimitTiming:
+    'The census shows which kinds of keys sign. It does not estimate when or whether a quantum computer that can break Ed25519 will exist.',
+  censusReportTitle: 'Report and hash',
+  censusReportLink: 'Read the full report: selection, method, sources and limits',
+  censusHashLabel: 'SHA-256 of the private per-address output',
+  censusHashNote: 'The full per-address output of this run is kept privately. Its hash is published so it can be shown later to be unchanged.',
+  censusHashLink: 'See the hash line in the report',
+  censusRerun:
+    'The script and its inputs are in the repository, so anyone can re-run the census. A re-run differs where the chain has changed since slot {slot}.',
 
   // verdicts
   vExposed: 'Quantum-exposed',

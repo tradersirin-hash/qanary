@@ -5,6 +5,7 @@ import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
 import { AlertTriangle, Copy, Lock, Radar } from './components/icons';
 import { QDayClock } from './components/QDayClock';
+import { Readiness } from './components/Readiness';
 import { SiteFooter } from './components/SiteFooter';
 import { SolanaResult } from './components/SolanaResult';
 import { StatsStrip } from './components/StatsStrip';
@@ -454,6 +455,8 @@ export default function App() {
             <StatsStrip view={canary.view} />
           </>,
         )}
+
+        {page('readiness', <Readiness />)}
 
         {page('how', <HowItWorks />)}
 

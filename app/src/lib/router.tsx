@@ -1,9 +1,10 @@
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { addressHash, hasAddress } from './scanLink';
 
-/** Every page has its own path. app/vercel.json rewrites these paths to index.html so they also load directly. */
+/** Every page has its own path. app/vercel.json rewrites every path outside /assets/ and /api/ to index.html, so a new page loads directly with no change there (router.test.ts checks it). */
 export const PATHS = {
   home: '/',
+  readiness: '/readiness',
   how: '/how',
   vault: '/vault',
   bounty: '/bounty',
