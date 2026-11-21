@@ -193,7 +193,7 @@ const copy = {
   helpSolCalm:
     'Nothing is broken, and nothing needs fixing today. Every standard Solana address is an Ed25519 public key, so every Solana wallet shows this.',
   helpSolPlan:
-    "There is no way to hide a Solana address's key. The plan is to move larger holdings once post-quantum wallets are available on Solana; Anza and Firedancer have picked Falcon for them.",
+    "There is no way to hide a Solana address's key. The plan is to move larger holdings once post-quantum wallets are available on Solana; Falcon is under evaluation for them.",
   helpSolWatch:
     'Meanwhile, {canary}: an on-chain flag on devnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
   helpSolWatchLive:

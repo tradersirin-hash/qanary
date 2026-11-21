@@ -99,6 +99,12 @@ describe('scan copy', () => {
     for (const key of KEYS.filter((k) => k !== 'tokenNote')) expect(t(key), key).not.toMatch(/\$QANARY|creator fee|token sale/i);
   });
 
+  it('says what the cited source says about Falcon: under evaluation, not picked', () => {
+    expect(t('pqPlan')).toMatch(/Falcon, a post-quantum signature scheme, under evaluation/);
+    expect(t('helpSolPlan')).toMatch(/Falcon is under evaluation for them\.$/);
+    for (const key of KEYS) expect(t(key), key).not.toMatch(/picked Falcon|Falcon (was|has been) (picked|chosen|selected)/i);
+  });
+
   it('calls the monitoring pilot Qanary Watch, a closed pilot beta', () => {
     expect(t('roadWatchTitle')).toBe('Qanary Watch');
     expect(t('roadWatchBody')).toMatch(/A closed pilot beta, not open to the public\.$/);

@@ -29,6 +29,11 @@ describe('published docs', () => {
     }
   });
 
+  it('the README and docs/scan.md say Falcon is under evaluation, as the cited source does, not that it was picked', () => {
+    for (const [name, text] of [['README.md', readme], ['docs/scan.md', scanDoc]]) expect(text, name).not.toMatch(/picked Falcon/i);
+    expect(readme).toMatch(/Falcon[^.]*under evaluation/);
+  });
+
   it('the checks catch what they are meant to', () => {
     const bad = [
       'Protocol X is at risk.', 'a high-risk program', 'its risk score is 7', 'a quantum readiness score', 'This vault is unsafe.', 'a vulnerable multisig',
