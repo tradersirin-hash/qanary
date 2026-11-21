@@ -195,7 +195,7 @@ const copy = {
   helpSolPlan:
     "There is no way to hide a Solana address's key. The plan is to move larger holdings once post-quantum wallets are available on Solana; Anza and Firedancer have picked Falcon for them.",
   helpSolWatch:
-    'Meanwhile, {canary}: an on-chain flag that flips once someone proves Ed25519 keys can be broken, on devnet until its mainnet launch. You can also {vault} on {vaultCluster}.',
+    'Meanwhile, {canary}: an on-chain flag on devnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
   helpSolWatchLive:
     'Meanwhile, {canary}: an on-chain flag on mainnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
   helpCanaryLink: 'watch the canary',
@@ -754,78 +754,43 @@ const copy = {
   watchdogTripped: 'Watchdog tripped the canary: the honeypot balance dropped.',
   canaryInitOk: 'Canary initialized on {cluster}.',
 
-  // business model
+  // Roadmap page: the plan, and funding and independence
   modelEyebrow: 'Roadmap',
-  modelTitle: 'Free scanner, public signal, paid tools',
+  modelTitle: 'Plan and funding',
   modelSub:
-    'Scan stays free and the canary signal stays public. Revenue would come from the tools wallets, protocols and treasuries need around them. Only Scan is live on mainnet today; Bounty and Vault run on devnet and come next. The rest is the plan, roughly in the order we intend to offer it.',
-  modelSubBounty:
-    'Scan stays free and the canary signal stays public. Revenue would come from the tools wallets, protocols and treasuries need around them. Scan and Bounty are live on mainnet; Vault runs on devnet until an independent audit. The rest is the plan, roughly in the order we intend to offer it.',
-  modelSubAll:
-    'Scan stays free and the canary signal stays public. Revenue would come from the tools wallets, protocols and treasuries need around them. Scan, Bounty and Vault are live on mainnet. The rest is the plan, roughly in the order we intend to offer it.',
-  modelSubVault:
-    'Scan stays free and the canary signal stays public. Revenue would come from the tools wallets, protocols and treasuries need around them. Scan and Vault are live on mainnet; Bounty runs on devnet. The rest is the plan, roughly in the order we intend to offer it.',
+    'Everything Qanary runs is free and open source. Below is what runs today, what is in a closed pilot and what is paused. No launch dates are promised.',
   phaseLive: 'Live',
-  phaseComingSoon: 'Coming soon',
-  phasePlanned: 'Planned',
-  phaseAfterAudit: 'After audit',
-  pricingLabel: 'Pricing:',
-  tierScanTitle: 'Qanary Scan',
-  tierScanFor: 'For everyone',
-  tierScanBody:
-    'Any Solana or EVM address: is its key public and what sits behind it. On Solana, also the upgrade, mint, freeze, permanent-delegate and other token-extension authorities, down to SPL multisig signers. Admin keys in program state are not read. No wallet, no sign-up.',
-  tierScanPrice: 'Free',
-  tierBountyTitle: 'Qanary Bounty on mainnet',
-  tierBountyFor: 'For every Solana program',
-  tierBountyBody:
-    'The quantum canary: a public on-chain flag that flips once someone proves Ed25519 keys can be broken. Running on devnet today; the mainnet launch is next.',
-  tierBountyBodyLive:
-    'The quantum canary: a public on-chain flag that flips once someone proves Ed25519 keys can be broken. Live on mainnet, free for any program to read.',
-  tierBountyPrice: 'Free to read',
-  tierVaultTitle: 'Qanary Vault on mainnet',
-  tierVaultFor: 'For holders',
-  tierVaultBody:
-    'SOL behind hash-based one-time signatures, opened with one 24-word phrase. Running on devnet today for testing; it reaches mainnet only after an independent audit.',
-  tierVaultBodyLive:
-    'SOL behind hash-based one-time signatures, opened with one 24-word phrase. Live on mainnet and unaudited: use only amounts you can afford to lose.',
-  tierVaultPrice: 'Free; network fees only',
-  tierApiTitle: 'Qanary API',
-  tierApiFor: 'For wallets, exchanges and custodians',
-  tierApiBody:
-    "The scan engine as an API. Warn users about an exposed key before they deposit, and check a token's mint, freeze and permanent-delegate keys before listing it.",
-  tierApiPrice: 'Usage-based, with a free tier',
-  tierWatchTitle: 'Qanary Watch',
-  tierWatchFor: 'For teams, funds and power users',
-  tierWatchBody:
-    'Alerts in Telegram for the Solana programs and tokens you depend on but do not run: a program upgrade, an upgrade, mint or freeze authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read, with no risk score.',
-  tierWatchPrice: 'Free beta on Telegram',
-  tierReportTitle: 'Quantum-readiness reports',
-  tierReportFor: 'For protocols, foundations and treasuries',
-  tierReportBody:
-    'A written review of every key that controls a protocol: upgrade, mint and freeze authorities, multisig signers and treasury wallets. What is exposed, what it guards, and what to migrate first.',
-  tierReportPrice: 'Fixed fee per report',
-  tierCanaryTitle: 'Canary integration',
-  tierCanaryFor: 'For protocols, multisigs and DAOs',
-  tierCanaryBody:
-    'Read the canary flag from your own program and close classical paths when it trips, the way Qanary Vault does. The flag is free to read; we help design, integrate and test the switch. Starts once the canary runs audited and immutable on mainnet.',
-  tierCanaryPrice: 'Integration and advisory fee',
-  tierVaultProTitle: 'Qanary Vault Pro',
-  tierVaultProFor: 'For DAOs and treasuries',
-  tierVaultProBody:
-    "Treasury policies on post-quantum vaults: spending limits, time locks and approval by several people. Today's vault has a single signer (one recovery phrase) and runs on devnet only; Pro ships only after an independent audit.",
-  tierVaultProBodyMainnet:
-    "Treasury policies on post-quantum vaults: spending limits, time locks and approval by several people. Today's vault has a single signer (one recovery phrase) and is unaudited; Pro ships only after an independent audit.",
-  tierVaultProPrice: 'Subscription',
-  modelPublicTitle: 'The signal stays a public good',
-  modelPublicBody:
-    'The on-chain flag is free for any program to read, and canary alerts will be free for everyone. Planned: a share of paid revenue tops up the bounty pool, so the reward for breaking the canary key in public keeps growing.',
-  modelHonestTitle: 'Not live yet',
-  modelHonestBody:
-    'Everything except Scan is on devnet or planned, with no launch dates promised, and nothing here is for sale today. Anything that holds funds or switches on the canary (Vault Pro, canary integration) waits for an independent audit.',
-  modelHonestBodyAll:
-    'Everything not marked Live is planned, with no launch dates promised, and nothing here is for sale today. Vault Pro and canary integration wait for an independent audit.',
-  modelHonestBodyMainnet:
-    'Everything not marked Live is on devnet or planned, with no launch dates promised, and nothing here is for sale today. Vault Pro and canary integration wait for an independent audit.',
+  phasePilot: 'Closed pilot',
+  phaseDevnet: 'Devnet',
+  phasePaused: 'Paused',
+  roadScanTitle: 'Qanary Scan',
+  roadScanBody:
+    'Paste any Solana program, token or wallet. Since version 2, each result leads with who can change it and how strong that control is, then which of those keys are Ed25519 keys and how each fact was read. Admin keys a program keeps in its own state are not read. Free, with no wallet and no sign-up.',
+  roadCensusTitle: 'Readiness census',
+  roadCensusBody:
+    "Who can change the programs behind Solana's largest DeFi protocols, and who can mint or freeze large tokens, in aggregates only, from an open script anyone can re-run. The first edition is from November 2026; the plan is a new edition every quarter.",
+  roadWatchTitle: 'Qanary Watch',
+  roadWatchBody:
+    'Telegram alerts for the programs and tokens a team depends on but does not run: an upgrade, an authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read. A closed pilot beta, not open to the public.',
+  roadCanaryTitle: 'Qanary Bounty (the canary)',
+  roadCanaryBody:
+    'A SOL bounty behind an Ed25519 key nobody holds. Claiming it flips a public on-chain flag that any program can read. It runs on devnet and moves to mainnet only if a grant pays for it.',
+  roadCanaryBodyMainnet:
+    'A SOL bounty behind an Ed25519 key nobody holds. Claiming it flips a public on-chain flag that any program can read. Live on mainnet and unaudited.',
+  roadVaultTitle: 'Qanary Vault',
+  roadVaultBody:
+    'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. It stays a devnet demo, and research is paused until an audit is funded.',
+  roadVaultBodyMainnet:
+    'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. Live on mainnet and unaudited: use only amounts you can afford to lose. New work is paused until an audit is funded.',
+  fundingTitle: 'Funding and independence',
+  fundingFree: 'Free and open source: the code is Apache-2.0, and Scan, the census, the canary and the vault demo are free to use.',
+  fundingPrizes: 'So far Qanary has been funded by small prizes.',
+  fundingGrants: 'Qanary is applying for grants.',
+  fundingNoPaid: 'No paid tiers are offered, and nothing here is for sale.',
+  fundingAggregates: 'The census publishes aggregates only and does not rate any single protocol or token.',
+  fundingTokenTitle: 'Tokens',
+  tokenNote:
+    'Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.',
 
   // footer
   limitsTitle: 'Honest limits',
@@ -902,8 +867,6 @@ export function deployment(canary: Cluster, vault: Cluster) {
     canarySectionSub: t(both ? 'canarySectionSub' : 'canarySectionSubSplit', where),
     // Names only the vault's own cluster, so a mainnet vault's banner never says devnet.
     vaultCanary: both ? '' : t('vaultCanarySplit', where),
-    modelSub: t(both === 'devnet' ? 'modelSub' : both === 'mainnet' ? 'modelSubAll' : canary === 'mainnet' ? 'modelSubBounty' : 'modelSubVault'),
-    modelHonestBody: t(both === 'devnet' ? 'modelHonestBody' : both === 'mainnet' ? 'modelHonestBodyAll' : 'modelHonestBodyMainnet'),
     limit4: both === 'devnet' ? t('limit4') : both === 'mainnet' ? t('limit4Mainnet') : t('limit4Split', split),
     programsTitle: both ? tOn(both, 'programsTitle') : t('programsTitleSplit'),
     footerBar: both === 'devnet' ? t('footerBar') : both === 'mainnet' ? t('footerBarMainnet') : t('footerBarSplit', split),

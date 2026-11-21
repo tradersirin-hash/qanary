@@ -26,8 +26,7 @@ function HelpDetails({ items }: { items: ReactNode[] }) {
   );
 }
 
-/** One action line. The watch line carries the canary and vault links, and names the canary's mainnet launch only
- *  while the canary is still on devnet. */
+/** One action line. The watch line carries the canary and vault links, and names the cluster the canary runs on. */
 function actionLine(id: ActionId): ReactNode {
   if (id !== 'walletWatch') return t(ACTION_LINE[id]);
   return rich(CANARY_CLUSTER === 'mainnet' ? 'helpSolWatchLive' : ACTION_LINE.walletWatch, {

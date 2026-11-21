@@ -43,10 +43,6 @@ describe('copy with both programs on devnet (the default)', () => {
       canarySectionSub:
         'A SOL bounty sits behind an Ed25519 key that nobody holds the private key for. Only someone who can break elliptic-curve keys can claim it, and claiming it flips a public flag that vaults, and any Solana program, can read.',
       vaultCanary: '',
-      modelSub:
-        'Scan stays free and the canary signal stays public. Revenue would come from the tools wallets, protocols and treasuries need around them. Only Scan is live on mainnet today; Bounty and Vault run on devnet and come next. The rest is the plan, roughly in the order we intend to offer it.',
-      modelHonestBody:
-        'Everything except Scan is on devnet or planned, with no launch dates promised, and nothing here is for sale today. Anything that holds funds or switches on the canary (Vault Pro, canary integration) waits for an independent audit.',
       limit4:
         'Both programs run on devnet, are unaudited, and can still be upgraded by a classical (Ed25519) deployer key. Never use real funds.',
       programsTitle: 'Programs · devnet',
@@ -85,10 +81,10 @@ describe('scan copy', () => {
   });
 
   it('claims only the authorities the scan reads', () => {
-    for (const key of ['howScanBody', 'tierScanBody', 'scanningCaption', 'accountBody', 'evmContractBody'] as Key[]) {
+    for (const key of ['howScanBody', 'roadScanBody', 'scanningCaption', 'accountBody', 'evmContractBody'] as Key[]) {
       expect(t(key), key).not.toMatch(/which keys control|who controls|safety depends|what to check/i);
     }
-    for (const key of ['howScanBody', 'tierScanBody'] as Key[]) expect(t(key), key).toMatch(/not read/);
+    for (const key of ['howScanBody', 'roadScanBody'] as Key[]) expect(t(key), key).toMatch(/not read/);
     expect(t('notChecked')).toBe('Not checked: admin, config, pause or fee keys stored in program state. This card shows only who can upgrade the code.');
     expect(t('evmNativeNote')).toMatch(/^Basic check: /);
   });
@@ -98,8 +94,31 @@ describe('scan copy', () => {
     expect(t('tokenDisclaimer')).toMatch(/^Not investment advice\./);
   });
 
-  it('calls the planned monitoring tier Qanary Watch', () => {
-    expect(t('tierWatchTitle')).toBe('Qanary Watch');
+  it('says Qanary sells no token, with no mint, market, price or funding claim', () => {
+    expect(t('tokenNote')).toBe(
+      'Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.',
+    );
+    expect(t('tokenNote')).not.toMatch(/pump|solscan|price|invest|official|creator|bounty|audit|fund/i);
+  });
+
+  it('calls the monitoring pilot Qanary Watch, a closed pilot beta', () => {
+    expect(t('roadWatchTitle')).toBe('Qanary Watch');
+    expect(t('roadWatchBody')).toMatch(/A closed pilot beta, not open to the public\.$/);
+  });
+});
+
+describe('roadmap and funding copy', () => {
+  it('offers no paid tier and names no price', () => {
+    expect(KEYS.filter((k) => /^(tier|pricing|modelSub[A-Z]|modelPublic|modelHonest|phase(ComingSoon|Planned|AfterAudit))/.test(k))).toEqual([]);
+    for (const key of KEYS) {
+      expect(t(key), key).not.toMatch(/subscription|usage-based|per report|pricing|free tier|advisory fee|revenue (would|is planned|tops up)|tops up the bounty/i);
+    }
+  });
+
+  it('promises no date beyond release 1.1', () => {
+    for (const key of KEYS.filter((k) => /^(road|funding|model|phase)/.test(k))) {
+      expect(t(key), key).not.toMatch(/\b20(2[7-9]|[3-9]\d)\b|coming soon|\bsoon\b|\bnext\b/i);
+    }
   });
 });
 
@@ -222,7 +241,6 @@ describe('copy on mainnet', () => {
     );
     expect(d.canarySectionSub).toMatch(/a public flag that any program on mainnet can read\. Qanary Vault follows the canary on devnet\.$/);
     for (const text of [d.howBountyBody, d.canarySectionSub]) expect(text).not.toMatch(/vaults/);
-    expect(d.modelHonestBody).not.toMatch(/holds funds/);
   });
 
   it('warns about real SOL on the mainnet Bounty and says which network to sign on', () => {

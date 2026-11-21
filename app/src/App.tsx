@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BusinessModel } from './components/BusinessModel';
 import { EvmResult } from './components/EvmResult';
 import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
 import { AlertTriangle, Copy, Lock, Radar } from './components/icons';
 import { PqStatus } from './components/PqStatus';
 import { Readiness } from './components/Readiness';
+import { Roadmap } from './components/Roadmap';
 import { SiteFooter } from './components/SiteFooter';
 import { SolanaResult } from './components/SolanaResult';
 import { StatsStrip } from './components/StatsStrip';
@@ -499,7 +499,7 @@ export default function App() {
           </Section>,
         )}
 
-        {page('roadmap', <BusinessModel />)}
+        {page('roadmap', <Roadmap />)}
 
         {page('notFound', <NotFound />)}
       </main>
