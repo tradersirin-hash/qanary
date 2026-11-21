@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { clusterTag, t, tOn, type Key } from '../copy';
-import { RECORD, STATS } from '../data/qday';
+import { ODDS, RECORD } from '../data/qday';
 import { CANARY_CLUSTER } from '../lib/constants';
 import { amount } from '../lib/format';
 import type { CanaryState } from '../lib/qanary';
@@ -43,7 +43,7 @@ function LiveWord({ state }: { state: CanaryState }) {
   return <span className={state.tripped || drained ? 'text-red-300' : 'text-emerald-300'}>{t(word)}</span>;
 }
 
-/** Live canary state and pool (on the canary's cluster), plus two sourced Q-Day numbers. No invented figures. */
+/** Live canary state and pool (on the canary's cluster), plus two sourced numbers from the migration status page. No invented figures. */
 export function StatsStrip({ view }: { view: CanaryView }) {
   const live = view.kind === 'live' ? view.state : null;
   const foot = live ? <LiveFoot /> : <ClusterFoot />;
@@ -73,7 +73,7 @@ export function StatsStrip({ view }: { view: CanaryView }) {
           }
           foot={<SourceLink url={RECORD.url} />}
         />
-        <Cell label={t('statOdds')} value={STATS[0].value} foot={<SourceLink url={STATS[0].url} />} />
+        <Cell label={t('statOdds')} value={ODDS.value} foot={<SourceLink url={ODDS.url} />} />
       </dl>
     </section>
   );

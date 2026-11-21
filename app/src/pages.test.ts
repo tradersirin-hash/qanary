@@ -12,6 +12,8 @@ describe('pages', () => {
     expect(PAGE_META.readiness).toEqual({ heading: 'readiness-title', title: 'censusTitle' });
   });
 
+  it('lists /qday in the header as the PQ migration status', () => expect(t('navQday')).toBe('PQ migration'));
+
   it('covers every path', () => expect(new Set(NAV.map((n) => n.page))).toEqual(new Set(Object.keys(PATHS))));
 
   it('gives every route an h1 id and a title', () => {

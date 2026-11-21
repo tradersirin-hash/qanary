@@ -4,7 +4,7 @@ import { EvmResult } from './components/EvmResult';
 import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
 import { AlertTriangle, Copy, Lock, Radar } from './components/icons';
-import { QDayClock } from './components/QDayClock';
+import { PqStatus } from './components/PqStatus';
 import { Readiness } from './components/Readiness';
 import { SiteFooter } from './components/SiteFooter';
 import { SolanaResult } from './components/SolanaResult';
@@ -495,7 +495,7 @@ export default function App() {
         {page(
           'qday',
           <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
-            <QDayClock />
+            <PqStatus />
           </Section>,
         )}
 
