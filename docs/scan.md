@@ -106,7 +106,7 @@ A duration is written in days (d), hours (h), minutes (min) and seconds (s), hou
 
 ## 5. Today
 
-When a result shows an Ed25519 key that can use an authority on its own, or several Ed25519 keys that together can (the signers of a multisig, or the members of a multisig controller), the Today line says the key is not exploitable today. It gives the size of the largest elliptic-curve key broken on a quantum computer so far, from the record on the Q-Day page, against the 256 bits of an Ed25519 key.
+When a result shows an Ed25519 key that can use an authority on its own, or several Ed25519 keys that together can (the signers of a multisig, or the members of a multisig controller), the Today line says the key is not exploitable today. It gives the size of the largest elliptic-curve key broken on a quantum computer so far, from the record on the post-quantum migration status page (`/qday`), against the 256 bits of an Ed25519 key.
 
 - `todayKey`: one key can use an authority on the result: an Ed25519 wallet, a lone key, a multisig one key can use, a multisig controller one member can act for alone, or an Ed25519 config authority.
 - `todayMultisig`: otherwise, when an authority on the result is an SPL Token multisig whose Ed25519 signers can meet its threshold, or a multisig controller whose Ed25519 members need two or more of them to act; an attacker would have to derive enough of them.

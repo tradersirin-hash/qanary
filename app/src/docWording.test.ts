@@ -34,6 +34,10 @@ describe('published docs', () => {
     expect(readme).toMatch(/Falcon[^.]*under evaluation/);
   });
 
+  it('the README and docs/scan.md name /qday by its current title, not the old Q-Day page or clock', () => {
+    for (const [name, text] of [['README.md', readme], ['docs/scan.md', scanDoc]]) expect(text, name).not.toMatch(/Q-Day (page|clock)/i);
+  });
+
   it('the checks catch what they are meant to', () => {
     const bad = [
       'Protocol X is at risk.', 'a high-risk program', 'its risk score is 7', 'a quantum readiness score', 'This vault is unsafe.', 'a vulnerable multisig',
