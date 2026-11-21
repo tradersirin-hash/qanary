@@ -50,6 +50,16 @@ describe('published docs', () => {
     expect(watchReadme).toContain('no public opening is planned');
   });
 
+  it('the submission notes mark every November 2026 change to the October record, added text included', () => {
+    const doc = submission.replace(/\r\n/g, '\n');
+    const note = doc.split('\n')[2];
+    expect(note).toMatch(/removed or replaced/);
+    expect(note).toMatch(/a Token section was added/);
+    const section = (title: string) => doc.split(/^## /m).find((s) => s.startsWith(`${title}\n`)) ?? '';
+    for (const title of ['Business model', 'Next', 'Token']) expect(section(title), title).toMatch(/\*[^*\n]*\b(removed|replaced|added) in November 2026[.:][^*\n]*\*/i);
+    expect(section('Demo script (about 2 minutes)')).toMatch(/^4\. \*\*Roadmap\*\* \(15 s\)\. \*Replaced in November 2026\.\*/m);
+  });
+
   it('the checks catch what they are meant to', () => {
     const bad = [
       'Protocol X is at risk.', 'a high-risk program', 'its risk score is 7', 'a quantum readiness score', 'This vault is unsafe.', 'a vulnerable multisig',
