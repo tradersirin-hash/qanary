@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import readme from '../../README.md?raw';
+import scanDoc from '../../docs/scan.md?raw';
+import submission from '../../docs/SUBMISSION.md?raw';
+import { RISK_WORDING, riskWordingHits } from './riskWording';
+
+// The published docs follow the same rule as the site's copy: aggregates only, no risk labels, scores or ratings, and
+// nothing named as vulnerable.
+const CENSUS = import.meta.glob<string>('../../docs/readiness/*.md', { query: '?raw', import: 'default', eager: true });
+const DOCS: [string, string][] = [
+  ['README.md', readme],
+  ['docs/scan.md', scanDoc],
+  ...Object.entries(CENSUS).map(([p, s]): [string, string] => [p.replace('../../', ''), s]),
+];
+
+describe('published docs', () => {
+  it('finds every census', () => expect(Object.keys(CENSUS)).toContain('../../docs/readiness/2026-11.md'));
+
+  it.each(DOCS)('%s has no risk label, score, rating or "vulnerable"', (name, text) =>
+    expect(riskWordingHits(text).map((h) => `${name} ${h}`)).toEqual([]));
+
+  it('the README and the submission notes offer no paid tier and tie no token to funding', () => {
+    for (const [name, text] of [['README.md', readme], ['docs/SUBMISSION.md', submission]]) {
+      expect(text, name).not.toMatch(/creator fees?|tops? up the bounty|share of paid revenue|monthly subscription|usage-based|fixed fee|Qanary API|advisory fee|pump\.fun/i);
+      // Case-sensitive: the README's "The vault protects the funds it holds" is not the paid tier.
+      expect(text, name).not.toMatch(/\bVault Pro\b/);
+      expect(text, name).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,44}pump\b/);
+      expect(text, name).toContain('Qanary does not sell a token.');
+    }
+  });
+
+  it('the checks catch what they are meant to', () => {
+    const bad = [
+      'Protocol X is at risk.', 'a high-risk program', 'its risk score is 7', 'a quantum readiness score', 'This vault is unsafe.', 'a vulnerable multisig',
+      'scored 4 of 10', 'a security rating of B', 'ranked as high', 'an A-grade setup', 'The key is exploitable today.', 'quantum-safe keys',
+      'a quantum resistant wallet',
+    ];
+    const good = [
+      'Scan gives no score and no ranking.', 'Not exploitable today: no quantum computer can derive it yet.',
+      'liquid-staking tokens on stake-pool programs, risk curators', 'tokens on the verified list, ranked by on-chain supply',
+      'Excluded before ranking: wrapped SOL', 'exactly as safe as that key', 'its upgrade authority', 'does not rate any single protocol or token',
+      'There are no USD thresholds and no score.', 'Global Risk Institute survey', 'The mark states a count of keys; it is not a ranking.',
+    ];
+    for (const s of bad) expect(RISK_WORDING.some((re) => re.test(s)), s).toBe(true);
+    for (const s of good) expect(RISK_WORDING.some((re) => re.test(s)), s).toBe(false);
+  });
+});

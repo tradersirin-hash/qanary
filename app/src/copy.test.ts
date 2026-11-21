@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clusterTag, deployment, KEYS, t, tOn, type Key } from './copy';
+import { RISK_WORDING } from './riskWording';
 
 // Every string that names a cluster, as the site showed it when both programs ran on devnet only.
 const DEVNET: Partial<Record<Key, string>> = {
@@ -269,5 +270,11 @@ describe('copy on mainnet', () => {
         for (const [key, text] of Object.entries(deployment(canary, vault))) expect(text, `${canary}/${vault} ${key}`).not.toMatch(/\{\w+\}/);
       }
     }
+  });
+});
+
+describe('the whole site copy', () => {
+  it('has no risk label, score, rating or "vulnerable" in any key', () => {
+    for (const key of KEYS) for (const re of RISK_WORDING) expect(t(key), `${key} ${re}`).not.toMatch(re);
   });
 });
