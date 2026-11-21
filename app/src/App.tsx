@@ -16,7 +16,7 @@ import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
 import { detectAddress } from './lib/detect';
 import type { EvmReport } from './lib/evm';
 import { SITE_URL } from './lib/links';
-import { Link, parseRoute, PATHS, useRoute, type Route } from './lib/router';
+import { Link, parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
 import { countScan } from './lib/scanCount';
 import { addressFromUrl, addressOnHashChange, urlWithAddress } from './lib/scanLink';
 import type { ScanStage, SolanaReport } from './lib/solana';
@@ -173,7 +173,8 @@ export default function App() {
   const [visited, setVisited] = useState<ReadonlySet<Route>>(() => new Set([route]));
   if (!visited.has(route)) setVisited(new Set(visited).add(route));
 
-  const prevRoute = useRef(route);
+  // null until the first layout effect has run.
+  const prevRoute = useRef<Route | null>(null);
   // Layout effect: the jump to the top happens before the new page is painted.
   useLayoutEffect(() => {
     const meta = PAGE_META[route];
@@ -184,7 +185,11 @@ export default function App() {
     setHeadTag('meta[name="robots"]', () => newHeadEl('meta', 'name', 'robots'), 'content', route === 'notFound' ? 'noindex' : null);
     if (route === 'home' && lastScanned.current) writeQuery(lastScanned.current);
     if (prevRoute.current === route) return;
+    const firstLoad = prevRoute.current === null;
     prevRoute.current = route;
+    // A link to a section of a page (/how#how-we-know), followed in the app or opened directly, opens at that section
+    // and moves focus to its heading.
+    if (showSection(window.location.hash) || firstLoad) return;
     // Client-side page change: open at the top and move focus to the new page's title for screen readers.
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.getElementById(meta.heading)?.focus({ preventScroll: true });

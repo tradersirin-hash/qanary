@@ -2,6 +2,7 @@ import { t } from '../copy';
 import { CENSUS, type CensusTable } from '../data/readiness';
 import { REPO_URL } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
+import { HOW_WE_KNOW } from './HowWeKnow';
 import { ArrowUpRight } from './icons';
 import { Callout, Card, cn, DotList, rich, Section, Stat, StatGrid } from './ui';
 
@@ -103,7 +104,7 @@ export function Readiness() {
       <p className={cn('mt-6', PROSE)}>
         {rich('censusEvidence', {
           link: (
-            <Link to={PATHS.how} className="font-medium text-canary hover:underline">
+            <Link to={`${PATHS.how}#${HOW_WE_KNOW}`} className="font-medium text-canary hover:underline">
               {t('knowTitle')}
             </Link>
           ),

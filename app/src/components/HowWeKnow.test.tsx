@@ -5,7 +5,7 @@ import { t, type Key } from '../copy';
 import { REPO_URL } from '../lib/links';
 import { textOf } from '../testText';
 import { HowItWorks } from './HowItWorks';
-import { HowWeKnow } from './HowWeKnow';
+import { HOW_WE_KNOW, HowWeKnow } from './HowWeKnow';
 
 const html = renderToStaticMarkup(<HowWeKnow />);
 const section6 = scanDocRaw.replace(/\r\n/g, '\n').split('## 6. Evidence levels')[1].split('\n## 7.')[0];
@@ -29,5 +29,11 @@ describe('How we know', () => {
     if (REPO_URL) expect(html).toContain(`href="${REPO_URL}/blob/main/docs/scan.md"`);
   });
 
-  it('sits on the How it works page', () => expect(renderToStaticMarkup(<HowItWorks />)).toContain('id="how-we-know"'));
+  it('sits on the How it works page', () => expect(renderToStaticMarkup(<HowItWorks />)).toContain(`id="${HOW_WE_KNOW}"`));
+
+  it('can be the target of a link: the section names its heading, and the heading takes focus', () => {
+    expect(HOW_WE_KNOW).toBe('how-we-know');
+    expect(html).toMatch(/^<section id="how-we-know" aria-labelledby="know-title"/);
+    expect(html).toMatch(/<h2 id="know-title" tabindex="-1" class="[^"]*focus:outline-hidden/);
+  });
 });

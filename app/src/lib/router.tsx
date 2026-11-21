@@ -68,11 +68,34 @@ export function useRoute(): Route {
   return parseRoute(useSyncExternalStore(subscribe, currentPath));
 }
 
+/** The id of the page section a fragment names (#how-we-know); null for none and for a scan link's #a=. */
+export function sectionId(hash: string): string | null {
+  const id = hash.replace(/^#/, '');
+  return /^[a-z][a-z0-9-]*$/.test(id) && !hasAddress(hash) ? id : null;
+}
+
+/** Scrolls to the section `hash` names and focuses its heading (the element its aria-labelledby names, else the section
+ *  itself). False, doing nothing, when the fragment names no element on the page. */
+export function showSection(hash: string): boolean {
+  const id = sectionId(hash);
+  const section = id ? document.getElementById(id) : null;
+  if (!section) return false;
+  section.scrollIntoView({ block: 'start', behavior: 'instant' });
+  const heading = document.getElementById(section.getAttribute('aria-labelledby') ?? '');
+  (heading ?? section).focus({ preventScroll: true });
+  return true;
+}
+
+/** Opens `to`, a page path with an optional section fragment (/how#how-we-know). App's layout effect then opens the
+ *  new page at its top, or at the section the fragment names. */
 export function navigate(to: string) {
-  // The link to the page already shown: no new history entry, just back to its top.
-  if (parseRoute(to) === parseRoute(window.location.pathname)) {
-    if (to !== window.location.pathname) window.history.replaceState(null, '', to + window.location.search + window.location.hash);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  const [path, fragment = ''] = to.split('#', 2);
+  const hash = fragment ? `#${fragment}` : '';
+  // The link to the page already shown: no new history entry, just back to its top, or to the section it names.
+  if (parseRoute(path) === parseRoute(window.location.pathname)) {
+    if (hash) window.history.replaceState(null, '', path + window.location.search + hash);
+    else if (path !== window.location.pathname) window.history.replaceState(null, '', path + window.location.search + window.location.hash);
+    if (!showSection(hash)) window.scrollTo({ top: 0, behavior: 'instant' });
     return;
   }
   window.history.pushState(null, '', to);

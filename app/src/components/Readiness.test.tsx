@@ -41,7 +41,8 @@ describe('Readiness page', () => {
       expect(html).toContain(`href="${REPO_URL}/blob/main/docs/readiness/2026-11.md"`);
       expect(html).toContain(`href="${REPO_URL}/blob/main/docs/readiness/2026-11.md#reproduce"`);
     }
-    expect(html).toContain(`href="${PATHS.how}"`);
+    // "How we know" opens the How it works page at that section, not at its top.
+    expect(html).toContain(`href="${PATHS.how}#how-we-know"`);
   });
 
   it('parses both selection lists of the doc', () => expect(LISTS.map((l) => l.length)).toEqual([CENSUS.protocols, CENSUS.tokens]));

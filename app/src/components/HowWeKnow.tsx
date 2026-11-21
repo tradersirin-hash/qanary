@@ -12,11 +12,14 @@ const WORDS: { word: string; body: Key }[] = [
   { word: t('evInferred'), body: 'knowInferred' },
 ];
 
-/** "How we know": the evidence words, explained, on the How it works page. */
+/** The section's id, so a link can open the How it works page at it (Readiness links `/how#how-we-know`). */
+export const HOW_WE_KNOW = 'how-we-know';
+
+/** "How we know": the evidence words, explained, on the How it works page. Its heading takes focus when a link opens it. */
 export function HowWeKnow() {
   return (
-    <section id="how-we-know" aria-labelledby="know-title" className="mt-16">
-      <h2 id="know-title" className="text-xl font-semibold tracking-tight">
+    <section id={HOW_WE_KNOW} aria-labelledby="know-title" className="mt-16">
+      <h2 id="know-title" tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-hidden">
         {t('knowTitle')}
       </h2>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-fg-muted">{t('knowSub')}</p>

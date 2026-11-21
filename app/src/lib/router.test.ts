@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import vercel from '../../vercel.json' with { type: 'json' };
 import { CANARY_KEY_ID } from './constants';
-import { normalizedUrl, parseRoute, PATHS } from './router';
+import { addressHash } from './scanLink';
+import { navigate, normalizedUrl, parseRoute, PATHS, sectionId, showSection } from './router';
 
 describe('router', () => {
   it('maps every path to its page, whatever the case, a trailing slash or /index.html', () => {
@@ -31,5 +32,73 @@ describe('router', () => {
     for (const path of Object.values(PATHS)) expect(re.test(path), path).toBe(true);
     expect(re.test('/assets/index.js')).toBe(false);
     expect(re.test('/api/scan-count')).toBe(false);
+  });
+});
+
+/** A window and document just big enough for navigate() and showSection(): a URL, a history and two elements. */
+function fakeBrowser(url: string) {
+  const u = new URL(url, 'https://qanary.xyz');
+  const location = { pathname: u.pathname, search: u.search, hash: u.hash };
+  const setUrl = (to: string) => {
+    const n = new URL(to, 'https://qanary.xyz');
+    Object.assign(location, { pathname: n.pathname, search: n.search, hash: n.hash });
+  };
+  const calls: string[] = [];
+  const el = (id: string, attrs: Record<string, string> = {}) => ({
+    id,
+    getAttribute: (name: string) => attrs[name] ?? null,
+    scrollIntoView: () => calls.push(`scroll ${id}`),
+    focus: () => calls.push(`focus ${id}`),
+  });
+  const elements: Record<string, ReturnType<typeof el>> = {
+    'how-we-know': el('how-we-know', { 'aria-labelledby': 'know-title' }),
+    'know-title': el('know-title'),
+  };
+  vi.stubGlobal('window', {
+    location,
+    history: { pushState: (_: unknown, __: string, to: string) => setUrl(to), replaceState: (_: unknown, __: string, to: string) => setUrl(to) },
+    scrollTo: () => calls.push('scroll top'),
+  });
+  vi.stubGlobal('document', { getElementById: (id: string) => elements[id] ?? null });
+  return { location, calls };
+}
+
+describe('links to a section of a page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads a section id from a fragment, but never from a scan link', () => {
+    expect(sectionId('#how-we-know')).toBe('how-we-know');
+    expect(sectionId('')).toBeNull();
+    expect(sectionId('#')).toBeNull();
+    expect(sectionId(addressHash(CANARY_KEY_ID))).toBeNull();
+    expect(sectionId('#a=')).toBeNull();
+  });
+
+  it('opens another page with the fragment in the URL, on the right page', () => {
+    const b = fakeBrowser('/readiness');
+    navigate(`${PATHS.how}#how-we-know`);
+    expect(b.location).toEqual({ pathname: '/how', search: '', hash: '#how-we-know' });
+    expect(parseRoute(b.location.pathname)).toBe('how');
+  });
+
+  it('scrolls to the section and focuses its heading, not the top of the page', () => {
+    const b = fakeBrowser('/how');
+    expect(showSection('#how-we-know')).toBe(true);
+    expect(b.calls).toEqual(['scroll how-we-know', 'focus know-title']);
+  });
+
+  it('on the page already shown, goes to the section instead of the top', () => {
+    const b = fakeBrowser('/how');
+    navigate(`${PATHS.how}#how-we-know`);
+    expect(b.location.hash).toBe('#how-we-know');
+    expect(b.calls).toEqual(['scroll how-we-know', 'focus know-title']);
+  });
+
+  it('falls back to the top when the fragment names no section, and keeps a scan link on the scanner page', () => {
+    const b = fakeBrowser(`/${addressHash(CANARY_KEY_ID)}`);
+    expect(showSection('#nothing-here')).toBe(false);
+    navigate(PATHS.home);
+    expect(b.calls).toEqual(['scroll top']);
+    expect(b.location.hash).toBe(addressHash(CANARY_KEY_ID));
   });
 });
