@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clusterTag, deployment, KEYS, t, tOn, type Key } from './copy';
-import { RISK_WORDING } from './riskWording';
+import { RISK_WORDING, tokenFundingHits } from './riskWording';
 
 // Every string that names a cluster, as the site showed it when both programs ran on devnet only.
 const DEVNET: Partial<Record<Key, string>> = {
@@ -97,6 +97,8 @@ describe('scan copy', () => {
     expect(t('tokenNote')).not.toMatch(/pump|solscan|price|invest|official|creator|bounty|audit|fund/i);
     for (const key of ['tokenFooterTitle', 'tokenLabel', 'tokenOnly', 'tokenDisclaimer']) expect(KEYS as string[]).not.toContain(key);
     for (const key of KEYS.filter((k) => k !== 'tokenNote')) expect(t(key), key).not.toMatch(/\$QANARY|creator fee|token sale/i);
+    // In any wording: no key has a sentence with a token and a funding phrase together (tokenNote included).
+    for (const key of KEYS) expect(tokenFundingHits(t(key)), key).toEqual([]);
   });
 
   it('says what the cited source says about Falcon: under evaluation, not picked', () => {

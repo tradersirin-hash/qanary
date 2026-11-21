@@ -37,3 +37,18 @@ export function riskWordingHits(text: string): string[] {
       }),
     );
 }
+
+// Qanary ties no token to its funding (founder decision, November 2026). A sentence that names a token and a funding
+// phrase together does: "Token fees fund the bounty pool.", "Creator fees pay for an audit.". Plain "funds" (user funds,
+// the funds a vault holds) and "revenue" on its own (the token note's "no claim on ... any revenue") are not funding.
+const TOKEN_WORD = /\btokens?\b|\$QANARY\b|\bcreator fees?\b/i;
+const FUNDING =
+  /\b(fund(s|ed|ing)? (the |an? |its |our )?(bounty|audit|qanary|development|research|project|work|pool)|funded (by|from|with)|pays? for|paid for|tops? up|topped up|bounty pool|revenue share|share of (the |paid )?revenue|financ(e|es|ed|ing))\b/i;
+
+/** Each sentence of `text` that ties a token to funding. */
+export function tokenFundingHits(text: string): string[] {
+  return text
+    .replace(/\r\n/g, '\n')
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => TOKEN_WORD.test(sentence) && FUNDING.test(sentence));
+}

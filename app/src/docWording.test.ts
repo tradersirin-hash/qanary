@@ -3,7 +3,7 @@ import readme from '../../README.md?raw';
 import scanDoc from '../../docs/scan.md?raw';
 import submission from '../../docs/SUBMISSION.md?raw';
 import watchReadme from '../../watch/README.md?raw';
-import { RISK_WORDING, riskWordingHits } from './riskWording';
+import { RISK_WORDING, riskWordingHits, tokenFundingHits } from './riskWording';
 
 // The published docs follow the same rule as the site's copy: aggregates only, no risk labels, scores or ratings, and
 // nothing named as vulnerable.
@@ -58,6 +58,25 @@ describe('published docs', () => {
     const section = (title: string) => doc.split(/^## /m).find((s) => s.startsWith(`${title}\n`)) ?? '';
     for (const title of ['Business model', 'Next', 'Token']) expect(section(title), title).toMatch(/\*[^*\n]*\b(removed|replaced|added) in November 2026[.:][^*\n]*\*/i);
     expect(section('Demo script (about 2 minutes)')).toMatch(/^4\. \*\*Roadmap\*\* \(15 s\)\. \*Replaced in November 2026\.\*/m);
+  });
+
+  it('the README and the submission notes have no sentence that ties a token to funding, in any wording', () => {
+    for (const [name, text] of [['README.md', readme], ['docs/SUBMISSION.md', submission]]) expect(tokenFundingHits(text), name).toEqual([]);
+  });
+
+  it('the token-funding check catches a token tied to funding, and only that', () => {
+    const bad = [
+      'Token fees fund the bounty pool.', 'Creator fees pay for an audit.', 'A share of the token revenue tops up the bounty.',
+      'The bounty pool is funded by $QANARY fees.', '$QANARY funds the audit.', 'Part of the token supply finances development.',
+    ];
+    const good = [
+      'Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.',
+      'Who can change the 62 programs that hold or move user funds, and who can mint or freeze 22 large Solana tokens.',
+      'So far Qanary has been funded by small prizes.', 'The vault protects the funds it holds.', 'Token withdrawals are not supported for mints with a transfer hook.',
+      'Your wallet only pays the network fees for the token account.',
+    ];
+    for (const s of bad) expect(tokenFundingHits(s), s).not.toEqual([]);
+    for (const s of good) expect(tokenFundingHits(s), s).toEqual([]);
   });
 
   it('the checks catch what they are meant to', () => {
