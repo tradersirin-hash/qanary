@@ -556,14 +556,14 @@ const copy = {
   pqGap:
     "As of these dates, the plans cover wallets. None covers upgrade authorities or multisigs, the keys that can change programs and tokens. Qanary's census and Scan show which kinds of keys hold them today.",
   pqOtherTitle: 'Other chains',
-  pqBitcoin: 'Bitcoin: its post-quantum proposal, BIP-360, is still a draft, at version 0.12.1.',
+  pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.',
   pqEthereum: 'Ethereum: a dedicated post-quantum team since January 2026, with a target of about 2029 for core infrastructure.',
   pqAlgorand: 'Algorand: Falcon accounts have been live on mainnet since August 2026.',
   pqHardwareTitle: 'Quantum computers',
   pqRecord:
     'The largest elliptic-curve key broken on a quantum computer so far has {bits} bits, a toy size next to the {target} bits of an Ed25519 key (Project Eleven Q-Day Prize).',
   pqOdds:
-    '{value}: the range of expert estimates for the chance of a cryptographically relevant quantum computer within 10 years (Global Risk Institute survey).',
+    '{value}: the chance of a cryptographically relevant quantum computer within 10 years, according to a Global Risk Institute expert survey.',
   pqNoDate: 'Qanary gives no date for such a machine.',
 
   // errors

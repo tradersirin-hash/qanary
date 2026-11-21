@@ -53,6 +53,13 @@ describe('Solana post-quantum migration status (/qday)', () => {
     }
   });
 
+  it('claims no more than its sources: BIP-360 is a proposal, not the only one, and 28–49% is the estimate of one survey', () => {
+    expect(t('pqBitcoin')).toBe('Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.');
+    expect(t('pqOdds', VARS)).toBe(
+      '28–49%: the chance of a cryptographically relevant quantum computer within 10 years, according to a Global Risk Institute expert survey.',
+    );
+  });
+
   it('keeps the record and the odds that the home strip shows', () => {
     expect(RECORD).toMatchObject({ bits: 15, targetBits: 256 });
     expect(ODDS.value).toBe('28–49%');
