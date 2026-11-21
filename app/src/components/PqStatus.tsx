@@ -1,6 +1,6 @@
 import { t } from '../copy';
 import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS, type Entry } from '../data/qday';
-import { Callout, Card, SourceLink } from './ui';
+import { Callout, Card, Section, SourceLink } from './ui';
 
 const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value };
 
@@ -45,5 +45,14 @@ export function PqStatus() {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** The /qday page: the migration status under its title. */
+export function QdayPage() {
+  return (
+    <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
+      <PqStatus />
+    </Section>
   );
 }

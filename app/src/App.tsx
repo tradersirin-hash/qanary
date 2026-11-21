@@ -3,7 +3,8 @@ import { EvmResult } from './components/EvmResult';
 import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
 import { AlertTriangle, Copy, Lock, Radar } from './components/icons';
-import { PqStatus } from './components/PqStatus';
+import { NotFound } from './components/NotFound';
+import { QdayPage } from './components/PqStatus';
 import { Readiness } from './components/Readiness';
 import { Roadmap } from './components/Roadmap';
 import { SiteFooter } from './components/SiteFooter';
@@ -133,16 +134,6 @@ function NavLinks({ route, className, phone = false }: { route: Route; className
         );
       })}
     </ul>
-  );
-}
-
-function NotFound() {
-  return (
-    <Section id="notfound" eyebrow={t('notFoundEyebrow')} title={t('notFoundTitle')} sub={t('notFoundSub')}>
-      <Link to={PATHS.home} className="inline-flex items-center gap-1 text-sm font-medium text-canary transition-all hover:gap-1.5">
-        {t('notFoundLink')} <span aria-hidden>→</span>
-      </Link>
-    </Section>
   );
 }
 
@@ -498,12 +489,7 @@ export default function App() {
           </Section>,
         )}
 
-        {page(
-          'qday',
-          <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
-            <PqStatus />
-          </Section>,
-        )}
+        {page('qday', <QdayPage />)}
 
         {page('roadmap', <Roadmap />)}
 
