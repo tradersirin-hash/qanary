@@ -12,6 +12,10 @@ const EXTERNAL = 'inline-flex items-center gap-1 font-medium text-canary hover:u
 /** One census table, as the report has it. It scrolls inside its own box, so a phone never scrolls the page sideways. */
 function CensusTableView({ table, id }: { table: CensusTable; id: string }) {
   const align = (k: number) => table.numeric.includes(k) && 'text-right';
+  // A header the table repeats (the token table's two "Value" columns) gets a hidden qualifier from the column before
+  // it ("Mint authority: tokens" gives "mint authority"), so a screen reader can tell the columns apart.
+  const qualifier = (k: number) =>
+    k > 0 && table.head.indexOf(table.head[k]) !== table.head.lastIndexOf(table.head[k]) ? table.head[k - 1].split(':')[0].toLowerCase() : null;
   return (
     <div>
       <h2 id={id} className="text-base font-semibold tracking-tight">
@@ -33,6 +37,7 @@ function CensusTableView({ table, id }: { table: CensusTable; id: string }) {
                   className={cn('px-4 py-3 align-bottom font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle', align(k))}
                 >
                   {cell}
+                  {qualifier(k) && <span className="sr-only">{` (${qualifier(k)})`}</span>}
                 </th>
               ))}
             </tr>

@@ -72,5 +72,14 @@ describe('Readiness page', () => {
     }
   });
 
+  it('gives every column header a name a screen reader can tell apart, while showing the words of the report', () => {
+    const tables = [...html.matchAll(/<thead>(.*?)<\/thead>/gs)].map((m) => [...m[1].matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/gs)].map((h) => textOf(h[1])));
+    expect(tables).toHaveLength(CENSUS.tables.length);
+    for (const heads of tables) expect(new Set(heads).size, heads.join(' | ')).toBe(heads.length);
+    // The token table's two "Value" columns: the visible text stays "Value", a hidden qualifier names the side.
+    expect(tables[3]).toEqual(['Authority', 'Mint authority: tokens', 'Value (mint authority)', 'Freeze authority: tokens', 'Value (freeze authority)']);
+    expect(html).toContain('Value<span class="sr-only"> (mint authority)</span>');
+  });
+
   it('shows no address', () => expect(html.replaceAll(CENSUS.sha256, '')).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,44}/));
 });
