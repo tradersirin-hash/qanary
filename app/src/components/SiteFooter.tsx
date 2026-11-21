@@ -1,8 +1,8 @@
 import { DEPLOYMENT, t, tOn, type Key } from '../copy';
 import { RECORD } from '../data/qday';
 import type { Cluster } from '../lib/cluster';
-import { BOUNTY_PROGRAM_ID, CANARY_CLUSTER, CANARY_KEY_ID, TOKEN_MINT, VAULT_CLUSTER, VAULT_PROGRAM_ID } from '../lib/constants';
-import { explorer, REPO_URL, solscanToken, STANDARDS, TELEGRAM_URL, X_URL } from '../lib/links';
+import { BOUNTY_PROGRAM_ID, CANARY_CLUSTER, CANARY_KEY_ID, VAULT_CLUSTER, VAULT_PROGRAM_ID } from '../lib/constants';
+import { explorer, REPO_URL, STANDARDS, TELEGRAM_URL, X_URL } from '../lib/links';
 import { ArrowUpRight } from './icons';
 import { AddressChip } from './ui';
 
@@ -50,16 +50,6 @@ export function SiteFooter() {
                   </dd>
                 </div>
               ))}
-            </dl>
-            <h2 className={`mt-8 ${COLUMN_TITLE}`}>{t('tokenFooterTitle')}</h2>
-            <dl className="mt-4">
-              <dt className="text-xs text-fg-muted">{t('tokenLabel')}</dt>
-              <dd className="mt-1">
-                <AddressChip full value={TOKEN_MINT} href={solscanToken(TOKEN_MINT)} />
-              </dd>
-              <dd className="mt-2 text-xs leading-5 text-fg-subtle">
-                {t('tokenOnly')} {t('tokenDisclaimer')}
-              </dd>
             </dl>
           </div>
 

@@ -818,11 +818,6 @@ const copy = {
   sourceCode: 'Source code',
   xProfile: 'Qanary on X',
   telegram: 'Qanary on Telegram',
-  tokenFooterTitle: 'Token · mainnet',
-  tokenLabel: 'Official token ($QANARY)',
-  tokenOnly:
-    'This is the only official contract address; any other token using the name is not ours. It has no mint or freeze authority and fixed metadata.',
-  tokenDisclaimer: 'Not investment advice. Holding it gives no claim on Qanary or its revenue, and nobody promises anything about its price.',
   footerBar: 'Unaudited research code · devnet only · never send real funds',
   footerBarMainnet: 'Unaudited research code · mainnet · use only amounts you can afford to lose',
   footerBarSplit: 'Unaudited research code · {mainnet} on mainnet · {devnet} on devnet only · use only amounts you can afford to lose',

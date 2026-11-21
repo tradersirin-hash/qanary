@@ -12,7 +12,6 @@ export const FAUCET_URL = 'https://faucet.solana.com';
 export const solscan = (addr: string) => `https://solscan.io/account/${addr}`;
 /** A transaction on Solscan: an outbound link, never fetched. */
 export const solscanTx = (signature: string) => `https://solscan.io/tx/${signature}`;
-export const solscanToken = (mint: string) => `https://solscan.io/token/${mint}`;
 export const etherscan = (addr: string) => `https://etherscan.io/address/${addr}`;
 export const STANDARDS = [
   { label: 'stdRfc', url: 'https://www.rfc-editor.org/rfc/rfc8554' },

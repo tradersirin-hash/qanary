@@ -89,16 +89,13 @@ describe('scan copy', () => {
     expect(t('evmNativeNote')).toMatch(/^Basic check: /);
   });
 
-  it('names the official token only with its disclaimer, with no market link', () => {
-    expect(t('tokenOnly')).not.toMatch(/pump/i);
-    expect(t('tokenDisclaimer')).toMatch(/^Not investment advice\./);
-  });
-
   it('says Qanary sells no token, with no mint, market, price or funding claim', () => {
     expect(t('tokenNote')).toBe(
       'Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.',
     );
     expect(t('tokenNote')).not.toMatch(/pump|solscan|price|invest|official|creator|bounty|audit|fund/i);
+    for (const key of ['tokenFooterTitle', 'tokenLabel', 'tokenOnly', 'tokenDisclaimer']) expect(KEYS as string[]).not.toContain(key);
+    for (const key of KEYS.filter((k) => k !== 'tokenNote')) expect(t(key), key).not.toMatch(/\$QANARY|creator fee|token sale/i);
   });
 
   it('calls the monitoring pilot Qanary Watch, a closed pilot beta', () => {
