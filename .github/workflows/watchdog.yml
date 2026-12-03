@@ -68,6 +68,7 @@ jobs:
           CANARY: ${{ steps.check.outputs.canary }}
           BALANCE: ${{ steps.check.outputs.balance }}
           BASELINE: ${{ steps.check.outputs.baseline }}
+          CHECK: ${{ steps.check.outputs.check }}
           TX: ${{ steps.check.outputs.tx }}
           ERROR: ${{ steps.check.outputs.error }}
           SIGNED_TX: ${{ steps.check.outputs.signed_tx }}
@@ -120,6 +121,7 @@ jobs:
           CANARY: ${{ steps.check.outputs.canary }}
           BALANCE: ${{ steps.check.outputs.balance }}
           BASELINE: ${{ steps.check.outputs.baseline }}
+          CHECK: ${{ steps.check.outputs.check }}
           TX: ${{ steps.check.outputs.tx }}
           ERROR: ${{ steps.check.outputs.error }}
           SIGNED_TX: ${{ steps.check.outputs.signed_tx }}

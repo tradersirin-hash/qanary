@@ -83,7 +83,8 @@ export function historyNote({ listed, checked, complete, gap, since, limit }) {
 
 /** The status the alert step switches on, the most serious first:
  *  - 'tripped': the flag is set on-chain.
- *  - 'drained': the honeypot dropped, but the watchdog could not trip the canary.
+ *  - 'drained': the honeypot dropped, but the watchdog could not trip the canary, or could not read the flag after its
+ *    check_honeypot (see stopsWhenRereadFails).
  *  - 'signed': the canary key signed a transaction, though the honeypot balance does not show it (say, it was
  *    refilled). The program cannot take a signature as proof yet, so the flag stays untripped.
  *  - 'history_gap': the lookback window holds more transactions than the watchdog reads, so it cannot tell that the
@@ -103,6 +104,13 @@ export function watchStatus({ tripped, check, signed, gap }) {
  *  too, since the workflow runs the alert step for any status a failed check step reported. */
 export const failsRun = ({ status, error, historyError }) =>
   status === 'unreadable' || (status === 'alive' && (!!error || !!historyError));
+
+/** Whether a run whose canary read after check_honeypot failed every attempt stops there and reports 'unreadable'. Not
+ *  after 'drop': the first read already found the honeypot below its baseline, the signal the canary exists for, so
+ *  the run goes on and reports 'drained' with the flag after the call not read. That issue never shares its title with
+ *  a routine 'unreadable' one, so an open 'unreadable' issue cannot hold it back. After 'surplus' or 'forced' the call
+ *  only refreshes the baseline, and the run stops. */
+export const stopsWhenRereadFails = (check) => check !== 'drop';
 
 /** The pauses, in milliseconds, between the attempts to read the canary: three attempts in all. The public devnet RPC
  *  answers 429 at times, and a run that cannot read the canary reports 'unreadable' instead of the canary's state. */

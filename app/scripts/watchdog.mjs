@@ -26,7 +26,9 @@
 // so neither passes for alive; a real drop, a signature or a history gap never does, so the alert step still opens
 // the issue.
 // The genesis-hash read and both canary reads get three attempts (READ_DELAYS); when all three fail, the run reports
-// unreadable with a one-line detail, stops, and fails, and the workflow still runs the alert step for it.
+// unreadable with a one-line detail, stops, and fails, and the workflow still runs the alert step for it. The one
+// exception is the read after a check_honeypot sent for a drop: the drop is already measured, so the run reports
+// drained with that detail and tripped_now=not read, and goes on to read the history.
 import { appendFileSync } from 'node:fs';
 import { sha256 } from '@noble/hashes/sha2';
 import {
@@ -54,6 +56,7 @@ import {
   historyNote,
   honeypotCheck,
   READ_DELAYS,
+  stopsWhenRereadFails,
   unreadableDetail,
   watchStatus,
   withRetry,
@@ -217,6 +220,8 @@ async function main() {
   let tx = '';
   let payer = '';
   let error = '';
+  // Set when the read after check_honeypot failed every attempt following a drop: the flag after the call is unknown.
+  let detail = '';
   // The check goes first: reading the history takes a while, and a drop should trip the canary without waiting for it.
   if (check) {
     try {
@@ -224,18 +229,28 @@ async function main() {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
-    const reread = await readOrStop(`the canary read after check_honeypot (${check})`, () => readCanary(canary), {
-      canary,
-      balance: state.balance,
-      baseline: state.baseline,
-      check,
-      tx,
-      payer,
-      error,
-    });
-    if (!reread) return;
-    after = reread.value;
+    const what = `the canary read after check_honeypot (${check})`;
+    if (stopsWhenRereadFails(check)) {
+      const reread = await readOrStop(what, () => readCanary(canary), {
+        canary,
+        balance: state.balance,
+        baseline: state.baseline,
+        check,
+        tx,
+        payer,
+        error,
+      });
+      if (!reread) return;
+      after = reread.value;
+    } else {
+      try {
+        after = await withRetry(() => readCanary(canary), READ_DELAYS, sleep);
+      } catch (e) {
+        detail = unreadableDetail(what, e, READ_DELAYS.length + 1);
+      }
+    }
   }
+  const trippedNow = detail ? 'not read' : !!after?.tripped;
   let signedTx = '';
   let gap = false;
   let history;
@@ -250,11 +265,11 @@ async function main() {
     historyError = e instanceof Error ? e.message : String(e);
     history = `not read: ${historyError}`;
   }
-  const status = watchStatus({ tripped: !!after?.tripped, check, signed: !!signedTx, gap });
+  const status = watchStatus({ tripped: trippedNow === true, check, signed: !!signedTx, gap });
   report({
     cluster,
     status,
-    tripped_now: !!after?.tripped,
+    tripped_now: trippedNow,
     canary,
     balance: state.balance,
     baseline: state.baseline,
@@ -264,6 +279,7 @@ async function main() {
     error,
     signed_tx: signedTx,
     history,
+    detail,
   });
   if (failsRun({ status, error, historyError })) process.exitCode = 1;
 }

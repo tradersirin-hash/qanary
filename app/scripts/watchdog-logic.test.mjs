@@ -7,6 +7,7 @@ import {
   honeypotCheck,
   READ_DELAYS,
   signedBy,
+  stopsWhenRereadFails,
   unreadableDetail,
   watchStatus,
   withRetry,
@@ -248,6 +249,20 @@ describe('failsRun', () => {
     expect(failsRun({ status: 'unreadable' })).toBe(true);
     expect(failsRun({ status: 'unreadable', error: '', historyError: '' })).toBe(true);
     expect(failsRun({ status: 'missing', error: '', historyError: '' })).toBe(false);
+  });
+});
+
+describe('stopsWhenRereadFails', () => {
+  it('goes on after a drop whose result cannot be read, so the run reports drained and opens its issue, never unreadable', () => {
+    expect(stopsWhenRereadFails('drop')).toBe(false);
+    // The flag after the call was not read, so the run passes tripped: false, as watchdog.mjs does.
+    expect(watchStatus({ tripped: false, check: 'drop', signed: false, gap: false })).toBe('drained');
+    expect(watchStatus({ tripped: false, check: 'drop', signed: true, gap: true })).toBe('drained');
+  });
+
+  it('stops after a surplus or a forced check, which only refresh the baseline, and reports unreadable', () => {
+    expect(stopsWhenRereadFails('surplus')).toBe(true);
+    expect(stopsWhenRereadFails('forced')).toBe(true);
   });
 });
 

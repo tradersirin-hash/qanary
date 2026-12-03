@@ -8,11 +8,11 @@ The canary is the Qanary Bounty program's account `DDNM18i4XcRS2n2Uwh8BaYQcJhJZB
 
 - **A watchdog issue**, labelled `canary` (devnet) or `canary-mainnet`, titled `Canary watchdog (<cluster>): <status>`:
   - `tripped`: the flag is set on-chain.
-  - `drained`: the honeypot fell below its baseline, but the watchdog could not send `check_honeypot` to trip the canary. The issue gives the error.
+  - `drained`: the honeypot fell below its baseline, but the watchdog could not send `check_honeypot` to trip the canary, or could not read the canary after sending it. The issue gives the error, or the Watchdog transaction and the read that failed.
   - `signed`: the canary key signed a transaction in the last 48 hours, while the honeypot is not below its baseline.
   - `history_gap`: more transactions mentioned the canary key in the last 48 hours than the watchdog reads (`HISTORY_LIMIT`, 100 by default), so it could not rule out one the key signed. Anyone can cause this with dust transfers, about 0.0005 SOL in fees: it means "could not verify", not "broken".
   - `missing`: the canary account could not be read.
-  - `unreadable`: the watchdog could not read the cluster's genesis hash or the canary in three attempts (2 and then 5 seconds apart), so that run says nothing about the canary's state, good or bad. The issue names the read that failed and its last error. The run is also marked failed.
+  - `unreadable`: the watchdog could not read the cluster's genesis hash or the canary in three attempts (2 and then 5 seconds apart), so that run says nothing about the canary's state, good or bad. The issue names the read that failed and its last error. The run is also marked failed. A read that fails after a drop opens `drained` instead, since the drop was already measured.
 - **A failed run** of the Canary watchdog workflow: a fee payer that could not send a forced check or a baseline raise, a history that could not be read, or an RPC that serves another cluster. It opens no issue, so it shows only in the Actions tab and GitHub's failed-run notifications. When the step that failed is "Open an alert issue", an alert was due but GitHub did not take the issue: the `status=` line of the step before it names the alert, so handle it as that status.
 - **The red state on /bounty and in the home stats strip.** The site reads the canary live, and shows red when the flag is tripped or the honeypot is below its baseline.
 - **An outside report** through [SECURITY.md](../SECURITY.md). Keep it private as that policy says, and verify it with the steps below like any alert.
@@ -50,7 +50,7 @@ The key signed only if it is among the first `transaction.message.header.numRequ
 
 ## 3. Act by status
 
-**`drained`.** Send `check_honeypot` now. It is permissionless and costs only the fee: use the "Run watchdog check" button on /bounty with a wallet on that cluster, or from a checkout (after `npm ci` in `app/`):
+**`drained`.** If the issue says the watchdog sent `check_honeypot` but could not read the canary afterwards, read the flag first, as in step 2: if it is tripped, handle it as `tripped`. Otherwise send `check_honeypot` now. It is permissionless and costs only the fee: use the "Run watchdog check" button on /bounty with a wallet on that cluster, or from a checkout (after `npm ci` in `app/`):
 
 ```sh
 cd app && CLUSTER=<cluster> WATCHDOG_KEYPAIR="$(cat <fee-only-key.json>)" node scripts/watchdog.mjs
@@ -73,7 +73,7 @@ It reads about three transactions a second, prints `history=read X of Y transact
 **`unreadable`.** The canary's state is unknown, which is not an incident by itself. Read the flag and the honeypot by hand as in step 2, on two sources; if they show a trip, a drop or a signature, handle it under that status. Then look at what failed, which the issue's first line names:
 
 - `getGenesisHash` or `the canary read`: the RPC did not answer. An HTTP 429 from the public devnet RPC is a rate limit and usually passes by the next run. If it repeats, check that the endpoint is up and, on mainnet, that the `MAINNET_RPC_URL` secret is valid and its key not revoked. An RPC reply that left out an account shows here too.
-- `the canary read after check_honeypot (<reason>)`: the watchdog sent `check_honeypot` (the Watchdog transaction line, or the error if it failed) but could not read the result. With `drop`, the honeypot was below its baseline: if step 2 shows the flag still untripped, handle it as `drained`. With `surplus` or `forced`, the call only refreshed the baseline.
+- `the canary read after check_honeypot (<reason>)`: the watchdog sent `check_honeypot` (the Watchdog transaction line, or the error if it failed) but could not read the result. The reason here is `surplus` or `forced`, so the call only refreshed the baseline: when the read fails after a `drop`, the run opens `drained` instead.
 
 Say nothing publicly unless step 2 found a trip or a signature. Close the issue once a run reads the canary again: while it is open, later `unreadable` runs open no new issue, though each still fails.
 
