@@ -3,7 +3,8 @@ import { arbitrum, base, mainnet, robinhood } from 'viem/chains';
 
 const NETWORKS: { chain: Chain; rpc?: string }[] = [
   { chain: mainnet, rpc: 'https://ethereum-rpc.publicnode.com' },
-  { chain: robinhood },
+  // viem also lists rpc.ordofi.network for Robinhood Chain, which no longer resolves (checked 3 December 2026).
+  { chain: robinhood, rpc: 'https://rpc.mainnet.chain.robinhood.com' },
   { chain: arbitrum },
   { chain: base },
 ];
