@@ -17,7 +17,7 @@ A result reads from top to bottom:
 
 - **Account data**, through the configured Solana RPC: `VITE_SOLANA_RPC` when the build sets it, otherwise the public RPC at solana-rpc.publicnode.com. Reads use the `confirmed` commitment, the default of `@solana/kit`; Watch reads at `finalized`.
 - **The controller lookup**, for a program-derived address on a result: the same RPC is also asked for the address's account and its latest transactions (`getSignaturesForAddress`, `getTransaction`), and where its transaction history starts (`getFirstAvailableBlock`, `getBlockTime`), within the limits in [section 7](#7-who-stands-behind-a-program-derived-address). The lookup never asks another host, for history or anything else. It reads at `confirmed` too.
-- **Jupiter** (lite-api.jup.ag): a wallet's token holdings and token names, and USD prices (price v3).
+- **Jupiter** (api.jup.ag): a wallet's token holdings and token names, and USD prices (price v3).
 - Scan reads Solana mainnet only. It is read-only: no wallet, no signature, nothing sent on-chain.
 
 ## 2. Who controls it
