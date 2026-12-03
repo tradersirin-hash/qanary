@@ -42,6 +42,12 @@ case "$CHECK" in
   forced) check="forced (nothing had changed)" ;;
   *) check="none" ;;
 esac
-body=$(printf '%s\n\n- Cluster: %s\n- Canary: %s\n- Honeypot: %s\n- Watchdog check: %s\n- Watchdog transaction: %s\n- Signed by the canary key: %s (%s)\n- Run: %s\n- Runbook: %s\n' \
-  "$summary" "$CLUSTER" "$CANARY" "${honeypot:-not read}" "$check" "${TX:-none}" "${SIGNED_TX:-none found}" "${HISTORY:-history not read}" "$RUN" "$RUNBOOK")
+# A run that read no history (it stopped first, or the read failed) cannot say "none found".
+case "$HISTORY" in
+  '') signed="not checked (this run read no history)" ;;
+  'not read'*) signed="not checked (history $HISTORY)" ;;
+  *) signed="${SIGNED_TX:-none found} ($HISTORY)" ;;
+esac
+body=$(printf '%s\n\n- Cluster: %s\n- Canary: %s\n- Honeypot: %s\n- Watchdog check: %s\n- Watchdog transaction: %s\n- Signed by the canary key: %s\n- Run: %s\n- Runbook: %s\n' \
+  "$summary" "$CLUSTER" "$CANARY" "${honeypot:-not read}" "$check" "${TX:-none}" "$signed" "$RUN" "$RUNBOOK")
 gh issue create --label "$LABEL" --title "$TITLE" --body "$body"
