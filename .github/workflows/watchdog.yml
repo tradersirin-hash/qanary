@@ -3,7 +3,8 @@ name: Canary watchdog
 # Scheduled twice an hour: read the canary and honeypot on each cluster. If a honeypot dropped below its baseline, trip
 # that canary on-chain (check_honeypot is permissionless) and open an issue naming the cluster; if it holds more, raise
 # the baseline the same way. Also open an issue if the canary key signed any transaction in the last 48 hours, or
-# (history_gap) if that window holds more transactions than the watchdog reads, so a signed one cannot be ruled out.
+# (history_gap) if that window holds more transactions than the watchdog reads, so a signed one cannot be ruled out,
+# or (unreadable) if the canary could not be read in three attempts; that run also fails.
 # An open issue holds back only a new one with the same cluster and status; each issue links docs/canary-runbook.md as
 # of the commit the run used. GitHub delays and drops scheduled runs, so in practice it runs a few times a day (3 to 5
 # in late October 2026). The devnet job always runs; the mainnet job runs only once the repository variable
@@ -55,7 +56,9 @@ jobs:
           WATCHDOG_KEYPAIR: ${{ secrets.WATCHDOG_KEYPAIR }}
           FORCE_CHECK: ${{ inputs.force_check && '1' || '' }}
       - name: Open an alert issue
-        if: steps.check.outputs.status != 'alive'
+        # always() lifts the implicit success(), so a check step that failed after reporting a status (unreadable always
+        # fails it) still opens its issue. A step that stopped before reporting leaves status empty, and opens none.
+        if: always() && steps.check.outputs.status != '' && steps.check.outputs.status != 'alive'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -69,6 +72,7 @@ jobs:
           ERROR: ${{ steps.check.outputs.error }}
           SIGNED_TX: ${{ steps.check.outputs.signed_tx }}
           HISTORY: ${{ steps.check.outputs.history }}
+          DETAIL: ${{ steps.check.outputs.detail }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # Pinned to the commit this run used, so the steps match the watchdog that opened the issue.
           RUNBOOK: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/canary-runbook.md
@@ -104,7 +108,9 @@ jobs:
           WATCHDOG_KEYPAIR: ${{ secrets.WATCHDOG_MAINNET_KEYPAIR }}
           FORCE_CHECK: ${{ inputs.force_check && '1' || '' }}
       - name: Open an alert issue
-        if: steps.check.outputs.status != 'alive'
+        # always() lifts the implicit success(), so a check step that failed after reporting a status (unreadable always
+        # fails it) still opens its issue. A step that stopped before reporting leaves status empty, and opens none.
+        if: always() && steps.check.outputs.status != '' && steps.check.outputs.status != 'alive'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -118,6 +124,7 @@ jobs:
           ERROR: ${{ steps.check.outputs.error }}
           SIGNED_TX: ${{ steps.check.outputs.signed_tx }}
           HISTORY: ${{ steps.check.outputs.history }}
+          DETAIL: ${{ steps.check.outputs.detail }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # Pinned to the commit this run used, so the steps match the watchdog that opened the issue.
           RUNBOOK: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/canary-runbook.md

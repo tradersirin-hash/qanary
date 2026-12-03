@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { decodeCanary, failsRun, findSignature, historyNote, honeypotCheck, signedBy, watchStatus } from './watchdog-logic.mjs';
+import {
+  decodeCanary,
+  failsRun,
+  findSignature,
+  historyNote,
+  honeypotCheck,
+  READ_DELAYS,
+  signedBy,
+  unreadableDetail,
+  watchStatus,
+  withRetry,
+} from './watchdog-logic.mjs';
 
 const CANARY_KEY = '4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ';
 const PAYER = 'Payer11111111111111111111111111111111111111';
@@ -231,5 +242,90 @@ describe('failsRun', () => {
 
   it('lets a history gap open its issue instead of failing the run', () => {
     expect(failsRun({ status: 'history_gap', error: 'no WATCHDOG_KEYPAIR', historyError: '' })).toBe(false);
+  });
+
+  it('always fails a run that could not read the canary, so it never passes for alive', () => {
+    expect(failsRun({ status: 'unreadable' })).toBe(true);
+    expect(failsRun({ status: 'unreadable', error: '', historyError: '' })).toBe(true);
+    expect(failsRun({ status: 'missing', error: '', historyError: '' })).toBe(false);
+  });
+});
+
+/** A send that fails `failures` times, then answers 'ok'; and a wait that records its pauses instead of sleeping. */
+function flaky(failures) {
+  const calls = { sends: 0, waits: [] };
+  return {
+    calls,
+    send: async () => {
+      calls.sends++;
+      if (calls.sends <= failures) throw new Error(`HTTP error (429): Too Many Requests #${calls.sends}`);
+      return 'ok';
+    },
+    wait: async (ms) => {
+      calls.waits.push(ms);
+    },
+  };
+}
+
+describe('withRetry', () => {
+  it('reads the canary in three attempts, 2 s and then 5 s apart', () => expect(READ_DELAYS).toEqual([2000, 5000]));
+
+  it('answers at once when the first attempt works, with no pause', async () => {
+    const f = flaky(0);
+    await expect(withRetry(f.send, READ_DELAYS, f.wait)).resolves.toBe('ok');
+    expect(f.calls).toEqual({ sends: 1, waits: [] });
+  });
+
+  it('tries again after each pause while the request keeps failing', async () => {
+    const once = flaky(1);
+    await expect(withRetry(once.send, READ_DELAYS, once.wait)).resolves.toBe('ok');
+    expect(once.calls).toEqual({ sends: 2, waits: [2000] });
+    const twice = flaky(2);
+    await expect(withRetry(twice.send, READ_DELAYS, twice.wait)).resolves.toBe('ok');
+    expect(twice.calls).toEqual({ sends: 3, waits: [2000, 5000] });
+  });
+
+  it('throws the last error once every attempt failed, and stops there', async () => {
+    const f = flaky(5);
+    await expect(withRetry(f.send, READ_DELAYS, f.wait)).rejects.toThrow('HTTP error (429): Too Many Requests #3');
+    expect(f.calls).toEqual({ sends: 3, waits: [2000, 5000] });
+  });
+
+  it('keeps retryOnce as it was: one more attempt after 2 s', async () => {
+    const f = flaky(2);
+    await expect(withRetry(f.send, [2000], f.wait)).rejects.toThrow('#2');
+    expect(f.calls).toEqual({ sends: 2, waits: [2000] });
+  });
+
+  it('takes a null answer as an answer, not a failure: a canary that is not there reports missing', async () => {
+    let sends = 0;
+    const send = async () => {
+      sends++;
+      return null;
+    };
+    await expect(withRetry(send, READ_DELAYS, async () => {})).resolves.toBeNull();
+    expect(sends).toBe(1);
+  });
+});
+
+describe('unreadableDetail', () => {
+  it('names the read, the number of attempts and the last error', () => {
+    expect(unreadableDetail('the canary read', new Error('HTTP error (429): Too Many Requests'), 3)).toBe(
+      'the canary read failed 3 times; last error: HTTP error (429): Too Many Requests',
+    );
+    expect(unreadableDetail('getGenesisHash', 'fetch failed', 3)).toBe('getGenesisHash failed 3 times; last error: fetch failed');
+  });
+
+  it('never repeats a URL, since a keyed RPC URL is a secret', () => {
+    const detail = unreadableDetail('the canary read', new Error('request to https://rpc.example.com/?api-key=abc123 failed, reason: timeout'), 3);
+    expect(detail).toBe('the canary read failed 3 times; last error: request to <url> failed, reason: timeout');
+    expect(detail).not.toMatch(/abc123|example\.com/);
+  });
+
+  it('fits on one line of at most 200 characters', () => {
+    const detail = unreadableDetail('the canary read', new Error(`first line\nsecond line ${'x'.repeat(400)}`), 3);
+    expect(detail).not.toMatch(/\n/);
+    expect(detail).toMatch(/^the canary read failed 3 times; last error: first line second line x+…$/);
+    expect(detail.length).toBe(200);
   });
 });

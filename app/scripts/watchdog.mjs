@@ -20,10 +20,13 @@
 // Fee payer, needed only to send: the WATCHDOG_KEYPAIR secret if set (a JSON array of 64 secret-key bytes, or
 // 64 hex chars of a 32-byte seed); otherwise, on devnet, a throwaway key funded by an airdrop at the moment it
 // is needed. Mainnet has no airdrop, so without a key the watchdog still reads and reports, and only a send fails.
-// Writes cluster=… and status=alive|drained|signed|history_gap|tripped|missing (and details) to $GITHUB_OUTPUT for
-// the workflow's alert step. A send that fails while nothing is wrong (a forced check, or raising the baseline, say
-// with a malformed WATCHDOG_KEYPAIR) fails the run, and so does a history that could not be read, so neither
-// passes for alive; a real drop, a signature or a history gap never does, so the alert step still opens the issue.
+// Writes cluster=… and status=alive|drained|signed|history_gap|tripped|missing|unreadable (and details) to
+// $GITHUB_OUTPUT for the workflow's alert step. A send that fails while nothing is wrong (a forced check, or raising
+// the baseline, say with a malformed WATCHDOG_KEYPAIR) fails the run, and so does a history that could not be read,
+// so neither passes for alive; a real drop, a signature or a history gap never does, so the alert step still opens
+// the issue.
+// The genesis-hash read and both canary reads get three attempts (READ_DELAYS); when all three fail, the run reports
+// unreadable with a one-line detail, stops, and fails, and the workflow still runs the alert step for it.
 import { appendFileSync } from 'node:fs';
 import { sha256 } from '@noble/hashes/sha2';
 import {
@@ -44,7 +47,17 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
   signTransactionMessageWithSigners,
 } from '@solana/kit';
-import { decodeCanary, failsRun, findSignature, historyNote, honeypotCheck, watchStatus } from './watchdog-logic.mjs';
+import {
+  decodeCanary,
+  failsRun,
+  findSignature,
+  historyNote,
+  honeypotCheck,
+  READ_DELAYS,
+  unreadableDetail,
+  watchStatus,
+  withRetry,
+} from './watchdog-logic.mjs';
 
 const BOUNTY_PROGRAM = address('HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV');
 const CANARY_KEY = address('4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ');
@@ -145,7 +158,7 @@ async function checkHoneypot(canary) {
 }
 
 /** Sends an RPC request, and once more after a pause if it fails: the public RPCs answer a burst with 429. */
-const retryOnce = (send) => send().catch(() => sleep(2000).then(send));
+const retryOnce = (send) => withRetry(send, [2000], sleep);
 
 /** The first transaction the canary key signed, if any, among those that mention it since `since` (unix seconds), at
  *  most HISTORY_LIMIT of them, and whether the window holds more. Reads are paced to stay under the public RPCs'
@@ -168,15 +181,36 @@ async function signedHistory(since) {
   });
 }
 
-const genesis = await rpc.getGenesisHash().send();
-if (genesis !== CLUSTERS[cluster].genesis) throw new Error(`RPC_URL does not serve ${cluster} (genesis hash ${genesis})`);
-const [canary] = await getProgramDerivedAddress({ programAddress: BOUNTY_PROGRAM, seeds: [new TextEncoder().encode('canary')] });
-const state = await readCanary(canary);
-if (!state) {
-  report({ cluster, status: 'missing', canary });
-} else if (state.tripped) {
-  report({ cluster, status: 'tripped', canary, balance: state.balance, baseline: state.baseline });
-} else {
+/** Reads with READ_DELAYS between attempts. If every attempt fails, reports status=unreadable with `known` (what this
+ *  run had read so far) and a detail line, fails the run, and returns null: the run stops there. A canary that is not
+ *  there is not an error: readCanary returns null for it, and the run reports missing. */
+async function readOrStop(what, read, known) {
+  try {
+    return { value: await withRetry(read, READ_DELAYS, sleep) };
+  } catch (e) {
+    const status = 'unreadable';
+    report({ cluster, status, ...known, detail: unreadableDetail(what, e, READ_DELAYS.length + 1) });
+    if (failsRun({ status })) process.exitCode = 1;
+    return null;
+  }
+}
+
+async function main() {
+  const [canary] = await getProgramDerivedAddress({ programAddress: BOUNTY_PROGRAM, seeds: [new TextEncoder().encode('canary')] });
+  const genesis = await readOrStop('getGenesisHash', () => rpc.getGenesisHash().send(), { canary });
+  if (!genesis) return;
+  if (genesis.value !== CLUSTERS[cluster].genesis) throw new Error(`RPC_URL does not serve ${cluster} (genesis hash ${genesis.value})`);
+  const read = await readOrStop('the canary read', () => readCanary(canary), { canary });
+  if (!read) return;
+  const state = read.value;
+  if (!state) {
+    report({ cluster, status: 'missing', canary });
+    return;
+  }
+  if (state.tripped) {
+    report({ cluster, status: 'tripped', canary, balance: state.balance, baseline: state.baseline });
+    return;
+  }
   // FORCE_CHECK=1 exercises the transaction path while nothing changed: it only refreshes the baseline.
   const check = honeypotCheck(state, process.env.FORCE_CHECK === '1');
   let after = state;
@@ -190,7 +224,17 @@ if (!state) {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
-    after = await readCanary(canary);
+    const reread = await readOrStop(`the canary read after check_honeypot (${check})`, () => readCanary(canary), {
+      canary,
+      balance: state.balance,
+      baseline: state.baseline,
+      check,
+      tx,
+      payer,
+      error,
+    });
+    if (!reread) return;
+    after = reread.value;
   }
   let signedTx = '';
   let gap = false;
@@ -223,3 +267,5 @@ if (!state) {
   });
   if (failsRun({ status, error, historyError })) process.exitCode = 1;
 }
+
+await main();

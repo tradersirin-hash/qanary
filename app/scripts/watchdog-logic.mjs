@@ -99,5 +99,36 @@ export function watchStatus({ tripped, check, signed, gap }) {
 
 /** A failed send (a forced check, or raising the baseline) or an unreadable history fails the run only while nothing
  *  is wrong, so the owner hears about a broken fee payer or RPC instead of a run that passes for alive. When an alert
- *  is due the run never fails, so the alert step still runs. */
-export const failsRun = ({ status, error, historyError }) => status === 'alive' && (!!error || !!historyError);
+ *  is due the run never fails, except for 'unreadable' (see unreadableDetail): that run fails and its alert step runs
+ *  too, since the workflow runs the alert step for any status a failed check step reported. */
+export const failsRun = ({ status, error, historyError }) =>
+  status === 'unreadable' || (status === 'alive' && (!!error || !!historyError));
+
+/** The pauses, in milliseconds, between the attempts to read the canary: three attempts in all. The public devnet RPC
+ *  answers 429 at times, and a run that cannot read the canary reports 'unreadable' instead of the canary's state. */
+export const READ_DELAYS = [2000, 5000];
+
+/** Calls `send`, and again after each pause in `delays` while it keeps failing: `delays.length + 1` attempts in all.
+ *  Returns the first answer and throws the last error. `wait(ms)` pauses (a timer in watchdog.mjs, a stub in tests). */
+export async function withRetry(send, delays, wait) {
+  for (const delay of delays) {
+    try {
+      return await send();
+    } catch {
+      await wait(delay);
+    }
+  }
+  return send();
+}
+
+/** The detail line of status 'unreadable': the watchdog tried `attempts` times to read the cluster or the canary and
+ *  failed every time, so this run says nothing about the canary's state. `what` names the read. The error is put on
+ *  one line, with every URL replaced by <url> (a keyed RPC URL is a secret), and cut to 200 characters. */
+export function unreadableDetail(what, error, attempts) {
+  const message = error instanceof Error ? error.message : String(error);
+  const line = `${what} failed ${attempts} times; last error: ${message}`
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+}
