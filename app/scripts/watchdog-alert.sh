@@ -32,7 +32,8 @@ case "$STATUS" in
   signed) summary="The $CLUSTER canary key signed transaction $SIGNED_TX, so someone can sign with it: treat Ed25519 keys as broken. The honeypot is not below its baseline, so check_honeypot cannot trip the canary, and the program cannot take a signature as proof yet: the on-chain flag stays untripped." ;;
   history_gap) summary="The watchdog could not read every transaction that mentioned the $CLUSTER canary key in its lookback window ($HISTORY), so one the key signed could be hidden among them. The honeypot and the flag were checked as usual. Read the key's full history for that window by hand." ;;
   unreadable) summary="The watchdog could not read the $CLUSTER canary, so this run cannot say whether it is tripped, drained or signed: $DETAIL.${ERROR:+ Its check_honeypot failed too: $ERROR.} The run is marked failed. Read the flag and the honeypot by hand on two sources, as the runbook says, until a run reads them again." ;;
-  *) summary="The $CLUSTER canary account could not be read (status: $STATUS)." ;;
+  missing) summary="The $CLUSTER canary account is not there: the RPC answered, but with no account at its address, an account the Bounty program does not own, or data too short to decode. Check the cluster and the program, as the runbook says." ;;
+  *) summary="The $CLUSTER canary watchdog reported status $STATUS." ;;
 esac
 # "missing" and an "unreadable" that stopped at the first read carry no balance.
 honeypot="${BALANCE:+$BALANCE lamports (baseline $BASELINE)}"
