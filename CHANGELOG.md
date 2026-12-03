@@ -15,6 +15,7 @@ On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-
 - The one-time-key record that every tab shares is read before the copy in this page's memory, so a failed storage write cannot lead to a key signing two requests. (1c65e33)
 - Vite 8.3.5 and source-map-js 1.2.2 fix high-severity advisories in the build tools, which the site never shipped, and CI now also fails on a high-severity advisory anywhere in the npm tree. (603bfa0)
 - A scan link keeps the address in its fragment (`#a=`), which browsers never send to the site, so opening a shared link no longer tells qanary.xyz which address it is. Older `?a=` links still open, and the page moves the address into the fragment. The site's Referrer-Policy is now `strict-origin`, so the page's own requests never repeat a link's query, and a scan link pasted into a tab that already shows the scanner runs its scan. (4c8e8a2, eb1e414)
+- The repository ignores every JSON file with `keypair` in its name and every `.dev.vars` file, so a wallet key or a local Worker secret is less likely to be committed by mistake. (5e38f4c)
 
 ### Added
 
@@ -69,10 +70,6 @@ On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-
 - An authority field missing from the account read, or a ProgramData account too short to hold its upgrade authority, now shows as not read instead of None. (e801d0d)
 - An RPC error while the watchdog read the canary failed the run without opening an alert, so a tripped or drained canary could go unreported until a later run. The watchdog now tries the genesis-hash read and both canary reads three times, 2 s and then 5 s apart; when every attempt fails, it opens an `unreadable` alert and the run fails. The runbook explains the new status. (b8bac90)
 - An EVM scan reads Robinhood Chain only through `rpc.mainnet.chain.robinhood.com`. The second RPC listed for it, `rpc.ordofi.network`, no longer resolves and is removed from the Content-Security-Policy. (fccd478)
-
-### Maintenance
-
-- The repository ignores every JSON file with `keypair` in its name and every `.dev.vars` file, so a wallet key or a local Worker secret is less likely to be committed by mistake. (5e38f4c)
 
 ## [1.0.0]
 
