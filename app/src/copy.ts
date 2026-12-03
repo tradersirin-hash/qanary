@@ -193,7 +193,7 @@ const copy = {
   helpSolCalm:
     'Nothing is broken, and nothing needs fixing today. Every standard Solana address is an Ed25519 public key, so every Solana wallet shows this.',
   helpSolPlan:
-    "There is no way to hide a Solana address's key. The plan is to move larger holdings once post-quantum wallets are available on Solana; Falcon is under evaluation for them.",
+    "There is no way to hide a Solana address's key. The Solana Foundation's plan (3 December 2026) targets the end of March 2027 for holders to register post-quantum recovery keys for their accounts.",
   helpSolWatch:
     'Meanwhile, {canary}: an on-chain flag on devnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
   helpSolWatchLive:
@@ -542,19 +542,21 @@ const copy = {
   // Solana post-quantum migration status (/qday). Every entry's date and source are in data/qday.ts.
   qdayTitle: 'Solana post-quantum migration status',
   qdaySub:
-    'Where the move to post-quantum signatures stands on Solana and other chains. Every entry has its date and a link to its source. Last checked 20 November 2026.',
+    'Where the move to post-quantum signatures stands on Solana and other chains. Every entry has its date and a link to its source. Last checked 4 December 2026.',
   bits: 'bits',
   pqSolanaTitle: 'Solana',
+  pqRecoveryKeys:
+    'Solana Foundation plan: core developers target 31 March 2027 for holders to register post-quantum recovery keys for their accounts on mainnet, under one or more of Falcon-512, ML-DSA-44 and SLH-DSA-128s, and the end of 2027 for hash-based signatures in consensus (Quantumglow).',
   pqPlan:
-    "Solana Foundation plan: no change to Solana's cryptography for now, with Falcon, a post-quantum signature scheme, under evaluation. If the threat becomes real, new wallets would move first, then existing ones.",
+    "Solana Foundation plan at the time: no immediate change to Solana's cryptography, with Falcon, a post-quantum signature scheme, under evaluation. If the threat became real, new wallets would move first, then existing ones.",
   pqAnza:
     'Anza puts the chance of a quantum computer that breaks 256-bit elliptic-curve keys within 5 years at 3–5%. Its migration design is for wallets and does not cover upgrade authorities or multisigs.',
-  pqSimd461: 'SIMD-0461, which proposed letting programs verify Falcon signatures, was closed without being merged. Its author said the work had stopped.',
+  pqSimd461: 'SIMD-0461, which proposed letting programs verify Falcon signatures, was closed without being merged. Its author paused the work until there is more demand.',
   pqSimdNone:
-    'As of 6 November 2026, there is no open post-quantum SIMD (Solana Improvement Document) and no protocol-level post-quantum option for upgrade authorities.',
+    'As of 6 November 2026, no open SIMD (Solana Improvement Document) proposed a post-quantum signature scheme, and there was no protocol-level post-quantum option for upgrade authorities.',
   pqGapTitle: 'What these plans cover',
   pqGap:
-    "As of these dates, the plans cover wallets. None covers upgrade authorities or multisigs, the keys that can change programs and tokens. Qanary's census and Scan show which kinds of keys hold them today.",
+    "As of these dates, the plans are written for wallets and the accounts holders control. None names upgrade authorities, and multisigs appear only in a 13 October 2026 test, not in a plan. These are the keys that can change programs and tokens; Qanary's census and Scan show which kinds of keys hold them today.",
   pqOtherTitle: 'Other chains',
   pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.',
   pqEthereum: 'Ethereum: a dedicated post-quantum team since January 2026, with a target of about 2029 for core infrastructure.',

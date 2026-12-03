@@ -103,7 +103,7 @@ describe('scan copy', () => {
 
   it('says what the cited source says about Falcon: under evaluation, not picked', () => {
     expect(t('pqPlan')).toMatch(/Falcon, a post-quantum signature scheme, under evaluation/);
-    expect(t('helpSolPlan')).toMatch(/Falcon is under evaluation for them\.$/);
+    expect(t('helpSolPlan')).toMatch(/The Solana Foundation's plan \(3 December 2026\) targets the end of March 2027 /);
     for (const key of KEYS) expect(t(key), key).not.toMatch(/picked Falcon|Falcon (was|has been) (picked|chosen|selected)/i);
   });
 

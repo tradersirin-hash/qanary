@@ -14,6 +14,7 @@ const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value }
 describe('Solana post-quantum migration status (/qday)', () => {
   it('cites only the dated sources the page is built on', () =>
     expect(ALL.map((e) => e.url)).toEqual([
+      'https://solana.com/news/solana-is-going-post-quantum',
       'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day',
       'https://github.com/solana-foundation/solana-improvement-documents/pull/461',
       'https://www.coindesk.com/tech/2026/04/27/solana-developers-outline-plan-to-protect-network-from-quantum-threats',

@@ -30,9 +30,9 @@ describe('published docs', () => {
     }
   });
 
-  it('the README and docs/scan.md say Falcon is under evaluation, as the cited source does, not that it was picked', () => {
+  it('the README states the Solana Foundation plan with its date, and the README and docs/scan.md never say Falcon was picked', () => {
     for (const [name, text] of [['README.md', readme], ['docs/scan.md', scanDoc]]) expect(text, name).not.toMatch(/picked Falcon/i);
-    expect(readme).toMatch(/Falcon[^.]*under evaluation/);
+    expect(readme).toMatch(/The Solana Foundation's plan \(3 December 2026\) targets post-quantum recovery keys/);
   });
 
   it('the README and docs/scan.md name /qday by its current title, not the old Q-Day page or clock', () => {
