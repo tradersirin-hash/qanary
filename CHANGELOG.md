@@ -72,7 +72,7 @@ On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-
 
 ### Maintenance
 
-- The repository ignores every keypair JSON file and every `.dev.vars` file, so a wallet key or a local Worker secret cannot be committed by mistake. (5e38f4c)
+- The repository ignores every JSON file with `keypair` in its name and every `.dev.vars` file, so a wallet key or a local Worker secret is less likely to be committed by mistake. (5e38f4c)
 
 ## [1.0.0]
 
