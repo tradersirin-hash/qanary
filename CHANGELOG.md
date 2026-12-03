@@ -39,6 +39,7 @@ On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-
 - A Readiness page at `/readiness` shows the November 2026 census in aggregates only: its headline figures, its five tables, its limits and the hash of its private per-address output, with links to the report. A test keeps every figure equal to `docs/readiness/2026-11.md`, and the page names no protocol or token. (4f89d0b)
 - The How it works page explains how we know: what each evidence word on a Scan result means, and that the census counts a controller as confirmed only when it re-derives its address. The Readiness page's How we know link opens the How it works page at that section. (8dc447a, 119dba0)
 - A test checks `README.md`, `docs/scan.md` and every census in `docs/readiness/` for risk labels, scores, ratings and rankings and for calling anything vulnerable or quantum-proof, and applies the same list to all of the site's text. Another checks the README, `docs/SUBMISSION.md` and all of the site's text for any sentence that ties a token to funding. (dd76da7, 1f330dc, 646bd28)
+- A security.txt at `https://qanary.xyz/.well-known/security.txt` (RFC 9116) points to the private GitHub advisory form and `SECURITY.md`, and is valid until 1 June 2027. (f4fe629)
 
 ### Changed
 
@@ -54,6 +55,8 @@ On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-
 - The canary line on a wallet result no longer promises a mainnet launch. (66fbaab)
 - The wallet result and the README say Falcon is under evaluation for post-quantum wallets, as the Solana Foundation's plan does, instead of saying it was picked. (9fb98d0)
 - Below 1280 px the page links sit in their own header row (from 1024 px before), so a connected wallet keeps room in the header. (b03b089)
+- The PQ migration page opens with the Solana Foundation's plan of 3 December 2026: holders registering post-quantum recovery keys for their accounts, targeted for 31 March 2027, and hash-based signatures in consensus by the end of 2027. The April 2026 plan, SIMD-0461, the open-SIMD line and the note on what the plans cover are worded as of their dates, the wallet result's action line and the README state the new plan with its date, and the page was last checked on 4 December 2026. (2a3a086)
+- Scan reads token holdings, token names and prices from `api.jup.ag`, Jupiter's keyless host, instead of `lite-api.jup.ag`, which Jupiter is phasing out. The endpoints are the same. (17628f2)
 
 ### Fixed
 
@@ -64,6 +67,12 @@ On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-
 - A watchdog alert step that cannot list the open issues fails instead of dropping the alert. (6c32450)
 - Scanning a stake account showed the network error: the RPC library delivers the lockup time as a bigint, which the old check multiplied by a number. The lockup is now read as the stake program applies it, by date or by epoch. (2487a04, e801d0d)
 - An authority field missing from the account read, or a ProgramData account too short to hold its upgrade authority, now shows as not read instead of None. (e801d0d)
+- An RPC error while the watchdog read the canary failed the run without opening an alert, so a tripped or drained canary could go unreported until a later run. The watchdog now tries the genesis-hash read and both canary reads three times, 2 s and then 5 s apart; when every attempt fails, it opens an `unreadable` alert and the run fails. The runbook explains the new status. (b8bac90)
+- An EVM scan reads Robinhood Chain only through `rpc.mainnet.chain.robinhood.com`. The second RPC listed for it, `rpc.ordofi.network`, no longer resolves and is removed from the Content-Security-Policy. (fccd478)
+
+### Maintenance
+
+- The repository ignores every keypair JSON file and every `.dev.vars` file, so a wallet key or a local Worker secret cannot be committed by mistake. (5e38f4c)
 
 ## [1.0.0]
 
