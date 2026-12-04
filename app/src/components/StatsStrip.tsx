@@ -1,21 +1,23 @@
 import type { ReactNode } from 'react';
-import { t, type Key } from '../copy';
-import { RECORD, STATS } from '../data/qday';
+import { clusterTag, t, tOn, type Key } from '../copy';
+import { ODDS, RECORD } from '../data/qday';
+import { CANARY_CLUSTER } from '../lib/constants';
 import { amount } from '../lib/format';
-import type { CanaryView } from '../lib/useCanary';
+import type { CanaryState } from '../lib/qanary';
+import { honeypotDrained, type CanaryView } from '../lib/useCanary';
 import { cn, Skeleton, SourceLink } from './ui';
 
 function LiveFoot() {
   return (
     <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-300">
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-safe motion-safe:animate-pulse" />
-      {t('liveDevnet')}
+      {tOn(CANARY_CLUSTER, 'liveCluster')}
     </span>
   );
 }
 
-function DevnetFoot() {
-  return <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-subtle">{t('devnetTag')}</span>;
+function ClusterFoot() {
+  return <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-subtle">{clusterTag(CANARY_CLUSTER)}</span>;
 }
 
 function Cell({ label, value, foot }: { label: string; value: ReactNode; foot: ReactNode }) {
@@ -34,16 +36,23 @@ const CANARY_WORD: Record<'notInitialized' | 'notDeployed' | 'error', Key> = {
   error: 'statUnreachable',
 };
 
-/** Live canary state and pool (devnet), plus two sourced Q-Day numbers. No invented figures. */
+/** The word for a canary read live: a honeypot below its baseline is as red as a tripped flag. */
+function LiveWord({ state }: { state: CanaryState }) {
+  const drained = honeypotDrained(state);
+  const word: Key = state.tripped ? 'statTripped' : drained ? 'statDrained' : 'statAlive';
+  return <span className={state.tripped || drained ? 'text-red-300' : 'text-emerald-300'}>{t(word)}</span>;
+}
+
+/** Live canary state and pool (on the canary's cluster), plus two sourced numbers from the migration status page. No invented figures. */
 export function StatsStrip({ view }: { view: CanaryView }) {
   const live = view.kind === 'live' ? view.state : null;
-  const foot = live ? <LiveFoot /> : <DevnetFoot />;
+  const foot = live ? <LiveFoot /> : <ClusterFoot />;
 
   const canaryValue =
     view.kind === 'loading' ? (
       <Skeleton className="h-8 w-24" />
     ) : view.kind === 'live' ? (
-      <span className={view.state.tripped ? 'text-red-300' : 'text-emerald-300'}>{t(view.state.tripped ? 'statTripped' : 'statAlive')}</span>
+      <LiveWord state={view.state} />
     ) : (
       <span className={cn('text-xl', view.kind === 'error' && 'text-fg-muted')}>{t(CANARY_WORD[view.kind])}</span>
     );
@@ -64,7 +73,7 @@ export function StatsStrip({ view }: { view: CanaryView }) {
           }
           foot={<SourceLink url={RECORD.url} />}
         />
-        <Cell label={t('statOdds')} value={STATS[0].value} foot={<SourceLink url={STATS[0].url} />} />
+        <Cell label={t('statOdds')} value={ODDS.value} foot={<SourceLink url={ODDS.url} />} />
       </dl>
     </section>
   );

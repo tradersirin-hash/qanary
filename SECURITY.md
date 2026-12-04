@@ -7,6 +7,8 @@ Please report privately. Do not open a public issue or pull request, and do not 
 - **Preferred:** open a private report at https://github.com/tradersirin-hash/qanary/security/advisories/new
 - **Otherwise:** send a direct message to [@Qanaryxyz](https://x.com/Qanaryxyz) on X, and we will move the details to a private advisory.
 
+Builds of both on-chain programs from this repository embed the same contacts as a [security.txt](https://github.com/neodyme-labs/solana-security-txt), which explorers show on the program page once such a build is deployed.
+
 ## Scope
 
 | Component | Where |

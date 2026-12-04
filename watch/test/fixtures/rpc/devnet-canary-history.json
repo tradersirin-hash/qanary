@@ -1,0 +1,280 @@
+{
+  "note": "The canary key's newest finalized signatures (getSignaturesForAddress, limit 21) and the getTransaction replies ('json', version 1) of the newest three. Written by watch/scripts/record-fixtures.mjs.",
+  "recorded_at": "2026-11-14",
+  "cluster": "devnet",
+  "key": "4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ",
+  "signatures": [
+    {
+      "blockTime": 1792182298,
+      "confirmationStatus": "finalized",
+      "err": null,
+      "memo": null,
+      "signature": "3L1p7t95zMet69yMYqPJug8Bjm63FLFP791GpsdCozQPXMWftnVxzxy72WxpfD2VLUGcWvTRpYbbRLnM9TCphc7o",
+      "slot": 511830917,
+      "transactionIndex": 3
+    },
+    {
+      "blockTime": 1792084006,
+      "confirmationStatus": "finalized",
+      "err": null,
+      "memo": null,
+      "signature": "mvZ1NpQrE8bkagoqB24ZheKRCTSY9varMe11B9txFN7N1T9nm6GPXbEA7HNMfn8UVy2Y1HiVrMccmMj5Q2YcQJh",
+      "slot": 511419184,
+      "transactionIndex": 14
+    },
+    {
+      "blockTime": 1792083927,
+      "confirmationStatus": "finalized",
+      "err": null,
+      "memo": null,
+      "signature": "2oN1Fwm5wAYpLEkuCLVFfXzmt3SfnazHzo16WhKMv2CM4G7Nzziy6e2JGV5rizz3AasUNqd9ZFpfyJNxuJMnekf8",
+      "slot": 511418853,
+      "transactionIndex": 10
+    },
+    {
+      "blockTime": 1792079519,
+      "confirmationStatus": "finalized",
+      "err": null,
+      "memo": null,
+      "signature": "2CspjBuVNJv8FXvXcqemTXm4sVSjwsBh1JGN6H1jnvxQWxmba8qjQ3LpehspZ5C6T51CyVFDKWyLUwTPdxu5Vs5u",
+      "slot": 511400380,
+      "transactionIndex": 16
+    },
+    {
+      "blockTime": 1791629593,
+      "confirmationStatus": "finalized",
+      "err": null,
+      "memo": null,
+      "signature": "u52yiwkBiF1QYjw4EYJTiEB2VdBhisbxR6Fx2HEVNAxyi8yCeyRKiJXZLQoUMqgib3vDGNp1XnV4hw5XfWxYbQb",
+      "slot": 509516816,
+      "transactionIndex": 19
+    },
+    {
+      "blockTime": 1791629591,
+      "confirmationStatus": "finalized",
+      "err": null,
+      "memo": null,
+      "signature": "64iyLbBxhFMFQwWigY5BLYYCP3pnadhConAVWwgx1zwK6C1t3CaWd6X7uKmNGerDG4BmTQYsn7R57a6KAnUMvu3V",
+      "slot": 509516810,
+      "transactionIndex": 1
+    }
+  ],
+  "transactions": {
+    "3L1p7t95zMet69yMYqPJug8Bjm63FLFP791GpsdCozQPXMWftnVxzxy72WxpfD2VLUGcWvTRpYbbRLnM9TCphc7o": {
+      "blockTime": 1792182298,
+      "meta": {
+        "computeUnitsConsumed": 3566,
+        "costUnits": 4928,
+        "err": null,
+        "fee": 5000,
+        "innerInstructions": [],
+        "loadedAddresses": {
+          "readonly": [],
+          "writable": []
+        },
+        "logMessages": [
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV invoke [1]",
+          "Program log: Instruction: CheckHoneypot",
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV consumed 3566 of 200000 compute units",
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV success"
+        ],
+        "postBalances": [
+          139645760,
+          300985520,
+          300000000,
+          833120
+        ],
+        "postTokenBalances": [],
+        "preBalances": [
+          139650760,
+          300985520,
+          300000000,
+          833120
+        ],
+        "preTokenBalances": [],
+        "rewards": [],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 511830917,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            "HG9k4yEyErN3bAmtoXLMvNNmaDhcQJqEbP3PXpr9j8XX",
+            "DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q",
+            "4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ",
+            "HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV"
+          ],
+          "addressTableLookups": [],
+          "header": {
+            "numReadonlySignedAccounts": 0,
+            "numReadonlyUnsignedAccounts": 2,
+            "numRequiredSignatures": 1
+          },
+          "instructions": [
+            {
+              "accounts": [
+                2,
+                1
+              ],
+              "data": "UWG8hP4SeXg",
+              "programIdIndex": 3,
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "85gtJqhtyTiw411E6L8TVXgnVnpBCKXjSbCYMXoW6bgZ"
+        },
+        "signatures": [
+          "3L1p7t95zMet69yMYqPJug8Bjm63FLFP791GpsdCozQPXMWftnVxzxy72WxpfD2VLUGcWvTRpYbbRLnM9TCphc7o"
+        ]
+      },
+      "transactionIndex": 3,
+      "version": 0
+    },
+    "mvZ1NpQrE8bkagoqB24ZheKRCTSY9varMe11B9txFN7N1T9nm6GPXbEA7HNMfn8UVy2Y1HiVrMccmMj5Q2YcQJh": {
+      "blockTime": 1792084006,
+      "meta": {
+        "computeUnitsConsumed": 3566,
+        "costUnits": 4928,
+        "err": null,
+        "fee": 5000,
+        "innerInstructions": [],
+        "loadedAddresses": {
+          "readonly": [],
+          "writable": []
+        },
+        "logMessages": [
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV invoke [1]",
+          "Program log: Instruction: CheckHoneypot",
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV consumed 3566 of 200000 compute units",
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV success"
+        ],
+        "postBalances": [
+          19985000,
+          300985520,
+          300000000,
+          833120
+        ],
+        "postTokenBalances": [],
+        "preBalances": [
+          19990000,
+          300985520,
+          300000000,
+          833120
+        ],
+        "preTokenBalances": [],
+        "rewards": [],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 511419184,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            "4nSNkDQKA6bKeGYH3QfN7fGn7m78ANjdGYTFT59j79CG",
+            "DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q",
+            "4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ",
+            "HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV"
+          ],
+          "addressTableLookups": [],
+          "header": {
+            "numReadonlySignedAccounts": 0,
+            "numReadonlyUnsignedAccounts": 2,
+            "numRequiredSignatures": 1
+          },
+          "instructions": [
+            {
+              "accounts": [
+                2,
+                1
+              ],
+              "data": "UWG8hP4SeXg",
+              "programIdIndex": 3,
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "CxxMVCxrtEmunXhAU6EhFF3pYpLdSg6W1pGRdQY2LkFx"
+        },
+        "signatures": [
+          "mvZ1NpQrE8bkagoqB24ZheKRCTSY9varMe11B9txFN7N1T9nm6GPXbEA7HNMfn8UVy2Y1HiVrMccmMj5Q2YcQJh"
+        ]
+      },
+      "transactionIndex": 14,
+      "version": 0
+    },
+    "2oN1Fwm5wAYpLEkuCLVFfXzmt3SfnazHzo16WhKMv2CM4G7Nzziy6e2JGV5rizz3AasUNqd9ZFpfyJNxuJMnekf8": {
+      "blockTime": 1792083927,
+      "meta": {
+        "computeUnitsConsumed": 3566,
+        "costUnits": 4928,
+        "err": null,
+        "fee": 5000,
+        "innerInstructions": [],
+        "loadedAddresses": {
+          "readonly": [],
+          "writable": []
+        },
+        "logMessages": [
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV invoke [1]",
+          "Program log: Instruction: CheckHoneypot",
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV consumed 3566 of 200000 compute units",
+          "Program HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV success"
+        ],
+        "postBalances": [
+          19990000,
+          300985520,
+          300000000,
+          833120
+        ],
+        "postTokenBalances": [],
+        "preBalances": [
+          19995000,
+          300985520,
+          300000000,
+          833120
+        ],
+        "preTokenBalances": [],
+        "rewards": [],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 511418853,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            "4nSNkDQKA6bKeGYH3QfN7fGn7m78ANjdGYTFT59j79CG",
+            "DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q",
+            "4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ",
+            "HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV"
+          ],
+          "addressTableLookups": [],
+          "header": {
+            "numReadonlySignedAccounts": 0,
+            "numReadonlyUnsignedAccounts": 2,
+            "numRequiredSignatures": 1
+          },
+          "instructions": [
+            {
+              "accounts": [
+                2,
+                1
+              ],
+              "data": "UWG8hP4SeXg",
+              "programIdIndex": 3,
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "E8uMQypmVbJjun8DTxxZZkp5hymBxxBP4gsinFes9iyJ"
+        },
+        "signatures": [
+          "2oN1Fwm5wAYpLEkuCLVFfXzmt3SfnazHzo16WhKMv2CM4G7Nzziy6e2JGV5rizz3AasUNqd9ZFpfyJNxuJMnekf8"
+        ]
+      },
+      "transactionIndex": 10,
+      "version": 0
+    }
+  }
+}

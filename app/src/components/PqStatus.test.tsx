@@ -1,0 +1,69 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { KEYS, t } from '../copy';
+import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS } from '../data/qday';
+import { textOf } from '../testText';
+import { PqStatus } from './PqStatus';
+
+const ALL = [...SOLANA_STATUS, ...OTHER_CHAINS, ...HARDWARE];
+const html = renderToStaticMarkup(<PqStatus />);
+// The page's own keys. pqHint is the vault's signing hint ("post-quantum signature"), not part of this page.
+const PQ_KEYS = KEYS.filter((k) => (/^(pq|qday)[A-Z]/.test(k) && k !== 'pqHint') || k === 'pageTitleQday' || k === 'navQday');
+const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value };
+
+describe('Solana post-quantum migration status (/qday)', () => {
+  it('cites only the dated sources the page is built on', () =>
+    expect(ALL.map((e) => e.url)).toEqual([
+      'https://solana.com/news/solana-is-going-post-quantum',
+      'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era',
+      'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day',
+      'https://github.com/solana-foundation/solana-improvement-documents/pull/461',
+      'https://www.coindesk.com/tech/2026/04/27/solana-developers-outline-plan-to-protect-network-from-quantum-threats',
+      'https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary',
+      'https://algorand.co/learn/post-quantum-security-frequently-asked-questions',
+      'https://ethereum.org/roadmap/security/quantum-resistance/',
+      'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki',
+      'https://thequantuminsider.com/2026/04/24/project-eleven-q-day-prize-quantum-ecc-attack/',
+      'https://globalriskinstitute.org/publication/quantum-threat-timeline-report-2025b/',
+    ]));
+
+  it('dates every entry, newest first in each group', () => {
+    for (const group of [SOLANA_STATUS, OTHER_CHAINS, HARDWARE]) {
+      for (const e of group) expect(e.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(group.map((e) => e.date)).toEqual([...group.map((e) => e.date)].sort().reverse());
+    }
+  });
+
+  it('shows each entry with its date, text and source host', () => {
+    const text = textOf(html);
+    for (const e of ALL) {
+      expect(text).toContain(e.date);
+      expect(text).toContain(t(e.text, VARS));
+      expect(text).toContain(new URL(e.url).hostname.replace(/^www\./, ''));
+    }
+  });
+
+  it('makes no prediction, uses no alarm words and names no incident', () => {
+    expect(PQ_KEYS.length).toBeGreaterThan(15);
+    for (const key of PQ_KEYS) {
+      const s = t(key, VARS);
+      expect(s, key).not.toMatch(/\bwill\b|\bsoon\b|imminent|countdown|clock|deadline|doom|panic|catastroph|alarming|race against|too late|urgent/i);
+      expect(s, key).not.toMatch(/unverified|unconfirmed|reportedly|rumou?r|allegedly/i);
+      expect(s, key).not.toMatch(/Q-Day(?! Prize)/);
+      expect(s, key).not.toMatch(/exploit|hack|drain|stolen|theft/i);
+      expect(s, key).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it('claims no more than its sources: BIP-360 is a proposal, not the only one, and 28–49% is the estimate of one survey', () => {
+    expect(t('pqBitcoin')).toBe('Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.');
+    expect(t('pqOdds', VARS)).toBe(
+      '28–49%: the chance of a cryptographically relevant quantum computer within 10 years, according to a Global Risk Institute expert survey.',
+    );
+  });
+
+  it('keeps the record and the odds that the home strip shows', () => {
+    expect(RECORD).toMatchObject({ bits: 15, targetBits: 256 });
+    expect(ODDS.value).toBe('28–49%');
+  });
+});

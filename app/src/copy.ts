@@ -1,42 +1,53 @@
+import type { Cluster } from './lib/cluster';
+import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
+
+// Sentences about the Vault or the Bounty name the cluster each runs on through slots ({cluster}, {sol}, {wallet},
+// {tag}) that tOn() fills. Sentences about both programs at once are picked by deployment().
 const copy = {
   tagline: 'The quantum canary for Solana',
 
   // nav + hero
   navLabel: 'Pages',
   navScan: 'Scan',
+  navReadiness: 'Readiness',
   navHow: 'How it works',
   navVault: 'Vault',
   navBounty: 'Bounty',
-  navQday: 'Q-Day',
+  navQday: 'PQ migration',
   navRoadmap: 'Roadmap',
   homeLabel: 'Qanary home',
   skipToContent: 'Skip to content',
   pageSuffix: 'Qanary',
   pageTitleHome: 'Qanary · The quantum canary for Solana',
-  pageTitleQday: 'Q-Day clock',
+  pageTitleQday: 'Solana PQ migration status',
   notFoundEyebrow: 'Error 404',
   notFoundTitle: 'Page not found',
   notFoundSub: 'There is no page at this address. The scanner, vault and canary are one click away.',
   notFoundLink: 'Back to the scanner',
   heroLive: 'Live: Scan on mainnet · Vault and Bounty on devnet',
-  heroTitleLead: 'Is your wallet',
-  heroTitleEm: 'quantum-exposed?',
+  heroLiveBounty: 'Live: Scan and Bounty on mainnet · Vault on devnet',
+  heroLiveVault: 'Live: Scan and Vault on mainnet · Bounty on devnet',
+  heroLiveAll: 'Live: Scan, Vault and Bounty on mainnet',
+  heroTitleLead: 'Who can change the tokens and programs',
+  heroTitleEm: 'you rely on?',
   heroSub:
-    'Every standard Solana address is its own Ed25519 public key. A large enough quantum computer could derive the private key from it. Paste an address to see what is at stake.',
+    'Paste a Solana wallet, token mint or program. Qanary reads who holds its upgrade, mint and freeze authorities (one key, a multisig or a program) and shows which rest on Ed25519 keys a future quantum computer could break.',
   addressLabel: 'Solana or EVM address',
-  placeholder: 'Solana or EVM (0x…) address',
+  placeholder: 'Solana wallet, mint or program',
   scan: 'Scan',
   scanning: 'Scanning…',
   scanTrust: 'Read-only. No wallet, no signature, nothing sent on-chain.',
   scanDone: 'Scan complete. Results are below.',
-  scanningCaption: 'Reading public chain data: the key, balances and who controls them…',
+  scanningCaption: 'Reading public chain data: the key, balances and on-chain authorities…',
+  scanningControllers: 'Looking up the controllers of program-derived addresses: their accounts and recent transactions…',
   retry: 'Try again',
   radarCaption: 'Illustration',
   tryLabel: 'Try:',
-  exUsdcMint: 'USDC mint',
-  exVitalik: "Vitalik's wallet",
   exJupiter: 'Jupiter program',
-  invalid: 'That is not a valid Solana or EVM address. Names like vitalik.eth or toly.sol are not supported: paste the raw address.',
+  exWsolMint: 'Wrapped SOL mint',
+  exAtaProgram: 'Associated Token Account program',
+  evmHint: 'EVM (0x…) addresses get a basic key check.',
+  invalid: 'That is not a valid Solana or EVM address. Names like name.eth or name.sol are not supported: paste the raw address.',
   networkError: 'Could not reach the network. Public RPCs sometimes rate-limit; trying again usually works.',
   share: 'Copy link to this scan',
   copied: 'Link copied',
@@ -44,24 +55,18 @@ const copy = {
 
   // stats strip
   statusStripLabel: 'Status',
-  tokenEyebrow: 'Official token',
-  tokenName: '$QANARY',
-  tokenOnly: 'This is the only official contract address; any other token using the name is not ours. Launched on pump.fun with no mint or freeze authority and fixed metadata.',
-  tokenDisclaimer: 'Not investment advice. Holding it gives no claim on Qanary or its revenue, and nobody promises anything about its price.',
-  tokenPumpFun: 'pump.fun',
-  tokenScanIt: 'Scan it',
   statCanary: 'Canary',
   statAlive: 'Alive',
   statTripped: 'Tripped',
+  statDrained: 'Drained',
   statNotInit: 'Not initialized',
   statNotDeployed: 'Not deployed',
   statUnreachable: 'Unreachable',
   statPool: 'Bounty pool',
   statRecord: 'Largest elliptic-curve key broken on a quantum computer',
   statOdds: 'Expert odds of a key-breaking quantum computer within 10 years',
-  liveDevnet: 'Live · devnet',
+  liveCluster: 'Live · {cluster}',
   liveMainnet: 'Live · mainnet, read-only',
-  devnetTag: 'Devnet',
 
   // how it works
   howEyebrow: 'How it works',
@@ -71,17 +76,19 @@ const copy = {
   howScanTitle: 'Qanary Scan',
   howScanTag: 'See the exposure',
   howScanBody:
-    'Paste any Solana or EVM address. See whether its key is public, the value behind it, and which keys control it. No wallet needed.',
+    'Paste any Solana or EVM address. See whether its key is public and the value behind it. On Solana it also reads upgrade, mint, freeze and other token authorities, down to SPL multisig signers. Admin keys a program keeps in its own state are not read. No wallet needed.',
   howScanLink: 'Scan an address',
   howVaultTitle: 'Qanary Vault',
   howVaultTag: 'Protect the funds',
   howVaultBody:
-    'Keep devnet SOL behind LM-OTS hash-based signatures (RFC 8554, NIST SP 800-208). One 24-word phrase; a fresh one-time key signs each action in your browser, and your wallet only pays fees.',
+    'Keep {sol} behind LM-OTS hash-based signatures (RFC 8554, NIST SP 800-208). One 24-word phrase; a fresh one-time key signs each action in your browser, and your wallet only pays fees.',
   howVaultLink: 'Try the vault',
   howBountyTitle: 'Qanary Bounty',
   howBountyTag: 'Watch for the break',
   howBountyBody:
     'A SOL bounty sits behind an Ed25519 key nobody holds. Claiming it flips a public flag; vaults read it and close their classical wallet path.',
+  howBountyBodySplit:
+    'A SOL bounty sits behind an Ed25519 key nobody holds. Claiming it flips a public flag that any program on {bounty} can read. The Vault follows the canary on {vault}.',
   howBountyLink: 'Check the canary',
   programLabel: 'Program',
   howNote: 'The canary is a signal an attacker chooses to send, not a detector.',
@@ -89,16 +96,73 @@ const copy = {
     'Backed by {n} Rust tests, including a signature made by this browser client and verified by the on-chain program. Unaudited.',
   vaultEyebrow: 'Protect',
   bountyEyebrow: 'Watch',
-  qdayEyebrow: 'Evidence',
+  qdayEyebrow: 'Status',
+
+  // How we know (the evidence words, explained from docs/scan.md section 6)
+  knowTitle: 'How we know',
+  knowSub: 'Every authority row on a Scan result says how it was read, in one of these words. Watch uses the same words in its alerts.',
+  knowVerified:
+    "Scan read the field in the account data of the result and decoded it: the key kind, a multisig's threshold and signers, or no authority.",
+  knowControllerVerified:
+    "Scan read the controller's account, checked the program that owns it and its layout, and either the address is that account or Scan derived the address from it exactly. A transaction that names both only tells Scan where to look; it is never the evidence.",
+  knowNotIdentified:
+    'The address is verified to have no private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why.',
+  knowNotRead: 'The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None".',
+  knowInferred: "Watch's word for a controller found in transaction history and not confirmed. Scan does not use it.",
+  knowCensus:
+    "The census follows the same rule: a controller counts as confirmed only when its address is re-derived from the controller's account. Any other controller is marked as inferred.",
+  knowNoPq: 'No result says a key is post-quantum: nothing Scan reads can show that. A multisig of Ed25519 keys is not post-quantum either.',
+  knowDocLink: 'Every label and line of a Scan result, explained',
+
+  // Readiness census (docs/readiness/2026-11.md, aggregates only; readinessDoc.test.ts keeps the numbers equal)
+  censusEyebrow: 'Readiness census',
+  censusTitle: 'Solana quantum readiness, November 2026',
+  censusSub:
+    'Who can change the {programs} programs that hold or move user funds for the {protocols} largest Solana DeFi protocols, and who can mint or freeze {tokens} large Solana tokens. Read from Solana mainnet on {readAt}, slot {slot}.',
+  censusSummaryTitle: 'Summary',
+  censusOf: '{n} of {total}',
+  censusStatPrograms: 'Programs',
+  censusStatProtocols: 'Protocols',
+  censusStatTokens: 'Tokens',
+  censusStatMultisigs: 'Multisigs',
+  censusFootUpgradeable: 'can be upgraded',
+  censusFootNoTimeLock: 'depend on at least one program that can be upgraded with no time lock',
+  censusFootMint: 'have a mint authority ({value})',
+  censusFootSingleKey: 'can be minted by a single Ed25519 key on its own ({value})',
+  censusFootMultisigs: 'Squads and Coral multisigs found; every member is a plain Ed25519 key',
+  censusScope:
+    "The protocols' listed Solana TVL adds up to {tvl}, with some overlap. The tokens' full supply comes to {value} at the prices read in the same run.",
+  censusContext:
+    "None of this is a flaw under today's threat model. Upgradeable programs, multisigs and issuer-controlled mints are normal practice, and no quantum computer that can break Ed25519 exists. This report maps which keys such a machine would target, so that a migration can be planned before it is urgent. It publishes aggregates only and does not rate any single protocol or token.",
+  censusEvidence:
+    "A controller behind a program-derived address counts as confirmed only when its address is re-derived from the controller's account; the others are marked as inferred. See {link}.",
+  censusLimitsTitle: 'Limits',
+  censusLimitSnapshot:
+    'A snapshot: every figure describes the chain at slot {slot}. Authorities, members, thresholds and time locks can change at any time after the read.',
+  censusLimitCoverage:
+    "{protocols} protocols and {tokens} tokens, not all of Solana. The census reads who can replace a program's code, not the admin keys a program keeps in its own state.",
+  censusLimitTvl: 'The TVL columns are a sum of listings, not distinct value: some value is counted twice.',
+  censusLimitInferred:
+    'Some program-derived controllers were inferred from transactions or from the program that owns the address, not confirmed by derivation. The report lists each case.',
+  censusLimitTiming:
+    'The census shows which kinds of keys sign. It does not estimate when or whether a quantum computer that can break Ed25519 will exist.',
+  censusReportTitle: 'Report and hash',
+  censusReportLink: 'Read the full report: selection, method, sources and limits',
+  censusHashLabel: 'SHA-256 of the private per-address output',
+  censusHashNote: 'The full per-address output of this run is kept privately. Its hash is published so it can be shown later to be unchanged.',
+  censusHashLink: 'See the hash line in the report',
+  censusRerun:
+    'The script and its inputs are in the repository, so anyone can re-run the census. A re-run differs where the chain has changed since slot {slot}.',
 
   // verdicts
-  vExposed: 'Exposed',
+  vExposed: 'Quantum-exposed',
   vNotSeen: 'Not seen exposed',
   vPda: 'No private key',
   vProgramControlled: 'Program-controlled',
   vNoAuthority: 'No authority left',
+  vNoCriticalAuthority: 'No supply or fund authority',
   vContract: 'Contract',
-  vImmutable: 'Immutable',
+  vImmutable: 'No upgrade key',
   vClosed: 'Closed',
   vBuiltin: 'Built-in',
   vUnknown: 'Unknown',
@@ -108,7 +172,7 @@ const copy = {
   walletExposedBody:
     'This address is an Ed25519 public key. It is public by design, so a quantum computer that solves the elliptic-curve discrete log could derive its private key and move everything below. No transaction is needed to expose it: the address is the key.',
   walletPdaBody:
-    'This address is off the Ed25519 curve, so no private key exists for it. Its safety depends on whichever program or signers control it.',
+    'This address is off the Ed25519 curve, so no private key exists for it. The program or signers that control it decide what can move.',
   walletEmpty: 'Nothing is held here right now, but the key is still public. Anything sent here later inherits the same exposure.',
   walletPdaEmpty: 'Nothing is held here right now.',
   atStake: 'Value behind this key',
@@ -123,15 +187,17 @@ const copy = {
   unverified: 'Unverified',
   tokensUnavailable: 'Token balances could not be loaded right now, so only SOL is counted and the total is a lower bound. Try again in a moment.',
   bridgeVault: 'This key is public forever. See the alternative:',
-  bridgeVaultLink: 'a vault behind post-quantum signatures, live on devnet',
+  bridgeVaultLink: 'a vault behind post-quantum signatures, live on {cluster}',
   helpTitle: 'What can I do?',
   helpRecord: 'No quantum computer can derive the private key from this public key yet: the largest elliptic-curve key broken on one so far has {bits} bits, and this key has {target}.',
   helpSolCalm:
     'Nothing is broken, and nothing needs fixing today. Every standard Solana address is an Ed25519 public key, so every Solana wallet shows this.',
   helpSolPlan:
-    "There is no way to hide a Solana address's key. The plan is to move larger holdings once post-quantum wallets are available on Solana; Anza and Firedancer have picked Falcon for them.",
+    "There is no way to hide a Solana address's key. The Solana Foundation's plan (3 December 2026) targets the end of March 2027 for holders to register post-quantum recovery keys for their accounts.",
   helpSolWatch:
-    'Meanwhile, {canary}: an on-chain flag that flips once someone proves Ed25519 keys can be broken, on devnet until its mainnet launch. You can also {vault} on devnet.',
+    'Meanwhile, {canary}: an on-chain flag on devnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
+  helpSolWatchLive:
+    'Meanwhile, {canary}: an on-chain flag on mainnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
   helpCanaryLink: 'watch the canary',
   helpVaultLink: 'try the post-quantum vault',
   helpEvmCalm: 'Nothing is urgent today.',
@@ -144,8 +210,8 @@ const copy = {
   upgradeAuthority: 'Upgrade authority',
   upgradeExposed:
     'One Ed25519 key can replace this program. A quantum attacker who derives it can rewrite the code and everything it controls.',
-  upgradePda: 'Upgrades go through a program-derived address, usually a multisig. Check its signers: they are usually Ed25519 keys too.',
-  upgradeNone: 'No upgrade authority: the code can no longer be changed.',
+  upgradePda: 'Upgrades go through a program-derived address, which has no private key. Whatever controls that address can replace this program.',
+  upgradeNone: 'No upgrade authority: no key can upgrade the code.',
   programClosed: 'This program has been closed and can no longer run.',
   programBuiltin: 'Built into the validator. It changes only through a network-wide feature upgrade.',
   upgradeUnknown: 'Could not determine who controls this program.',
@@ -154,7 +220,8 @@ const copy = {
   mintBody:
     "These keys can mint supply, freeze holders or, for a permanent delegate, move anyone's balance. Ed25519 keys here, alone or in a multisig, could be taken over by a quantum attacker.",
   tokenAccountTitle: 'Token account',
-  tokenAccountBody: 'These keys can move the tokens in this account:',
+  tokenAccountBody: 'These keys can move tokens out of this account, a delegate only up to its allowance:',
+  tokenFrozen: "Frozen: the token program refuses transfers out of this account until the mint's freeze authority thaws it.",
   stakeTitle: 'Stake account',
   stakeBody: 'The withdrawer key can take the staked SOL out; the staker key can only delegate or deactivate it.',
   voteTitle: 'Vote account',
@@ -169,6 +236,7 @@ const copy = {
   multisigBody:
     'An SPL Token multisig. Where it is a mint or token account authority, the token program requires signatures from its signers below and ignores a signature from this address itself, so the signers are what to check.',
   scanOwner: 'Scan owner',
+  scanMint: 'Scan mint',
 
   rowOwner: 'Owner',
   rowDelegate: 'Delegate',
@@ -194,18 +262,248 @@ const copy = {
   rowUpgradeAuthority: 'Upgrade authority',
   rowBufferAuthority: 'Buffer authority',
   rowSigners: 'Signers',
+  rowExtensions: 'Token-2022 extensions',
+  rowMembers: 'Members',
+  rowGovernance: 'Governance',
+  rowWithdrawAuthority: 'Withdraw authority',
+  rowManager: 'Manager',
+
+  // Scanned controllers: a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance account or a stake pool.
+  squadsV4Title: 'Squads v4 multisig',
+  squadsV4Body: 'A Squads v4 multisig. The Squads program signs as its vaults, listed below, when the members approve a transaction.',
+  squadsV3Title: 'Squads v3 multisig',
+  squadsV3Body:
+    "A Squads v3 multisig. When the members approve a transaction, the Squads program signs as one of its authorities, listed below. It signs as this address (authority 0) only to run the multisig's own instructions, such as a change of members.",
+  coralTitle: 'Coral multisig',
+  coralBody: 'A Coral multisig. Its program signs as the signer address below when the owners approve a transaction.',
+  governanceTitle: 'SPL Governance account',
+  governanceBody:
+    'An SPL Governance governance account. Its program signs as this account, and as its SOL treasury below, when a proposal passes and is executed.',
+  stakePoolTitle: 'Stake pool',
+  stakePoolBody:
+    "A stake pool. Its program signs as the withdraw authority below, which holds the pool's stake and mints its pool token, under the pool's rules.",
 
   accountTitle: 'Program-owned account',
-  accountBody: 'A program owns this account. Its safety depends on who can upgrade that program.',
+  accountBody: "A program owns this account, so that program's code decides who can change or move what it holds. Below is who can upgrade that code.",
   ownerProgram: 'Owner program',
   ownerUpgrade: "Owner program's upgrade authority",
+  notChecked: 'Not checked: admin, config, pause or fee keys stored in program state. This card shows only who can upgrade the code.',
 
-  authExposed: 'Ed25519 key, exposed',
+  authExposed: 'Ed25519 key · quantum-exposed',
   authPda: 'Program-derived, check its controller',
-  authMultisigExposed: '{m}-of-{n} multisig, Ed25519 signers exposed',
+  authMultisigExposed: '{m}-of-{n} multisig · quantum-exposed signers',
   authMultisigPda: '{m}-of-{n} multisig, check its signers',
+  authV4: 'Squads v4 · {m}-of-{n}',
+  authV4Locked: 'Squads v4 · time-locked {m}-of-{n}',
+  authV3: 'Squads v3 · {m}-of-{n}',
+  authCoral: 'Coral · {m}-of-{n}',
+  authDao: 'DAO · SPL Governance',
+  authStakePool: 'Stake pool program',
   multisigSigners: 'Any {m} of these {n} signers can act:',
   authNone: 'None',
+  todayKey:
+    'Not exploitable today: no quantum computer can derive an Ed25519 private key yet. The largest elliptic-curve key broken on one so far has {bits} bits; Ed25519 keys have {target}.',
+  todayMultisig:
+    'Not exploitable today: a quantum attacker would have to derive enough signer keys to meet the multisig threshold, and no quantum computer can derive even one Ed25519 key yet. The largest elliptic-curve key broken on one so far has {bits} bits; Ed25519 keys have {target}.',
+
+  // Solana result: who controls it (the header label), its quantum exposure, and how each authority was read.
+  ctlSingleKey: 'Single-key controlled',
+  ctlMultisig: '{m}-of-{n} multisig',
+  ctlTimeLocked: 'Time-locked {m}-of-{n} multisig',
+  ctlDao: 'DAO-controlled',
+  ctlRevoked: 'Authority revoked or never set',
+  ctlNotIdentified: 'Not identified',
+  axisControl: 'Who controls it',
+  axisQuantum: 'Quantum exposure',
+  axisToday: 'Today',
+  axisTimeLock: 'Time lock',
+  axisControlRow: '{row}: {label}',
+  qKey: 'Ed25519 key: quantum-exposed. Its address is its public key.',
+  qMultisigOne: 'Ed25519 signer keys: quantum-exposed. One of them can meet the threshold alone.',
+  qMultisig: 'Ed25519 signer keys: quantum-exposed. Meeting the threshold takes {k} of them.',
+  qMultisigPda:
+    "Its Ed25519 signers cannot meet the threshold alone; the others are program-derived addresses with no private key, and their programs' own checks decide.",
+  qPda: "No private key: the controlling program's own checks decide.",
+  qNone: 'No key holds this authority, so no key is quantum-exposed here.',
+  qOtherRows: 'No supply or fund authority holds a key. The rows below show the kind of every other key.',
+  qNotRead: 'Not determined: Scan could not read who controls this.',
+  qOwnerKey: 'Its owner program can be upgraded by one Ed25519 key: quantum-exposed.',
+  qOwnerMembers:
+    'Its owner program is upgraded through a multisig: proposing, approving and executing an upgrade takes {k} of its Ed25519 member keys, which are quantum-exposed.',
+  qOwnerDao:
+    'Its owner program is upgraded through a DAO: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read.',
+  qOwnerPda: "Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide.",
+  qOwnerNone: 'No key can upgrade its owner program.',
+  qOwnerNotRead: 'Not determined: Scan could not read who can upgrade its owner program.',
+  qMembersOne: 'Ed25519 member keys: quantum-exposed. One of them can propose, approve and execute a transaction alone.',
+  qMembers: 'Ed25519 member keys: quantum-exposed. Proposing, approving and executing a transaction takes {k} of them.',
+  qMembersPda:
+    "Its Ed25519 members cannot propose, approve and execute a transaction on their own; the other members it needs are program-derived addresses, whose programs' own checks decide, or addresses no key can sign for.",
+  qConfigKey: "One Ed25519 key, the multisig's config authority, can change its members, threshold and time lock without a vote: quantum-exposed.",
+  qConfigPda:
+    'Its config authority, a program-derived address whose controller is not identified, can change its members, threshold and time lock without a vote.',
+  qDao: 'No private key holds it: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read.',
+  // A controller's time lock (R12, R48).
+  tlWaits: 'An approved transaction waits {duration} before it can run.',
+  tlNone: 'None: an approved transaction can run at once.',
+  tlConfig: '{duration}, which the config authority can change without a vote.',
+  tlConfigNone: 'None, and the config authority can set one or change the members without a vote.',
+  tlNoneType: 'None: this kind of multisig cannot hold a time lock.',
+  tlNotRead: "Not read: the DAO's hold-up time.",
+  // The evidence words of the authority engine (authority/evidence.mjs EVIDENCE_TEXT), which Watch uses too.
+  evVerified: 'verified on-chain',
+  evInferred: 'inferred from history',
+  evNotIdentified: 'not identified',
+  evNotRead: 'not read',
+  evController: 'controller {level}',
+  authNotRead: 'Not read',
+  setsVerdict: 'Sets the verdict',
+
+  // Solana result: what to do today. The priority is carried by these words alone, never by a colour.
+  actTitle: 'What to do today',
+  prioStep: 'Nothing is urgent. One change can be made today.',
+  prioPlan: 'Nothing needs fixing today. Worth planning ahead.',
+  prioNone: 'Nothing to do today for the keys this scan reads.',
+  actForController: 'If you control it:',
+  actForUser: 'If you hold or use it:',
+  actUser: 'Nothing is needed from you today. This scan shows who can change it.',
+  actMultisig:
+    'Move an authority that one key holds to a multisig, so that no single key can use it alone. A multisig of Ed25519 keys is not post-quantum: each signer key stays quantum-exposed.',
+  actThreshold:
+    'Raise the threshold, or remove a signer listed more than once, so that at least two different keys must sign. The signers stay Ed25519 keys, which are quantum-exposed.',
+  actMigrationOrder:
+    'Write down every key that controls this, starting with the ones on this scan, and the order you would move them in once Solana supports post-quantum accounts.',
+  actController:
+    'Find out which multisig or program controls each program-derived address here whose controller is not identified, and check its signers and threshold.',
+  actConfigAuthority: "Remove the multisig's config authority, so that changing its members, threshold or time lock takes a member vote.",
+  actTimeLock: 'Set a time lock on the Squads v4 multisig, so that an approved transaction waits on-chain for a set time before it can run.',
+  actTimeLockV4:
+    'This kind of multisig cannot hold a time lock. To add one, move the authority to a multisig that can, such as a Squads v4 multisig with a time lock set.',
+  actDaoRules: "Check the DAO's vote thresholds, council and hold-up time in its governance settings. Scan does not read them.",
+  actProgramState: 'Check who holds the admin keys the program keeps in its own state. Scan does not read them.',
+  actRetry: 'Scan could not read who controls this, so it suggests no action. Try again in a moment.',
+
+  // Solana result: the value behind the authorities. A fact line, never a score.
+  valSupplyTitle: 'Supply these authorities act on',
+  valBalanceTitle: 'Balance in this account',
+  valTokens: '{amount} tokens',
+  valSupplyNote: 'Full supply times the Jupiter price, not what could be sold.',
+  valBalanceNote: 'Balance times the Jupiter price.',
+  valAllowance: 'This delegate can move up to {amount} tokens.',
+  valAllowanceUsd: 'This delegate can move up to {amount} tokens ({usd} at the Jupiter price).',
+  valAllowanceOver: "This delegate's allowance is {amount} tokens, more than this account holds, so it can move the whole balance.",
+  valAllowanceOverUsd:
+    "This delegate's allowance is {amount} tokens, more than this account holds, so it can move the whole balance ({usd} at the Jupiter price).",
+  valNoPrice: 'Jupiter has no price for this token, so no USD value is shown.',
+  valPriceFailed: 'The price could not be loaded right now, so no USD value is shown. Try again in a moment.',
+  valNotComputed:
+    'This token scales its displayed amounts (a UI multiplier or accrued interest), and this read did not compute them, so no amount or value is shown.',
+
+  // Solana result: a stake account's lockup.
+  lockupUntil: "Locked until {date}. Until then, a withdrawal also needs the lockup custodian's signature.",
+  lockupUntilEpoch: "Locked until epoch {epoch}; this read is in epoch {current}. Until then, a withdrawal also needs the lockup custodian's signature.",
+  lockupUntilBoth:
+    "Locked until {date} and epoch {epoch}; this read is in epoch {current}. Until both have passed, a withdrawal also needs the lockup custodian's signature.",
+  lockupEnded: 'No lockup in force: it ended {date}.',
+  lockupEndedEpoch: 'No lockup in force: it ended at epoch {epoch}.',
+  lockupEndedBoth: 'No lockup in force: it ended {date} and at epoch {epoch}.',
+  unixTime: 'unix time {n}',
+
+  // Solana result: what it does not cover.
+  covTitle: 'Not covered by this result',
+  covPdaNotIdentified: 'Not identified: the program, multisig or DAO behind each program-derived address shown here without a named controller.',
+  covHistory:
+    "Not read: transactions older than this RPC serves, or beyond the latest few of each address. Scan names a controller only when it derives the address from that controller and reads the controller's account.",
+  covExtensionsNotRead: "Not read: this account's Token-2022 extensions, because the RPC returned the account undecoded.",
+  covSpendingLimits: 'Not checked: Squads v4 spending limits, which can let named members move set amounts out of a vault without a vote or time lock.',
+  covDaoRules: "Not read: the DAO's vote thresholds, council, hold-up time and who holds its voting power.",
+  covControllerProgram:
+    'Not followed here: who can upgrade the multisig, governance or stake pool program behind a controller shown here. Scan that program to see it.',
+  covMetadata:
+    "Not checked: a metadata account outside the mint (such as Metaplex) and its update authority, which can change the token's name, symbol and image.",
+  covTokenAccountMint:
+    "Not checked here: the mint's freeze authority and, on Token-2022, its permanent delegate, which can also freeze or move these tokens. Scan the mint to see them.",
+  custodyNotChecked:
+    'Not visible on-chain: how each key shown here is kept and who holds it (a hardware wallet, a custodian, a browser wallet).',
+  codeCheckBound: 'Whoever can upgrade the code can also replace every check it makes, post-quantum signature checks included.',
+
+  // Solana result: the controller behind a program-derived address, as the lookup found it.
+  ctlrV4Vault: 'Vault {index} of Squads v4 multisig',
+  ctlrV3Authority: 'Authority {index} of Squads v3 multisig',
+  ctlrCoralSigner: 'Signer of Coral multisig',
+  ctlrGovAccount: 'This address is an SPL Governance governance account, which signs for itself.',
+  ctlrGovTreasury: 'SOL treasury of SPL Governance account',
+  ctlrPoolWithdraw: 'Withdraw authority of stake pool',
+  ctlrProgram: 'Program',
+  ctlrRealm: 'Realm',
+  ctlrNotListed: "This program is not in the Realms program list; it prints SPL Governance's instruction log lines.",
+  ctlrApprove: '{m} of the {n} members who can vote must approve.',
+  ctlrApproveAll: '{m} of the {n} members must approve.',
+  ctlrNonVoting: 'Members without a vote: {n}.',
+  ctlrMembers: 'Members: {kinds}.',
+  ctlrConfigNone: 'No config authority: changing the members, threshold or time lock takes a member vote.',
+  ctlrConfigKey: 'Config authority: one Ed25519 key, which can change the members, threshold and time lock without a vote.',
+  ctlrConfigPda:
+    'Config authority: a program-derived address, which can change the members, threshold and time lock without a vote. Its controller is not identified.',
+  ctlrConfigBurned:
+    'Config authority: an address no key can sign for. Every change to the members, threshold or time lock needs its signature, so none of them can change.',
+  ctlrShowMembers: 'Show the {n} members',
+  ctlrNoVote: 'cannot vote',
+  ctlrNoInitiate: 'cannot propose',
+  ctlrNoExecute: 'cannot execute',
+  ctlrBurned: 'No key can sign',
+  ctlrManagerNote: "The manager sets the pool's fees and its staker; the staker moves stake between validators.",
+  ctlrPoolMint: 'Its pool token is the mint scanned here.',
+  ctlrPoolMintAuthority: "The pool token's mint authority is this withdraw authority.",
+  ctlrFoundAccount: "Read from this address's own account.",
+  ctlrFoundCard: 'Scan derived this address from the account scanned here and read that account.',
+  ctlrFoundTx: "Found in transaction {sig}: Scan derived this address from the controller and read the controller's account.",
+  ctlrScanHint: 'If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as.',
+  ctlrScan: 'Scan controller',
+  ctlrSignsAs: 'Signs as',
+  ctlrRoleVault: 'Vault {index}',
+  ctlrRoleAuthority: 'Authority {index}',
+  ctlrRoleSelf: "This multisig (authority 0), only for the multisig's own instructions",
+  ctlrRoleSigner: 'Signer',
+  ctlrRoleGovernance: 'This governance account',
+  ctlrRoleTreasury: 'SOL treasury',
+  ctlrRoleWithdraw: 'Withdraw authority',
+  kindKey: '1 Ed25519 key',
+  kindKeys: '{n} Ed25519 keys',
+  kindPda: '1 program-derived address',
+  kindPdas: '{n} program-derived addresses',
+  kindBurned: '1 address no key can sign for',
+  kindBurnedMany: '{n} addresses no key can sign for',
+  // Why a controller is not identified, or was not looked up.
+  nidFull: 'Controller not identified: this RPC reports its full history and returned no transaction that lists this address.',
+  nidFrom: 'Controller not identified: this RPC serves transactions from {date} on, and none of them lists this address.',
+  nidFromSlot: 'Controller not identified: this RPC serves transactions from slot {slot} on, and none of them lists this address.',
+  nidNone: 'Controller not identified: this RPC returned no transaction that lists this address.',
+  nidNotMatched:
+    'Controller not identified: none of the {n} latest transactions of this address, back to {time}, names a multisig, DAO or stake pool account from which this address is derived.',
+  nidNotMatchedNoTime:
+    'Controller not identified: none of the {n} latest transactions of this address names a multisig, DAO or stake pool account from which this address is derived.',
+  nidNotMatchedOne:
+    'Controller not identified: the latest transaction of this address, from {time}, names no multisig, DAO or stake pool account from which this address is derived.',
+  nidNotMatchedOneNoTime:
+    'Controller not identified: the latest transaction of this address names no multisig, DAO or stake pool account from which this address is derived.',
+  nidNoneRead:
+    "Controller not identified: none of this address's latest transactions was read, because each one failed on-chain or this result's limit of {n} transactions was already used.",
+  nidCalls: "Controller not identified: the lookup used this result's {calls} requests before it could finish.",
+  nidTime: "Controller not identified: the lookup reached this result's time limit of {seconds} seconds.",
+  nidDerivations: "Controller not identified: the lookup reached this result's limit of {n} address derivations.",
+  nidRefused: "Controller not identified: this RPC refused the lookup's account or transaction history reads.",
+  nidFailed: "Controller not identified: the lookup's account or transaction history reads failed. Try again in a moment.",
+  nidNotTried: 'Controller not looked up: Scan looks in transaction history for supply and fund authorities only.',
+  nidSkipped: 'Controller not looked up: Scan looks in the history of at most {n} addresses per result.',
+  nidCut: 'Controller not identified: an account it would need is larger than the {read} bytes Scan reads of it.',
+  nidV4Multisig:
+    'This address is a Squads v4 multisig account, not one of its vaults, and Scan does not identify what can sign as it. Scan it to see its members and the vaults it signs as.',
+  nidV3Multisig:
+    "This address is a Squads v3 multisig account. The Squads v3 program signs as it (authority 0) only to run the multisig's own instructions, never another program's, so Scan names no controller for it. Scan it to see its members and the authorities it signs as.",
+  nidNoCrypto: 'Controller not identified: this page cannot derive addresses (no Web Crypto).',
+  nidOnCard:
+    'Controller not looked up: Scan does not look up the controllers on the card of a scanned multisig, DAO or stake pool. Scan this address to look it up.',
 
   evmTitle: 'EVM address',
   evmExposedBody:
@@ -213,8 +511,9 @@ const copy = {
   evmNotSeenBody:
     'No outgoing transaction on the chains checked here. If this key has ever signed anything else (a transaction on another chain, a multisig approval, a permit or a login), its public key is already exposed.',
   evmUnknownBody: 'Some chains could not be reached, so exposure could not be ruled out. Try again in a moment.',
-  evmContractBody: 'This is a contract. No private key sits behind it; its admin keys are what to check.',
-  evmNativeNote: 'Only native balances are shown. ERC-20 tokens behind the same key share the same exposure.',
+  evmContractBody:
+    'This is a contract. No private key sits behind it; its owner or admin keys decide what it can do, and this basic check does not read them.',
+  evmNativeNote: 'Basic check: native balance, nonce and code only. ERC-20 tokens behind the same key share the same exposure.',
   colChain: 'Chain',
   colNonce: 'Nonce',
   colBalance: 'Balance',
@@ -222,44 +521,78 @@ const copy = {
   rpcError: 'unreachable',
 
   // results + shared
-  srcSolana: 'Read-only · Solana mainnet · prices from Jupiter',
+  // The Solana source line, in parts joined with ' · '. The RPC is named by its host only, never its URL or key.
+  srcSolana: 'Read-only · Solana mainnet',
+  srcSlot: 'slot {slot}',
+  srcSlots: 'slots {min} to {max}',
+  srcRpc: 'RPC: {host}',
+  srcPrices: 'prices from Jupiter',
+  srcHoldings: 'token balances and prices from Jupiter',
+  srcBalances: 'token balances from Jupiter',
+  srcTransaction: '1 transaction read',
+  srcTransactions: '{n} transactions read',
   srcEvm: 'Read-only · {chains}',
   evmTableCaption: 'Exposure and native balance per EVM chain',
   copyAddress: 'Copy address',
   copiedAddress: 'Address copied',
   addrLinkLabel: '{value}, view on {host} (opens in a new tab)',
   sourceLabel: 'Source: {host} (opens in a new tab)',
-  recordMeter: 'Largest elliptic-curve key broken: {bits} of {target} bits',
   details: 'Details',
 
-  // Q-Day
-  qdayTitle: 'Q-Day clock',
+  // Solana post-quantum migration status (/qday). Every entry's date and source are in data/qday.ts.
+  qdayTitle: 'Solana post-quantum migration status',
   qdaySub:
-    'How close is a quantum computer that breaks 256-bit elliptic-curve keys? Every number links to its source (checked October 9, 2026).',
-  recordLabel: 'Largest elliptic-curve key broken on a quantum computer',
-  recordTarget: 'Bitcoin, Ethereum and Solana keys',
+    'Where the move to post-quantum signatures stands on Solana and other chains. Every entry has its date and a link to its source. Last checked 4 December 2026.',
   bits: 'bits',
-  recordNote:
-    'Difficulty does not grow linearly with key size: 256 bits is astronomically harder than 15. Watch the trend, not the bar.',
-  timelineTitle: 'Attack cost keeps falling',
-  deadlinesTitle: 'Migration deadlines',
+  pqSolanaTitle: 'Solana',
+  pqRecoveryKeys:
+    'Solana Foundation plan: core developers target 31 March 2027 for holders to register post-quantum recovery keys for their accounts on mainnet, under one or more of Falcon-512, ML-DSA-44 and SLH-DSA-128s, and the end of 2027 for hash-based signatures in consensus (Quantumglow).',
+  pqPlan:
+    "Solana Foundation plan at the time: no immediate change to Solana's cryptography, with Falcon, a post-quantum signature scheme, under evaluation. If the threat became real, new wallets would move first, then existing ones.",
+  pqAnza:
+    'Anza puts the chance of a quantum computer that breaks 256-bit elliptic-curve keys within 5 years at 3–5%. Its migration design is written for wallets and does not name upgrade authorities or multisigs.',
+  pqAnzaRegistry:
+    'Anza: a planned native program, the PQ Key Registry, would let a wallet link its Ed25519 key to post-quantum keys derived from its existing seed phrase, so the network could switch schemes without funds moving.',
+  pqSimd461: 'SIMD-0461, which proposed letting programs verify Falcon signatures, was closed without being merged. Its author paused the work until there is more demand.',
+  pqSimdNone:
+    'As of 6 November 2026, no open SIMD (Solana Improvement Document) proposed a post-quantum signature scheme, and there was no protocol-level post-quantum option for upgrade authorities.',
+  pqGapTitle: 'What these plans cover',
+  pqGap:
+    "As of these dates, the plans are written for wallets and the accounts holders control. None names upgrade authorities. Multisigs appear in Anza's 27 April 2026 list of exposed programs and in a 13 October 2026 test, but in no migration plan. These are the keys that can change programs and tokens; Qanary's census and Scan show which kinds of keys hold them today.",
+  pqOtherTitle: 'Other chains',
+  pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.',
+  pqEthereum: 'Ethereum: a dedicated post-quantum team since January 2026, with a target of about 2029 for core infrastructure.',
+  pqAlgorand: 'Algorand: Falcon accounts have been live on mainnet since August 2026.',
+  pqHardwareTitle: 'Quantum computers',
+  pqRecord:
+    'The largest elliptic-curve key broken on a quantum computer so far has {bits} bits, a toy size next to the {target} bits of an Ed25519 key (Project Eleven Q-Day Prize).',
+  pqOdds:
+    '{value}: the chance of a cryptographically relevant quantum computer within 10 years, according to a Global Risk Institute expert survey.',
+  pqNoDate: 'Qanary gives no date for such a machine.',
 
   // errors
   errCancelled: 'Canceled in your wallet. Nothing was sent.',
   errFunds: 'Your wallet needs more devnet SOL for this and the fee. Use Get devnet SOL.',
+  errFundsSol: 'Your wallet needs more SOL for this and the fee.',
   errProgram: 'The program rejected this transaction. Nothing moved.',
   walletCancelledAfterSign:
     'Canceled in your wallet, but one-time key #{n} had already signed this request. To keep that key safe, Qanary can only re-send this exact request until it lands.',
 
   // wallet
   connectWallet: 'Connect wallet',
-  walletsTitle: 'Devnet wallets',
-  walletsHint: 'Only needed for the devnet Vault and Bounty. Scanning works without a wallet.',
+  walletsTitle: '{tag} wallets',
+  walletsTitleSplit: 'Wallets',
+  walletsHint: 'Only needed for the {cluster} Vault and Bounty. Scanning works without a wallet.',
+  walletsHintSplit: 'Only needed for the Vault ({vault}) and the Bounty ({bounty}). Scanning works without a wallet.',
   connecting: 'Connecting…',
   noWallet: 'No Solana wallet found. Install Phantom, Solflare or Backpack, then reload.',
   disconnect: 'Disconnect',
   devnetBannerTitle: 'Devnet demo · unaudited',
   devnetBanner: "Unaudited research code on devnet: never send real funds. Set your wallet's network to devnet before you sign.",
+  vaultCanarySplit: 'This vault follows the canary on {vault}, not the one on the Bounty page.',
+  mainnetBannerTitle: 'Mainnet · unaudited',
+  mainnetBanner:
+    "Unaudited research code holding real SOL: deposit only amounts you can afford to lose. Set your wallet's network to mainnet before you sign.",
   getDevnetSol: 'Get devnet SOL',
   airdropOk: 'Requested 1 devnet SOL. It usually arrives within a few seconds.',
   airdropFailed: 'The devnet airdrop is rate-limited right now. Get devnet SOL from the web faucet instead.',
@@ -267,43 +600,56 @@ const copy = {
   faucetOr: 'or use faucet.solana.com',
   faucetGet: 'Get devnet SOL at faucet.solana.com',
   opensNewTab: '(opens in a new tab)',
-  viewTx: 'View on Solana Explorer (devnet)',
+  viewTx: 'View on Solana Explorer ({cluster})',
 
   // vault
   vaultSectionTitle: 'Qanary Vault',
   vaultSectionSub:
     'Custody behind hash-based post-quantum signatures (LM-OTS, NIST SP 800-208). Every action uses a fresh one-time key; the vault address never changes.',
   vaultStep1: 'Create a vault and write down its 24-word phrase, the only key.',
-  vaultStep2: 'Deposit devnet SOL from your wallet.',
+  vaultStep2: 'Deposit {sol} from your wallet.',
   vaultStep3: 'Withdraw with a post-quantum signature made in this browser. Your wallet only pays the fee.',
   createVault: 'Create a vault',
   openVault: 'Open a vault',
-  needWalletToCreate: "Connect a devnet wallet first. It pays the vault's rent and fees; it never holds the vault key.",
+  needWalletToCreate: "Connect a {wallet} first. It pays the vault's rent and fees; it never holds the vault key.",
   openNoWallet: 'Opening works without a wallet. Deposits and withdrawals need one to pay fees.',
   phraseTitle: 'Write down your recovery phrase',
   phraseWarn:
     "These 24 words are the only key to this vault. Anyone with them controls it; lose them and the funds are gone. Qanary keeps them only in this page's memory and never saves or sends them. Write them down offline, in order.",
   phraseSaved: 'I wrote down all 24 words, in order',
+  quizTitle: 'Check your copy',
+  quizBody: 'The words are hidden now. Type these ones from what you wrote down: the phrase is the only way back into the vault.',
+  quizWord: 'Word #{n}',
+  quizShowAgain: 'Show the words again',
   allowWallet: 'Also let my connected wallet withdraw while the canary lives (optional, less safe)',
   allowWalletRisk:
     "Convenient, but until someone trips the canary this path is only as safe as your wallet's Ed25519 key. An attacker who breaks that key does not have to trip the canary first.",
   vaultExisted: 'This vault already existed with your key; it is now open.',
   foreignOwner: 'Wallet access on this vault belongs to a different wallet. Remove it with a post-quantum signature before depositing.',
-  oneDevice: 'Use one device at a time: two devices signing different requests with the same one-time key would weaken it.',
+  oneDevice:
+    "Before signing, the app checks this browser (across tabs) and every vault transaction since the current one-time key took over for a request that key already signed. Two devices signing different requests at the same moment, before either lands, would still weaken it: use one device at a time.",
+  keySignedElsewhere:
+    'Another device already put a different request signed by one-time key #{n} on-chain. To keep the key safe, the request signed in this browser will never be sent: only the on-chain request can be sent with this key now.',
+  pendingUnreadable:
+    "This browser's record of what one-time key #{n} signed cannot be read, so Qanary signs nothing more with that key here: a different request could weaken it. If you sent a request with key #{n}, wait for it to land.",
+  historyUnreadable:
+    "Could not read the vault's full history on {cluster}, so one-time key #{n} signed nothing: it must first be checked for a request signed on another device. Try again in a moment.",
+  historyTooLong:
+    'The vault has {max} or more transactions since one-time key #{n} took over, too many to check here for a request signed on another device. To keep the key safe, nothing was signed.',
   badAmount: 'Enter a positive SOL amount, like 0.5, with at most 9 decimals.',
   badBalance: 'That is more than the vault can spend.',
   badDestination: 'Enter a valid wallet address (not the vault, a program or a sysvar).',
   badRent: 'A brand-new destination needs at least the rent-exempt minimum (about 0.00065 SOL).',
   pendingLanded: 'The pending request for key #{n} already landed.',
-  confirmCreate: 'Create vault on devnet',
+  confirmCreate: 'Create vault on {cluster}',
   phraseLabel: 'Recovery phrase',
   wordCount: '{count}/24 words',
   chainCaption: 'LMOTS_SHA256_N24_W8 · 26 hash chains · 652-byte signature',
   phrasePlaceholder: 'Enter your 24-word recovery phrase',
   invalidPhrase: 'That is not a valid recovery phrase.',
-  noVaultFound: 'No vault exists for this phrase on devnet. Check the words, or create a new vault.',
+  noVaultFound: 'No vault exists for this phrase on {cluster}. Check the words, or create a new vault.',
   keyMismatch:
-    'This phrase opens a vault whose current key does not match. Do not sign anything; check that you are on devnet and the words are in order.',
+    'This phrase opens a vault whose current key does not match. Do not sign anything; check that you are on {cluster} and the words are in order.',
   open: 'Open',
   vaultAddress: 'Vault address',
   balance: 'Spendable',
@@ -346,18 +692,18 @@ const copy = {
   resend: 'Re-send this request',
   checkVault: 'Check the vault on Solana Explorer',
   closeVault: 'Cancel',
-  vaultNotLoaded: 'The vault could not be read from devnet yet. Public RPC nodes can lag a few seconds behind.',
+  vaultNotLoaded: 'The vault could not be read from {cluster} yet. Public RPC nodes can lag a few seconds behind.',
   vaultStillMissing: 'The vault still could not be read. Wait a few seconds, then reload again.',
   reloadVault: 'Reload vault',
-  connectFirst: 'Connect a devnet wallet first. It pays the network fees.',
+  connectFirst: 'Connect a {wallet} first. It pays the network fees.',
   stepCheck: 'Checking the request',
   stepSign: 'Signing with one-time key #{n} in your browser',
   stepKeys: 'Generating your vault keys',
   stepSignAccess: 'Signing wallet access with one-time key #0',
   stepApprove: 'Approve the network fee in {wallet}',
   stepApproveTx: 'Approve in {wallet}',
-  stepConfirm: 'Confirming on devnet',
-  createdOk: 'Vault created on devnet. Next: deposit some devnet SOL.',
+  stepConfirm: 'Confirming on {cluster}',
+  createdOk: 'Vault created on {cluster}. Next: deposit some {sol}.',
   depositOk: 'Deposited {amount} SOL into the vault.',
   withdrawPqOk: 'Withdrew {amount} SOL with post-quantum signature #{n}. Key #{next} is now active.',
   withdrawWalletOk: 'Withdrew {amount} SOL through wallet access (Ed25519 path).',
@@ -369,12 +715,20 @@ const copy = {
   canarySectionTitle: 'Qanary Bounty: the canary',
   canarySectionSub:
     'A SOL bounty sits behind an Ed25519 key that nobody holds the private key for. Only someone who can break elliptic-curve keys can claim it, and claiming it flips a public flag that vaults, and any Solana program, can read.',
-  canaryLoading: 'Reading the canary on devnet…',
+  canarySectionSubSplit:
+    'A SOL bounty sits behind an Ed25519 key that nobody holds the private key for. Only someone who can break elliptic-curve keys can claim it, and claiming it flips a public flag that any program on {bounty} can read. Qanary Vault follows the canary on {vault}.',
+  canaryLoading: 'Reading the canary on {cluster}…',
   canaryAlive: 'Alive: nobody has claimed the bounty or tripped the flag',
   canaryTripped: 'Tripped: someone signed with the canary key. Treat Ed25519 keys as broken.',
-  canaryRpcError: 'Could not reach devnet to read the canary. Retrying every 30 seconds.',
-  canaryNotInitialized: 'The bounty program is live on devnet, but the canary has not been initialized yet.',
-  canaryNotDeployed: 'The bounty program was not found on devnet.',
+  canaryDrained: 'Drained: the honeypot fell below its baseline, so someone signed with the canary key. The flag is not tripped yet.',
+  trippedByClaim: 'First tripped at slot {slot} by a bounty claim, paid to',
+  trippedByHoneypot: 'First tripped at slot {slot}, when the honeypot fell below its baseline.',
+  canaryRpcError: 'Could not reach {cluster} to read the canary. Retrying every 30 seconds.',
+  canaryNotInitialized: 'The bounty program is live on {cluster}, but the canary has not been initialized yet.',
+  canaryNotDeployed: 'The bounty program was not found on {cluster}.',
+  canaryMainnetTitle: 'Real SOL on mainnet',
+  canaryMainnetBody:
+    "The bounty pool and the honeypot hold real mainnet SOL. As deployed, the program has no withdraw: only a valid signature by the canary key can move either. A claim takes the pool; a drop in the honeypot trips the flag. The program is unaudited, and until its upgrades are frozen, its deployer key could change the code that guards the pool. Set your wallet's network to mainnet before you sign.",
   retryNow: 'Retry now',
   lastChecked: 'Last checked {time} · rechecks every 30 s',
   signalTitle: 'A signal, not a detector',
@@ -395,68 +749,52 @@ const copy = {
   hintBounty: 'Paid to whoever first signs with the canary key.',
   hintHoneypot: 'Plain SOL at the canary key. If it ever leaves, anyone can run the watchdog to trip the flag.',
   hintWatchdog: 'Costs only the fee. Trips the flag if the honeypot balance dropped.',
+  drainedTitle: 'Anyone can trip the flag now',
+  drainedBody:
+    'The honeypot holds {balance} SOL, below its recorded baseline of {baseline} SOL, and only a signature by the canary key can move that SOL. Run the watchdog check: it costs only the fee, and the program then trips the flag on-chain. Until someone does, programs that read the flag still see the canary as alive.',
   fundBountyOk: 'Added {amount} SOL to the bounty.',
   fundHoneypotOk: 'Added {amount} SOL to the honeypot.',
   watchdogOk: 'Watchdog ran: the honeypot is intact and the canary is alive.',
   watchdogTripped: 'Watchdog tripped the canary: the honeypot balance dropped.',
-  canaryInitOk: 'Canary initialized on devnet.',
+  canaryInitOk: 'Canary initialized on {cluster}.',
 
-  // business model
+  // Roadmap page: the plan, and funding and independence
   modelEyebrow: 'Roadmap',
-  modelTitle: 'Free scanner, public signal, paid tools',
+  modelTitle: 'Plan and funding',
   modelSub:
-    'Scan stays free and the canary signal stays public. Revenue would come from the tools wallets, protocols and treasuries need around them. Only Scan is live on mainnet today; Bounty and Vault run on devnet and come next. The rest is the plan, roughly in the order we intend to offer it.',
+    'Everything Qanary runs is free and open source. Below is what runs today, what is built but not running yet, and what is paused. No launch dates are promised.',
   phaseLive: 'Live',
-  phaseComingSoon: 'Coming soon',
-  phasePlanned: 'Planned',
-  phaseAfterAudit: 'After audit',
-  pricingLabel: 'Pricing:',
-  tierScanTitle: 'Qanary Scan',
-  tierScanFor: 'For everyone',
-  tierScanBody:
-    'Any Solana or EVM address: is its key public and what sits behind it, plus which keys control Solana programs, mints and accounts. No wallet, no sign-up.',
-  tierScanPrice: 'Free',
-  tierBountyTitle: 'Qanary Bounty on mainnet',
-  tierBountyFor: 'For every Solana program',
-  tierBountyBody:
-    'The quantum canary: a public on-chain flag that flips once someone proves Ed25519 keys can be broken. Running on devnet today; the mainnet launch is next.',
-  tierBountyPrice: 'Free to read',
-  tierVaultTitle: 'Qanary Vault on mainnet',
-  tierVaultFor: 'For holders',
-  tierVaultBody:
-    'SOL behind hash-based one-time signatures, opened with one 24-word phrase. Running on devnet today for testing; it reaches mainnet only after an independent audit.',
-  tierVaultPrice: 'Free; network fees only',
-  tierApiTitle: 'Qanary API',
-  tierApiFor: 'For wallets, exchanges and custodians',
-  tierApiBody:
-    "The scan engine as an API. Warn users about an exposed key before they deposit, and check a token's mint, freeze and permanent-delegate keys before listing it.",
-  tierApiPrice: 'Usage-based, with a free tier',
-  tierWatchTitle: 'Qanary Watchtower',
-  tierWatchFor: 'For teams, funds and power users',
-  tierWatchBody:
-    'Continuous monitoring of your addresses, programs and mints. Alerts when an upgrade or mint authority changes hands, a new exposed key takes control, or value piles up behind a single key.',
-  tierWatchPrice: 'Monthly subscription',
-  tierReportTitle: 'Quantum-readiness reports',
-  tierReportFor: 'For protocols, foundations and treasuries',
-  tierReportBody:
-    'A written review of every key that controls a protocol: upgrade, mint and freeze authorities, multisig signers and treasury wallets. What is exposed, what it guards, and what to migrate first.',
-  tierReportPrice: 'Fixed fee per report',
-  tierCanaryTitle: 'Canary integration',
-  tierCanaryFor: 'For protocols, multisigs and DAOs',
-  tierCanaryBody:
-    'Read the canary flag from your own program and close classical paths when it trips, the way Qanary Vault does. The flag is free to read; we help design, integrate and test the switch. Starts once the canary runs audited and immutable on mainnet.',
-  tierCanaryPrice: 'Integration and advisory fee',
-  tierVaultProTitle: 'Qanary Vault Pro',
-  tierVaultProFor: 'For DAOs and treasuries',
-  tierVaultProBody:
-    "Treasury policies on post-quantum vaults: spending limits, time locks and approval by several people. Today's vault has a single signer (one recovery phrase) and runs on devnet only; Pro ships only after an independent audit.",
-  tierVaultProPrice: 'Subscription',
-  modelPublicTitle: 'The signal stays a public good',
-  modelPublicBody:
-    'The on-chain flag is free for any program to read, and canary alerts will be free for everyone. Planned: a share of paid revenue tops up the bounty pool, so the reward for breaking the canary key in public keeps growing.',
-  modelHonestTitle: 'Not live yet',
-  modelHonestBody:
-    'Everything except Scan is on devnet or planned, with no launch dates promised, and nothing here is for sale today. Anything that holds funds or switches on the canary (Vault Pro, canary integration) waits for an independent audit.',
+  phaseBuilt: 'Built, not running',
+  phaseDevnet: 'Devnet',
+  phasePaused: 'Paused',
+  roadScanTitle: 'Qanary Scan',
+  roadScanBody:
+    'Paste any Solana program, token or wallet. Since version 2, each result leads with who can change it and how strong that control is, then which of those keys are Ed25519 keys and how each fact was read. Admin keys a program keeps in its own state are not read. Free, with no wallet and no sign-up.',
+  roadCensusTitle: 'Readiness census',
+  roadCensusBody:
+    "Who can change the programs behind Solana's largest DeFi protocols, and who can mint or freeze large tokens, in aggregates only, from an open script anyone can re-run. The first edition is from November 2026; the plan is a new edition every quarter.",
+  roadWatchTitle: 'Qanary Watch',
+  roadWatchBody:
+    'Telegram alerts for the programs and tokens a team depends on but does not run: an upgrade, an authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read. Built for a closed pilot beta, not open to the public; the pilot is not running yet.',
+  roadCanaryTitle: 'Qanary Bounty (the canary)',
+  roadCanaryBody:
+    'A SOL bounty behind an Ed25519 key nobody holds. Claiming it flips a public on-chain flag that any program can read. It runs on devnet and moves to mainnet only if a grant pays for it.',
+  roadCanaryBodyMainnet:
+    'A SOL bounty behind an Ed25519 key nobody holds. Claiming it flips a public on-chain flag that any program can read. Live on mainnet and unaudited.',
+  roadVaultTitle: 'Qanary Vault',
+  roadVaultBody:
+    'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. It stays a devnet demo, and research is paused until an audit is funded.',
+  roadVaultBodyMainnet:
+    'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. Live on mainnet and unaudited: use only amounts you can afford to lose. New work is paused until an audit is funded.',
+  fundingTitle: 'Funding and independence',
+  fundingFree: 'Free and open source: the code is Apache-2.0, and Scan, the census, the canary and the vault demo are free to use.',
+  fundingPrizes: 'So far Qanary has been funded by small prizes.',
+  fundingGrants: 'Qanary is applying for grants.',
+  fundingNoPaid: 'No paid tiers are offered, and nothing here is for sale.',
+  fundingAggregates: 'The census publishes aggregates only and does not rate any single protocol or token.',
+  fundingTokenTitle: 'Tokens',
+  tokenNote:
+    'Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.',
 
   // footer
   limitsTitle: 'Honest limits',
@@ -466,9 +804,15 @@ const copy = {
     'The canary is a signal an attacker chooses to send, not a detector. It cannot stop the first attacker, and a silent attacker never trips it.',
   limit4:
     'Both programs run on devnet, are unaudited, and can still be upgraded by a classical (Ed25519) deployer key. Never use real funds.',
+  limit4Mainnet:
+    'Both programs run on mainnet, are unaudited, and can still be upgraded by a classical (Ed25519) deployer key. Use only amounts you can afford to lose.',
+  limit4Split:
+    'The {mainnet} runs on mainnet and the {devnet} on devnet only. Both are unaudited and can still be upgraded by a classical (Ed25519) deployer key. On mainnet, use only amounts you can afford to lose; on devnet, never use real funds.',
   limit6:
-    "The scanner is read-only, but lookups go to third-party public RPC endpoints and Jupiter's price API, which can see which addresses you check. The address also goes into this page's link (?a=) so it can be shared.",
-  programsTitle: 'Programs · devnet',
+    "The scanner is read-only, but lookups go to third-party public RPC endpoints and Jupiter's price API, which can see which addresses you check. The address goes into this page's link after # (#a=), so the link can be shared, and browsers never send that part to this site. Each completed scan also sends one empty request to this site to count scans per day: it carries no scanned address and sets no cookie, but like any request, the host's logs briefly keep its time, IP address and browser.",
+  programsTitle: 'Programs · {cluster}',
+  programsTitleSplit: 'Programs',
+  programOn: '{program} · {cluster}',
   vaultProgram: 'Vault program',
   bountyProgram: 'Bounty program',
   standardsTitle: 'Standards',
@@ -478,16 +822,55 @@ const copy = {
   sourceCode: 'Source code',
   xProfile: 'Qanary on X',
   telegram: 'Qanary on Telegram',
-  tokenFooterTitle: 'Token · mainnet',
-  tokenLabel: 'Official token ($QANARY)',
   footerBar: 'Unaudited research code · devnet only · never send real funds',
+  footerBarMainnet: 'Unaudited research code · mainnet · use only amounts you can afford to lose',
+  footerBarSplit: 'Unaudited research code · {mainnet} on mainnet · {devnet} on devnet only · use only amounts you can afford to lose',
   builtFor: 'Built for the Colosseum hackathon',
 };
 
 export type Key = keyof typeof copy;
+/** Every copy key, in source order. */
+export const KEYS = Object.keys(copy) as Key[];
 
 export function t(key: Key, vars?: Record<string, string | number>): string {
   let s = copy[key];
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }
+
+const CLUSTER_WORDS: Record<Cluster, { cluster: string; sol: string; wallet: string; tag: string }> = {
+  devnet: { cluster: 'devnet', sol: 'devnet SOL', wallet: 'devnet wallet', tag: 'Devnet' },
+  mainnet: { cluster: 'mainnet', sol: 'SOL', wallet: 'wallet', tag: 'Mainnet' },
+};
+
+/** t() for a sentence about a program on `cluster`: fills its {cluster}, {sol}, {wallet} and {tag} slots. */
+export function tOn(cluster: Cluster, key: Key, vars?: Record<string, string | number>): string {
+  return t(key, { ...CLUSTER_WORDS[cluster], ...vars });
+}
+
+/** The short cluster label on wallet and status tags. */
+export const clusterTag = (cluster: Cluster) => CLUSTER_WORDS[cluster].tag;
+
+/** Sentences about both programs at once, for the bounty (`canary`) and vault clusters. */
+export function deployment(canary: Cluster, vault: Cluster) {
+  const both = canary === vault ? canary : null;
+  // Split across clusters: the program on each.
+  const split = { mainnet: t(canary === 'mainnet' ? 'navBounty' : 'navVault'), devnet: t(canary === 'devnet' ? 'navBounty' : 'navVault') };
+  // The cluster of each. The vault program reads the canary on its own cluster, so split it never reads the Bounty's.
+  const where = { bounty: CLUSTER_WORDS[canary].cluster, vault: CLUSTER_WORDS[vault].cluster };
+  return {
+    heroLive: t(both === 'devnet' ? 'heroLive' : both === 'mainnet' ? 'heroLiveAll' : canary === 'mainnet' ? 'heroLiveBounty' : 'heroLiveVault'),
+    walletsTitle: both ? tOn(both, 'walletsTitle') : t('walletsTitleSplit'),
+    walletsHint: both ? tOn(both, 'walletsHint') : t('walletsHintSplit', where),
+    howBountyBody: t(both ? 'howBountyBody' : 'howBountyBodySplit', where),
+    canarySectionSub: t(both ? 'canarySectionSub' : 'canarySectionSubSplit', where),
+    // Names only the vault's own cluster, so a mainnet vault's banner never says devnet.
+    vaultCanary: both ? '' : t('vaultCanarySplit', where),
+    limit4: both === 'devnet' ? t('limit4') : both === 'mainnet' ? t('limit4Mainnet') : t('limit4Split', split),
+    programsTitle: both ? tOn(both, 'programsTitle') : t('programsTitleSplit'),
+    footerBar: both === 'devnet' ? t('footerBar') : both === 'mainnet' ? t('footerBarMainnet') : t('footerBarSplit', split),
+  };
+}
+
+/** deployment() for the clusters this build runs on. */
+export const DEPLOYMENT = deployment(CANARY_CLUSTER, VAULT_CLUSTER);

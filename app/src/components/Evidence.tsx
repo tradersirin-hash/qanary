@@ -1,0 +1,167 @@
+import { Fragment, useId, type ReactNode } from 'react';
+import { t, type Key } from '../copy';
+import { RECORD } from '../data/qday';
+import { bigintText, decimalText, usd, utcMinute } from '../lib/format';
+import type { Lockup, ReadInfo, TokenValue } from '../lib/solana';
+import { Check, Info } from './icons';
+import { Callout, DotList } from './ui';
+import {
+  CONTROL_LABEL,
+  COVERAGE_LINE,
+  EVIDENCE_LABEL,
+  QUANTUM_LINE,
+  sourceParts,
+  timeLockLine,
+  type CardVerdict,
+  type CoverageId,
+  type RowEvidence,
+} from './verdict';
+
+// The parts of a Solana result that state how it was read and what it does not cover. Every level, mark and note
+// is visible text; colour and glyphs only repeat it.
+
+const BODY = 'text-sm leading-6 text-fg-muted';
+const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
+
+/** "verified on-chain", "verified on-chain · controller verified on-chain", "verified on-chain · controller not
+ *  identified" or "not read". The check glyph appears only when everything the tag names was verified. */
+export function EvidenceTag({ evidence }: { evidence: RowEvidence }) {
+  const level = t(EVIDENCE_LABEL[evidence.level]);
+  const text = evidence.controller ? `${level} · ${t('evController', { level: t(EVIDENCE_LABEL[evidence.controller]) })}` : level;
+  const Glyph = evidence.level === 'verified' && (evidence.controller === null || evidence.controller === 'verified') ? Check : Info;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 text-xs text-fg-muted">
+      <Glyph className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+      <span className="min-w-0">{text}</span>
+    </span>
+  );
+}
+
+/** The R11 mark on the row whose authority sets the header. */
+export function DecidingMark() {
+  return (
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-fg ring-1 ring-inset ring-line-strong">
+      {t('setsVerdict')}
+    </span>
+  );
+}
+
+/** Who controls it, its quantum exposure, the controller's time lock and the Today line. Stacked on phones, label
+ *  beside value from sm up. */
+export function VerdictAxes({ verdict, rowLabel }: { verdict: CardVerdict; rowLabel?: Key }) {
+  const label = t(CONTROL_LABEL[verdict.control], verdict.counts);
+  const rows: [Key, ReactNode][] = [
+    [
+      'axisControl',
+      <>
+        <span className="font-medium text-fg">{rowLabel ? t('axisControlRow', { row: t(rowLabel), label }) : label}</span>
+        <span className="mt-0.5 block">
+          <EvidenceTag evidence={verdict.evidence} />
+        </span>
+      </>,
+    ],
+    ['axisQuantum', t(QUANTUM_LINE[verdict.quantum], verdict.keys !== undefined ? { k: verdict.keys } : undefined)],
+  ];
+  if (verdict.timeLock) rows.push(['axisTimeLock', t(...timeLockLine(verdict.timeLock))]);
+  if (verdict.today) rows.push(['axisToday', t(verdict.today, { bits: RECORD.bits, target: RECORD.targetBits })]);
+  return (
+    <dl className="space-y-3">
+      {rows.map(([term, value]) => (
+        <div key={term} className="sm:grid sm:grid-cols-[9rem_1fr] sm:gap-x-4">
+          <dt className={`${EYEBROW} sm:pt-1`}>{t(term)}</dt>
+          <dd className={`mt-1 min-w-0 sm:mt-0 ${BODY}`}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A mint's supply or a token account's balance, at the Jupiter price when there is one. */
+export function ValueBlock({ value }: { value: TokenValue }) {
+  const supply = value.scope === 'supply';
+  const note: Key | null =
+    value.price === 'ok'
+      ? supply
+        ? 'valSupplyNote'
+        : 'valBalanceNote'
+      : value.price === 'none'
+        ? 'valNoPrice'
+        : value.price === 'not_computed'
+          ? 'valNotComputed'
+          : null;
+  return (
+    <div className="mt-5">
+      <p className={EYEBROW}>{t(supply ? 'valSupplyTitle' : 'valBalanceTitle')}</p>
+      {value.price === 'ok' && value.usd !== undefined && (
+        <p className="mt-1 min-w-0 font-mono text-2xl font-medium tabular-nums text-fg wrap-anywhere">{usd(value.usd)}</p>
+      )}
+      {value.amountText !== null && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 font-mono text-sm tabular-nums text-fg-muted wrap-anywhere">{t('valTokens', { amount: decimalText(value.amountText) })}</span>
+          <EvidenceTag evidence={{ level: 'verified', controller: null }} />
+        </p>
+      )}
+      {note && <p className="mt-2 text-xs leading-5 text-fg-subtle">{t(note)}</p>}
+      {value.price === 'failed' && (
+        <Callout tone="caution" className="mt-3">
+          <p>{t('valPriceFailed')}</p>
+        </Callout>
+      )}
+    </div>
+  );
+}
+
+/** When a stake account's lockup ends, by date, by epoch or both, and whether it is still in force. */
+export function lockupText(lockup: Lockup): string {
+  const byDate = lockup.unixTimestamp > 0n;
+  const byEpoch = lockup.epoch > 0n;
+  // Number() of a far-future timestamp is not a representable date: the line then gives the raw unix time.
+  const date = utcMinute(Number(lockup.unixTimestamp) * 1000) ?? t('unixTime', { n: String(lockup.unixTimestamp) });
+  const vars = { date, epoch: bigintText(lockup.epoch), current: bigintText(lockup.currentEpoch) };
+  const key: Key =
+    byDate && byEpoch
+      ? lockup.inForce
+        ? 'lockupUntilBoth'
+        : 'lockupEndedBoth'
+      : byEpoch
+        ? lockup.inForce
+          ? 'lockupUntilEpoch'
+          : 'lockupEndedEpoch'
+        : lockup.inForce
+          ? 'lockupUntil'
+          : 'lockupEnded';
+  return t(key, vars);
+}
+
+export function LockupLine({ lockup }: { lockup: Lockup }) {
+  return <p className={`mt-3 ${BODY}`}>{lockupText(lockup)}</p>;
+}
+
+/** What this result does not cover (X1-1, X2-1). Nothing when every note is off. */
+export function Coverage({ ids }: { ids: CoverageId[] }) {
+  const id = useId();
+  if (ids.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="mt-5 border-t border-line pt-4">
+      <h3 id={id} className={EYEBROW}>
+        {t('covTitle')}
+      </h3>
+      <DotList dense className="mt-2 text-xs leading-5 text-fg-muted" items={ids.map((c) => t(COVERAGE_LINE[c]))} />
+    </section>
+  );
+}
+
+/** Read-only · Solana mainnet · slot … · time in UTC · RPC host · Jupiter. Never the RPC's URL or key. */
+export function SourceLine({ read }: { read: ReadInfo }) {
+  const parts = sourceParts(read);
+  return (
+    <p className="mt-5 border-t border-line pt-3 text-[11px] text-fg-subtle wrap-anywhere">
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' · '}
+          {part.dateTime ? <time dateTime={part.dateTime}>{part.text}</time> : part.text}
+        </Fragment>
+      ))}
+    </p>
+  );
+}

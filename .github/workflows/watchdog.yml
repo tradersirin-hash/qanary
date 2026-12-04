@@ -1,19 +1,23 @@
 name: Canary watchdog
 
-# Scheduled twice an hour: read the devnet canary and honeypot. If the honeypot dropped below its baseline, trip the
-# canary on-chain (check_honeypot is permissionless) and open an issue; if it holds more, raise the baseline the same
-# way. Also open an issue if the canary key signed any recent transaction. Each issue links docs/canary-runbook.md as
+# Scheduled twice an hour: read the canary and honeypot on each cluster. If a honeypot dropped below its baseline, trip
+# that canary on-chain (check_honeypot is permissionless) and open an issue naming the cluster; if it holds more, raise
+# the baseline the same way. Also open an issue if the canary key signed any transaction in the last 48 hours, or
+# (history_gap) if that window holds more transactions than the watchdog reads, so a signed one cannot be ruled out,
+# or (unreadable) if the canary could not be read in three attempts; that run also fails.
+# An open issue holds back only a new one with the same cluster and status; each issue links docs/canary-runbook.md as
 # of the commit the run used. GitHub delays and drops scheduled runs, so in practice it runs a few times a day (3 to 5
-# in late October 2026). It runs scheduled workflows only from the default branch, and pauses them after 60 days
-# without commits; "Run workflow" starts one by hand,
-# and its "force check" box sends check_honeypot even when nothing dropped, to test the fee-payer key.
+# in late October 2026). The devnet job always runs; the mainnet job runs only once the repository variable
+# MAINNET_CANARY is 'true' (set it after the mainnet canary is initialized). GitHub runs scheduled workflows only from
+# the default branch, and pauses them after 60 days without commits; "Run workflow" starts one by hand, and its "force
+# check" box sends check_honeypot on every cluster even when nothing dropped, to test the fee-payer keys.
 on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       force_check:
-        description: Send check_honeypot even if nothing dropped (tests the fee-payer key; it only refreshes the baseline)
+        description: Send check_honeypot even if nothing dropped (tests the fee-payer keys; it only refreshes the baseline)
         type: boolean
         default: false
 
@@ -46,38 +50,84 @@ jobs:
       - id: check
         run: node scripts/watchdog.mjs
         env:
+          CLUSTER: devnet
           # Optional: a devnet key that only pays fees. Without it the watchdog asks for a devnet airdrop,
           # which is often rate limited; the alert below is opened either way.
           WATCHDOG_KEYPAIR: ${{ secrets.WATCHDOG_KEYPAIR }}
           FORCE_CHECK: ${{ inputs.force_check && '1' || '' }}
       - name: Open an alert issue
-        if: steps.check.outputs.status != 'alive'
+        # always() lifts the implicit success(), so a check step that failed after reporting a status (unreadable always
+        # fails it) still opens its issue. A step that stopped before reporting leaves status empty, and opens none.
+        if: always() && steps.check.outputs.status != '' && steps.check.outputs.status != 'alive'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          CLUSTER: devnet
+          LABEL: canary
           STATUS: ${{ steps.check.outputs.status }}
           CANARY: ${{ steps.check.outputs.canary }}
           BALANCE: ${{ steps.check.outputs.balance }}
           BASELINE: ${{ steps.check.outputs.baseline }}
+          CHECK: ${{ steps.check.outputs.check }}
           TX: ${{ steps.check.outputs.tx }}
           ERROR: ${{ steps.check.outputs.error }}
           SIGNED_TX: ${{ steps.check.outputs.signed_tx }}
           HISTORY: ${{ steps.check.outputs.history }}
+          DETAIL: ${{ steps.check.outputs.detail }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # Pinned to the commit this run used, so the steps match the watchdog that opened the issue.
           RUNBOOK: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/canary-runbook.md
-        run: |
-          gh label create canary --color FFD23F --description "Canary watchdog alerts" --force
-          if [ "$(gh issue list --label canary --state open --json number --jq length)" != "0" ]; then
-            echo "An open canary alert already exists."
-            exit 0
-          fi
-          case "$STATUS" in
-            tripped) summary="The devnet canary is tripped. Every vault's classical path is closed." ;;
-            drained) summary="The honeypot fell below its baseline, but the watchdog could not trip the canary: $ERROR. Run the watchdog check on https://qanary.xyz/bounty." ;;
-            signed) summary="The devnet canary key signed transaction $SIGNED_TX, so someone can sign with it: treat Ed25519 keys as broken. The honeypot is not below its baseline, so check_honeypot cannot trip the canary, and the program cannot take a signature as proof yet: the on-chain flag stays untripped." ;;
-            *) summary="The canary account could not be read (status: $STATUS)." ;;
-          esac
-          body=$(printf '%s\n\n- Canary: %s\n- Honeypot: %s lamports (baseline %s)\n- Watchdog transaction: %s\n- Signed by the canary key: %s (%s)\n- Run: %s\n- Runbook: %s\n' \
-            "$summary" "$CANARY" "$BALANCE" "$BASELINE" "${TX:-none}" "${SIGNED_TX:-none found}" "${HISTORY:-history not read}" "$RUN" "$RUNBOOK")
-          gh issue create --label canary --title "Canary watchdog: $STATUS" --body "$body"
+        run: bash scripts/watchdog-alert.sh
+
+  watch-mainnet:
+    # Off until the mainnet canary exists, so no "missing" alert is opened before launch.
+    if: vars.MAINNET_CANARY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      # app/.npmrc sets ignore-scripts, so no dependency runs code at install time.
+      - run: npm ci
+      - id: check
+        run: node scripts/watchdog.mjs
+        env:
+          CLUSTER: mainnet
+          # Optional: a keyed mainnet RPC URL. Defaults to https://api.mainnet-beta.solana.com.
+          RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+          # A mainnet key holding a little SOL, only for fees. Mainnet has no airdrop: without it the watchdog still
+          # reads and reports, but cannot trip the canary itself (the alert then says so).
+          WATCHDOG_KEYPAIR: ${{ secrets.WATCHDOG_MAINNET_KEYPAIR }}
+          FORCE_CHECK: ${{ inputs.force_check && '1' || '' }}
+      - name: Open an alert issue
+        # always() lifts the implicit success(), so a check step that failed after reporting a status (unreadable always
+        # fails it) still opens its issue. A step that stopped before reporting leaves status empty, and opens none.
+        if: always() && steps.check.outputs.status != '' && steps.check.outputs.status != 'alive'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLUSTER: mainnet
+          LABEL: canary-mainnet
+          STATUS: ${{ steps.check.outputs.status }}
+          CANARY: ${{ steps.check.outputs.canary }}
+          BALANCE: ${{ steps.check.outputs.balance }}
+          BASELINE: ${{ steps.check.outputs.baseline }}
+          CHECK: ${{ steps.check.outputs.check }}
+          TX: ${{ steps.check.outputs.tx }}
+          ERROR: ${{ steps.check.outputs.error }}
+          SIGNED_TX: ${{ steps.check.outputs.signed_tx }}
+          HISTORY: ${{ steps.check.outputs.history }}
+          DETAIL: ${{ steps.check.outputs.detail }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # Pinned to the commit this run used, so the steps match the watchdog that opened the issue.
+          RUNBOOK: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/canary-runbook.md
+        run: bash scripts/watchdog-alert.sh

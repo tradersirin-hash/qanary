@@ -1,0 +1,95 @@
+import type { ReactNode } from 'react';
+import { t, type Key } from '../copy';
+import { CANARY_CLUSTER, VAULT_CLUSTER } from '../lib/constants';
+import { Bell, FileText, Lock, Radar } from './icons';
+import { Callout, Card, cn, DotList, Section } from './ui';
+
+type Phase = 'live' | 'built' | 'devnet' | 'paused';
+
+const PHASE: Record<Phase, { label: Key; className: string }> = {
+  live: { label: 'phaseLive', className: 'bg-safe/10 text-emerald-300 ring-safe/25' },
+  built: { label: 'phaseBuilt', className: 'bg-white/5 text-fg-muted ring-white/15' },
+  devnet: { label: 'phaseDevnet', className: 'bg-info/10 text-sky-300 ring-info/25' },
+  paused: { label: 'phasePaused', className: 'bg-caution/10 text-orange-200 ring-caution/30' },
+};
+
+type Item = { phase: Phase; icon: ReactNode; title: Key; body: Key };
+
+// What runs today, what is built but not running yet (Watch, until its closed pilot starts) and what is paused. No launch dates.
+const ITEMS: Item[] = [
+  { phase: 'live', icon: <Radar className="h-5 w-5" />, title: 'roadScanTitle', body: 'roadScanBody' },
+  { phase: 'live', icon: <FileText className="h-5 w-5" />, title: 'roadCensusTitle', body: 'roadCensusBody' },
+  { phase: 'built', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
+  {
+    phase: CANARY_CLUSTER === 'mainnet' ? 'live' : 'devnet',
+    icon: <img src="/qanary.svg" alt="" width={24} height={24} className="h-6 w-6 opacity-70" />,
+    title: 'roadCanaryTitle',
+    body: CANARY_CLUSTER === 'mainnet' ? 'roadCanaryBodyMainnet' : 'roadCanaryBody',
+  },
+  {
+    phase: VAULT_CLUSTER === 'mainnet' ? 'live' : 'paused',
+    icon: <Lock className="h-5 w-5" />,
+    title: 'roadVaultTitle',
+    body: VAULT_CLUSTER === 'mainnet' ? 'roadVaultBodyMainnet' : 'roadVaultBody',
+  },
+];
+
+const FUNDING: Key[] = ['fundingFree', 'fundingPrizes', 'fundingGrants', 'fundingNoPaid', 'fundingAggregates'];
+
+function PhaseTag({ phase }: { phase: Phase }) {
+  const p = PHASE[phase];
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] ring-1 ring-inset',
+        p.className,
+      )}
+    >
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+      {t(p.label)}
+    </span>
+  );
+}
+
+export function Roadmap() {
+  return (
+    <Section id="roadmap" index="05" eyebrow={t('modelEyebrow')} title={t('modelTitle')} sub={t('modelSub')}>
+      <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {ITEMS.map((item, i) => {
+          const live = item.phase === 'live';
+          return (
+            <li key={item.title} className="flex">
+              <Card accent={live} className="flex w-full flex-col">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs text-fg-subtle">{String(i + 1).padStart(2, '0')}</span>
+                  <PhaseTag phase={item.phase} />
+                </div>
+                {/* Only what runs live gets the canary-yellow tile; the rest stays muted. */}
+                <div
+                  className={cn(
+                    'mt-4 grid h-11 w-11 place-items-center rounded-xl ring-1 ring-inset',
+                    live ? 'bg-canary/10 text-canary ring-canary/25' : 'bg-white/5 text-fg-muted ring-white/10',
+                  )}
+                >
+                  {item.icon}
+                </div>
+                <h2 className="mt-4 text-base font-semibold tracking-tight">{t(item.title)}</h2>
+                <p className="mt-2 text-sm leading-6 text-fg-muted">{t(item.body)}</p>
+              </Card>
+            </li>
+          );
+        })}
+      </ol>
+
+      <section aria-labelledby="funding-title" className="mt-12">
+        <h2 id="funding-title" className="text-xl font-semibold tracking-tight">
+          {t('fundingTitle')}
+        </h2>
+        <DotList className="mt-4 max-w-2xl text-sm leading-6 text-fg-muted" items={FUNDING.map((k) => t(k))} />
+        <Callout tone="info" title={t('fundingTokenTitle')} className="mt-5 max-w-2xl">
+          {t('tokenNote')}
+        </Callout>
+      </section>
+    </Section>
+  );
+}

@@ -1,0 +1,73 @@
+{
+  "note": "Public devnet accounts by role (the canary, its honeypot key, the bounty program and its ProgramData, a loader-v4 program), from getMultipleAccounts (base64, finalized). Written by watch/scripts/record-fixtures.mjs.",
+  "recorded_at": "2026-11-14",
+  "cluster": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "accounts": {
+    "DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q": {
+      "role": "canary_account",
+      "slot": 522019651,
+      "owner": "HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV",
+      "executable": false,
+      "lamports": 300985520,
+      "space": 66,
+      "slice": {
+        "offset": 0,
+        "length": 66
+      },
+      "data": "wNHWxVccUnMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACj4REAAAAAAKPhEQAAAAD/"
+    },
+    "4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ": {
+      "role": "canary_honeypot",
+      "slot": 522019651,
+      "owner": "11111111111111111111111111111111",
+      "executable": false,
+      "lamports": 300000000,
+      "space": 0,
+      "slice": {
+        "offset": 0,
+        "length": 66
+      },
+      "data": ""
+    },
+    "HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV": {
+      "role": "bounty_program",
+      "slot": 522019651,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": true,
+      "lamports": 833120,
+      "space": 36,
+      "slice": {
+        "offset": 0,
+        "length": 66
+      },
+      "data": "AgAAAPGO4to7lPGj4YxxyAGse5jcq3WzVxEZKo6thvAFL9vB"
+    },
+    "HFwdDSpvKcKugx4d3LPkfEGRLBy2zTUbpsjgxpgtmDZa": {
+      "role": "bounty_program_data",
+      "slot": 522019651,
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "executable": false,
+      "lamports": 759708920,
+      "space": 149421,
+      "slice": {
+        "offset": 0,
+        "length": 66
+      },
+      "data": "AwAAAGaaXh4AAAAAAdqbFpoTelO8CpX08QwUAkDZhWq3oHlo5LHJGwiSJGzqf0VMRgIBAQAAAAAAAAAAAAMA9wAB"
+    },
+    "RrQnrwVoEKo7PDPuh2ABDJzecYvMf7Cb2uDm9v9MYeA": {
+      "role": "loader_v4_program",
+      "slot": 522019651,
+      "owner": "LoaderV411111111111111111111111111111111111",
+      "executable": true,
+      "lamports": 380071680,
+      "space": 54480,
+      "slice": {
+        "offset": 0,
+        "length": 170
+      },
+      "data": "n+5QFwAAAABwi7+X6hff7FW38475NeNrQ7NNjntIFJkm7cF/O6qZrQEAAAAAAAAAf0VMRgIBAQAAAAAAAAAAAAMABwEBAAAAkCkAAAAAAABAAAAAAAAAAGDSAAAAAAAAAAAAAEAAOAAEAEAACQAIAAEAAAAFAAAAIAEAAAAAAAAgAQAAAAAAACABAAAAAAAAgKsAAAAAAACAqwAAAAAAAAAQAAAAAAAAAQA="
+    }
+  }
+}

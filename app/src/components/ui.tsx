@@ -1,10 +1,18 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { t, type Key } from '../copy';
+import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
+import { t, tOn, type Key } from '../copy';
+import type { Cluster } from '../lib/cluster';
 import { short } from '../lib/format';
-import { explorerDevnet } from '../lib/links';
+import { explorer } from '../lib/links';
 import { AlertTriangle, ArrowUpRight, Branch, Check, Copy, Info, ShieldCheck } from './icons';
 
 export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+/** Fills {name} placeholders in a copy string with elements, such as in-text links. */
+export function rich(key: Key, parts: Record<string, ReactNode>) {
+  return t(key)
+    .split(/\{(\w+)\}/)
+    .map((piece, i) => <Fragment key={i}>{i % 2 ? parts[piece] : piece}</Fragment>);
+}
 export type Tone = 'bad' | 'warn' | 'good' | 'info' | 'muted';
 
 const toneClass: Record<Tone, string> = {
@@ -183,10 +191,23 @@ export function StatGrid({ className, children }: { className?: string; children
   return <dl className={cn('grid gap-px overflow-hidden rounded-xl border border-line bg-line', className)}>{children}</dl>;
 }
 
-/** `valueClass` replaces the default value style (font, size, weight, color) as a whole. */
-export function Stat({ label, value, foot, valueClass }: { label: string; value: ReactNode; foot?: ReactNode; valueClass?: string }) {
+/** `valueClass` replaces the default value style (font, size, weight, color) as a whole; `className` adds to the cell
+ *  (a column span, for instance). */
+export function Stat({
+  label,
+  value,
+  foot,
+  valueClass,
+  className,
+}: {
+  label: string;
+  value: ReactNode;
+  foot?: ReactNode;
+  valueClass?: string;
+  className?: string;
+}) {
   return (
-    <div className="min-w-0 bg-ink-2 p-4">
+    <div className={cn('min-w-0 bg-ink-2 p-4', className)}>
       <dt className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle">{label}</dt>
       <dd className={cn('mt-1.5 min-w-0 tabular-nums', valueClass ?? 'font-mono text-2xl font-medium text-fg')}>{value}</dd>
       {foot && <dd className="mt-1 text-xs leading-5 text-fg-subtle">{foot}</dd>}
@@ -256,11 +277,11 @@ export function SourceLink({ url }: { url: string }) {
   );
 }
 
-export function LiveTag({ label }: { label: Key }) {
+export function LiveTag({ label }: { label: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-safe/10 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-emerald-300 ring-1 ring-inset ring-safe/25 md:self-auto">
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-safe" />
-      {t(label)}
+      {label}
     </span>
   );
 }
@@ -280,7 +301,22 @@ const TILE: Record<Tone, string> = {
   muted: 'bg-white/5 text-fg-muted ring-white/10',
 };
 
-export function ResultHeader({ title, address, href, tone, verdict }: { title: Key; address: string; href: string; tone: Tone; verdict: Key }) {
+export function ResultHeader({
+  title,
+  address,
+  href,
+  tone,
+  verdict,
+  vars,
+}: {
+  title: Key;
+  address: string;
+  href: string;
+  tone: Tone;
+  verdict: Key;
+  /** Fills the verdict's slots, such as {m} and {n} in a multisig label. */
+  vars?: Record<string, string | number>;
+}) {
   const Icon = toneIcon[tone];
   return (
     <div
@@ -298,8 +334,22 @@ export function ResultHeader({ title, address, href, tone, verdict }: { title: K
           <AddressChip value={address} href={href} />
         </div>
       </div>
-      <Badge tone={tone} label={verdict} size="lg" />
+      <Badge tone={tone} label={verdict} vars={vars} size="lg" />
     </div>
+  );
+}
+
+/** A plain list with small dots, as in the "What can I do?" box. `dense` aligns the dots to text-xs leading-5. */
+export function DotList({ items, dense = false, className }: { items: ReactNode[]; dense?: boolean; className?: string }) {
+  return (
+    <ul className={cn(dense ? 'space-y-1.5' : 'space-y-2', className)}>
+      {items.map((item, i) => (
+        <li key={i} className="flex gap-2.5">
+          <span aria-hidden className={cn('h-1 w-1 shrink-0 rounded-full bg-fg-subtle', dense ? 'mt-2' : 'mt-2.5')} />
+          <span className="min-w-0">{item}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -344,7 +394,7 @@ export function Skeleton({ className }: { className?: string }) {
 export type Progress = { labels: string[]; active: number };
 export type Status = { tone: 'success' | 'error'; text: string; tx?: string; details?: string; link?: { href: string; label: string } };
 
-function FeedbackBox({ status }: { status: Status }) {
+function FeedbackBox({ status, cluster }: { status: Status; cluster: Cluster }) {
   const ok = status.tone === 'success';
   const Icon = ok ? Check : AlertTriangle;
   return (
@@ -359,12 +409,12 @@ function FeedbackBox({ status }: { status: Status }) {
         <p>{status.text}</p>
         {status.tx && (
           <a
-            href={explorerDevnet(`tx/${status.tx}`)}
+            href={explorer(cluster, `tx/${status.tx}`)}
             target="_blank"
             rel="noreferrer"
             className="mt-1 inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-fg"
           >
-            {t('viewTx')}
+            {tOn(cluster, 'viewTx')}
             <ArrowUpRight className="h-3 w-3" />
           </a>
         )}
@@ -391,8 +441,8 @@ function FeedbackBox({ status }: { status: Status }) {
   );
 }
 
-/** Step list while a transaction runs, then a green or red result. The status region is always mounted. */
-export function TxFeedback({ progress, status }: { progress: Progress | null; status: Status | null }) {
+/** Step list while a transaction runs, then a green or red result (its explorer link on `cluster`). The status region is always mounted. */
+export function TxFeedback({ progress, status, cluster }: { progress: Progress | null; status: Status | null; cluster: Cluster }) {
   return (
     <>
       <div role="status" aria-live="polite">
@@ -420,11 +470,11 @@ export function TxFeedback({ progress, status }: { progress: Progress | null; st
             })}
           </ol>
         )}
-        {status?.tone === 'success' && <FeedbackBox status={status} />}
+        {status?.tone === 'success' && <FeedbackBox status={status} cluster={cluster} />}
       </div>
       {status?.tone === 'error' && (
         <div role="alert">
-          <FeedbackBox status={status} />
+          <FeedbackBox status={status} cluster={cluster} />
         </div>
       )}
     </>

@@ -14,6 +14,8 @@ onchain/test-ledger/
 *.json.key
 id.json
 onchain/target/deploy/*-keypair.json
+*keypair*.json
+.dev.vars*
 
 .DS_Store
 Thumbs.db

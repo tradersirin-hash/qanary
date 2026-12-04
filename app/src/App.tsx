@@ -1,68 +1,55 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BusinessModel } from './components/BusinessModel';
 import { EvmResult } from './components/EvmResult';
 import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
 import { AlertTriangle, Copy, Lock, Radar } from './components/icons';
-import { QDayClock } from './components/QDayClock';
+import { NotFound } from './components/NotFound';
+import { QdayPage } from './components/PqStatus';
+import { Readiness } from './components/Readiness';
+import { Roadmap } from './components/Roadmap';
 import { SiteFooter } from './components/SiteFooter';
 import { SolanaResult } from './components/SolanaResult';
 import { StatsStrip } from './components/StatsStrip';
-import { TokenStrip } from './components/TokenStrip';
 import { Button, Card, cn, LiveTag, Section, Skeleton } from './components/ui';
 import { WalletBar } from './components/WalletBar';
-import { t, type Key } from './copy';
+import { DEPLOYMENT, t, tOn, type Key } from './copy';
+import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
 import { detectAddress } from './lib/detect';
 import type { EvmReport } from './lib/evm';
 import { SITE_URL } from './lib/links';
-import { Link, parseRoute, PATHS, useRoute, type Page, type Route } from './lib/router';
-import type { SolanaReport } from './lib/solana';
+import { Link, parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
+import { countScan } from './lib/scanCount';
+import { addressFromUrl, addressOnHashChange, urlWithAddress } from './lib/scanLink';
+import type { ScanStage, SolanaReport } from './lib/solana';
 import { knownCanary, useCanary } from './lib/useCanary';
 import { useWallet } from './lib/useWallet';
+import { NAV, PAGE_META } from './pages';
 
-// The devnet panels pull in @solana/kit, bip39 and LM-OTS; they load as their own chunks.
+// The Vault and Bounty panels pull in @solana/kit, bip39 and LM-OTS; they load as their own chunks.
 const VaultPanel = lazy(() => import('./components/VaultPanel').then((m) => ({ default: m.VaultPanel })));
 const CanaryPanel = lazy(() => import('./components/CanaryPanel').then((m) => ({ default: m.CanaryPanel })));
 const PanelFallback = () => <div className="h-72 rounded-card border border-line bg-panel motion-safe:animate-pulse" />;
 
 type Result = { chain: 'solana'; report: SolanaReport } | { chain: 'evm'; report: EvmReport };
 
+// Neutral examples, one of each kind: a program upgraded through a program-derived address, the wrapped SOL mint
+// (no mint or freeze authority) and the Associated Token Account program, owned by BPFLoader2, an older loader with
+// no upgrade instruction. (The SPL Token program moved to the upgradeable loader through a feature gate.)
 const EXAMPLES: { label: Key; value: string; chain: 'SOL' | 'EVM' }[] = [
-  { label: 'exUsdcMint', value: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', chain: 'SOL' },
-  { label: 'exVitalik', value: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', chain: 'EVM' },
   { label: 'exJupiter', value: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4', chain: 'SOL' },
+  { label: 'exWsolMint', value: 'So11111111111111111111111111111111111111112', chain: 'SOL' },
+  { label: 'exAtaProgram', value: 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL', chain: 'SOL' },
 ];
 
-const NAV: { page: Page; label: Key }[] = [
-  { page: 'home', label: 'navScan' },
-  { page: 'how', label: 'navHow' },
-  { page: 'vault', label: 'navVault' },
-  { page: 'bounty', label: 'navBounty' },
-  { page: 'qday', label: 'navQday' },
-  { page: 'roadmap', label: 'navRoadmap' },
-];
-
-/** Each page's h1 (focused after client-side navigation) and the word used in its document title. */
-const PAGE_META: Record<Route, { heading: string; title: Key }> = {
-  home: { heading: 'hero-title', title: 'pageTitleHome' },
-  how: { heading: 'how-title', title: 'navHow' },
-  vault: { heading: 'vault-title', title: 'navVault' },
-  bounty: { heading: 'bounty-title', title: 'navBounty' },
-  qday: { heading: 'qday-title', title: 'pageTitleQday' },
-  roadmap: { heading: 'roadmap-title', title: 'navRoadmap' },
-  notFound: { heading: 'notfound-title', title: 'notFoundTitle' },
-};
-
+/** The scanned address in the page's URL (#a=, or an older link's ?a=). */
 function readQuery(): string {
-  return new URLSearchParams(window.location.search).get('a') ?? '';
+  return addressFromUrl(window.location.search, window.location.hash);
 }
 
+/** Puts `value` into the URL's fragment (#a=), which the browser never sends to a server; '' removes it. */
 function writeQuery(value: string) {
-  const url = new URL(window.location.href);
-  if (value) url.searchParams.set('a', value);
-  else url.searchParams.delete('a');
-  url.hash = '';
-  window.history.replaceState(null, '', url);
+  const { pathname, search } = window.location;
+  window.history.replaceState(null, '', urlWithAddress(pathname, search, value));
 }
 
 /** Sets (creating if needed) a <link> or <meta> in <head>; the static HTML carries none of these per-page tags. */
@@ -82,9 +69,13 @@ function newHeadEl(tag: 'link' | 'meta', key: string, value: string) {
   return el;
 }
 
-const CANARY_PAGES: ReadonlySet<Route> = new Set(['home', 'vault', 'bounty']);
+const SAME_CLUSTER = CANARY_CLUSTER === VAULT_CLUSTER;
+// The vault program checks the canary on its own cluster, so the vault page reads that one. On one cluster it is
+// the same canary the home and bounty pages show.
+const CANARY_PAGES: ReadonlySet<Route> = new Set(SAME_CLUSTER ? ['home', 'vault', 'bounty'] : ['home', 'bounty']);
 
-function ResultSkeleton() {
+/** The placeholder while a scan runs. Its caption says when the scan has moved on to the controller lookup. */
+function ResultSkeleton({ stage }: { stage: ScanStage | null }) {
   return (
     <Card>
       <div className="flex items-center gap-3">
@@ -98,7 +89,7 @@ function ResultSkeleton() {
       <Skeleton className="mt-3 h-4 w-full" />
       <Skeleton className="mt-3 h-4 w-full" />
       <Skeleton className="mt-3 h-4 w-full" />
-      <p className="mt-4 text-xs text-fg-subtle">{t('scanningCaption')}</p>
+      <p className="mt-4 text-xs text-fg-subtle">{t(stage === 'controllers' ? 'scanningControllers' : 'scanningCaption')}</p>
     </Card>
   );
 }
@@ -146,38 +137,35 @@ function NavLinks({ route, className, phone = false }: { route: Route; className
   );
 }
 
-function NotFound() {
-  return (
-    <Section id="notfound" eyebrow={t('notFoundEyebrow')} title={t('notFoundTitle')} sub={t('notFoundSub')}>
-      <Link to={PATHS.home} className="inline-flex items-center gap-1 text-sm font-medium text-canary transition-all hover:gap-1.5">
-        {t('notFoundLink')} <span aria-hidden>→</span>
-      </Link>
-    </Section>
-  );
-}
-
 export default function App() {
   const route = useRoute();
-  // A shared scan link (?a=) belongs to the scanner page only.
+  // A shared scan link (#a=) belongs to the scanner page only.
   const [input, setInput] = useState(() => (route === 'home' ? readQuery() : ''));
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<Key | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState<ScanStage | null>(null);
   const [copyState, setCopyState] = useState<Key | null>(null);
   // Only the latest scan may update the page; a slower earlier scan must not overwrite it.
   const latestScan = useRef(0);
-  // The last scanned address, put back into the URL (?a=) whenever the scanner page is shown again.
+  // A new scan cancels the reads of the one before it.
+  const scanAbort = useRef<AbortController | null>(null);
+  // The last scanned address, put back into the URL (#a=) whenever the scanner page is shown again.
   const lastScanned = useRef('');
   const wallet = useWallet();
   const canary = useCanary(CANARY_PAGES.has(route));
-  const tripped = knownCanary(canary.view)?.tripped ?? false;
+  const vaultCanary = useCanary(!SAME_CLUSTER && route === 'vault', VAULT_CLUSTER);
+  const tripped = knownCanary((SAME_CLUSTER ? canary : vaultCanary).view)?.tripped ?? false;
+  // Where a connected wallet's transactions go from this page; elsewhere only if both programs share a cluster.
+  const walletCluster = route === 'vault' ? VAULT_CLUSTER : route === 'bounty' || SAME_CLUSTER ? CANARY_CLUSTER : null;
 
   // A page mounts the first time it is opened and then stays mounted (hidden), so scan results,
   // an open vault and form inputs survive switching pages.
   const [visited, setVisited] = useState<ReadonlySet<Route>>(() => new Set([route]));
   if (!visited.has(route)) setVisited(new Set(visited).add(route));
 
-  const prevRoute = useRef(route);
+  // null until the first layout effect has run.
+  const prevRoute = useRef<Route | null>(null);
   // Layout effect: the jump to the top happens before the new page is painted.
   useLayoutEffect(() => {
     const meta = PAGE_META[route];
@@ -188,13 +176,17 @@ export default function App() {
     setHeadTag('meta[name="robots"]', () => newHeadEl('meta', 'name', 'robots'), 'content', route === 'notFound' ? 'noindex' : null);
     if (route === 'home' && lastScanned.current) writeQuery(lastScanned.current);
     if (prevRoute.current === route) return;
+    const firstLoad = prevRoute.current === null;
     prevRoute.current = route;
+    // A link to a section of a page (/how#how-we-know), followed in the app or opened directly, opens at that section
+    // and moves focus to its heading.
+    if (showSection(window.location.hash) || firstLoad) return;
     // Client-side page change: open at the top and move focus to the new page's title for screen readers.
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.getElementById(meta.heading)?.focus({ preventScroll: true });
   }, [route]);
 
-  // Fetch the devnet panel chunks once the first page is idle, so opening Vault or Bounty later is instant.
+  // Fetch the Vault and Bounty panel chunks once the first page is idle, so opening either later is instant.
   useEffect(() => {
     const warm = () => {
       void import('./components/VaultPanel').catch(() => {});
@@ -206,8 +198,12 @@ export default function App() {
 
   const scan = useCallback(async (raw: string) => {
     const id = ++latestScan.current;
+    scanAbort.current?.abort();
+    const abort = new AbortController();
+    scanAbort.current = abort;
     const detected = detectAddress(raw);
     setResult(null);
+    setStage(null);
     if (!detected) {
       setError('invalid');
       setLoading(false);
@@ -222,9 +218,20 @@ export default function App() {
       // Chain SDKs load on first scan, so the landing page stays light.
       const next: Result =
         detected.chain === 'solana'
-          ? { chain: 'solana', report: await (await import('./lib/solana')).scanSolana(detected.value) }
+          ? {
+            chain: 'solana',
+            report: await (await import('./lib/solana')).scanSolana(detected.value, {
+              signal: abort.signal,
+              onStage: (s) => {
+                if (id === latestScan.current) setStage(s);
+              },
+            }),
+          }
           : { chain: 'evm', report: await (await import('./lib/evm')).scanEvm(detected.value) };
-      if (id === latestScan.current) setResult(next);
+      if (id === latestScan.current) {
+        setResult(next);
+        countScan();
+      }
     } catch {
       if (id === latestScan.current) setError('networkError');
     } finally {
@@ -234,8 +241,20 @@ export default function App() {
 
   useEffect(() => {
     const initial = readQuery();
-    // Shared scan links (?a=) only apply to the scanner page.
+    // Shared scan links (#a=, or an older link's ?a=) only apply to the scanner page.
     if (initial && parseRoute(window.location.pathname) === 'home') void scan(initial);
+  }, [scan]);
+
+  // A scan link pasted into a tab that already shows the scanner changes only the fragment: no page load, so scan here.
+  // writeQuery uses replaceState, which fires no hashchange, so this cannot loop.
+  useEffect(() => {
+    const onHashChange = () => {
+      if (parseRoute(window.location.pathname) !== 'home') return;
+      const next = addressOnHashChange(window.location.search, window.location.hash, lastScanned.current);
+      if (next) void scan(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, [scan]);
 
   const onSubmit = (e: FormEvent) => {
@@ -245,8 +264,9 @@ export default function App() {
 
   const copyLink = async () => {
     try {
+      // Built from the scanned address, not the address bar, whose fragment can be edited by hand after a scan.
       const { origin, pathname, search } = window.location;
-      await navigator.clipboard.writeText(origin + pathname + search);
+      await navigator.clipboard.writeText(origin + urlWithAddress(pathname, search, lastScanned.current));
       setCopyState('copied');
     } catch {
       // No Clipboard API (insecure origin, in-app webview) or permission denied.
@@ -288,15 +308,16 @@ export default function App() {
             />
             <span className="text-[17px] font-semibold tracking-[-0.02em]">Qanary</span>
           </Link>
-          <nav aria-label={t('navLabel')} className="hidden lg:block">
+          <nav aria-label={t('navLabel')} className="hidden xl:block">
             <NavLinks route={route} className="flex gap-1" />
           </nav>
-          <div className="ml-auto">
-            <WalletBar w={wallet} />
+          <div className="ml-auto shrink-0">
+            <WalletBar w={wallet} cluster={walletCluster} />
           </div>
         </div>
-        {/* Below lg the page links get their own scrollable row, so every page is reachable on phones. */}
-        <nav aria-label={t('navLabel')} className="border-t border-line/60 lg:hidden">
+        {/* Below xl the page links get their own scrollable row, so every page is reachable on phones and the
+            header keeps room for a connected wallet (cluster tag, address and disconnect button) at 1024 px. */}
+        <nav aria-label={t('navLabel')} className="border-t border-line/60 xl:hidden">
           <NavLinks
             phone
             route={route}
@@ -322,7 +343,7 @@ export default function App() {
                 <div className="min-w-0">
                   <p className="inline-flex items-center gap-2 rounded-full border border-line bg-panel/60 px-3 py-1 text-xs text-fg-muted">
                     <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-safe motion-safe:animate-pulse" />
-                    {t('heroLive')}
+                    {DEPLOYMENT.heroLive}
                   </p>
                   <h1
                     id="hero-title"
@@ -381,6 +402,7 @@ export default function App() {
                         {t(ex.label)}
                       </button>
                     ))}
+                    <span>{t('evmHint')}</span>
                   </div>
 
                   <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle">
@@ -405,7 +427,7 @@ export default function App() {
                   )}
 
                   <div className="mt-8 space-y-3" aria-busy={loading}>
-                    {loading && !result && <ResultSkeleton />}
+                    {loading && !result && <ResultSkeleton stage={stage} />}
                     {result && (
                       <div className="motion-safe:animate-rise">
                         {result.chain === 'solana' ? (
@@ -428,9 +450,10 @@ export default function App() {
             </section>
 
             <StatsStrip view={canary.view} />
-            <TokenStrip />
           </>,
         )}
+
+        {page('readiness', <Readiness />)}
 
         {page('how', <HowItWorks />)}
 
@@ -442,7 +465,7 @@ export default function App() {
             eyebrow={t('vaultEyebrow')}
             title={t('vaultSectionTitle')}
             sub={t('vaultSectionSub')}
-            aside={<LiveTag label="liveDevnet" />}
+            aside={<LiveTag label={tOn(VAULT_CLUSTER, 'liveCluster')} />}
           >
             <Suspense fallback={<PanelFallback />}>
               <VaultPanel w={wallet} canaryTripped={tripped} />
@@ -457,8 +480,8 @@ export default function App() {
             index="03"
             eyebrow={t('bountyEyebrow')}
             title={t('canarySectionTitle')}
-            sub={t('canarySectionSub')}
-            aside={<LiveTag label="liveDevnet" />}
+            sub={DEPLOYMENT.canarySectionSub}
+            aside={<LiveTag label={tOn(CANARY_CLUSTER, 'liveCluster')} />}
           >
             <Suspense fallback={<PanelFallback />}>
               <CanaryPanel w={wallet} view={canary.view} refresh={canary.refresh} />
@@ -466,14 +489,9 @@ export default function App() {
           </Section>,
         )}
 
-        {page(
-          'qday',
-          <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
-            <QDayClock />
-          </Section>,
-        )}
+        {page('qday', <QdayPage />)}
 
-        {page('roadmap', <BusinessModel />)}
+        {page('roadmap', <Roadmap />)}
 
         {page('notFound', <NotFound />)}
       </main>

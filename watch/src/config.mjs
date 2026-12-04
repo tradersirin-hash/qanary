@@ -1,0 +1,102 @@
+// The Worker's configuration from its env: secrets (dashboard only), the vars of wrangler.toml and the D1 binding.
+// loadConfig returns null while a required secret is missing, so the Worker answers 503 and the tick exits.
+
+const DEFAULTS = Object.freeze({
+  SCAN_BASE: 'https://qanary.xyz/#a=',
+  BOUNTY_PAGE: 'https://qanary.xyz/bounty',
+  MAINNET_PUBLIC_RPC: 'https://solana-rpc.publicnode.com',
+  MAINNET_PUBLIC_RPC_2: 'https://api.mainnet-beta.solana.com',
+  DEVNET_PUBLIC_RPC: 'https://api.devnet.solana.com',
+});
+
+/** Numeric limits: env var, default, smallest and largest accepted value. */
+const LIMITS = Object.freeze({
+  maxPollCalls: ['MAX_POLL_CALLS', 8, 1, 40],
+  dailyCreditCap: ['DAILY_CREDIT_CAP', 15000, 0, 1000000],
+  maxSubjects: ['MAX_SUBJECTS', 2000, 1, 100000],
+  maxWallets: ['MAX_WALLETS', 300, 0, 100000],
+  maxWatchesPerChat: ['MAX_WATCHES_PER_CHAT', 20, 1, 1000],
+  maxWalletsPerChat: ['MAX_WALLETS_PER_CHAT', 5, 0, 1000],
+  addsPerChatPerDay: ['ADDS_PER_CHAT_PER_DAY', 30, 1, 10000],
+  commandsPerChatPerMin: ['COMMANDS_PER_CHAT_PER_MIN', 10, 1, 1000],
+  onboardingPerDay: ['ONBOARDING_PER_DAY', 300, 0, 100000],
+  outboxPerTick: ['OUTBOX_PER_TICK', 12, 1, 40],
+  canaryHistoryEveryMin: ['CANARY_HISTORY_EVERY_MIN', 10, 1, 1440],
+  channelDailyUtcHour: ['CHANNEL_DAILY_UTC_HOUR', 12, 0, 23],
+  webhookMaxBytes: ['WEBHOOK_MAX_BYTES', 65536, 1024, 1048576],
+});
+
+export const DEFAULT_LIMITS = Object.freeze(Object.fromEntries(Object.entries(LIMITS).map(([k, [, d]]) => [k, d])));
+
+const BOT_TOKEN = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
+/** Telegram's secret_token alphabet and length. */
+const SECRET_TOKEN = /^[A-Za-z0-9_-]{1,256}$/;
+const CHANNEL = /^(?:@[A-Za-z][A-Za-z0-9_]{3,31}|-100\d{5,})$/;
+
+const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+function httpsUrl(v, fallback) {
+  const s = text(v) ?? fallback;
+  try {
+    return new URL(s).protocol === 'https:' ? s : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function integer(v, fallback, min, max) {
+  const s = text(v);
+  if (s === null || !/^-?\d+$/.test(s)) return fallback;
+  const n = Number(s);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : fallback;
+}
+
+/** The names of required settings that are missing or malformed (never their values). */
+export function missingSettings(env) {
+  const missing = [];
+  if (!BOT_TOKEN.test(text(env?.TELEGRAM_BOT_TOKEN) ?? '')) missing.push('TELEGRAM_BOT_TOKEN');
+  const hook = text(env?.WEBHOOK_URL);
+  if (!hook || httpsUrl(hook, null) === null) missing.push('WEBHOOK_URL');
+  if (!env?.DB || typeof env.DB.prepare !== 'function') missing.push('DB');
+  return missing;
+}
+
+/**
+ * The configuration, or null while TELEGRAM_BOT_TOKEN, WEBHOOK_URL or the DB binding is missing.
+ * - HELIUS_API_KEY is optional: without it, mainnet reads go to the two public RPCs and the canary has no second
+ *   provider to confirm a transition with (devnet.confirm is null).
+ * - ADMIN_CHAT_ID is optional until the admin sends /id; CANARY_CHANNEL is null while it is the placeholder.
+ * - The Helius URLs carry the key, so they are never logged: log endpointOrigin(url) instead.
+ */
+export function loadConfig(env) {
+  if (missingSettings(env).length) return null;
+  const heliusKey = text(env.HELIUS_API_KEY);
+  const key = heliusKey ? encodeURIComponent(heliusKey) : null;
+  const mainnetPublic = httpsUrl(env.MAINNET_PUBLIC_RPC, DEFAULTS.MAINNET_PUBLIC_RPC);
+  const mainnetPublic2 = httpsUrl(env.MAINNET_PUBLIC_RPC_2, DEFAULTS.MAINNET_PUBLIC_RPC_2);
+  const admin = text(env.ADMIN_CHAT_ID);
+  const adminChatId = admin && /^-?\d{1,16}$/.test(admin) ? Number(admin) : null;
+  const channel = text(env.CANARY_CHANNEL);
+  const override = text(env.TELEGRAM_WEBHOOK_SECRET);
+  const limits = Object.fromEntries(Object.entries(LIMITS).map(([k, [name, d, min, max]]) => [k, integer(env[name], d, min, max)]));
+  return Object.freeze({
+    db: env.DB,
+    botToken: text(env.TELEGRAM_BOT_TOKEN),
+    heliusKey,
+    webhookUrl: text(env.WEBHOOK_URL),
+    webhookSecretOverride: override && SECRET_TOKEN.test(override) ? override : null,
+    adminChatId,
+    channel: channel && CHANNEL.test(channel) ? channel : null,
+    canaryClusters: Object.freeze((text(env.CANARY_CLUSTERS) ?? 'devnet').split(',').map((s) => s.trim()).filter((s) => s === 'devnet' || s === 'mainnet')),
+    scanBase: httpsUrl(env.SCAN_BASE, DEFAULTS.SCAN_BASE),
+    bountyPage: httpsUrl(env.BOUNTY_PAGE, DEFAULTS.BOUNTY_PAGE),
+    mainnet: Object.freeze(key ? [`https://mainnet.helius-rpc.com/?api-key=${key}`, mainnetPublic] : [mainnetPublic, mainnetPublic2]),
+    // The two public RPCs, which mainnet reads use while the daily credit cap or a backoff keeps Watch off Helius.
+    mainnetPublic: Object.freeze([mainnetPublic, mainnetPublic2]),
+    devnet: Object.freeze({
+      primary: httpsUrl(env.DEVNET_PUBLIC_RPC, DEFAULTS.DEVNET_PUBLIC_RPC),
+      confirm: key ? `https://devnet.helius-rpc.com/?api-key=${key}` : null,
+    }),
+    limits: Object.freeze(limits),
+  });
+}

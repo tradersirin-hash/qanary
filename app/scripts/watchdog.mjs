@@ -1,26 +1,34 @@
 // Canary watchdog, scheduled twice an hour by .github/workflows/watchdog.yml (GitHub runs it a few times a day in
 // practice) and runnable by hand: node scripts/watchdog.mjs.
 //
-// Reads the devnet canary and the honeypot balance. Lamports at the canary key can only go down if its
-// private key signed, so a balance below the recorded baseline means someone broke the key: the watchdog
-// then calls the permissionless `check_honeypot`, which trips the canary on-chain. A balance above the baseline
-// (a plain transfer to the canary key) gets the same call, which raises the baseline to the balance, so a
-// key-breaker cannot take that surplus unnoticed. Calling it when nothing dropped only refreshes the baseline,
-// so a wrong guess is harmless.
+// Reads the canary and the honeypot balance on CLUSTER (devnet, the default, or mainnet) through RPC_URL
+// (default: the public RPC of that cluster; on devnet the older DEVNET_RPC is still read). Lamports at the
+// canary key can only go down if its private key signed, so a balance below the recorded baseline means
+// someone broke the key: the watchdog then calls the permissionless `check_honeypot`, which trips the canary
+// on-chain. A balance above the baseline (a plain transfer to the canary key) gets the same call, which raises
+// the baseline to the balance, so a key-breaker cannot take that surplus unnoticed. Calling it when nothing
+// dropped only refreshes the baseline, so a wrong guess is harmless.
 //
 // A drop shows only while it lasts: a key-breaker could drain the honeypot and refill it between two runs, or
-// sign without moving any SOL. So the watchdog also reads the newest HISTORY_LIMIT transactions (default 100)
-// that mention the canary key, and reports any that the key signed: that is proof of a broken key even when the
-// balance looks intact. The program cannot take a signature as proof yet, so this opens an issue but leaves the
-// flag untripped. Each run reads only the newest ones, so a flood of more than HISTORY_LIMIT transactions
-// between two runs could push a signed one out of view; a key that never signs on-chain stays invisible.
+// sign without moving any SOL. So the watchdog also reads the transactions that mention the canary key in the last
+// LOOKBACK_HOURS (default 48, well beyond the usual gap between runs), up to HISTORY_LIMIT of them (default 100),
+// and reports any that the key signed: that is proof of a broken key even when the balance looks intact. The
+// program cannot take a signature as proof yet, so this opens an issue but leaves the flag untripped. When the
+// window holds more than HISTORY_LIMIT transactions, a signed one could hide among those not read, so the run
+// reports history_gap, which opens an issue too, instead of alive. A key that never signs on-chain stays invisible.
 //
 // Fee payer, needed only to send: the WATCHDOG_KEYPAIR secret if set (a JSON array of 64 secret-key bytes, or
-// 64 hex chars of a 32-byte seed); otherwise a throwaway key funded by a devnet airdrop at the moment it is needed.
-// Writes status=alive|drained|signed|tripped|missing (and details) to $GITHUB_OUTPUT for the workflow's alert
-// step. A send that fails while nothing is wrong (a forced check, or raising the baseline, say with a malformed
-// WATCHDOG_KEYPAIR) fails the run, and so does a history that could not be read, so neither passes for alive; a
-// real drop or a signature never does, so the alert step still opens the issue.
+// 64 hex chars of a 32-byte seed); otherwise, on devnet, a throwaway key funded by an airdrop at the moment it
+// is needed. Mainnet has no airdrop, so without a key the watchdog still reads and reports, and only a send fails.
+// Writes cluster=… and status=alive|drained|signed|history_gap|tripped|missing|unreadable (and details) to
+// $GITHUB_OUTPUT for the workflow's alert step. A send that fails while nothing is wrong (a forced check, or raising
+// the baseline, say with a malformed WATCHDOG_KEYPAIR) fails the run, and so does a history that could not be read,
+// so neither passes for alive; a real drop, a signature or a history gap never does, so the alert step still opens
+// the issue.
+// The genesis-hash read and both canary reads get three attempts (READ_DELAYS); when all three fail, the run reports
+// unreadable with a one-line detail, stops, and fails, and the workflow still runs the alert step for it. The one
+// exception is the read after a check_honeypot sent for a drop: the drop is already measured, so the run reports
+// drained with that detail and tripped_now=not read, and goes on to read the history.
 import { appendFileSync } from 'node:fs';
 import { sha256 } from '@noble/hashes/sha2';
 import {
@@ -31,7 +39,6 @@ import {
   createKeyPairSignerFromPrivateKeyBytes,
   createSolanaRpc,
   createTransactionMessage,
-  devnet,
   generateKeyPairSigner,
   getBase64EncodedWireTransaction,
   getProgramDerivedAddress,
@@ -42,15 +49,38 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
   signTransactionMessageWithSigners,
 } from '@solana/kit';
+import {
+  decodeCanary,
+  failsRun,
+  findSignature,
+  historyNote,
+  honeypotCheck,
+  READ_DELAYS,
+  stopsWhenRereadFails,
+  unreadableDetail,
+  watchStatus,
+  withRetry,
+} from './watchdog-logic.mjs';
 
 const BOUNTY_PROGRAM = address('HhrtGaEUk6Tar4cdCHkgTZj7jY5YXha4wjfdm8EteXRV');
 const CANARY_KEY = address('4H3XvrAPRRJuSaTZJt3XSRpEVPCPKJjWy69jDkx1VNwZ');
-const rpc = createSolanaRpc(devnet(process.env.DEVNET_RPC || 'https://api.devnet.solana.com'));
+// The genesis hash proves RPC_URL serves the cluster named, so a misconfigured endpoint cannot report another cluster's canary.
+const CLUSTERS = {
+  devnet: { rpc: 'https://api.devnet.solana.com', genesis: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG', airdrop: true },
+  mainnet: { rpc: 'https://api.mainnet-beta.solana.com', genesis: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d', airdrop: false },
+};
+const cluster = process.env.CLUSTER || 'devnet';
+if (!Object.hasOwn(CLUSTERS, cluster)) throw new Error(`CLUSTER must be devnet or mainnet, not "${cluster}"`);
+const rpc = createSolanaRpc(process.env.RPC_URL || (cluster === 'devnet' && process.env.DEVNET_RPC) || CLUSTERS[cluster].rpc);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// How many of the newest transactions that mention the canary key each run reads: one getSignaturesForAddress call
-// per 1000, then one getTransaction each.
+// The most transactions that mention the canary key each run reads from its lookback window: one
+// getSignaturesForAddress call per 1000, then one getTransaction each. A window that holds more reports history_gap.
 const HISTORY_LIMIT = Number(process.env.HISTORY_LIMIT || 100);
 if (!Number.isInteger(HISTORY_LIMIT) || HISTORY_LIMIT < 1) throw new Error(`HISTORY_LIMIT must be a whole number above 0, not "${process.env.HISTORY_LIMIT}"`);
+// How many hours of the canary key's history each run reads. The window has to reach back past the previous run, so
+// that a transaction signed between two runs is still in it.
+const LOOKBACK_HOURS = Number(process.env.LOOKBACK_HOURS || 48);
+if (!Number.isInteger(LOOKBACK_HOURS) || LOOKBACK_HOURS < 1) throw new Error(`LOOKBACK_HOURS must be a whole number above 0, not "${process.env.LOOKBACK_HOURS}"`);
 
 function report(fields) {
   const lines = Object.entries(fields).map(([k, v]) => `${k}=${String(v).replace(/\n/g, ' ')}`);
@@ -58,85 +88,18 @@ function report(fields) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
 }
 
-/** Why the watchdog sends check_honeypot to a canary that is not tripped, or null when it has no reason to.
- *  - 'drop': the honeypot fell below its baseline. Only the canary key can cause that, so the program trips the canary.
- *  - 'surplus': the honeypot holds more than its baseline (a plain transfer, not fund_honeypot). The program raises the
- *    baseline to the balance; otherwise a key-breaker could take the surplus back down to the old baseline unnoticed.
- *  - 'forced': FORCE_CHECK with nothing to fix. It only tests the fee payer.
- *  A wrong guess is harmless: the program trips only on a real drop, and otherwise just records the balance. */
-function honeypotCheck({ balance, baseline }, force = false) {
-  if (balance < baseline) return 'drop';
-  if (balance > baseline) return 'surplus';
-  return force ? 'forced' : null;
-}
-
-/** True if `key` signed the transaction (a getTransaction response with encoding 'json'). The signers are the first
- *  header.numRequiredSignatures static account keys; address lookup tables never supply signers. */
-function signedBy(transaction, key) {
-  const { header, accountKeys } = transaction.transaction.message;
-  return accountKeys.slice(0, Number(header.numRequiredSignatures)).includes(key);
-}
-
-/** Reads the transactions that mention `key`, newest first, at most `limit` of them, and stops at the first one `key`
- *  signed. Failed transactions count: a block only includes a transaction whose signatures are valid.
- *  `page(before, limit)` is getSignaturesForAddress (newest first, at most 1000 a call); `read(signature)` is
- *  getTransaction, which returns null while the node cannot serve that transaction yet. */
-async function findSignature({ key, limit, page, read }) {
-  let before;
-  let listed = 0;
-  let checked = 0;
-  let complete = false;
-  while (listed < limit && !complete) {
-    const want = Math.min(1000, limit - listed);
-    const signatures = await page(before, want);
-    listed += signatures.length;
-    // A short page means the history ends here.
-    complete = signatures.length < want;
-    for (const { signature } of signatures) {
-      const transaction = await read(signature);
-      if (!transaction) continue;
-      checked++;
-      if (signedBy(transaction, key)) return { signed: signature, listed, checked, complete };
-    }
-    before = signatures.at(-1)?.signature;
-  }
-  return { signed: null, listed, checked, complete };
-}
-
-/** One line for the report on how much of the canary key's history this run read. */
-function historyNote({ listed, checked, complete }) {
-  return `read ${checked} of ${listed} transactions, ${complete ? 'the whole history' : 'the newest only'}`;
-}
-
-/** The status the alert step switches on, the most serious first:
- *  - 'tripped': the flag is set on-chain.
- *  - 'drained': the honeypot dropped, but the watchdog could not trip the canary.
- *  - 'signed': the canary key signed a transaction, though the honeypot balance does not show it (say, it was
- *    refilled). The program cannot take a signature as proof yet, so the flag stays untripped.
- *  - 'alive': none of these. */
-function watchStatus({ tripped, check, signed }) {
-  if (tripped) return 'tripped';
-  if (check === 'drop') return 'drained';
-  if (signed) return 'signed';
-  return 'alive';
-}
-
-/** A failed send (a forced check, or raising the baseline) or an unreadable history fails the run only while nothing
- *  is wrong, so the owner hears about a broken fee payer or RPC instead of a run that passes for alive. When an alert
- *  is due the run never fails, so the alert step still runs. */
-const failsRun = ({ status, error, historyError }) => status === 'alive' && (!!error || !!historyError);
-
-/** Canary account: disc 8 | tripped 1 | tripped_slot 8 | claimer 32 | honeypot_baseline 8 | total_funded 8 | bump 1.
- *  Read in one call with the honeypot, so the baseline and the balance come from the same slot: two calls could
- *  straddle a fund_honeypot and report a drop that never happened. */
+/** The canary account (see decodeCanary), read in one call with the honeypot, so the baseline and the balance come
+ *  from the same slot: two calls could straddle a fund_honeypot and report a drop that never happened. A reply that
+ *  leaves out an account is refused, since a missing honeypot would read as an empty one. */
 async function readCanary(canary) {
-  const {
-    value: [account, honeypot],
-  } = await rpc.getMultipleAccounts([canary, CANARY_KEY], { encoding: 'base64', commitment: 'confirmed' }).send();
+  const { value } = await rpc.getMultipleAccounts([canary, CANARY_KEY], { encoding: 'base64', commitment: 'confirmed' }).send();
+  if (value.length !== 2) throw new Error(`getMultipleAccounts returned ${value.length} accounts for 2`);
+  const [account, honeypot] = value;
   if (!account || account.owner !== BOUNTY_PROGRAM) return null;
-  const d = Buffer.from(account.data[0], 'base64');
-  if (d.length < 66) return null;
-  return { tripped: d[8] === 1, baseline: d.readBigUInt64LE(49), balance: honeypot?.lamports ?? 0n };
+  const decoded = decodeCanary(Buffer.from(account.data[0], 'base64'));
+  if (!decoded) return null;
+  // No account at the canary key means no lamports there.
+  return { ...decoded, balance: honeypot === null ? 0n : honeypot.lamports };
 }
 
 async function confirm(signature) {
@@ -157,6 +120,7 @@ async function feePayer() {
     if (/^\[[\d,\s]+\]$/.test(secret)) return createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(secret)));
     throw new Error('WATCHDOG_KEYPAIR is neither 64 hex characters nor a JSON array of 64 bytes');
   }
+  if (!CLUSTERS[cluster].airdrop) throw new Error(`no WATCHDOG_KEYPAIR, and ${cluster} has no airdrop to pay the fee`);
   const signer = await generateKeyPairSigner();
   let lastError;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -168,7 +132,7 @@ async function feePayer() {
       await sleep(5000 * (attempt + 1));
     }
   }
-  throw new Error(`no WATCHDOG_KEYPAIR and the devnet airdrop failed: ${lastError?.message ?? lastError}`);
+  throw new Error(`no WATCHDOG_KEYPAIR and the ${cluster} airdrop failed: ${lastError?.message ?? lastError}`);
 }
 
 async function checkHoneypot(canary) {
@@ -197,15 +161,20 @@ async function checkHoneypot(canary) {
 }
 
 /** Sends an RPC request, and once more after a pause if it fails: the public RPCs answer a burst with 429. */
-const retryOnce = (send) => send().catch(() => sleep(2000).then(send));
+const retryOnce = (send) => withRetry(send, [2000], sleep);
 
-/** The first transaction the canary key signed, if any, among the newest HISTORY_LIMIT that mention it. Reads are
- *  paced to stay under the public RPCs' per-method limit (about 4 calls a second). */
-async function signedHistory() {
+/** The first transaction the canary key signed, if any, among those that mention it since `since` (unix seconds), at
+ *  most HISTORY_LIMIT of them, and whether the window holds more. Reads are paced to stay under the public RPCs'
+ *  per-method limit (about 4 calls a second). */
+async function signedHistory(since) {
   return findSignature({
     key: CANARY_KEY,
     limit: HISTORY_LIMIT,
-    page: (before, limit) => retryOnce(() => rpc.getSignaturesForAddress(CANARY_KEY, { before, limit, commitment: 'confirmed' }).send()),
+    since,
+    page: async (before, limit) => {
+      const entries = await retryOnce(() => rpc.getSignaturesForAddress(CANARY_KEY, { before, limit, commitment: 'confirmed' }).send());
+      return entries.map((entry) => ({ signature: entry.signature, blockTime: entry.blockTime == null ? null : Number(entry.blockTime) }));
+    },
     read: async (signature) => {
       await sleep(300);
       return retryOnce(() =>
@@ -215,19 +184,44 @@ async function signedHistory() {
   });
 }
 
-const [canary] = await getProgramDerivedAddress({ programAddress: BOUNTY_PROGRAM, seeds: [new TextEncoder().encode('canary')] });
-const state = await readCanary(canary);
-if (!state) {
-  report({ status: 'missing', canary });
-} else if (state.tripped) {
-  report({ status: 'tripped', canary, balance: state.balance, baseline: state.baseline });
-} else {
+/** Reads with READ_DELAYS between attempts. If every attempt fails, reports status=unreadable with `known` (what this
+ *  run had read so far) and a detail line, fails the run, and returns null: the run stops there. A canary that is not
+ *  there is not an error: readCanary returns null for it, and the run reports missing. */
+async function readOrStop(what, read, known) {
+  try {
+    return { value: await withRetry(read, READ_DELAYS, sleep) };
+  } catch (e) {
+    const status = 'unreadable';
+    report({ cluster, status, ...known, detail: unreadableDetail(what, e, READ_DELAYS.length + 1) });
+    if (failsRun({ status })) process.exitCode = 1;
+    return null;
+  }
+}
+
+async function main() {
+  const [canary] = await getProgramDerivedAddress({ programAddress: BOUNTY_PROGRAM, seeds: [new TextEncoder().encode('canary')] });
+  const genesis = await readOrStop('getGenesisHash', () => rpc.getGenesisHash().send(), { canary });
+  if (!genesis) return;
+  if (genesis.value !== CLUSTERS[cluster].genesis) throw new Error(`RPC_URL does not serve ${cluster} (genesis hash ${genesis.value})`);
+  const read = await readOrStop('the canary read', () => readCanary(canary), { canary });
+  if (!read) return;
+  const state = read.value;
+  if (!state) {
+    report({ cluster, status: 'missing', canary });
+    return;
+  }
+  if (state.tripped) {
+    report({ cluster, status: 'tripped', canary, balance: state.balance, baseline: state.baseline });
+    return;
+  }
   // FORCE_CHECK=1 exercises the transaction path while nothing changed: it only refreshes the baseline.
   const check = honeypotCheck(state, process.env.FORCE_CHECK === '1');
   let after = state;
   let tx = '';
   let payer = '';
   let error = '';
+  // Set when the read after check_honeypot failed every attempt following a drop: the flag after the call is unknown.
+  let detail = '';
   // The check goes first: reading the history takes a while, and a drop should trip the canary without waiting for it.
   if (check) {
     try {
@@ -235,23 +229,47 @@ if (!state) {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
-    after = await readCanary(canary);
+    const what = `the canary read after check_honeypot (${check})`;
+    if (stopsWhenRereadFails(check)) {
+      const reread = await readOrStop(what, () => readCanary(canary), {
+        canary,
+        balance: state.balance,
+        baseline: state.baseline,
+        check,
+        tx,
+        payer,
+        error,
+      });
+      if (!reread) return;
+      after = reread.value;
+    } else {
+      try {
+        after = await withRetry(() => readCanary(canary), READ_DELAYS, sleep);
+      } catch (e) {
+        detail = unreadableDetail(what, e, READ_DELAYS.length + 1);
+      }
+    }
   }
+  const trippedNow = detail ? 'not read' : !!after?.tripped;
   let signedTx = '';
+  let gap = false;
   let history;
   let historyError = '';
   try {
-    const found = await signedHistory();
+    const since = Math.floor(Date.now() / 1000) - LOOKBACK_HOURS * 3600;
+    const found = await signedHistory(since);
     signedTx = found.signed ?? '';
-    history = historyNote(found);
+    gap = found.gap;
+    history = historyNote({ ...found, since, limit: HISTORY_LIMIT });
   } catch (e) {
     historyError = e instanceof Error ? e.message : String(e);
     history = `not read: ${historyError}`;
   }
-  const status = watchStatus({ tripped: !!after?.tripped, check, signed: !!signedTx });
+  const status = watchStatus({ tripped: trippedNow === true, check, signed: !!signedTx, gap });
   report({
+    cluster,
     status,
-    tripped_now: !!after?.tripped,
+    tripped_now: trippedNow,
     canary,
     balance: state.balance,
     baseline: state.baseline,
@@ -261,6 +279,9 @@ if (!state) {
     error,
     signed_tx: signedTx,
     history,
+    detail,
   });
   if (failsRun({ status, error, historyError })) process.exitCode = 1;
 }
+
+await main();
