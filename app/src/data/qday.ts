@@ -22,6 +22,7 @@ export const ODDS = {
 /** Newest first in each group. */
 export const SOLANA_STATUS: Entry[] = [
   { date: '2026-12-03', text: 'pqRecoveryKeys', url: 'https://solana.com/news/solana-is-going-post-quantum' },
+  { date: '2026-12-03', text: 'pqAnzaRegistry', url: 'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era' },
   { date: '2026-11-13', text: 'pqSimdNone', url: 'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day' },
   { date: '2026-06-17', text: 'pqSimd461', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/461' },
   { date: '2026-04-27', text: 'pqPlan', url: 'https://www.coindesk.com/tech/2026/04/27/solana-developers-outline-plan-to-protect-network-from-quantum-threats' },

@@ -550,13 +550,15 @@ const copy = {
   pqPlan:
     "Solana Foundation plan at the time: no immediate change to Solana's cryptography, with Falcon, a post-quantum signature scheme, under evaluation. If the threat became real, new wallets would move first, then existing ones.",
   pqAnza:
-    'Anza puts the chance of a quantum computer that breaks 256-bit elliptic-curve keys within 5 years at 3–5%. Its migration design is for wallets and does not cover upgrade authorities or multisigs.',
+    'Anza puts the chance of a quantum computer that breaks 256-bit elliptic-curve keys within 5 years at 3–5%. Its migration design is written for wallets and does not name upgrade authorities or multisigs.',
+  pqAnzaRegistry:
+    'Anza: a planned native program, the PQ Key Registry, would let a wallet link its Ed25519 key to post-quantum keys derived from its existing seed phrase, so the network could switch schemes without funds moving.',
   pqSimd461: 'SIMD-0461, which proposed letting programs verify Falcon signatures, was closed without being merged. Its author paused the work until there is more demand.',
   pqSimdNone:
     'As of 6 November 2026, no open SIMD (Solana Improvement Document) proposed a post-quantum signature scheme, and there was no protocol-level post-quantum option for upgrade authorities.',
   pqGapTitle: 'What these plans cover',
   pqGap:
-    "As of these dates, the plans are written for wallets and the accounts holders control. None names upgrade authorities, and multisigs appear only in a 13 October 2026 test, not in a plan. These are the keys that can change programs and tokens; Qanary's census and Scan show which kinds of keys hold them today.",
+    "As of these dates, the plans are written for wallets and the accounts holders control. None names upgrade authorities. Multisigs appear in Anza's 27 April 2026 list of exposed programs and in a 13 October 2026 test, but in no migration plan. These are the keys that can change programs and tokens; Qanary's census and Scan show which kinds of keys hold them today.",
   pqOtherTitle: 'Other chains',
   pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.',
   pqEthereum: 'Ethereum: a dedicated post-quantum team since January 2026, with a target of about 2029 for core infrastructure.',
