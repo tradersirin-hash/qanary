@@ -1,13 +1,12 @@
 name: Watch deploy
 
-# Deploys Qanary Watch (watch/) to Cloudflare Workers when a push to mainnet-prep touches Watch or the code it loads
+# Deploys Qanary Watch (watch/) to Cloudflare Workers when a push to main touches Watch or the code it loads
 # (the authority engine and the watchdog logic). The engine's vitest suite and Watch's own checks and tests run
 # first. Until the Cloudflare secrets are set and watch/wrangler.toml holds the D1 database_id instead of
-# D1_DATABASE_ID_PLACEHOLDER, the deploy job skips its deploy steps and the run stays green. There is no
-# workflow_dispatch: it needs the file on the default branch, which stays frozen until the December merge.
+# D1_DATABASE_ID_PLACEHOLDER, the deploy job skips its deploy steps and the run stays green.
 on:
   push:
-    branches: [mainnet-prep] # becomes [main] after the December merge
+    branches: [main]
     paths:
       - 'watch/**'
       - 'app/src/lib/authority/**'
@@ -61,7 +60,7 @@ jobs:
   deploy:
     needs: [engine, watch]
     runs-on: ubuntu-24.04
-    # Deployment branches: mainnet-prep and main. On a private repository without GitHub environments, set the two
+    # Deployment branch: main. On a private repository without GitHub environments, set the two
     # secrets as repository secrets instead; the branch filter above still limits when this runs.
     environment: watch-production
     timeout-minutes: 10
