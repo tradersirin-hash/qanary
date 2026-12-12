@@ -1,6 +1,6 @@
 import type { Key } from '../copy';
 
-// Every entry carries its date and the page it came from; each was checked against its source on 2026-12-04.
+// Every entry carries its date and the page it came from; each was checked against its source on 2026-12-12.
 // PqStatus.test.tsx pins the list of sources: add an entry only with a dated, linked source.
 export type Entry = { date: string; text: Key; url: string };
 
@@ -21,6 +21,8 @@ export const ODDS = {
 
 /** Newest first in each group. */
 export const SOLANA_STATUS: Entry[] = [
+  { date: '2026-12-08', text: 'pqSimd759', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/759' },
+  { date: '2026-12-07', text: 'pqSquads', url: 'https://altitude.xyz/blog/asset-defense-framework' },
   { date: '2026-12-03', text: 'pqRecoveryKeys', url: 'https://solana.com/news/solana-is-going-post-quantum' },
   { date: '2026-12-03', text: 'pqAnzaRegistry', url: 'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era' },
   { date: '2026-11-13', text: 'pqSimdNone', url: 'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day' },
@@ -30,9 +32,9 @@ export const SOLANA_STATUS: Entry[] = [
 ];
 
 export const OTHER_CHAINS: Entry[] = [
+  { date: '2026-12-10', text: 'pqEthereum', url: 'https://ethereum.org/roadmap/security/quantum-resistance/' },
+  { date: '2026-12-04', text: 'pqBitcoin', url: 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki' },
   { date: '2026-10-27', text: 'pqAlgorand', url: 'https://algorand.co/learn/post-quantum-security-frequently-asked-questions' },
-  { date: '2026-10-23', text: 'pqEthereum', url: 'https://ethereum.org/roadmap/security/quantum-resistance/' },
-  { date: '2026-07-24', text: 'pqBitcoin', url: 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki' },
 ];
 
 export const HARDWARE: Entry[] = [

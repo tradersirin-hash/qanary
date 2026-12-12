@@ -542,9 +542,13 @@ const copy = {
   // Solana post-quantum migration status (/qday). Every entry's date and source are in data/qday.ts.
   qdayTitle: 'Solana post-quantum migration status',
   qdaySub:
-    'Where the move to post-quantum signatures stands on Solana and other chains. Every entry has its date and a link to its source. Last checked 4 December 2026.',
+    'Where the move to post-quantum signatures stands on Solana and other chains. Every entry has its date and a link to its source. Last checked 12 December 2026.',
   bits: 'bits',
   pqSolanaTitle: 'Solana',
+  pqSimd759:
+    'SIMD-0759, opened on 8 December 2026 at the Idea stage, proposes letting transaction signers, including the fee payer, sign with ML-DSA-44, a post-quantum signature scheme. It does not migrate existing Ed25519 accounts: holders would move funds to new addresses. It does not name upgrade authorities.',
+  pqSquads:
+    'Squads, the largest Solana multisig provider, says Falcon-512 signing works on Solana mainnet and plans a broader production rollout of post-quantum signing in the first quarter of 2027.',
   pqRecoveryKeys:
     'Solana Foundation plan: core developers target 31 March 2027 for holders to register post-quantum recovery keys for their accounts on mainnet, under one or more of Falcon-512, ML-DSA-44 and SLH-DSA-128s, and the end of 2027 for hash-based signatures in consensus (Quantumglow).',
   pqPlan:
@@ -558,10 +562,11 @@ const copy = {
     'As of 6 November 2026, no open SIMD (Solana Improvement Document) proposed a post-quantum signature scheme, and there was no protocol-level post-quantum option for upgrade authorities.',
   pqGapTitle: 'What these plans cover',
   pqGap:
-    "As of these dates, the plans are written for wallets and the accounts holders control. None names upgrade authorities. Multisigs appear in Anza's 27 April 2026 list of exposed programs and in a 13 October 2026 test, but in no migration plan. These are the keys that can change programs and tokens; Qanary's census and Scan show which kinds of keys hold them today.",
+    "As of these dates, the plans cover wallets, the accounts holders control and, in Squads' case, multisig signing. None names upgrade authorities, the keys that can replace a program's code. Qanary's census and Scan show which kinds of keys hold them today.",
   pqOtherTitle: 'Other chains',
-  pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.',
-  pqEthereum: 'Ethereum: a dedicated post-quantum team since January 2026, with a target of about 2029 for core infrastructure.',
+  pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.13.0.',
+  pqEthereum:
+    'Ethereum: as of December 2026, its post-quantum roadmap targets the first half of 2027 for post-quantum transactions on mainnet, a target and not a fixed date.',
   pqAlgorand: 'Algorand: Falcon accounts have been live on mainnet since August 2026.',
   pqHardwareTitle: 'Quantum computers',
   pqRecord:

@@ -14,15 +14,17 @@ const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value }
 describe('Solana post-quantum migration status (/qday)', () => {
   it('cites only the dated sources the page is built on', () =>
     expect(ALL.map((e) => e.url)).toEqual([
+      'https://github.com/solana-foundation/solana-improvement-documents/pull/759',
+      'https://altitude.xyz/blog/asset-defense-framework',
       'https://solana.com/news/solana-is-going-post-quantum',
       'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era',
       'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day',
       'https://github.com/solana-foundation/solana-improvement-documents/pull/461',
       'https://www.coindesk.com/tech/2026/04/27/solana-developers-outline-plan-to-protect-network-from-quantum-threats',
       'https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary',
-      'https://algorand.co/learn/post-quantum-security-frequently-asked-questions',
       'https://ethereum.org/roadmap/security/quantum-resistance/',
       'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki',
+      'https://algorand.co/learn/post-quantum-security-frequently-asked-questions',
       'https://thequantuminsider.com/2026/04/24/project-eleven-q-day-prize-quantum-ecc-attack/',
       'https://globalriskinstitute.org/publication/quantum-threat-timeline-report-2025b/',
     ]));
@@ -56,7 +58,7 @@ describe('Solana post-quantum migration status (/qday)', () => {
   });
 
   it('claims no more than its sources: BIP-360 is a proposal, not the only one, and 28–49% is the estimate of one survey', () => {
-    expect(t('pqBitcoin')).toBe('Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.12.1.');
+    expect(t('pqBitcoin')).toBe('Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.13.0.');
     expect(t('pqOdds', VARS)).toBe(
       '28–49%: the chance of a cryptographically relevant quantum computer within 10 years, according to a Global Risk Institute expert survey.',
     );
