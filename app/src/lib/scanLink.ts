@@ -25,6 +25,15 @@ export function addressOnHashChange(search: string, hash: string, lastScanned: s
   return address && address !== lastScanned ? address : '';
 }
 
+/** What the scanner page does with its URL when it opens: after a page load, a link on another page (/#a=ADDRESS) or the
+ *  browser's history. An address that differs from the last one scanned is scanned. Otherwise the last one scanned,
+ *  whose result the page still holds, goes back into the URL. Null when there is neither. */
+export function onScannerOpen(search: string, hash: string, lastScanned: string): { scan: string } | { restore: string } | null {
+  const next = addressOnHashChange(search, hash, lastScanned);
+  if (next) return { scan: next };
+  return lastScanned ? { restore: lastScanned } : null;
+}
+
 /** The path and query (without ?a=) followed by `address` in the fragment; an empty address leaves no fragment. */
 export function urlWithAddress(pathname: string, search: string, address: string): string {
   const params = new URLSearchParams(search);

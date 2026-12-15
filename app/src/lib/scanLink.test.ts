@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import appSource from '../App.tsx?raw';
 import { normalizedUrl } from './router';
-import { addressFromUrl, addressHash, addressOnHashChange, hasAddress, urlWithAddress } from './scanLink';
+import { addressFromUrl, addressHash, addressOnHashChange, hasAddress, onScannerOpen, urlWithAddress } from './scanLink';
 
 const SOL = 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4';
 const EVM = '0x0000000000000000000000000000000000000001';
@@ -51,6 +52,34 @@ describe('scan links keep the address in the fragment', () => {
     expect(addressOnHashChange('', '#main', SOL)).toBe('');
     expect(addressOnHashChange('', '', SOL)).toBe('');
     expect(addressOnHashChange('', '#a=', SOL)).toBe('');
+  });
+});
+
+describe('opening the scanner page', () => {
+  it('scans the address a link on another page, a page load or the history brings', () => {
+    expect(onScannerOpen('', `#a=${SOL}`, '')).toEqual({ scan: SOL });
+    // An earlier scan must not put its own address back over the new one.
+    expect(onScannerOpen('', `#a=${SOL}`, EVM)).toEqual({ scan: SOL });
+    expect(onScannerOpen('?ref=x', addressHash(EVM), SOL)).toEqual({ scan: EVM });
+  });
+
+  it('scans nothing again when the page still holds the result, and puts its address back into the URL', () => {
+    expect(onScannerOpen('', `#a=${SOL}`, SOL)).toEqual({ restore: SOL });
+    expect(onScannerOpen('', '', SOL)).toEqual({ restore: SOL });
+  });
+
+  it('does nothing without an address', () => {
+    expect(onScannerOpen('', '', '')).toBeNull();
+    expect(onScannerOpen('', '#main', '')).toBeNull();
+  });
+
+  it('runs in App whenever the route becomes the scanner page, and nothing else writes the last address back', () => {
+    const src = appSource.replace(/\r\n/g, '\n');
+    const effect = src.match(/useLayoutEffect\(\(\) => \{\n {4}if \(route !== 'home'\) return;\n([\s\S]*?)\n {2}\}, \[route, scan\]\);/)?.[1];
+    expect(effect).toContain('onScannerOpen(window.location.search, window.location.hash, lastScanned.current)');
+    expect(effect).toContain('void scan(open.scan)');
+    expect(effect).toContain('writeQuery(open.restore)');
+    expect(src).not.toContain('writeQuery(lastScanned.current)');
   });
 });
 

@@ -19,7 +19,7 @@ import type { EvmReport } from './lib/evm';
 import { SITE_URL } from './lib/links';
 import { Link, parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
 import { countScan } from './lib/scanCount';
-import { addressFromUrl, addressOnHashChange, urlWithAddress } from './lib/scanLink';
+import { addressFromUrl, addressOnHashChange, onScannerOpen, urlWithAddress } from './lib/scanLink';
 import type { ScanStage, SolanaReport } from './lib/solana';
 import { knownCanary, useCanary } from './lib/useCanary';
 import { useWallet } from './lib/useWallet';
@@ -174,7 +174,6 @@ export default function App() {
     setHeadTag('link[rel="canonical"]', () => newHeadEl('link', 'rel', 'canonical'), 'href', url);
     setHeadTag('meta[property="og:url"]', () => newHeadEl('meta', 'property', 'og:url'), 'content', url);
     setHeadTag('meta[name="robots"]', () => newHeadEl('meta', 'name', 'robots'), 'content', route === 'notFound' ? 'noindex' : null);
-    if (route === 'home' && lastScanned.current) writeQuery(lastScanned.current);
     if (prevRoute.current === route) return;
     const firstLoad = prevRoute.current === null;
     prevRoute.current = route;
@@ -239,11 +238,15 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    const initial = readQuery();
-    // Shared scan links (#a=, or an older link's ?a=) only apply to the scanner page.
-    if (initial && parseRoute(window.location.pathname) === 'home') void scan(initial);
-  }, [scan]);
+  // The scanner page opens by a page load, a link on another page (/#a=ADDRESS) or the browser's history: a new address
+  // in the URL is scanned, otherwise the last one scanned goes back into it. A layout effect, so the result for another
+  // address is never painted first.
+  useLayoutEffect(() => {
+    if (route !== 'home') return;
+    const open = onScannerOpen(window.location.search, window.location.hash, lastScanned.current);
+    if (open && 'scan' in open) void scan(open.scan);
+    else if (open) writeQuery(open.restore);
+  }, [route, scan]);
 
   // A scan link pasted into a tab that already shows the scanner changes only the fragment: no page load, so scan here.
   // writeQuery uses replaceState, which fires no hashchange, so this cannot loop.
