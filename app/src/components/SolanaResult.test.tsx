@@ -7,7 +7,7 @@ import { usd } from '../lib/format';
 import type { Authority, Controller, ControllerGap, ControlRow, Found, Lockup, Member, MemberKind, ReadInfo, SolanaReport, ThresholdController, TokenValue } from '../lib/solana';
 import { lockupText } from './Evidence';
 import { SolanaResult } from './SolanaResult';
-import { coverageNotes, gapLine, verdictOf } from './verdict';
+import { actionPlan, coverageNotes, gapLine, PRIORITY_LINE, verdictOf } from './verdict';
 
 const KEY: Authority = { address: 'BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG' as Address, kind: 'exposed' };
 const OTHER_KEY: Authority = { address: '7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar' as Address, kind: 'exposed' };
@@ -396,6 +396,24 @@ describe('SolanaResult with controllers', () => {
     expect(html).toContain(`href="https://solscan.io/tx/${SIG}"`);
     expect(textOf(html)).toContain(`Found in transaction ${SIG.slice(0, 4)}…${SIG.slice(-4)}: Scan derived this address`);
     expect(textOf(render(CONTROLLER_CARDS[1][1]))).toContain(t('ctlrFoundAccount'));
+  });
+
+  it('says when the list of known controllers led to it; the rest of the card is the same, without the note on history', () => {
+    const known = behind({ ...V4_TL!.controller!, found: { source: 'known' } });
+    const through: SolanaReport = { ...base, kind: 'program', control: V4_TL };
+    const report: SolanaReport = { ...through, control: known };
+    const text = textOf(render(report));
+    const line = "Found through Qanary's list of known controllers, then confirmed on-chain: this address derives from that account, read just now.";
+    expect(t('ctlrFoundKnown')).toBe(line);
+    expect(text).toContain(line);
+    expect(text).not.toContain('Found in transaction');
+    expect(text).not.toContain(t('covHistory'));
+    expect(text).toContain('Time-locked 5-of-10 multisig');
+    expect(text).toContain('verified on-chain · controller verified on-chain');
+    // What to do today follows from the identified controller: no line asks who it is.
+    expect(actionPlan(report)).toEqual(actionPlan(through));
+    for (const key of ['prioPlanPartial', 'prioStepPartial', 'actController'] as const) expect(text).not.toContain(t(key));
+    expect(text).toContain(t(PRIORITY_LINE[actionPlan(report).priority]));
   });
 
   it('heads a mint behind a DAO treasury "DAO-controlled", and says the program is not in the Realms list', () => {

@@ -463,6 +463,8 @@ const copy = {
   ctlrPoolMintAuthority: "The pool token's mint authority is this withdraw authority.",
   ctlrFoundAccount: "Read from this address's own account.",
   ctlrFoundCard: 'Scan derived this address from the account scanned here and read that account.',
+  ctlrFoundKnown:
+    "Found through Qanary's list of known controllers, then confirmed on-chain: this address derives from that account, read just now.",
   ctlrFoundTx: "Found in transaction {sig}: Scan derived this address from the controller and read the controller's account.",
   ctlrScanHint: 'If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as.',
   ctlrScan: 'Scan controller',

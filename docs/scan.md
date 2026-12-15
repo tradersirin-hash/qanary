@@ -16,7 +16,7 @@ A result reads from top to bottom:
 ## 1. What Scan reads
 
 - **Account data**, through the configured Solana RPC: `VITE_SOLANA_RPC` when the build sets it, otherwise the public RPC at solana-rpc.publicnode.com. Reads use the `confirmed` commitment, the default of `@solana/kit`; Watch reads at `finalized`.
-- **The controller lookup**, for a program-derived address on a result: the same RPC is also asked for the address's account and its latest transactions (`getSignaturesForAddress`, `getTransaction`), and where its transaction history starts (`getFirstAvailableBlock`, `getBlockTime`), within the limits in [section 7](#7-who-stands-behind-a-program-derived-address). The lookup never asks another host, for history or anything else. It reads at `confirmed` too.
+- **The controller lookup**, for a program-derived address on a result: the same RPC is also asked for the address's account, for its controller's account when Qanary's list of known controllers has one, and otherwise for its latest transactions (`getSignaturesForAddress`, `getTransaction`), and where its transaction history starts (`getFirstAvailableBlock`, `getBlockTime`), within the limits in [section 7](#7-who-stands-behind-a-program-derived-address). The lookup never asks another host, for history or anything else. It reads at `confirmed` too.
 - **Jupiter** (api.jup.ag): a wallet's token holdings and token names, and USD prices (price v3).
 - Scan reads Solana mainnet only. It is read-only: no wallet, no signature, nothing sent on-chain.
 
@@ -146,12 +146,15 @@ A program-derived address has no private key: a program signs as it. For a progr
 **Where a controller comes from:**
 
 - the address's own account: a governance account used as an authority is its own controller. A mint or token-account result reads it with its other authorities, so this costs no request;
-- the address's latest transactions on the same RPC: a transaction that lists the address next to a Squads, Coral, SPL Governance or stake-pool instruction names a candidate, as does a Squads multisig in the same transaction. Scan then reads the candidate's account and derives the address from it;
+- Qanary's list of known controllers: `app/src/data/controllers.json` maps program-derived authorities to the controller account each one derived from when Qanary read the programs and tokens it lists. The list only tells Scan where to look. Scan reads that account during the scan and derives the address from it, exactly as for a controller named by a transaction, and shows what the account says now. An entry whose account is closed, has changed, or no longer derives the address is ignored, and the lookup goes on as if the list did not have it. The list is tried for every row the lookup covers, supply and fund authority or not;
+- the address's latest transactions on the same RPC, when neither of these gave its controller: a transaction that lists the address next to a Squads, Coral, SPL Governance or stake-pool instruction names a candidate, as does a Squads multisig in the same transaction. Scan then reads the candidate's account and derives the address from it;
 - a scanned controller: scanning a multisig, governance account or stake pool shows a card that lists every address it signs as (a Squads v4 multisig's vaults 0 to 3; a Squads v3 multisig's own address and its authorities 1 to 4), with their SOL and a Scan button.
 
-**Limits, per result.** The lookup makes at most 12 requests in 6 seconds. It reads the history of at most 2 addresses, the supply and fund authorities in card order; of each, the latest 40 signatures and at most 4 transactions, and 6 transactions in all. When an upgrade authority's own 40 signatures name no controller, the history of the program's ProgramData account (of a loader-v4 program, the program account) is read too, if its last deploy falls within the RPC's history. Rows outside the supply and fund authorities are read from their accounts only.
+The line under a named controller says which of these it was: `ctlrFoundAccount`, `ctlrFoundKnown`, `ctlrFoundTx` or, on a scanned stake pool's card, `ctlrFoundCard`. The evidence is the same for all of them: the account was read and the address derives from it, or is that account.
 
-**The RPC's history.** A public RPC serves only recent transactions: on 2026-11-16, solana-rpc.publicnode.com served about the last 38 hours, and older history came back empty, with no error. Scan states the start the RPC reports. An authority whose controller has not acted since then stays not identified; an archival RPC set as `VITE_SOLANA_RPC` reaches further back.
+**Limits, per result.** The lookup makes at most 12 requests in 6 seconds, with at most 10 accounts in each. It tries at most 10 accounts from the list of known controllers, read together with the addresses' own accounts; an address confirmed this way needs no history and takes none of the places below. It reads the history of at most 2 addresses, the supply and fund authorities in card order; of each, the latest 40 signatures and at most 4 transactions, and 6 transactions in all. When an upgrade authority's own 40 signatures name no controller, the history of the program's ProgramData account (of a loader-v4 program, the program account) is read too, if its last deploy falls within the RPC's history. Rows outside the supply and fund authorities are looked up in their own accounts and in the list of known controllers, and not in history.
+
+**The RPC's history.** A public RPC serves only recent transactions: on 2026-11-16, solana-rpc.publicnode.com served about the last 38 hours, and older history came back empty, with no error. Scan states the start the RPC reports. An authority whose controller has not acted since then stays not identified, unless the list of known controllers has it; an archival RPC set as `VITE_SOLANA_RPC` reaches further back.
 
 **When a controller is not identified**, the line under the row says why:
 
@@ -283,7 +286,7 @@ The last block before the source line lists what the result does not cover. Each
 | Shown when | Line |
 |---|---|
 | A program-derived address without a named controller is shown: a program-derived wallet, an upgrade authority or authority row, an SPL Token multisig signer, a multisig member or config authority, or a stake pool's manager or staker. | `covPdaNotIdentified` |
-| A controller was found through a transaction, or a lookup in transaction history found none: nothing in the RPC's history, nothing matched, or a limit reached. | `covHistory` |
+| A controller was found through a transaction, or a lookup in transaction history found none: nothing in the RPC's history, nothing matched, or a limit reached. A controller read from the address's own account or found through the list of known controllers needs no history, so it does not bring this line. | `covHistory` |
 | A program result (unless it is closed), and every program-owned account. | `notChecked` |
 | A mint without the token-metadata extension. | `covMetadata` |
 | A token-account result. | `covTokenAccountMint` |
@@ -344,6 +347,8 @@ A program-owned account whose owner is the token, stake or vote program, but who
 | SPL Token multisig | 0 | 0: its signers are not looked up | – |
 | Program-owned account, owner upgradeable | 0 | 4 | 5 or 6 |
 | Squads v4 or v3, Coral, SPL Governance or stake pool account | 0 | – | – |
+
+When the list of known controllers has the address, and its entry is confirmed, the lookup makes 1 request in place of those in the last two columns, for a mint with two such authorities too: it reads the controller's account, together with the authority's own account where that is not known yet. An entry that is not confirmed is followed by the history lookup; that takes 1 request more than without the list for a wallet, a mint or a token account, and no more for the other kinds, which read the authority's account anyway.
 
 The lookup stops at 12 requests or 6 seconds, whichever comes first, and the row then says which. The result shows once, after the lookup: while it runs, the page says it is looking up controllers. Jupiter calls are the same for every kind.
 
@@ -492,6 +497,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `ctlrPoolMintAuthority` | The pool token's mint authority is this withdraw authority. |
 | `ctlrFoundAccount` | Read from this address's own account. |
 | `ctlrFoundCard` | Scan derived this address from the account scanned here and read that account. |
+| `ctlrFoundKnown` | Found through Qanary's list of known controllers, then confirmed on-chain: this address derives from that account, read just now. |
 | `ctlrFoundTx` | Found in transaction {sig}: Scan derived this address from the controller and read the controller's account. |
 | `ctlrScanHint` | If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as. |
 | `ctlrScan` | Scan controller |

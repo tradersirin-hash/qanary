@@ -1,6 +1,6 @@
 import { address, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type Address } from '@solana/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { actionPlan, coverageNotes, rowsAxes, verdictOf } from '../components/verdict';
+import { actionPlan, controllerMissing, coverageNotes, rowsAxes, verdictOf } from '../components/verdict';
 import selftest from './authority/fixtures/selftest-accounts.json';
 import { governanceBytes, ixAccounts, ixParsed, key, mintBytes, parsedTx, splMultisigBytes, tokenAccountBytes } from './authority/fixtures/vectors.mjs';
 import { scanSolana, type SolanaReport } from './solana';
@@ -140,6 +140,11 @@ const jup = vi.hoisted(() => ({
   fetchSymbols: vi.fn(),
 }));
 
+/** The site's list of known controllers, as solana.ts loads it. Empty here, so that the lookup goes to the history as for
+ *  an address the list does not have; the tests of the list fill it. */
+const known = vi.hoisted(() => ({ controllers: {} as Record<string, string> }));
+
+vi.mock('../data/controllers.json', () => ({ default: known.controllers }));
 vi.mock('@solana/kit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@solana/kit')>()),
   createSolanaRpc: (url: string) => {
@@ -312,6 +317,7 @@ beforeEach(() => {
   chain.state.unexpected = [];
   chain.state.sends = [];
   chain.state.onKit = null;
+  for (const a of Object.keys(known.controllers)) delete known.controllers[a];
   vi.stubGlobal('fetch', chain.fetch);
   jup.fetchHoldings.mockReset().mockResolvedValue(null);
   jup.fetchUsdPrices.mockReset().mockResolvedValue({ prices: {}, partial: false, failed: false });
@@ -1150,6 +1156,120 @@ describe('controller lookup: what it finds', () => {
     const report = await scanSolana(JUPITER_VAULT_0);
     expect(report).toMatchObject({ kind: 'wallet', controller: { type: 'squads_v4', multisig: V4_JUPITER, role: 'vault', index: 0, threshold: 6, timeLockSeconds: 43_200 } });
     expect(lookups()).toBe(4);
+  });
+});
+
+describe('controller lookup: the list of known controllers', () => {
+  const [program, programData] = [synthetic(0x44), synthetic(0x88)];
+  /** Answers the lookup's requests as before, and records which accounts and histories were asked for. */
+  function record() {
+    const asked: string[] = [];
+    chain.state.onLookup = (_method, init) => {
+      const { method, params } = JSON.parse(String(init.body)) as { method: string; params: unknown[] };
+      asked.push(`${method} ${[params[0] ?? ''].flat().join(' ')}`.trim());
+      return undefined;
+    };
+    return asked;
+  }
+
+  it('confirms a listed controller on-chain with one request and no history, and the rest of the result follows', async () => {
+    putUpgradeable(program, programData, VAULT_0);
+    putRecorded(V4_KAMINO);
+    putHistory(VAULT_0, [squadsExecute(V4_KAMINO, VAULT_0)]);
+    const through = await scanSolana(program);
+    known.controllers[VAULT_0] = V4_KAMINO;
+    const asked = record();
+    const report = await scanSolana(program);
+    expect(asked).toEqual([`getMultipleAccounts ${VAULT_0} ${V4_KAMINO}`]);
+    expect(report).toMatchObject({ kind: 'program', control: { address: VAULT_0, kind: 'pda', controller: { type: 'squads_v4', multisig: V4_KAMINO, role: 'vault', index: 0, threshold: 5, found: { source: 'known' } } } });
+    expect(report.read.transactions).toBeUndefined();
+    expect(report.read.slots.max).toBe(500n);
+
+    // The same verdict and actions as when a transaction named it; only the note on transaction history goes.
+    expect(verdictOf(report)).toEqual(verdictOf(through));
+    expect(actionPlan(report)).toEqual(actionPlan(through));
+    expect(controllerMissing(actionPlan(report))).toBe(false);
+    expect(coverageNotes(through)).toEqual(['history', ...coverageNotes(report)]);
+    expect(coverageNotes(report)).toEqual(['notChecked', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']);
+  });
+
+  it('goes to the history when the listed account is closed or does not derive the authority', async () => {
+    putUpgradeable(program, programData, VAULT_0);
+    for (const listed of [V4_KAMINO, V4_JUPITER]) {
+      known.controllers[VAULT_0] = listed;
+      if (listed === V4_JUPITER) putRecorded(V4_JUPITER);
+      const asked = record();
+      const report = await scanSolana(program);
+      expect(report).toMatchObject({ control: { gap: { code: 'no_history' } } });
+      expect(asked).toEqual([`getMultipleAccounts ${VAULT_0} ${listed}`, `getSignaturesForAddress ${VAULT_0}`, 'getFirstAvailableBlock', `getBlockTime ${FIRST_BLOCK}`]);
+      expect(coverageNotes(report)).toContain('history');
+    }
+  });
+
+  it('reads the listed controllers of a mint in one request, rows outside the supply and fund authorities included', async () => {
+    const mint = synthetic(0x22);
+    known.controllers[VAULT_0] = V4_KAMINO;
+    known.controllers[JUPITER_VAULT_0] = V4_JUPITER;
+    putRecorded(V4_KAMINO);
+    putRecorded(V4_JUPITER);
+    const metadata = { extension: 'tokenMetadata', state: { updateAuthority: JUPITER_VAULT_0, name: 'x', symbol: 'x', uri: '' } };
+    putMint(mint, { mintAuthority: VAULT_0, freezeAuthority: VAULT_0, extensions: [metadata] });
+    const asked = record();
+    const report = await scanSolana(mint);
+    expect(asked).toEqual([`getMultipleAccounts ${V4_KAMINO} ${V4_JUPITER}`]);
+    for (const [row, multisig] of [['rowMintAuthority', V4_KAMINO], ['rowFreezeAuthority', V4_KAMINO], ['rowMetadataUpdate', V4_JUPITER]] as const) {
+      expect(rowOf(report, row)?.authority, row).toMatchObject({ controller: { multisig, found: { source: 'known' } } });
+    }
+    expect(coverageNotes(report)).not.toContain('history');
+
+    // Beside an authority the list does not have, the note on history stays: that lookup did use it.
+    putMint(mint, { mintAuthority: VAULT_0, freezeAuthority: V3_AUTHORITY_1 });
+    const mixed = await scanSolana(mint);
+    expect(rowOf(mixed, 'rowMintAuthority')?.authority?.controller?.found).toEqual({ source: 'known' });
+    expect(rowOf(mixed, 'rowFreezeAuthority')?.authority?.gap?.code).toBe('no_history');
+    expect(coverageNotes(mixed)).toContain('history');
+  });
+
+  it('names the pool behind a program-derived wallet in one request, and a multisig account of the list stays unnamed', async () => {
+    known.controllers[WITHDRAW] = POOL;
+    putRecorded(POOL);
+    putWallet(WITHDRAW, 5n);
+    expect(await scanSolana(WITHDRAW)).toMatchObject({ kind: 'wallet', controller: { type: 'stake_pool', pool: POOL, role: 'withdraw_authority', found: { source: 'known' } } });
+    expect(lookups()).toBe(1);
+
+    // A list that named a Squads v3 multisig for itself would change nothing.
+    known.controllers[V3] = V3;
+    putRecorded(V3);
+    putUpgradeable(program, programData, V3);
+    expect(await scanSolana(program)).toMatchObject({ control: { address: V3, gap: { code: 'v3_multisig_account' } } });
+  });
+
+  it('rejects when its signal aborts while the listed account is read, and starts no request after it', async () => {
+    known.controllers[VAULT_0] = V4_KAMINO;
+    putUpgradeable(program, programData, VAULT_0);
+    const controller = new AbortController();
+    const reason = new Error('a newer scan started');
+    chain.state.onLookup = (_method, init) => {
+      controller.abort(reason);
+      return Promise.reject(init.signal?.reason);
+    };
+    await expect(scanSolana(program, { signal: controller.signal })).rejects.toBe(reason);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(chain.state.lookup).toEqual({ getMultipleAccounts: 1 });
+  });
+
+  it("takes the site's own list: the recorded accounts it names are confirmed as they are", async () => {
+    const { default: list } = await vi.importActual<{ default: Record<string, string> }>('../data/controllers.json');
+    Object.assign(known.controllers, list);
+    const recorded: [Address, Address][] = [[VAULT_0, V4_KAMINO], [JUPITER_VAULT_0, V4_JUPITER], [WITHDRAW, POOL]];
+    for (const [authority, account] of recorded) {
+      expect(list[authority]).toBe(account);
+      putRecorded(account);
+      putUpgradeable(program, programData, authority);
+      chain.state.lookup = {};
+      expect(await scanSolana(program), authority).toMatchObject({ control: { address: authority, controller: { found: { source: 'known' } } } });
+      expect(chain.state.lookup).toEqual({ getMultipleAccounts: 1 });
+    }
   });
 });
 

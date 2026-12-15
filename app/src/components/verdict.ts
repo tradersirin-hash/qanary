@@ -481,7 +481,8 @@ function controllerKeys(c: Controller): { kind: string }[] {
   return threshold ? [...threshold.members, ...(threshold.configAuthority ? [threshold.configAuthority] : [])] : [];
 }
 
-/** Gaps that say how far the transaction history lookup went. */
+/** Gaps that say how far the transaction history lookup went. The note on history stands for these and for a controller
+ *  found in a transaction; one found in its own account or through the list of known controllers needed no history. */
 const HISTORY_GAPS = new Set<ControllerGap['code']>(['no_history', 'not_matched', 'calls', 'time', 'derivations']);
 
 /** What this result does not cover (X1-1, X2-1), in display order. A controller is checked before the key kind. */

@@ -1,5 +1,6 @@
 import { address, createSolanaRpc, getAddressDecoder, isAddress, isOffCurveAddress, type Address } from '@solana/kit';
 import type { Key } from '../copy';
+import controllers from '../data/controllers.json';
 import { MAINNET_PUBLIC_RPC, mainnetEpochOfSlot, rpcHost } from './cluster';
 import { SHOWN_TOKENS } from './constants';
 import { exactUnits } from './format';
@@ -40,6 +41,9 @@ const HEAD_BYTES = 48;
 /** A value lookup gives Jupiter at most this long; fetchUsdPrices keeps 5 s of it in reserve, so a price waits <= 5 s. */
 const VALUE_BUDGET_MS = 10_000;
 const addressDecoder = getAddressDecoder();
+/** Program-derived authority → the controller account it derived from at the last census read. A hint on where to look,
+ *  never evidence: a lookup counts it only once it has read that account and derived the authority from it. */
+const KNOWN_CONTROLLERS: Readonly<Record<string, string>> = controllers;
 
 const SYSTEM_PROGRAM: string = '11111111111111111111111111111111';
 const TOKEN_PROGRAM: string = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
@@ -84,9 +88,9 @@ export type ScanOptions = { signal?: AbortSignal; onStage?: (stage: ScanStage) =
 /** A Squads or Coral member and its permissions: Squads v4 from its mask; Squads v3 members and Coral owners hold all
  *  three. */
 export type Member = { address: Address; kind: MemberKind; initiate: boolean; vote: boolean; execute: boolean };
-/** Where the controller was found: the address's own account, or a transaction that names the address. Either way
- *  the controller account was read and the address derived from it, or is that account. */
-export type Found = { source: 'account' } | { source: 'transaction'; signature: string };
+/** Where the controller was found: the address's own account, the list of known controllers, or a transaction that names
+ *  the address. In each case the controller account was read and the address derived from it, or is that account. */
+export type Found = { source: 'account' } | { source: 'known' } | { source: 'transaction'; signature: string };
 export type ThresholdController = {
   type: 'squads_v4' | 'squads_v3' | 'coral';
   program: Address;
@@ -483,7 +487,7 @@ function controllerOf(
   context: { mint?: Address; mintAuthorityMatches?: boolean } = {},
 ): Controller | null {
   const program = facts.program as Address;
-  const found: Found = engineFound.source === 'transaction' ? { source: 'transaction', signature: engineFound.signature } : { source: 'account' };
+  const found: Found = engineFound.source === 'transaction' ? { source: 'transaction', signature: engineFound.signature } : { source: engineFound.source };
   switch (facts.type) {
     case 'squads_v4':
     case 'squads_v3':
@@ -535,16 +539,18 @@ function gapOf(gap: Gap, floor: HistoryFloor | null): ControllerGap {
   }
 }
 
-/** One engine run for a card's program-derived addresses; no lookup, no call. Calls onStage('controllers') before the
- *  run. The slots of its account reads and the transactions it examined go to the reader. Never shows an error:
- *  every failure is a gap code, and only the caller's own abort rejects. */
+/** One engine run for a card's program-derived addresses; no lookup, no call. An address in KNOWN_CONTROLLERS goes with
+ *  its account there, to try before history. Calls onStage('controllers') before the run. The slots of its account
+ *  reads and the transactions it examined go to the reader. Never shows an error: every failure is a gap code, and
+ *  only the caller's own abort rejects. */
 async function lookupControllers(r: Reader, lookups: Lookup[], options: ScanOptions, context: { mint?: Address } = {}): Promise<Map<Address, Looked>> {
   const out = new Map<Address, Looked>();
   if (lookups.length === 0) return out;
   options.onStage?.('controllers');
+  const requests = lookups.map((l) => (Object.hasOwn(KNOWN_CONTROLLERS, l.address) ? { ...l, candidates: [KNOWN_CONTROLLERS[l.address]] } : l));
   let result: ResolveResult;
   try {
-    result = await createAuthorityEngine({ endpoints: [RPC_URL] }).resolve(lookups, { signal: options.signal });
+    result = await createAuthorityEngine({ endpoints: [RPC_URL] }).resolve(requests, { signal: options.signal });
   } catch (e) {
     if (options.signal?.aborted) throw e;
     for (const l of lookups) out.set(l.address, { gap: { code: 'rpc_error' } });

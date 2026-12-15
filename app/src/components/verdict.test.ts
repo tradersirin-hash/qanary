@@ -77,6 +77,8 @@ const behind = (controller: Controller, address = 'GzFgdRJXmawPhGeBsyRCDLx4jAKPs
 
 /** 6hhB…: 5 of 10, a 24 h time lock, no config authority; found in a transaction. */
 const V4_TL = behind(v4(5, members(10), 5, { timeLockSeconds: 86_400, found: { source: 'transaction', signature: 'sig0' } }));
+/** The same controller, found through the list of known controllers. */
+const V4_KNOWN = behind({ ...V4_TL!.controller!, found: { source: 'known' } });
 const V4_2OF3 = behind(v4(2, members(3), 2));
 const V4_1OF2 = behind(v4(1, members(2), 1));
 const V4_CFG_KEY = behind(v4(3, members(5), 3, { configAuthority: { address: KEY!.address, kind: 'exposed' } }));
@@ -847,12 +849,17 @@ describe('controllers: not covered by this result', () => {
   const TABLE: [string, SolanaReport, CoverageId[]][] = [
     ['program, controller not found in history', programReport(NID_HISTORY), ['pdaNotIdentified', 'history', 'notChecked', 'codeCheckBound']],
     ['program, Squads v4 found in a transaction', programReport(V4_TL), ['history', 'notChecked', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
+    ['program, the same controller found through the list of known controllers', programReport(V4_KNOWN), ['notChecked', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
+    ['mint, one authority found through the list and one not found in history', mintReport(critical(V4_KNOWN, NID_HISTORY)), [
+      'pdaNotIdentified', 'history', 'metadata', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound',
+    ]],
     ['program, v4 multisig account as authority', programReport(NID_V4), ['pdaNotIdentified', 'notChecked', 'codeCheckBound']],
     ['mint behind a DAO', mintReport(critical(DAO, null)), ['metadata', 'daoRules', 'controllerProgram', 'codeCheckBound']],
     ['mint behind program-derived members', mintReport(critical(V4_PDA_MEMBERS, null)), ['pdaNotIdentified', 'metadata', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
     ['mint behind a stake pool', mintReport(critical(POOL, null)), ['pdaNotIdentified', 'metadata', 'controllerProgram', 'codeCheckBound']],
     ['mint with undecoded extensions', { ...mintReport(critical(KEY, null, undefined)), extensionsNotRead: true } as SolanaReport, ['metadata', 'extensionsNotRead', 'custody']],
     ['wallet behind Squads v4', walletBehind(V4_TL), ['history', 'spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
+    ['wallet found through the list of known controllers', walletBehind(V4_KNOWN), ['spendingLimits', 'controllerProgram', 'custody', 'codeCheckBound']],
     ['wallet with a gap', { ...walletReport('pda', 1), gap: { code: 'not_matched', examined: 4, oldestTime: 1 } } as SolanaReport, ['pdaNotIdentified', 'history', 'codeCheckBound']],
     ['wallet not looked up past the limit', { ...walletReport('pda', 1), gap: { code: 'skipped', limit: 2 } } as SolanaReport, ['pdaNotIdentified', 'codeCheckBound']],
     ['scanned Squads v4 card, its program upgraded through a PDA', controllerCard([row('rowMembers', behind(v4(5, members(10), 5, { role: 'multisig', index: null })))], PDA), [

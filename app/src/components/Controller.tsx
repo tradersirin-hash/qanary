@@ -128,9 +128,11 @@ function KeyLine({ label, k }: { label: Key; k: { address: Address; kind: Member
 const OWN_ACCOUNT = new Set<Controller['role']>(['multisig', 'governance']);
 
 /** How the controller was found: from the address's own account, from the account scanned here (on a controller card,
- *  a pool's withdraw authority is derived from the scanned pool), or in a transaction. */
+ *  a pool's withdraw authority is derived from the scanned pool), through the list of known controllers, or in a
+ *  transaction. */
 function Found({ c, onCard }: { c: Controller; onCard: boolean }) {
   if (c.found.source === 'account') return <p className={LINE}>{t(onCard && !OWN_ACCOUNT.has(c.role) ? 'ctlrFoundCard' : 'ctlrFoundAccount')}</p>;
+  if (c.found.source === 'known') return <p className={LINE}>{t('ctlrFoundKnown')}</p>;
   const { signature } = c.found;
   return (
     <p className={`${LINE} wrap-anywhere`}>
