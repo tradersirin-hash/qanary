@@ -356,6 +356,47 @@ The multisig account no longer exists (verified on-chain: 2 consecutive reads)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
 
+=== event.stakePoolManager
+<b>Stake pool authorities changed</b>
+Stake pool: <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
+Manager before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+Manager after: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+<code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
+
+=== event.stakePoolAll
+<b>Stake pool authorities changed</b>
+Stake pool: <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
+Manager before: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain, slot 370000000)
+Manager after: <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>: Squads v4 vault 1 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+Watch does not follow <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> now. To hear about its members, threshold and time lock, send /watch <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>.
+Staker before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+Staker after: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Stake deposit authority before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+Stake deposit authority after: <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
+An alert does not check whether this is the default address that the stake pool program derives for the pool.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
+
+=== event.stakePoolClosed
+<b>Stake pool closed</b>
+Stake pool: <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
+The stake pool account no longer exists (verified on-chain: 2 consecutive reads)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
+
+=== event.squadsViaStakePool
+<b>Squads multisig changed</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Threshold: 3 of 6 → 4 of 6 (verified on-chain)
+You follow this multisig through stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
 === event.walletCreated
 <b>Account created</b>
 Account: <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
@@ -739,6 +780,32 @@ Watch reads finalized state about once a minute and reports changes after they e
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
+=== baseline.stakePoolDefault
+<b>Now watching</b> stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
+Stake pool program <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code>; pool mint <code>JCmbVMJHTZXEaS82NR5ezVBm8vKAgpXTkYVNr8pre41S</code> (verified on-chain)
+Manager: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Staker: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Stake deposit authority: <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>: the stake pool program, which derives this address from the pool as its default stake deposit authority (verified on-chain: derived from <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>)
+Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
+
+=== baseline.stakePoolVault
+<b>Now watching</b> stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
+Stake pool program <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code>; pool mint <code>JCmbVMJHTZXEaS82NR5ezVBm8vKAgpXTkYVNr8pre41S</code> (verified on-chain)
+Manager: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
+<code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
+Staker: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
+Stake deposit authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
+Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.
+Watch reads finalized state about once a minute and reports changes after they execute.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
+
 === baseline.walletExists
 <b>Now watching</b> account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>
 Owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes of data (verified on-chain)
@@ -791,6 +858,10 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <code>FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS</code> is an SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys (verified on-chain). Watch follows the mints it controls: send /watch &lt;mint&gt;.
 Scan: https://qanary.xyz/#a=FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS
 
+=== refusal.stakePoolAccount
+<code>5zuS79QSH11riVz3jJa1PMKWwhSkeNhRwWxKmv1fMqV6</code> belongs to stake pool program <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code> but is not a stake pool (verified on-chain). Send the address of the pool: /watch &lt;stake pool&gt;.
+Scan: https://qanary.xyz/#a=5zuS79QSH11riVz3jJa1PMKWwhSkeNhRwWxKmv1fMqV6
+
 === refusal.text
 Not &lt;followed&gt; &amp; co
 
@@ -815,6 +886,12 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>: the account did not decode with the layout Watch reads (not read).
 Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
 Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
+=== admin.notReadStakePool
+<b>A read did not decode</b>
+Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: the account did not decode with the layout Watch reads (not read).
+Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
+Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 
 === admin.rpcCap
 <b>Helius credit cap reached</b>
@@ -870,7 +947,7 @@ getWebhookInfo: last error at 2026-11-20T11:58:00.000Z: Wrong response from the 
 This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.
 
 === list.mixed
-<b>This chat follows 7 addresses</b> and the canary
+<b>This chat follows 8 addresses</b> and the canary
 Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; last change seen at slot 379999999 (verified on-chain)
 Mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>: mint authority none; freeze authority <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
 Account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>: owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes; last change seen at slot 5 (verified on-chain)
@@ -878,9 +955,10 @@ Program (loader v4) <code>84TFrDWD4rVJcvYxHfPzLejym3fqwjYocv9DBJRrgKYm</code>: n
 Mint <code>2ZeUFdzrJSmuAAxfDSm9LZ6cemHN3abfdLeQjC7vAo48</code>: not read
 Account <code>3ZWSMrR9Mh3v1e4BWLAgyKGjWvk6Cud5cmJBZqhcPEwp</code>: no account at this address; last change seen at slot 11 (verified on-chain)
 Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members; multisig change index 5; last change seen at slot 12 (verified on-chain)
+Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: manager <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>; staker <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; stake deposit authority <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>; last change seen at slot 13 (verified on-chain)
 Canary (devnet): /canary shows its status
 
-<b>Followed through a watched program</b>
+<b>Followed through a watched program, mint or stake pool</b>
 Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; last change seen at slot 7 (verified on-chain)
 Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 6 of 13 owners; owner set sequence number 1; last change seen at slot 8 (verified on-chain)
 
@@ -888,9 +966,10 @@ Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;addres
 
 === help
 <b>Qanary Watch</b>
-Watch reads public Solana accounts and tells this chat when the authority over a program, mint or multisig (Squads v4, Squads v3 or Coral) changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.
+Watch reads public Solana accounts and tells this chat when the authority over a program, mint, multisig (Squads v4, Squads v3 or Coral) or stake pool changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.
 
-/watch &lt;address&gt;: follow a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet
+/watch &lt;address&gt;: follow a program id, a mint, a Squads v4, Squads v3 or Coral multisig, a stake pool, or a wallet
+Stake pools: Watch follows the manager, the staker and the stake deposit authority. Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.
 /watch canary: follow the devnet canary
 /unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following
 /list: what this chat follows
@@ -911,7 +990,7 @@ Stored: this chat's id and type, the addresses it follows, timestamps and counte
 
 === reply.welcome
 <b>Qanary Watch</b>
-Watch tells this chat when the authority over a Solana program, mint or multisig changes, with the evidence level of every fact.
+Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.
 Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.
 Watch is in a closed beta: /watch needs the invite link.
 
@@ -928,7 +1007,7 @@ This invite code is not valid.
 Watch is open to every chat; no invite is needed.
 
 === reply.usageWatch
-Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet address, or /watch canary.
+Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, a stake pool, or a wallet address, or /watch canary.
 
 === reply.usageUnwatch
 Send /unwatch &lt;address&gt;, /unwatch canary or /unwatch all.
@@ -998,7 +1077,7 @@ Watch resumed.
 
 === reply.welcomeOpen
 <b>Qanary Watch</b>
-Watch tells this chat when the authority over a Solana program, mint or multisig changes, with the evidence level of every fact.
+Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.
 Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.
 
 === reply.removedCanary
@@ -1006,7 +1085,7 @@ Stopped watching the canary.
 
 === stats
 <b>Watch stats</b>
-Subjects: 50 (program 12, program_v4 0, mint 30, squads_v4 2, squads_v3 1, coral_multisig 1, wallet 4); counts head 46, full 2, wallets 4
+Subjects: 53 (program 12, program_v4 0, mint 30, squads_v4 2, squads_v3 1, coral_multisig 1, stake_pool 3, wallet 4); counts head 46, full 2, wallets 4
 Stride: 1; calls per tick: 1 (cap 8)
 RPC: mode helius; Helius credits today 2210 of 15000
 Chats: 9 (6 redeemed the invite); watches: 51 (3 on the canary)
@@ -1019,7 +1098,7 @@ Invite: https://t.me/qanary_watch_test_bot?start=beta_0123456789abcdef
 
 === statsBare
 <b>Watch stats</b>
-Subjects: 0 (program 0, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, wallet 0); counts head 0, full 0, wallets 0
+Subjects: 0 (program 0, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, stake_pool 0, wallet 0); counts head 0, full 0, wallets 0
 Stride: not recorded yet; calls per tick: not recorded yet (cap ?)
 RPC: mode not recorded yet; Helius credits today 0 of ?
 Chats: 0 (0 redeemed the invite); watches: 0 (0 on the canary)
@@ -1031,7 +1110,7 @@ Last error: none
 Invite: the bot username is not known yet (getMe runs with the next tick).
 
 === botCommands
-/watch: Follow a program, mint, multisig (Squads v4 or v3, Coral) or wallet
+/watch: Follow a program, mint, multisig (Squads v4 or v3, Coral), stake pool or wallet
 /list: Show what this chat follows
 /unwatch: Stop following an address, the canary, or all
 /canary: Show the devnet canary status
@@ -1040,7 +1119,7 @@ Invite: the bot username is not known yet (getMe runs with the next tick).
 /id: Show this chat's id
 
 === botDescription
-Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or multisig (Squads v4, Squads v3, Coral) changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.
+Qanary Watch reads public Solana accounts and reports when the authority over a program, mint, multisig (Squads v4, Squads v3, Coral) or stake pool changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.
 
 === botShortDescription
-Reports authority changes of Solana programs, mints and multisigs, with evidence levels.
+Reports authority changes of Solana programs, mints, multisigs and stake pools, with evidence levels.

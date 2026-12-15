@@ -1,7 +1,7 @@
 // Hand-built account bytes for the layouts Watch reads, as the engine's readMany returns them
 // ({ owner, executable, lamports, space, bytes }). Tests change one field at a time from a recorded or built account.
 
-import { CORAL_MULTISIG, DISC, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../../app/src/lib/authority/constants.mjs';
+import { CORAL_MULTISIG, DISC, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V3, SQUADS_V4, STAKE_POOL_PROGRAMS, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../../app/src/lib/authority/constants.mjs';
 import { hexToBytes } from '../../../app/src/lib/authority/bytes.mjs';
 import { addressBytes } from '../../../app/src/lib/authority/keys.mjs';
 
@@ -150,6 +150,33 @@ export function coralMultisig({ owners = [], threshold = 2, nonce = 255, seqno =
   b[o + 8] = nonce;
   view(b).setUint32(o + 9, seqno, true);
   return { owner: CORAL_MULTISIG, executable: false, lamports: 7000000, space: b.length, bytes: b };
+}
+
+/** The SPL stake pool program. */
+export const [SPL_STAKE_POOL] = STAKE_POOL_PROGRAMS;
+
+/** A stake pool: account type 1 | manager | staker | stake deposit authority | withdraw bump | validator list | reserve
+ *  stake | pool mint | manager fee account | token program | total_lamports u64 | pool_token_supply u64 |
+ *  last_update_epoch u64, then zeros (lockup, fees and the rest) up to `space`. Account type 2 is a validator list. */
+export function stakePool({
+  manager, staker, stakeDeposit, bump = 254, validatorList, reserveStake, poolMint, feeAccount, owner = SPL_STAKE_POOL, accountType = 1,
+  totalLamports = 1000n, supply = 900n, epoch = 1000n, space = 611,
+}) {
+  const b = new Uint8Array(space);
+  b[0] = accountType;
+  b.set(addressBytes(manager), 1);
+  b.set(addressBytes(staker), 33);
+  b.set(addressBytes(stakeDeposit), 65);
+  b[97] = bump;
+  b.set(addressBytes(validatorList), 98);
+  b.set(addressBytes(reserveStake), 130);
+  b.set(addressBytes(poolMint), 162);
+  b.set(addressBytes(feeAccount), 194);
+  b.set(addressBytes(TOKEN_PROGRAM), 226);
+  view(b).setBigUint64(258, BigInt(totalLamports), true);
+  view(b).setBigUint64(266, BigInt(supply), true);
+  view(b).setBigUint64(274, BigInt(epoch), true);
+  return { owner, executable: false, lamports: 5143440, space, bytes: b };
 }
 
 /** A System account without data (a wallet), or with `space` bytes (80: a nonce account). */

@@ -53,7 +53,7 @@ describe('templates', () => {
   });
 
   it('end every fact line of an alert with its evidence level', () => {
-    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Account: |You follow |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |Controller of .*: not identified\. If you know)/;
+    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Stake pool: |Account: |You follow |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |An alert does not check |Controller of .*: not identified\. If you know)/;
     let recreated = 0;
     for (const [name, [event]] of Object.entries(EVENTS)) {
       if (event.type.startsWith('canary_')) continue;
@@ -90,6 +90,15 @@ describe('templates', () => {
 
   it('say through which program a chat follows a multisig', () => {
     assert.match(rendered['event.squadsViaProgram'], new RegExp(`^You follow this multisig through program <code>${A.program}</code>\\.$`, 'm'));
+    assert.match(rendered['event.squadsViaStakePool'], new RegExp(`^You follow this multisig through stake pool <code>${A.pool}</code>\\.$`, 'm'));
+  });
+
+  it('write "stake deposit authority" in full wherever a deposit authority is named, and say what is not followed in a pool', () => {
+    for (const [name, text] of Object.entries(rendered)) {
+      assert.deepEqual(text.match(/(?<!stake )(?<!SOL )deposit authority/gi), null, name);
+      assert.doesNotMatch(text, /no (?:manager|staker|stake deposit authority)/i, name);
+    }
+    for (const name of ['baseline.stakePoolDefault', 'baseline.stakePoolVault', 'help']) assert.match(rendered[name], /Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool\./, name);
   });
 
   it('escape every dynamic value', () => {

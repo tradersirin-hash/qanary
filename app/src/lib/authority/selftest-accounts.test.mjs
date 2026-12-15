@@ -14,7 +14,7 @@ import {
 } from './squads.mjs';
 import { CORAL_KEEP, coralSignerFromNonce, coralSignerPda, decodeCoral, summarizeCoral } from './coral.mjs';
 import { nativeTreasuryPda } from './governance.mjs';
-import { decodeStakePoolHead, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
+import { decodeStakePoolHead, depositAuthorityPda, STAKE_POOL_KEEP, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
 import { keyFacts } from './evidence.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/selftest-accounts.json', import.meta.url), 'utf8'));
@@ -136,6 +136,26 @@ describe('mints and SPL Token multisigs', () => {
     expect(withdraw).toBe('6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS');
     expect(withdraw).toBe(decodeMintBase(account(d.poolMint).bytes).mintAuthority);
     expect(summarizeStakePool(d)).toMatchObject({ manager: { address: d.manager, kind: keyKind(d.manager) }, pool_mint: d.poolMint });
+  });
+
+  it('the stake pool bytes Watch compares: the three authorities count, the totals and epoch fields do not', async () => {
+    const poolAddress = 'Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb';
+    const pool = account(poolAddress);
+    const kept = maskBytes(pool.bytes, STAKE_POOL_KEEP);
+    const { managerFeeAccount: _fee, tokenProgramId: _token, ...head } = decodeStakePoolHead(pool.bytes);
+    expect(decodeStakePoolHead(kept.subarray(0, 194))).toEqual(head);
+    const bumped = (offset) => {
+      const bytes = pool.bytes.slice();
+      bytes[offset] ^= 0x55;
+      return maskBytes(bytes, STAKE_POOL_KEEP);
+    };
+    for (const offset of [1, 33, 65]) expect(bumped(offset), String(offset)).not.toEqual(kept);
+    // total_lamports, pool_token_supply, last_update_epoch, and where this pool holds last_epoch_pool_token_supply and
+    // last_epoch_total_lamports: every byte that differed between this recording and a read on 15 December 2026 is in
+    // one of those five fields.
+    for (const offset of [258, 266, 274, 419, 427]) expect(bumped(offset), String(offset)).toEqual(kept);
+    // This pool holds a stake deposit authority of its own, not the default one.
+    expect(head.stakeDepositAuthority).not.toBe(await depositAuthorityPda(pool.owner, poolAddress));
   });
 
   it('a mint whose authority is a program-derived address', () => {

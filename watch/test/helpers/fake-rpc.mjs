@@ -21,6 +21,13 @@ export function selftestAccounts() {
   return accountsOf(JSON.parse(readFileSync(new URL('../../../app/src/lib/authority/fixtures/selftest-accounts.json', import.meta.url), 'utf8')));
 }
 
+/** One recorded stake pool of each program Watch follows: the self-test pool of the SPL stake pool program and the two
+ *  Sanctum pools of stake-pools.json. Map(address → account), in full. */
+export function recordedStakePools() {
+  const spl = [...selftestAccounts()].filter(([, a]) => a?.role === 'stake_pool');
+  return new Map([...spl, ...recordedAccounts('stake-pools.json')]);
+}
+
 function accountsOf(file) {
   return new Map(
     Object.entries(file.accounts).map(([address, a]) => [

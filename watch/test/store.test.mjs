@@ -31,7 +31,7 @@ const indexes = (db) => db.peek("SELECT name FROM sqlite_master WHERE type = 'in
 const exec = (db, ...rows) => db.batch(rows.map(([sql, ...params]) => db.prepare(sql).bind(...params)));
 
 describe('migrations', () => {
-  it('create every table on an empty database and record schema_version 2', async () => {
+  it('create every table on an empty database and record schema_version 3', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db), true);
     const tables = db.peek("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name);
@@ -39,14 +39,14 @@ describe('migrations', () => {
     assert.deepEqual(indexes(db), INDEXES);
     assert.ok(db.peek('PRAGMA table_info(controllers)').some((c) => c.name === 'multisig_kind'));
     const m = meta(db);
-    assert.equal(m.schema_version, '2');
-    assert.equal(store.SCHEMA_VERSION, 2);
+    assert.equal(m.schema_version, '3');
+    assert.equal(store.SCHEMA_VERSION, 3);
     assert.equal(m.lease, '0');
     assert.equal(m.open, '0');
     assert.equal(m.count_head, '0');
   });
 
-  it('take a version 1 database to version 2 and keep every row, with its vaults marked as Squads v4', async () => {
+  it('take a version 1 database to version 3 and keep every row, with its vaults marked as Squads v4', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db, { to: 1 }), true);
     assert.equal(meta(db).schema_version, '1');
@@ -68,7 +68,7 @@ describe('migrations', () => {
     const before = db.peek('SELECT * FROM subjects ORDER BY address');
 
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '2');
+    assert.equal(meta(db).schema_version, '3');
     assert.deepEqual(db.peek('SELECT * FROM subjects ORDER BY address'), before, 'every subject row, column for column');
     assert.deepEqual(indexes(db), INDEXES);
     assert.deepEqual(db.peek('SELECT address, multisig_kind FROM controllers ORDER BY vault_index'), [
@@ -82,10 +82,40 @@ describe('migrations', () => {
     assert.equal(due.stale, false);
     assert.equal(due.subjects.length, 4);
 
-    await exec(db, subject(addr('v3-ms'), 'squads_v3', 'full'), subject(addr('coral-ms'), 'coral_multisig', 'full'));
-    await assert.rejects(exec(db, subject(addr('stake-pool'), 'stake_pool', 'full')), /CHECK constraint failed/);
+    await exec(db, subject(addr('v3-ms'), 'squads_v3', 'full'), subject(addr('coral-ms'), 'coral_multisig', 'full'), subject(addr('stake-pool'), 'stake_pool', 'full'));
+    await assert.rejects(exec(db, subject(addr('realm'), 'spl_governance', 'full')), /CHECK constraint failed/);
     await assert.rejects(exec(db, ['UPDATE controllers SET multisig_kind = ?1 WHERE address = ?2', 'spl_governance', VAULT0]), /CHECK constraint failed/);
     assert.equal(await store.migrate(db), false, 'nothing to do the second time');
+  });
+
+  it('take a version 2 database to version 3 and keep every row; only then does it admit a stake pool', async () => {
+    const db = createD1();
+    assert.equal(await store.migrate(db, { to: 2 }), true);
+    const subject = (address, kind, slice, authority = null) => ['INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at) VALUES (?1, ?2, ?1, ?3, 9, ?4, 91, 1, ?5, NULL, 4, ?6)', address, kind, slice, `fp-${kind}`, authority, NOW];
+    await exec(
+      db,
+      subject(PROGRAM, 'program', 'head', VAULT0),
+      subject(MULTISIG, 'squads_v4', 'full'),
+      subject(addr('v3-ms'), 'squads_v3', 'full'),
+      subject(addr('coral-ms'), 'coral_multisig', 'full'),
+      subject(WALLET, 'wallet', 'head'),
+      ['INSERT INTO controllers (address, level, multisig, vault_index, checked_at, multisig_kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)', VAULT0, 'verified', MULTISIG, 0, NOW, 'squads_v4'],
+      ['INSERT INTO follows (from_subject, to_subject, role) VALUES (?1, ?2, ?3)', PROGRAM, MULTISIG, 'upgrade'],
+      ['INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3)', 1, PROGRAM, NOW],
+    );
+    await assert.rejects(exec(db, subject(addr('stake-pool'), 'stake_pool', 'full')), /CHECK constraint failed/, 'version 2 has no stake pool kind');
+    const tables = () => ['subjects', 'controllers', 'follows', 'watches'].map((t) => db.peek(`SELECT * FROM ${t} ORDER BY 1`));
+    const before = tables();
+
+    assert.equal((await store.beginTick(db, { now: NOW, buckets: [9] })).stale, true);
+    assert.equal(await store.migrate(db), true);
+    assert.equal(meta(db).schema_version, '3');
+    assert.deepEqual(tables(), before, 'every row, column for column');
+    assert.deepEqual(indexes(db), INDEXES);
+    assert.deepEqual(db.peek("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'subjects%'").map((r) => r.name), ['subjects'], 'no copy is left behind');
+    await exec(db, subject(addr('stake-pool'), 'stake_pool', 'full'));
+    assert.equal((await store.beginTick(db, { now: NOW + 60000, buckets: [9] })).subjects.length, 6);
+    assert.equal(await store.migrate(db), false);
   });
 
   it('let a second invocation lose the race quietly: the version read after a failed batch decides', async () => {
@@ -98,7 +128,7 @@ describe('migrations', () => {
         throw new Error(failWith.message);
       },
     });
-    assert.equal(await store.migrate(racing({ version: '2', message: 'D1_ERROR: duplicate column name: multisig_kind' })), false);
+    assert.equal(await store.migrate(racing({ version: '3', message: 'D1_ERROR: duplicate column name: multisig_kind' })), false);
     version = '1';
     await assert.rejects(store.migrate(racing({ version: '1', message: 'D1_ERROR: disk I/O error' })), /disk I\/O error/);
   });
@@ -123,7 +153,7 @@ describe('migrations', () => {
     const r = await store.beginTick(db, { now: NOW, buckets: [] });
     assert.equal(r.stale, true);
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '2');
+    assert.equal(meta(db).schema_version, '3');
     assert.equal((await store.beginTick(db, { now: NOW + 60000, buckets: [] })).stale, false);
   });
 });
@@ -399,6 +429,19 @@ describe('follows and fan-out', () => {
     await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: MINT, fp: 'fp-mint-2', follows: [{ role: 'mint', to: null }] }] });
     assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: MINT, to_subject: MULTISIG, role: 'freeze' }]);
     assert.deepEqual(await store.watchersOf(db, [MULTISIG]), [{ chatId: 10, subject: MULTISIG, via: MINT, viaKind: 'mint' }, { chatId: 20, subject: MULTISIG }]);
+  });
+
+  it('names a stake pool as what a chat follows a multisig through, for each of its three roles, and lists the multisig under /list', async () => {
+    const pool = addr('stake-pool');
+    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    for (const role of ['manager', 'staker', 'stake_deposit']) {
+      await store.addWatch(db, 10, pool, { now: NOW, row: { kind: 'stake_pool', poll_address: pool, slice: 'full', fp: 'fp-pool', slot: 5, authority: null }, follows: [{ from: pool, to: MULTISIG, role }] });
+      assert.deepEqual((await store.watchersOf(db, [MULTISIG]))[0], { chatId: 10, subject: MULTISIG, via: pool, viaKind: 'stake_pool' }, role);
+      assert.deepEqual((await store.listWatches(db, 10)).followed.map((f) => [f.subject, f.via]), [[MULTISIG, pool]]);
+      await store.removeWatch(db, 10, pool);
+      assert.equal(count(db, 'follows'), 0);
+    }
+    assert.equal(meta(db).count_full, '1', 'the multisig alone is left');
   });
 });
 

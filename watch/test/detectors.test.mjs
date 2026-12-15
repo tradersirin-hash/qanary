@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { CORAL_MULTISIG, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { coralSignerFromNonce, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { decodeSquadsV3, decodeSquadsV4, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda } from '../../app/src/lib/authority/squads.mjs';
+import { decodeStakePoolHead } from '../../app/src/lib/authority/stakePool.mjs';
 import { splMultisigSummary, decodeSplMultisig } from '../../app/src/lib/authority/token.mjs';
 import { BudgetError, createBudget } from '../src/budget.mjs';
 import { bytesToBase64, maskBytes } from '../../app/src/lib/authority/bytes.mjs';
-import { coralSummary, decodeFingerprint, describeEvents, diff, fingerprint, KEEP, maskedBase64, NOT_POLLED, splSummary, squadsSummary, squadsV3Summary } from '../src/detectors.mjs';
+import { coralSummary, decodeFingerprint, describeEvents, diff, fingerprint, KEEP, KINDS, maskedBase64, NOT_POLLED, POOL_PROGRAMS, splSummary, squadsSummary, squadsV3Summary } from '../src/detectors.mjs';
 import { renderEvent } from '../src/messages.mjs';
 import * as store from '../src/store.mjs';
-import { coralMultisig, loaderV4, mint, patch, programAccount, programData, splMultisig, squadsV3, squadsV4, systemAccount, token2022Mint } from './helpers/accounts.mjs';
+import { coralMultisig, loaderV4, mint, patch, programAccount, programData, SPL_STAKE_POOL, splMultisig, squadsV3, squadsV4, stakePool, systemAccount, token2022Mint } from './helpers/accounts.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
-import { addressOf, recordedAccounts, selftestAccounts, sliced } from './helpers/fake-rpc.mjs';
+import { addressOf, recordedAccounts, recordedStakePools, selftestAccounts, sliced } from './helpers/fake-rpc.mjs';
 import { addr, freshDb } from './helpers/world.mjs';
 
 blockNetwork();
@@ -37,7 +39,7 @@ const subject = (kind, account, extra = {}) => ({
   address: extra.address ?? PROGRAM,
   kind,
   poll_address: extra.poll_address ?? (kind === 'program' ? PD : (extra.address ?? PROGRAM)),
-  slice: ['squads_v4', 'squads_v3', 'coral_multisig'].includes(kind) ? 'full' : 'head',
+  slice: ['squads_v4', 'squads_v3', 'coral_multisig', 'stake_pool'].includes(kind) ? 'full' : 'head',
   bucket: 5,
   fp: account === undefined ? null : fingerprint(kind, account),
   slot: SLOT,
@@ -143,6 +145,50 @@ describe('fingerprints', () => {
     assert.equal(decodeFingerprint('coral_multisig', fingerprint('coral_multisig', { ...coral, owner: SQUADS_V4 })), null, 'Coral bytes under the Squads v4 owner');
     assert.equal(decodeFingerprint('squads_v3', fingerprint('squads_v3', { ...v3, owner: SQUADS_V4 })), null);
     assert.equal(decodeFingerprint('squads_v4', fingerprint('squads_v4', { ...coral, owner: SQUADS_V4 })), null, 'nor as a Squads v4 multisig');
+  });
+});
+
+describe('stake pool fingerprints', () => {
+  const pools = recordedStakePools();
+
+  it('cover one recorded pool of each stake pool program Watch follows, decoded with the same layout', () => {
+    assert.deepEqual([...pools.values()].map((p) => p.owner).sort(), [...POOL_PROGRAMS].sort());
+    for (const [address, pool] of pools) {
+      assert.equal(pool.bytes.length, pool.space, 'recorded in full');
+      const f = decodeFingerprint('stake_pool', fingerprint('stake_pool', pool));
+      const { managerFeeAccount: _fee, tokenProgramId, ...head } = decodeStakePoolHead(pool.bytes);
+      assert.deepEqual(f, { owner: pool.owner, space: 611, program: pool.owner, ...head }, address);
+      assert.equal(tokenProgramId, 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'the field after the compared bytes is where the layout puts it');
+      assert.equal(fingerprint('stake_pool', pool).split(':')[2].length, Math.ceil(194 / 3) * 4, '194 bytes are stored');
+    }
+  });
+
+  it('hold pools and pool mints that the readiness census does not name, apart from the self-test pool', () => {
+    const census = readFileSync(new URL('../../docs/readiness/inputs-2026-11.json', import.meta.url), 'utf8');
+    const recorded = [...recordedAccounts('stake-pools.json')];
+    assert.equal(recorded.length, 2);
+    for (const [address, pool] of recorded) for (const a of [address, decodeStakePoolHead(pool.bytes).poolMint]) assert.equal(census.includes(a), false, a);
+  });
+
+  it('change with the manager, the staker and the stake deposit authority, and with no field after the pool mint', () => {
+    for (const pool of pools.values()) {
+      const fp = fingerprint('stake_pool', pool);
+      const bumped = (offset) => fingerprint('stake_pool', patch(pool, offset, [pool.bytes[offset] ^ 0x55]));
+      for (const [offset, what] of [[0, 'account type'], [1, 'manager'], [33, 'staker'], [65, 'stake deposit authority'], [97, 'bump'], [98, 'validator list'], [130, 'reserve stake'], [162, 'pool mint'], [193, 'the last compared byte']]) assert.notEqual(bumped(offset), fp, what);
+      for (const [offset, what] of [[194, 'manager fee account'], [226, 'token program'], [258, 'total lamports'], [266, 'pool token supply'], [274, 'last update epoch'], [330, 'epoch fee'], [419, 'last epoch totals'], [427, 'last epoch totals']]) assert.equal(bumped(offset), fp, what);
+    }
+  });
+
+  it('decode to null for another owner, a validator list and a truncated account', () => {
+    const pool = [...pools.values()][0];
+    assert.equal(decodeFingerprint('stake_pool', fingerprint('stake_pool', { ...pool, owner: SYSTEM_PROGRAM })), null);
+    assert.equal(decodeFingerprint('stake_pool', fingerprint('stake_pool', patch(pool, 0, [2]))), null);
+    assert.equal(decodeFingerprint('stake_pool', fingerprint('stake_pool', sliced(pool, 193))), null);
+    assert.notEqual(decodeFingerprint('stake_pool', fingerprint('stake_pool', sliced(pool, 194))), null);
+  });
+
+  it('have a byte range for every kind but wallets', () => {
+    assert.deepEqual(KINDS.filter((k) => !KEEP[k]), ['wallet']);
   });
 });
 
@@ -471,6 +517,80 @@ describe('diff: Coral multisigs', () => {
     assert.deepEqual(diff(s(), read(patch(coralMultisig(base), 0, [9]))).notRead, { reason: 'undecodable' }, 'another account type of the Coral program');
     assert.deepEqual(types(diff({ ...s(), misses: 1 }, read(null))), ['coral_closed']);
     assert.equal(diff(s(), read(coralMultisig(base))).update, null);
+  });
+});
+
+describe('diff: stake pools', () => {
+  const POOL = addr('stake-pool');
+  const [MANAGER, STAKER, NEW_KEY] = ['pool-manager', 'pool-staker', 'pool-new-key'].map((l) => addr(l));
+  const DEPOSIT = addr('pool-deposit', 'pda');
+  const base = { manager: MANAGER, staker: STAKER, stakeDeposit: DEPOSIT, validatorList: addr('pool-validators'), reserveStake: addr('pool-reserve'), poolMint: addr('pool-mint'), feeAccount: addr('pool-fees') };
+  const s = () => subject('stake_pool', stakePool(base), { address: POOL });
+
+  it('sends nothing, and writes nothing, for deposits, an epoch update or a new manager fee account', () => {
+    assert.deepEqual(diff(s(), read(stakePool({ ...base, totalLamports: 5n, supply: 4n, epoch: 1001n, feeAccount: addr('pool-fees-2') }))), { address: POOL, update: null, events: [] });
+  });
+
+  it('reports each authority that changed with its state before, all of them in one event', () => {
+    for (const [change, field, before] of [[{ manager: NEW_KEY }, 'manager', MANAGER], [{ staker: NEW_KEY }, 'staker', STAKER], [{ stakeDeposit: NEW_KEY }, 'stakeDepositAuthority', DEPOSIT]]) {
+      const r = diff(s(), read(stakePool({ ...base, ...change })));
+      assert.deepEqual(r.events, [{ type: 'stake_pool_changed', subject: POOL, slot: LATER, [field]: { before: { address: before, slot: SLOT }, after: { address: NEW_KEY } } }]);
+      assert.equal(r.update.authority, undefined, 'subjects.authority is for programs alone');
+      assert.equal(r.update.slot, LATER);
+    }
+    const all = diff(s(), read(stakePool({ ...base, manager: NEW_KEY, staker: NEW_KEY, stakeDeposit: NEW_KEY, totalLamports: 1n })));
+    assert.equal(all.events.length, 1);
+    assert.deepEqual(Object.keys(all.events[0]), ['subject', 'slot', 'type', 'manager', 'staker', 'stakeDepositAuthority']);
+  });
+
+  it('marks another owner, another account type or a truncated account as not read, and reports a closed pool after 2 reads', () => {
+    assert.deepEqual(diff(s(), read({ ...stakePool(base), owner: SYSTEM_PROGRAM })).notRead, { reason: 'undecodable' });
+    assert.deepEqual(diff(s(), read(stakePool({ ...base, accountType: 2 }))).notRead, { reason: 'undecodable' });
+    assert.deepEqual(diff(s(), read(sliced(stakePool(base), 100))).notRead, { reason: 'undecodable' });
+    assert.deepEqual(diff(s(), read(null)).update, { address: POOL, misses: 1 });
+    const closed = diff({ ...s(), misses: 1 }, read(null));
+    assert.deepEqual(closed.events, [{ type: 'stake_pool_closed', subject: POOL, slot: LATER }]);
+    assert.deepEqual(closed.update.follows, ['manager', 'staker', 'stake_deposit'].map((role) => ({ role, to: null })), 'the pool no longer links to a multisig');
+    assert.match(renderEvent(closed.events[0]), /^<b>Stake pool closed<\/b>\nStake pool: <code>[^<]+<\/code>\nThe stake pool account no longer exists \(verified on-chain: 2 consecutive reads\)\n/);
+  });
+
+  it('describes the new and the former authorities, links a manager that is a vault of a watched multisig, and reads no token account', async () => {
+    const db = await freshDb();
+    const ms = at('squads_v4_multisig');
+    const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
+    const VAULT = addr('vault-0', 'pda');
+    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await store.addWatch(db, 2, POOL, { now: 1, row: s() });
+    const results = [diff(s(), read(stakePool({ ...base, manager: VAULT, staker: NEW_KEY, stakeDeposit: PDA, owner: SPL_STAKE_POOL })))];
+    const chain = stubChain(new Map());
+    const budget = createBudget();
+    assert.deepEqual(await describeEvents(results, { subjects: [s()], chain, db, budget }), { deferred: 0 });
+    assert.equal(chain.calls.length, 0, 'the pool program honors no SPL Token multisig, so nothing is read');
+    assert.deepEqual(budget.spent(), { d1: 1 }, 'one lookup for all three');
+    const e = results[0].events[0];
+    assert.deepEqual([e.manager.before.kind, e.staker.before.kind, e.stakeDepositAuthority.before.kind], ['single_key', 'single_key', 'pda']);
+    assert.equal(e.manager.after.controller.type, 'squads_v4_vault');
+    assert.equal(e.staker.after.kind, 'single_key');
+    assert.deepEqual(e.stakeDepositAuthority.after.controller, { type: 'not_identified' });
+    assert.deepEqual(results[0].update.follows, [{ role: 'manager', to: msAddress }, { role: 'staker', to: null }, { role: 'stake_deposit', to: null }]);
+    const text = renderEvent(e);
+    assert.match(text, new RegExp(`\\nManager before: <code>${MANAGER}</code>, one Ed25519 key \\(the address is its public key\\) \\(verified on-chain, slot ${SLOT}\\)\\nManager after: <code>${VAULT}</code>, a program-derived address`));
+    assert.match(text, new RegExp(`\\nController of <code>${VAULT}</code>: Squads v4 vault 0 of <code>${msAddress}</code> `));
+    assert.match(text, new RegExp(`\\nStake deposit authority after: <code>${PDA}</code>, `));
+    assert.match(text, /\nAn alert does not check whether this is the default address that the stake pool program derives for the pool\.\n/);
+
+    await store.commitTick(db, { subjectUpdates: [results[0].update], now: 2 });
+    assert.deepEqual(await store.watchersOf(db, [msAddress]), [{ chatId: 1, subject: msAddress }, { chatId: 2, subject: msAddress, via: POOL, viaKind: 'stake_pool' }]);
+  });
+
+  it('holds nothing back when the token read of another alert fails', async () => {
+    const MINT = addr('pool-neighbour-mint');
+    const m = subject('mint', mint({ mintAuthority: KEY_A }), { address: MINT });
+    const results = [diff(s(), read(stakePool({ ...base, manager: NEW_KEY }))), diff(m, read(mint({ mintAuthority: KEY_B })))];
+    const out = await describeEvents(results, { subjects: [s(), m], chain: stubChain(new Map(), { fail: new BudgetError('rpc') }), db: null, budget: createBudget() });
+    assert.equal(out.deferred, 1, 'the mint waits for the next tick');
+    assert.deepEqual(types(results[0]), ['stake_pool_changed']);
+    assert.deepEqual(types(results[1]), []);
   });
 });
 

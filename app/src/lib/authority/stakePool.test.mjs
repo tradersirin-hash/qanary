@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getProgramDerivedAddress } from '@solana/kit';
+import { maskBytes } from './bytes.mjs';
 import { addressBytes, findProgramAddress } from './keys.mjs';
 import { STAKE_POOL_PROGRAMS } from './constants.mjs';
-import { decodeStakePool, decodeStakePoolHead, STAKE_POOL_HEAD_LENGTH, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
+import { decodeStakePool, decodeStakePoolHead, depositAuthorityPda, STAKE_POOL_HEAD_LENGTH, STAKE_POOL_KEEP, summarizeStakePool, withdrawAuthorityPda } from './stakePool.mjs';
 import { key, KEYS, stakePoolBytes } from './fixtures/vectors.mjs';
 
 const fields = {
@@ -46,6 +47,24 @@ describe('stake pool head', () => {
   });
 });
 
+describe('STAKE_POOL_KEEP', () => {
+  it('ends with pool_mint: the kept bytes decode to the same head, and no later byte counts', () => {
+    expect(STAKE_POOL_KEEP).toEqual([[0, 194]]);
+    const bytes = stakePoolBytes({ ...fields, tail: 353 });
+    expect(decodeStakePoolHead(maskBytes(bytes.slice(0, 194), STAKE_POOL_KEEP))).toEqual(head);
+    for (const offset of [0, 1, 33, 65, 97, 98, 130, 162, 193]) {
+      const changed = bytes.slice();
+      changed[offset] ^= 0xff;
+      expect(maskBytes(changed, STAKE_POOL_KEEP), String(offset)).not.toEqual(maskBytes(bytes, STAKE_POOL_KEEP));
+    }
+    for (const offset of [194, 226, 258, 266, 274, 330, 419, 427, 610]) {
+      const changed = bytes.slice();
+      changed[offset] ^= 0xff;
+      expect(maskBytes(changed, STAKE_POOL_KEEP), String(offset)).toEqual(maskBytes(bytes, STAKE_POOL_KEEP));
+    }
+  });
+});
+
 describe('decodeStakePool', () => {
   const SPL_STAKE_POOL = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
 
@@ -66,6 +85,22 @@ describe('decodeStakePool', () => {
     for (const account of [undefined, null, {}, { owner: SPL_STAKE_POOL }, { owner: SPL_STAKE_POOL, bytes: [...bytes] }]) expect(decodeStakePool(account)).toBeNull();
     expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes }, undefined)).not.toBeNull();
     expect(decodeStakePool({ owner: SPL_STAKE_POOL, bytes }, null)).toBeNull();
+  });
+});
+
+describe('depositAuthorityPda', () => {
+  it('derives [pool, "deposit"] under the pool program, as @solana/kit does, apart from the withdraw authority', async () => {
+    const program = key(9);
+    const pool = key(10);
+    const pda = await depositAuthorityPda(program, pool);
+    expect((await getProgramDerivedAddress({ programAddress: program, seeds: [addressBytes(pool), 'deposit'] }))[0]).toBe(pda);
+    expect(pda).not.toBe(await withdrawAuthorityPda(program, pool));
+    expect(await depositAuthorityPda(program, key(11))).not.toBe(pda);
+  });
+
+  it('rejects an argument that is not an address', async () => {
+    await expect(depositAuthorityPda(key(9), 'not an address')).rejects.toThrow(TypeError);
+    await expect(depositAuthorityPda('not an address', key(10))).rejects.toThrow(TypeError);
   });
 });
 

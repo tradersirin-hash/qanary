@@ -1,5 +1,6 @@
-// SPL stake pool (and its forks, such as Sanctum's): the head of a StakePool account, its summary in readiness.mjs's
-// row shape, and the withdraw authority, which is also the mint authority of the pool's token.
+// SPL stake pool (and its forks, such as Sanctum's): the head of a StakePool account, the bytes Watch compares, its
+// summary in readiness.mjs's row shape, and the two addresses the pool program derives from a pool: the withdraw
+// authority, which is also the mint authority of the pool's token, and the default stake deposit authority.
 
 import { STAKE_POOL_PROGRAMS } from './constants.mjs';
 import { isBytes } from './bytes.mjs';
@@ -12,6 +13,16 @@ const POOL_MINT_END = 194;
 /** Bytes up to the end of token_program_id: every field decodeStakePoolHead returns, so a head slice of this length
  *  is enough. */
 export const STAKE_POOL_HEAD_LENGTH = 258;
+
+/** The bytes Watch compares between two reads of a StakePool account ([start, end)): account_type to pool_mint. They
+ *  hold the manager, the staker and the stake deposit authority, and the fields set when the pool is created (bump,
+ *  validator_list, reserve_stake, pool_mint). decodeStakePoolHead decodes them as they are.
+ *  Left out: manager_fee_account (194), token_program_id (226) and everything from 258 on: total_lamports (258),
+ *  pool_token_supply (266), last_update_epoch (274), the lockup, every fee and next-epoch fee, the preferred
+ *  validators, the SOL deposit and SOL withdraw authorities, and last_epoch_*. Deposits and the per-epoch update move
+ *  the totals and the epoch fields, so comparing them would report a change on ordinary use; the SOL authorities
+ *  follow Option fields of varying length, so they have no fixed offset. */
+export const STAKE_POOL_KEEP = Object.freeze([Object.freeze([0, POOL_MINT_END])]);
 
 /** `StakePool` (Borsh), github.com/solana-program/stake-pool, program/src/state.rs: account_type u8 (1 = StakePool) |
  *  manager 32 | staker 32 | stake_deposit_authority 32 | stake_withdraw_bump_seed u8 | validator_list 32 |
@@ -58,4 +69,12 @@ export function summarizeStakePool(d) {
  *  not an address. */
 export async function withdrawAuthorityPda(program, pool) {
   return (await findProgramAddress([addressBytes(pool), 'withdraw'], program))[0];
+}
+
+/** The default stake deposit authority of a stake pool: PDA [pool, "deposit"] of the pool program (program/src/lib.rs,
+ *  AUTHORITY_DEPOSIT). A pool that was given no stake deposit authority of its own holds this address. It is the
+ *  default for stake deposits alone: the SOL deposit authority is a separate, optional field. Rejects with a
+ *  TypeError if either is not an address. */
+export async function depositAuthorityPda(program, pool) {
+  return (await findProgramAddress([addressBytes(pool), 'deposit'], program))[0];
 }

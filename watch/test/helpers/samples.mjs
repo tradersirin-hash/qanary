@@ -12,6 +12,7 @@ export const A = {
   key1: addr('upgrade-key-1'),
   key2: addr('upgrade-key-2'),
   vault: addr('vault-0', 'pda'),
+  vault2: addr('vault-1', 'pda'),
   unknownPda: addr('unknown-pda', 'pda'),
   multisig: addr('multisig'),
   mint: addr('mint'),
@@ -29,6 +30,10 @@ export const A = {
   v3Authority: addr('v3-authority-1', 'pda'),
   coralMultisig: addr('coral-multisig'),
   coralSigner: addr('coral-signer', 'pda'),
+  pool: addr('stake-pool'),
+  poolProgram: addr('stake-pool-program'),
+  poolMint: addr('stake-pool-mint'),
+  poolDeposit: addr('stake-pool-deposit', 'pda'),
   signature: '5'.repeat(20) + 'Kx'.repeat(20) + 'z'.repeat(28),
 };
 
@@ -129,6 +134,19 @@ export const EVENTS = {
   ],
   coralFromOne: [{ type: 'coral_changed', subject: A.coralMultisig, slot: SLOT, threshold: [1, 2], members: [3, 3], ownerSetSeqno: [7, 8] }, { via: A.mint, viaKind: 'mint' }],
   coralClosed: [{ type: 'coral_closed', subject: A.coralMultisig, slot: SLOT }],
+  stakePoolManager: [{ type: 'stake_pool_changed', subject: A.pool, slot: SLOT, manager: { before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.vault, kind: 'pda', controller: vaultController } } }],
+  stakePoolAll: [
+    {
+      type: 'stake_pool_changed',
+      subject: A.pool,
+      slot: SLOT,
+      manager: { before: { address: A.vault, kind: 'pda', slot: 370000000 }, after: { address: A.vault2, kind: 'pda', controller: { type: 'squads_v4_vault', vault_index: 1, multisig: A.multisig, followed: false } } },
+      staker: { before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.key2, kind: 'single_key' } },
+      stakeDepositAuthority: { before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.poolDeposit, kind: 'pda', controller: { type: 'not_identified' } } },
+    },
+  ],
+  stakePoolClosed: [{ type: 'stake_pool_closed', subject: A.pool, slot: SLOT }],
+  squadsViaStakePool: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [3, 4], members: [6, 6] }, { via: A.pool, viaKind: 'stake_pool' }],
   walletCreated: [{ type: 'wallet_created', subject: A.wallet, slot: SLOT, owner: A.owner1, space: 0, executable: false }],
   walletClosed: [{ type: 'wallet_closed', subject: A.wallet, slot: SLOT }],
   walletOwner: [{ type: 'wallet_owner_changed', subject: A.wallet, slot: SLOT, owner: [A.owner1, A.owner2] }],
@@ -198,6 +216,9 @@ export function renderAll() {
   out['baseline.coralNoSigner'] = m.baselineReply({ address: A.coralMultisig, kind: 'coral_multisig' }, { summary: { ...CORAL_SUMMARY, ownerSetSeqno: 0, nonce: 7 }, signer: null, linked: [], slot: SLOT });
   out['baseline.programV3Authority'] = m.baselineReply({ address: A.program, kind: 'program' }, { loader: 'upgradeable', deploySlot: 379999999, authority: { address: A.v3Authority, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 1, multisig: A.v3Multisig, ...V3_SUMMARY } }, slot: SLOT });
   out['baseline.programCoralSigner'] = m.baselineReply({ address: A.program, kind: 'program' }, { loader: 'upgradeable', deploySlot: 379999999, authority: { address: A.coralSigner, kind: 'pda', controller: { type: 'coral_signer', multisig: A.coralMultisig, followed: false } }, slot: SLOT });
+  const pool = (facts) => m.baselineReply({ address: A.pool, kind: 'stake_pool' }, { program: A.poolProgram, poolMint: A.poolMint, slot: SLOT, ...facts });
+  out['baseline.stakePoolDefault'] = pool({ manager: { address: A.key1, kind: 'single_key' }, staker: { address: A.key2, kind: 'single_key' }, stakeDepositAuthority: { address: A.poolDeposit, kind: 'pda', controller: { type: 'stake_pool_default', pool: A.pool } } });
+  out['baseline.stakePoolVault'] = pool({ manager: { address: A.vault, kind: 'pda', controller: vaultController }, staker: { address: A.unknownPda, kind: 'pda', controller: { type: 'not_identified' } }, stakeDepositAuthority: { address: A.key1, kind: 'single_key' } });
   out['baseline.walletExists'] = m.baselineReply({ address: A.wallet, kind: 'wallet' }, { exists: true, owner: A.owner1, space: 0, executable: false, slot: SLOT });
   out['baseline.walletAbsent'] = m.baselineReply({ address: A.wallet, kind: 'wallet' }, { exists: false, slot: SLOT });
 
@@ -205,12 +226,14 @@ export function renderAll() {
   out['refusal.immutable'] = m.refusalReply({ code: 'immutable_program', loader: 'BPF loader 2' }, A.program);
   out['refusal.tokenAccount'] = m.refusalReply({ code: 'token_account', mint: A.mint }, A.wallet);
   out['refusal.splMultisig'] = m.refusalReply({ code: 'spl_multisig', summary: splSummary }, A.splMultisig);
+  out['refusal.stakePoolAccount'] = m.refusalReply({ code: 'stake_pool_account', owner: A.poolProgram }, addr('validator-list'));
   out['refusal.text'] = m.refusalReply('Not <followed> & co', A.program);
   out['refusal.closedProgram'] = m.refusalReply({ code: 'closed_program', programData: A.programData }, A.program);
 
   out['admin.notReadUndecodable'] = m.adminNotice({ code: 'not_read', subject: A.multisig, kind: 'squads_v4', reason: 'undecodable' });
   out['admin.notReadAppeared'] = m.adminNotice({ code: 'not_read', subject: A.program, kind: 'program', reason: 'authority_appeared' });
   out['admin.notReadCoral'] = m.adminNotice({ code: 'not_read', subject: A.coralMultisig, kind: 'coral_multisig', reason: 'undecodable' });
+  out['admin.notReadStakePool'] = m.adminNotice({ code: 'not_read', subject: A.pool, kind: 'stake_pool', reason: 'undecodable' });
   out['admin.rpcCap'] = m.adminNotice({ code: 'rpc_cap', used: 15000, cap: 15000 });
   out['admin.rpcBackoff'] = m.adminNotice({ code: 'rpc_backoff', until: Date.UTC(2026, 10, 20, 13, 0) });
   out['admin.rpcRefused'] = m.adminNotice({ code: 'rpc_refused', status: 401, until: Date.UTC(2026, 10, 20, 13, 0) });
@@ -229,6 +252,7 @@ export function renderAll() {
     [A.wallet]: { exists: true, owner: A.owner1, space: 0, executable: false },
     [A.v3Multisig]: { threshold: 4, keys: Array.from({ length: 6 }, () => ''), msChangeIndex: 5 },
     [A.coralMultisig]: { threshold: 6, owners: Array.from({ length: 13 }, () => ''), ownerSetSeqno: 1 },
+    [A.pool]: { manager: A.vault, staker: A.key1, stakeDepositAuthority: A.poolDeposit },
   };
   out['list.empty'] = m.listReply({ watches: [], followed: [] });
   out['list.mixed'] = m.listReply(
@@ -241,6 +265,7 @@ export function renderAll() {
         { subject: addr('undecodable'), kind: 'mint', fp: 'garbage', slot: 9 },
         { subject: addr('missing-account'), kind: 'wallet', fp: '-', slot: 11 },
         { subject: A.v3Multisig, kind: 'squads_v3', fp: 'x', slot: 12 },
+        { subject: A.pool, kind: 'stake_pool', fp: 'x', slot: 13 },
         { subject: 'canary', kind: null, fp: null, slot: null },
       ],
       followed: [
@@ -257,7 +282,7 @@ export function renderAll() {
   out['reply.removedCanary'] = m.REPLIES.removed('canary');
   out.stats = m.statsReply(
     {
-      subjects: { program: 12, mint: 30, squads_v4: 2, squads_v3: 1, coral_multisig: 1, wallet: 4 },
+      subjects: { program: 12, mint: 30, squads_v4: 2, squads_v3: 1, coral_multisig: 1, stake_pool: 3, wallet: 4 },
       chats: 9,
       betaChats: 6,
       watches: 51,
