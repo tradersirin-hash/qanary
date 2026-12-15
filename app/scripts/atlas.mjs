@@ -11,7 +11,10 @@
 //                              programs, and totals. Signer keys are counted and never listed: the file holds no
 //                              address of a multisig member.
 //   src/data/controllers.json  program-derived authority → the controller account it derives from, for every derived
-//                              authority in the results (programs, mints and stake pools). No names.
+//                              authority in the results (programs, mints and stake pools), and for those that only the
+//                              earlier results or the file itself still had, while the account derives them as read now:
+//                              an authority that left the listed programs can control others. No names. Scan takes the
+//                              file as a hint on where to look.
 //
 // The results hold member counts and no member keys, so the script reads every controller account again (finalized, public
 // RPC, read-only) and keeps the keys in memory to count the overlaps. It writes nothing when an account no longer
@@ -200,6 +203,18 @@ export async function confirmControllers(derived, accounts) {
   return facts;
 }
 
+/** The entries of `listed`, Map(authority → controller account) from an earlier read, whose account as read now still
+ *  derives the authority, in the shape of derivedAuthorities. One that is closed or changed is left out, not refused:
+ *  atlas.json does not rest on it. */
+export async function stillDerived(listed, accounts) {
+  const kept = new Map();
+  for (const [authority, account] of listed) {
+    const entry = [authority, { account, program: accounts.get(account)?.owner ?? null }];
+    if (await confirmControllers(new Map([entry]), accounts).then(() => true, () => false)) kept.set(...entry);
+  }
+  return kept;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Signer keys in common
 
@@ -339,7 +354,7 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
 }
 
 /** The content of controllers.json: authority → controller account, in the order of the authorities. */
-export const controllersOf = (derived) => Object.fromEntries([...derived].map(([authority, { account }]) => [authority, account]));
+export const controllersOf = (derived) => Object.fromEntries(sortedBy(derived, ([authority]) => authority).map(([authority, { account }]) => [authority, account]));
 
 /** Throws if a file about to be written holds the address of a multisig member. An address that is itself a program's
  *  upgrade authority is public as such and may stand there. */
@@ -389,12 +404,16 @@ async function main(argv) {
   const log = (line) => process.stderr.write(`${line}\n`);
   const minGapMs = (url) => (url === MAINNET_BETA ? 400 : 250);
   const derived = derivedAuthorities(results);
-  const controllers = [...new Set([...derived.values()].map((d) => d.account))].sort(byText);
-  if (![...derived.keys(), ...controllers].every(isAddress)) fail('the results hold an authority that is not an address');
+  // Controllers of an earlier read that the results no longer have: from the file as it stands and the earlier results.
+  const listedBefore = { ...JSON.parse(readFileSync(CONTROLLERS_OUT, 'utf8')), ...controllersOf(derivedAuthorities(before)) };
+  const leftOver = new Map(Object.entries(listedBefore).filter(([authority]) => !derived.has(authority)));
+  const controllers = [...new Set([...[...derived.values()].map((d) => d.account), ...leftOver.values()])].sort(byText);
+  if (![...derived.keys(), ...leftOver.keys(), ...controllers].every(isAddress)) fail('the results hold an authority that is not an address');
   log(`Reading ${controllers.length} controller accounts`);
   const readers = createReaders(createRpc({ endpoints: [PUBLICNODE, MAINNET_BETA], minGapMs, log }));
   const { accounts, slot: membersSlot } = await readAccounts(readers, controllers);
   const facts = await confirmControllers(derived, accounts);
+  const listed = new Map([...derived, ...(await stillDerived(leftOver, accounts))]);
   const history = createRpc({ endpoints: [MAINNET_BETA], minGapMs, log });
 
   const since = { slot: before.slot, seconds: Date.parse(before.read_at) / 1000 };
@@ -414,9 +433,10 @@ async function main(argv) {
   const deployDates = await readDates(history, slots);
 
   const atlas = buildAtlas({ inputs, results, before, facts, membersSlot, deployDates, signers });
-  const files = [[ATLAS_OUT, atlas], [CONTROLLERS_OUT, controllersOf(derived)]].map(([url, content]) => [url, `${JSON.stringify(content, null, 1)}\n`]);
+  const files = [[ATLAS_OUT, atlas], [CONTROLLERS_OUT, controllersOf(listed)]].map(([url, content]) => [url, `${JSON.stringify(content, null, 1)}\n`]);
   const authorities = new Set(atlas.programs.map((p) => p.authority));
-  for (const [, text] of files) refuseSignerKeys(text, facts, authorities);
+  const listedFacts = await confirmControllers(listed, accounts);
+  for (const [, text] of files) refuseSignerKeys(text, listedFacts, authorities);
   for (const [url, text] of files) {
     writeFileSync(url, text);
     console.log(`Wrote ${fileURLToPath(url)}`);

@@ -6,7 +6,7 @@ import { nativeTreasuryPda } from '../src/lib/authority/governance.mjs';
 import { RpcError } from '../src/lib/authority/rpc.mjs';
 import { v3AuthorityPda, v4VaultPda } from '../src/lib/authority/squads.mjs';
 import {
-  buildAtlas, confirmControllers, controllersOf, controlOf, countsOf, derivedAuthorities, labelsOf, protocolsOf, readDates, refuseSignerKeys, signerOverlap,
+  buildAtlas, confirmControllers, controllersOf, controlOf, countsOf, derivedAuthorities, labelsOf, protocolsOf, readDates, refuseSignerKeys, signerOverlap, stillDerived,
 } from './atlas.mjs';
 
 // Synthetic rows in the shape readiness.mjs writes, and accounts built from the documented layouts. No network.
@@ -167,6 +167,32 @@ describe('confirmControllers', () => {
     const signer = async (nonce) => asked(await coralSignerFromNonce(coral, nonce), coral, CORAL_MULTISIG);
     expect((await confirmControllers(await signer(nonces[0]), read)).get(coral).type).toBe('coral');
     await expect(confirmControllers(await signer(nonces[1]), read)).rejects.toThrow('does not derive');
+  });
+});
+
+describe('stillDerived', () => {
+  it('keeps the earlier entries whose account still derives them, forks included, and drops the others', async () => {
+    const fork = key(30);
+    const accounts = new Map([
+      [key(20), { owner: SQUADS_V4, bytes: squadsV4Bytes({ threshold: 1, members: [{ key: key(1), mask: 7 }] }) }],
+      [key(21), { owner: SQUADS_V3, bytes: squadsV3Bytes({ threshold: 1, keys: [key(1)] }) }],
+      [key(22), { owner: fork, bytes: governanceBytes() }],
+      [key(23), null],
+      [key(24), { owner: key(9), bytes: new Uint8Array(200) }],
+    ]);
+    const vault = await v4VaultPda(key(20), 0);
+    const authority = await v3AuthorityPda(key(21), 1);
+    const treasury = await nativeTreasuryPda(fork, key(22));
+    const listed = new Map([
+      [authority, key(21)], [vault, key(20)], [treasury, key(22)],
+      [await v4VaultPda(key(23), 0), key(23)], [await v4VaultPda(key(24), 0), key(24)], [await v4VaultPda(key(25), 0), key(20)], [key(20), key(20)],
+    ]);
+    const kept = await stillDerived(listed, accounts);
+    expect(Object.fromEntries(kept)).toEqual({
+      [authority]: { account: key(21), program: SQUADS_V3 }, [vault]: { account: key(20), program: SQUADS_V4 }, [treasury]: { account: key(22), program: fork },
+    });
+    // controllers.json lists them in the order of the authorities, whatever the order they were found in.
+    expect(Object.keys(controllersOf(kept))).toEqual([authority, vault, treasury].sort());
   });
 });
 
