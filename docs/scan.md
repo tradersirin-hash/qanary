@@ -216,7 +216,9 @@ Every result has this block. Its first sentence gives the priority in words; the
 | Priority | When |
 |---|---|
 | Nothing is urgent. One change can be made today. | An authority result (mint, ProgramData, buffer, SPL Token multisig, program, program-owned account, scanned controller) where one key can use an authority: a lone key, a multisig one key or one member can use, or an Ed25519 config authority. |
-| Nothing needs fixing today. Worth planning ahead. | Any other result with something to plan for: a key, a multisig, a DAO, a program-derived address, or admin keys a program keeps in its own state, which Scan does not read. |
+| Nothing this scan read needs fixing today. Worth planning ahead. | Any other result with something to plan for: a key, a multisig, a DAO, a program-derived address, or admin keys a program keeps in its own state, which Scan does not read. |
+| One change can be made today. Scan did not identify every controller here, so there may be more to change. | The first case, when `actController` is also listed: a controller on the result is not identified. |
+| Scan did not identify every controller here, so it cannot tell whether anything needs changing today. | The second case, when `actController` is also listed. Scan then never says that nothing needs fixing, because the controller it could not identify may be a multisig that one key can use. |
 | Nothing to do today for the keys this scan reads. | The address holds nothing, no key holds its authorities (a revoked mint, a built-in or closed program), or Scan could not read who controls it. |
 
 **Wallets and the accounts a holder owns** (token, stake, vote and nonce accounts):
@@ -238,7 +240,7 @@ Every result has this block. Its first sentence gives the priority in words; the
 - `actProgramState` for a program with no upgrade key, or a program-owned account whose owner program has none or is built in, because Scan does not read the keys a program keeps in its own state;
 - `actMigrationOrder` whenever one of them holds a key or address. `actMultisig` never appears without it.
 
-The time-lock lines never change the priority. "If you hold or use it:" and `actUser` follow.
+The time-lock lines never change the priority. "If you hold or use it:" follows with `actUser`, or with `actUserPartial` when `actController` is listed.
 
 When Scan could not read who controls the account, the only line is `actRetry`.
 
@@ -409,11 +411,14 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `setsVerdict` | Sets the verdict |
 | `actTitle` | What to do today |
 | `prioStep` | Nothing is urgent. One change can be made today. |
-| `prioPlan` | Nothing needs fixing today. Worth planning ahead. |
+| `prioPlan` | Nothing this scan read needs fixing today. Worth planning ahead. |
 | `prioNone` | Nothing to do today for the keys this scan reads. |
+| `prioStepPartial` | One change can be made today. Scan did not identify every controller here, so there may be more to change. |
+| `prioPlanPartial` | Scan did not identify every controller here, so it cannot tell whether anything needs changing today. |
 | `actForController` | If you control it: |
 | `actForUser` | If you hold or use it: |
 | `actUser` | Nothing is needed from you today. This scan shows who can change it. |
+| `actUserPartial` | This scan shows which addresses can change it, but not who controls every one of them. |
 | `actMultisig` | Move an authority that one key holds to a multisig, so that no single key can use it alone. A multisig of Ed25519 keys is not post-quantum: each signer key stays quantum-exposed. |
 | `actThreshold` | Raise the threshold, or remove a signer listed more than once, so that at least two different keys must sign. The signers stay Ed25519 keys, which are quantum-exposed. |
 | `actMigrationOrder` | Write down every key that controls this, starting with the ones on this scan, and the order you would move them in once Solana supports post-quantum accounts. |

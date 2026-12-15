@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import scanDoc from '../../docs/scan.md?raw';
 import { KEYS, t, type Key } from './copy';
-import { ACTION_LINE, CONTROL_LABEL, COVERAGE_LINE, EVIDENCE_LABEL, GAP_KEYS, PRIORITY_LINE, QUANTUM_LINE, TIME_LOCK_LINE } from './components/verdict';
+import { ACTION_LINE, CONTROL_LABEL, COVERAGE_LINE, EVIDENCE_LABEL, GAP_KEYS, PARTIAL_PRIORITY_LINE, PRIORITY_LINE, QUANTUM_LINE, TIME_LOCK_LINE } from './components/verdict';
 
 // docs/scan.md explains every label and line of a Solana result. Its wording table must list exactly the keys below,
 // each with the text copy.ts has, so the doc and the site never drift apart in either direction.
@@ -26,7 +26,7 @@ describe('docs/scan.md', () => {
   });
 
   it('covers every header label, quantum line, evidence word, priority, action line, coverage line, time-lock line and gap line Scan can show', () => {
-    const shown = [...[CONTROL_LABEL, QUANTUM_LINE, EVIDENCE_LABEL, PRIORITY_LINE, ACTION_LINE, COVERAGE_LINE, TIME_LOCK_LINE].flatMap((map) => Object.values(map)), ...GAP_KEYS];
+    const shown = [...[CONTROL_LABEL, QUANTUM_LINE, EVIDENCE_LABEL, PRIORITY_LINE, PARTIAL_PRIORITY_LINE, ACTION_LINE, COVERAGE_LINE, TIME_LOCK_LINE].flatMap((map) => Object.values(map)), ...GAP_KEYS];
     for (const key of shown) expect(want.has(key), key).toBe(true);
   });
 

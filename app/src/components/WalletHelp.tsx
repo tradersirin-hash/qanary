@@ -4,7 +4,7 @@ import { RECORD } from '../data/qday';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from '../lib/constants';
 import { Link, PATHS } from '../lib/router';
 import { DotList, rich } from './ui';
-import { ACTION_LINE, PRIORITY_LINE, type ActionId, type ActionPlan } from './verdict';
+import { ACTION_LINE, controllerMissing, priorityLine, type ActionId, type ActionPlan } from './verdict';
 
 const LINK = 'font-medium text-canary hover:underline';
 const record = () => t('helpRecord', { bits: RECORD.bits, target: RECORD.targetBits });
@@ -57,13 +57,13 @@ export function SolanaActions({ plan }: { plan: ActionPlan }) {
         {t('actTitle')}
       </h3>
       <div className="mt-2 space-y-2 text-sm leading-6 text-fg-muted">
-        <p>{plan.walletCalm ? t('helpSolCalm') : t(PRIORITY_LINE[plan.priority])}</p>
+        <p>{plan.walletCalm ? t('helpSolCalm') : t(priorityLine(plan))}</p>
         {forTeam ? (
           <>
             <p className="font-medium text-fg">{t('actForController')}</p>
             <DotList items={lines} />
             <p>
-              <span className="font-medium text-fg">{t('actForUser')}</span> {t('actUser')}
+              <span className="font-medium text-fg">{t('actForUser')}</span> {t(controllerMissing(plan) ? 'actUserPartial' : 'actUser')}
             </p>
           </>
         ) : (

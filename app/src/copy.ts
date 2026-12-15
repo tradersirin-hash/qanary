@@ -362,11 +362,15 @@ const copy = {
   // Solana result: what to do today. The priority is carried by these words alone, never by a colour.
   actTitle: 'What to do today',
   prioStep: 'Nothing is urgent. One change can be made today.',
-  prioPlan: 'Nothing needs fixing today. Worth planning ahead.',
+  prioPlan: 'Nothing this scan read needs fixing today. Worth planning ahead.',
   prioNone: 'Nothing to do today for the keys this scan reads.',
+  // The same two priorities when a controller was not identified: the scan then cannot say that nothing needs changing.
+  prioStepPartial: 'One change can be made today. Scan did not identify every controller here, so there may be more to change.',
+  prioPlanPartial: 'Scan did not identify every controller here, so it cannot tell whether anything needs changing today.',
   actForController: 'If you control it:',
   actForUser: 'If you hold or use it:',
   actUser: 'Nothing is needed from you today. This scan shows who can change it.',
+  actUserPartial: 'This scan shows which addresses can change it, but not who controls every one of them.',
   actMultisig:
     'Move an authority that one key holds to a multisig, so that no single key can use it alone. A multisig of Ed25519 keys is not post-quantum: each signer key stays quantum-exposed.',
   actThreshold:

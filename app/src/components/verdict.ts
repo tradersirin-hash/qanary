@@ -568,6 +568,18 @@ export const EVIDENCE_LABEL: Readonly<Record<Evidence, Key>> = {
 
 export const PRIORITY_LINE: Readonly<Record<ActionPlan['priority'], Key>> = { step: 'prioStep', plan: 'prioPlan', none: 'prioNone' };
 
+/** The same priorities when a controller was not identified. `none` never suggests looking one up. */
+export const PARTIAL_PRIORITY_LINE: Readonly<Record<Exclude<ActionPlan['priority'], 'none'>, Key>> = { step: 'prioStepPartial', plan: 'prioPlanPartial' };
+
+/** Whether the plan asks to look up a controller this scan did not identify. */
+export const controllerMissing = (plan: ActionPlan): boolean => plan.lines.includes('controller');
+
+/** The priority sentence. With a controller not identified it never says that nothing needs changing: the scan
+ *  cannot know that. */
+export function priorityLine(plan: ActionPlan): Key {
+  return plan.priority !== 'none' && controllerMissing(plan) ? PARTIAL_PRIORITY_LINE[plan.priority] : PRIORITY_LINE[plan.priority];
+}
+
 /** walletWatch is helpSolWatch; the component picks helpSolWatchLive when the canary runs on mainnet. */
 export const ACTION_LINE: Readonly<Record<ActionId, Key>> = {
   walletPlan: 'helpSolPlan',

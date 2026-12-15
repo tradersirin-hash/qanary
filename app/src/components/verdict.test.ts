@@ -23,7 +23,9 @@ import {
   LOOKUP_LIMITS,
   holds,
   keysToAct,
+  PARTIAL_PRIORITY_LINE,
   PRIORITY_LINE,
+  priorityLine,
   programAxes,
   QUANTUM_LINE,
   rowEvidence,
@@ -821,6 +823,20 @@ describe('controllers: what to do today', () => {
   for (const [name, report, want] of [...TEAM, ...HOLDER]) {
     it(name, () => expect(actionPlan(report)).toEqual(want));
   }
+
+  it('never says that nothing needs fixing when a controller is not identified', () => {
+    const line = (report: SolanaReport) => priorityLine(actionPlan(report));
+    for (const report of [programReport(PDA), programReport(NID_HISTORY), mintReport(critical(V4_CFG_PDA)), mintReport(critical(V4_PDA_MEMBERS)), walletBehind(V4_CFG_PDA), walletReport('pda', 1)])
+      expect(line(report)).toBe('prioPlanPartial');
+    expect(line(mintReport(critical(NID_HISTORY, KEY)))).toBe('prioStepPartial');
+    expect(line(programReport(V4_TL))).toBe('prioPlan');
+    expect(line(programReport(KEY))).toBe('prioStep');
+    expect(line(mintReport(critical(null, null)))).toBe('prioNone');
+    for (const key of Object.values(PARTIAL_PRIORITY_LINE)) {
+      expect(t(key)).toContain('did not identify every controller');
+      expect(t(key)).not.toMatch(/nothing/i);
+    }
+  });
 });
 
 describe('controllers: not covered by this result', () => {

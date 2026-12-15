@@ -481,6 +481,10 @@ describe('SolanaResult with controllers', () => {
       expect(text, gap.code).toContain(t(...gapLine(gap)));
       expect(text, gap.code).not.toMatch(/\{\w+\}/);
       expect(text, gap.code).toContain('verified on-chain · controller not identified');
+      expect(text, gap.code).toContain(t('prioPlanPartial'));
+      expect(text, gap.code).toContain(`${t('actForUser')} ${t('actUserPartial')}`);
+      expect(text, gap.code).not.toContain(t('prioPlan'));
+      expect(text, gap.code).not.toContain(t('actUser'));
       // A multisig account is itself the thing to scan: a Scan button instead of the hint. A row a controller card did
       // not look up names the address to scan instead.
       const multisigAccount = gap.code === 'v4_multisig_account' || gap.code === 'v3_multisig_account';
