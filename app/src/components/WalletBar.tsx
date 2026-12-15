@@ -8,8 +8,8 @@ import { Power } from './icons';
 import { Button } from './ui';
 
 /** Connect button plus a disclosure panel listing wallets (not a role="menu": no arrow-key navigation). Once connected,
- *  a tag names `cluster`, where this page's transactions go; null hides it. */
-export function WalletBar({ w, cluster }: { w: WalletState; cluster: Cluster | null }) {
+ *  a tag names `cluster`, where this page's transactions go. */
+export function WalletBar({ w, cluster }: { w: WalletState; cluster: Cluster }) {
   const [open, setOpen] = useState(false);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +52,9 @@ export function WalletBar({ w, cluster }: { w: WalletState; cluster: Cluster | n
   if (w.account) {
     return (
       <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-panel p-1">
-        {cluster && (
-          <span className="rounded-full bg-caution/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-orange-200 ring-1 ring-inset ring-caution/30">
-            {clusterTag(cluster)}
-          </span>
-        )}
+        <span className="rounded-full bg-caution/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-orange-200 ring-1 ring-inset ring-caution/30">
+          {clusterTag(cluster)}
+        </span>
         <span className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-fg">
           {w.wallet && <img src={w.wallet.icon} alt="" width={16} height={16} className="hidden h-4 w-4 sm:block" />}
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-safe" />

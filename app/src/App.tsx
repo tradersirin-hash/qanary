@@ -156,8 +156,9 @@ export default function App() {
   const canary = useCanary(CANARY_PAGES.has(route));
   const vaultCanary = useCanary(!SAME_CLUSTER && route === 'vault', VAULT_CLUSTER);
   const tripped = knownCanary((SAME_CLUSTER ? canary : vaultCanary).view)?.tripped ?? false;
-  // Where a connected wallet's transactions go from this page; elsewhere only if both programs share a cluster.
-  const walletCluster = route === 'vault' ? VAULT_CLUSTER : route === 'bounty' || SAME_CLUSTER ? CANARY_CLUSTER : null;
+  // Where a connected wallet's transactions go from the two pages that use one; the wallet bar shows on no other page.
+  // The connection lives in useWallet, so it survives a visit to the others.
+  const walletCluster = route === 'vault' ? VAULT_CLUSTER : route === 'bounty' ? CANARY_CLUSTER : null;
 
   // A page mounts the first time it is opened and then stays mounted (hidden), so scan results,
   // an open vault and form inputs survive switching pages.
@@ -314,9 +315,11 @@ export default function App() {
           <nav aria-label={t('navLabel')} className="hidden xl:block">
             <NavLinks route={route} className="flex gap-1" />
           </nav>
-          <div className="ml-auto shrink-0">
-            <WalletBar w={wallet} cluster={walletCluster} />
-          </div>
+          {walletCluster && (
+            <div className="ml-auto shrink-0">
+              <WalletBar w={wallet} cluster={walletCluster} />
+            </div>
+          )}
         </div>
         {/* Below xl the page links get their own scrollable row, so every page is reachable on phones and the
             header keeps room for a connected wallet (cluster tag, address and disconnect button) at 1024 px. */}

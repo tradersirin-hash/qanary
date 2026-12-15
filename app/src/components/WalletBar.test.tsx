@@ -14,13 +14,21 @@ const connected: WalletState = {
 };
 
 describe('header wallet bar', () => {
-  it('never shrinks or wraps once a wallet is connected, with or without a cluster tag', () => {
-    for (const cluster of ['mainnet', 'devnet', null] as const) {
+  it('never shrinks or wraps once a wallet is connected', () => {
+    for (const cluster of ['mainnet', 'devnet'] as const) {
       const html = renderToStaticMarkup(<WalletBar w={connected} cluster={cluster} />);
       const outer = html.match(/^<div class="([^"]+)"/)![1].split(' ');
-      expect(outer, String(cluster)).toEqual(expect.arrayContaining(['shrink-0', 'whitespace-nowrap']));
+      expect(outer, cluster).toEqual(expect.arrayContaining(['shrink-0', 'whitespace-nowrap']));
     }
-    expect(appSource.replace(/\r\n/g, '\n')).toContain('<div className="ml-auto shrink-0">\n            <WalletBar');
+    expect(appSource).toMatch(/<div className="ml-auto shrink-0">\s*<WalletBar/);
+  });
+
+  it('shows on the two pages that use a wallet, with the cluster of each, and on no other page', () => {
+    expect(appSource).toContain("const walletCluster = route === 'vault' ? VAULT_CLUSTER : route === 'bounty' ? CANARY_CLUSTER : null;");
+    expect(appSource).toMatch(/\{walletCluster && \(\s*<div className="ml-auto shrink-0">\s*<WalletBar w=\{wallet\} cluster=\{walletCluster\} \/>\s*<\/div>\s*\)\}/);
+    expect(appSource.match(/<WalletBar\b/g)).toHaveLength(1);
+    // Everything else that takes the wallet is on those two pages.
+    expect([...appSource.matchAll(/<(\w+) w=\{wallet\}/g)].map((m) => m[1])).toEqual(['WalletBar', 'VaultPanel', 'CanaryPanel']);
   });
 
   it('keeps the page links in their own row until xl, where the header has room for them and a connected wallet', () => {
