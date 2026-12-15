@@ -4,8 +4,14 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ## [Unreleased]
 
+### Added
+
+- Qanary Watch follows stake pools: `/watch <stake pool>` reports when the manager, the staker or the stake deposit authority of a pool changes, with the state before and after, and when the pool account is closed. It reads pools of the SPL stake pool program and of the two Sanctum stake pool programs, SanctumSpl and SanctumSplMulti. The reply says when the stake deposit authority is the default one that the pool program derives from the pool. It does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool. The database schema goes to version 3, which the next tick applies and which keeps every row. (9492559)
+- A Watch alert about a program that the readiness census list of 7 November 2026 names says how many of the list's 25 protocols use it. It gives the count and no protocol name, and says that the list is fixed and is not on-chain data. (b3844cf)
+
 ### Changed
 
+- A Watch tick skips an address whose kind it does not know, and counts it in its log line, instead of ending with an error before any alert is sent. (5a6e151)
 - A Scan result with a controller it did not identify no longer says that nothing needs fixing today. It says that it cannot tell, and that it shows which addresses can change the account but not who controls every one of them. Without such a gap, the line now speaks only of what the scan read. (d018bd3)
 - The Readiness page says under its token table how the 5 tokens one key can mint split: 2 with a single key as mint authority, 3 through an SPL Token multisig with a threshold of 1. (51ac813)
 
