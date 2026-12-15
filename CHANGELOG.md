@@ -4,7 +4,12 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ## [Unreleased]
 
-On mainnet-prep; ships as 1.1.0 when merged into main (planned 2026-12-06 to 12-08).
+### Changed
+
+- A Scan result with a controller it did not identify no longer says that nothing needs fixing today. It says that it cannot tell, and that it shows which addresses can change the account but not who controls every one of them. Without such a gap, the line now speaks only of what the scan read. (d018bd3)
+- The Readiness page says under its token table how the 5 tokens one key can mint split: 2 with a single key as mint authority, 3 through an SPL Token multisig with a threshold of 1. (51ac813)
+
+## [1.1.0] - 2026-12-12
 
 ### Security
 
