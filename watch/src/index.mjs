@@ -297,6 +297,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
     subjects: begun.subjects.length,
     calls: polled.stats.calls,
     skipped: polled.stats.skipped,
+    unknown: polled.stats.unknown,
     deferred: polled.stats.deferred,
     events: events.length,
     queued: outboxRows.length + lateRows.length,

@@ -4,7 +4,7 @@
 // (past them a key is shown as "not checked"; no alert waits for the budget).
 
 import { BudgetError, DATA_SLICES, PER_CALL } from './budget.mjs';
-import { describeEvents, diff } from './detectors.mjs';
+import { describeEvents, diff, KINDS } from './detectors.mjs';
 
 /** Subrequests the poll leaves for what comes after it in a tick: the D1 commit, watchers and outbox
  *  acknowledgement (3) and the Telegram sends (12). */
@@ -74,10 +74,14 @@ export async function pollSubjects(subjects, chain, budget, { maxCalls = 8, keep
  * - subjectUpdates for store.commitTick (fingerprints, slots, misses, authorities, follows edges);
  * - events for watchersOf / fanOut, each about the subject it names (the watched address);
  * - notices for the admin: [{ code: 'not_read', subject, kind, reason }], once per subject and episode;
- * - stats: { subjects, calls, skipped, errors, stale, changed, events, deferred, notRead }.
+ * - stats: { subjects, unknown, calls, skipped, errors, stale, changed, events, deferred, notRead }.
+ * A row of a kind this code does not know (a newer version wrote it, before a rollback or while two versions overlap
+ * during a deploy) is left alone: not read, not compared and not changed, and counted in stats.unknown, so the other
+ * subjects are still read.
  * deps: { subjects (beginTick's rows), chain, budget, db, maxCalls, keep, rotate }.
  */
-export async function pollTick({ subjects, chain, budget, db, maxCalls = 8, keep = POLL_KEEP, rotate = 0 }) {
+export async function pollTick({ subjects: due, chain, budget, db, maxCalls = 8, keep = POLL_KEEP, rotate = 0 }) {
+  const subjects = due.filter((s) => KINDS.includes(s.kind));
   const { readings, calls, skipped } = await pollSubjects(subjects, chain, budget, { maxCalls, keep, rotate });
   const results = subjects.map((s) => diff(s, readings.get(s.poll_address)));
   const { deferred } = await describeEvents(results, { subjects, chain, db, budget, keep, rotate });
@@ -97,6 +101,7 @@ export async function pollTick({ subjects, chain, budget, db, maxCalls = 8, keep
     notices,
     stats: {
       subjects: subjects.length,
+      unknown: due.length - subjects.length,
       calls,
       skipped,
       errors: results.filter((r) => r.skipped === 'error').length,

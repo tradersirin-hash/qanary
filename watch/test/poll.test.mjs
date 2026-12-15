@@ -315,6 +315,36 @@ describe('pollTick on Squads v3 and Coral multisigs', () => {
   });
 });
 
+describe('pollTick and a kind it does not know', () => {
+  it('leaves the row alone, unread and unchanged, and still reads, compares and reports the other subjects', async () => {
+    const w = await watchedWorld();
+    const strange = addr('row-of-a-newer-version');
+    const row = { address: strange, kind: 'kind_of_a_newer_version', poll_address: strange, slice: 'full', bucket: 0, fp: 'x', slot: 1, misses: 0, authority: null };
+    const usdc = role('mint_spl_multisig_authorities');
+    const account = w.m.accounts.get(usdc);
+    const bytes = account.bytes.slice();
+    bytes.fill(0, 46, 82); // the freeze authority is removed
+    w.m.accounts.set(usdc, { ...account, bytes });
+    w.m.helius.slot += 100;
+    const begun = await store.beginTick(w.db, { now: NOW, minute: 0 });
+    const run = async (subjects) => {
+      const budget = createBudget();
+      const chain = createChain(config(w.db), budget, begun.meta, { now: NOW, fetch: w.m.fetch });
+      return pollTick({ subjects, chain, budget, db: w.db });
+    };
+    assert.throws(() => fingerprint(row.kind, { owner: 'x', bytes: new Uint8Array(1) }), TypeError, 'comparing it would throw');
+    const mixed = await run([row, ...begun.subjects]);
+    const alone = await run(begun.subjects);
+    assert.deepEqual(mixed.events.map((e) => [e.type, e.subject]), [['freeze_authority_removed', usdc]]);
+    assert.equal(mixed.subjectUpdates.some((u) => u.address === strange), false);
+    assert.deepEqual(mixed.notices, []);
+    assert.equal(mixed.stats.unknown, 1);
+    assert.deepEqual({ ...mixed.stats, unknown: 0 }, alone.stats, 'otherwise the tick is the same');
+    assert.equal(w.m.helius.calls.some(([, p]) => p[0].includes(strange)), false, 'never read');
+    assert.deepEqual((await run([row])).stats, { subjects: 0, unknown: 1, calls: 0, skipped: 0, errors: 0, stale: 0, changed: 0, events: 0, deferred: 0, notRead: 0 });
+  });
+});
+
 describe('planBatches', () => {
   it('puts head and full subjects in separate calls', () => {
     const b = planBatches([
