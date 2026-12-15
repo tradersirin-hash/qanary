@@ -858,6 +858,12 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <code>FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS</code> is an SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys (verified on-chain). Watch follows the mints it controls: send /watch &lt;mint&gt;.
 Scan: https://qanary.xyz/#a=FaR6d7JYYM3hmsfYTvR84F9ZAf1dkcuRZgkef46qV2YS
 
+=== protocolUse.several
+6 of the 25 protocols in Qanary's census list of 7 November 2026 use this program (a fixed list, not on-chain data).
+
+=== protocolUse.one
+1 of the 25 protocols in Qanary's census list of 7 November 2026 uses this program (a fixed list, not on-chain data).
+
 === refusal.stakePoolAccount
 <code>5zuS79QSH11riVz3jJa1PMKWwhSkeNhRwWxKmv1fMqV6</code> belongs to stake pool program <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code> but is not a stake pool (verified on-chain). Send the address of the pool: /watch &lt;stake pool&gt;.
 Scan: https://qanary.xyz/#a=5zuS79QSH11riVz3jJa1PMKWwhSkeNhRwWxKmv1fMqV6

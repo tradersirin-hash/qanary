@@ -1,7 +1,8 @@
 // Every text Watch sends, in Telegram's HTML parse mode. Rules:
 // - dynamic text is escaped and addresses go in <code>; tags open and close on the same line, so a digest can be
 //   split at any line break;
-// - every fact line ends with its evidence level; nothing rates what it describes (scripts/check-text.mjs);
+// - every fact line ends with its evidence level; nothing rates what it describes (scripts/check-text.mjs). The line
+//   of a program alert that counts protocols of the census list comes from a dated file and has no level; it says so;
 // - every alert ends with the slot it was read at and the Scan link; canary messages end with the bounty page and
 //   the devnet explorer instead (Scan reads mainnet only).
 // Renderers take plain data (the shapes are documented at each one) and do no RPC and no curve checks of their
@@ -10,6 +11,7 @@
 import { coralFacts, EVIDENCE_TEXT, KIND_NOT_CHECKED, keyFacts, squadsFacts, squadsV3Facts } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind } from '../../app/src/lib/authority/keys.mjs';
 import { permissionNames } from '../../app/src/lib/authority/squads.mjs';
+import { PROTOCOL_USE } from './protocolUse.mjs';
 import { escapeHtml } from './telegram.mjs';
 
 /** Telegram's limit for one message's text. */
@@ -392,6 +394,13 @@ function eventBody(e) {
   }
 }
 
+/** How many protocols of the dated census list use a program, or null for one the list does not name (the list covers
+ *  25 protocols, so a missing program is no finding). The count alone, never a name; `table` is protocolUse.mjs. */
+export function protocolUseLine(program, table = PROTOCOL_USE) {
+  const n = Object.hasOwn(table.programs, program) ? table.programs[program] : 0;
+  return n ? `${num(n)} of the ${num(table.protocols)} protocols in Qanary's census list of ${table.date} ${n === 1 ? 'uses' : 'use'} this program (a fixed list, not on-chain data).` : null;
+}
+
 const VIA_LABEL = Object.freeze({ program: 'program', mint: 'mint', stake_pool: 'stake pool' });
 
 /** One recipient's text for an event. recipient: { via?, viaKind?: 'program' | 'mint' | 'stake_pool', admin? }: `via`
@@ -400,6 +409,8 @@ const VIA_LABEL = Object.freeze({ program: 'program', mint: 'mint', stake_pool: 
 export function renderEvent(event, recipient = {}, links) {
   if (event.type.startsWith('canary_')) return canaryAlert(event, recipient, links);
   const lines = [`<b>${TITLES[event.type]}</b>`, ...eventBody(event)];
+  const use = subjectGroup(event.type) === 'program' ? protocolUseLine(event.subject) : null;
+  if (use) lines.push(use);
   if (recipient.via) lines.push(`You follow this multisig through ${VIA_LABEL[recipient.viaKind] ?? 'program'} ${code(recipient.via)}.`);
   lines.push(readLine(event.slot), scanLine(event.subject, links));
   return lines.join('\n');

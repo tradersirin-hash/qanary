@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { textProblems } from '../scripts/check-text.mjs';
 import * as m from '../src/messages.mjs';
+import { PROTOCOL_USE } from '../src/protocolUse.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { A, EVENTS, renderAll } from './helpers/samples.mjs';
 
@@ -64,6 +65,28 @@ describe('templates', () => {
       if (event.type.endsWith('_recreated')) recreated++;
     }
     assert.equal(recreated, 6, 'the re-created mint and program samples are checked too');
+  });
+
+  it('count the protocols of the dated census list in a program alert about a listed program, and nowhere else', () => {
+    const listed = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
+    const line = "6 of the 25 protocols in Qanary's census list of 7 November 2026 use this program (a fixed list, not on-chain data).";
+    assert.equal(m.protocolUseLine(listed), line);
+    let programs = 0;
+    for (const [name, [event, recipient]] of Object.entries(EVENTS)) {
+      if (event.type.startsWith('canary_')) continue;
+      assert.doesNotMatch(rendered[`event.${name}`], /census/, `${name}: a program the list does not name gets no line, not a zero`);
+      const lines = m.renderEvent({ ...event, subject: listed }, recipient).split('\n');
+      if (!lines[1].startsWith('Program: ')) {
+        assert.equal(lines.some((l) => /census/.test(l)), false, name);
+        continue;
+      }
+      programs++;
+      assert.deepEqual(lines.filter((l) => /census/.test(l)), [line], name);
+      assert.equal(lines.indexOf(line), lines.length - (recipient?.via ? 4 : 3), `${name}: after the facts read on-chain`);
+    }
+    assert.ok(programs >= 10, 'every kind of program alert is checked');
+    for (const none of ['toString', '', A.program]) assert.equal(m.protocolUseLine(none), null, none);
+    for (const [id, n] of Object.entries(PROTOCOL_USE.programs)) assert.match(m.protocolUseLine(id), new RegExp(`^${n} of the 25 protocols in .* ${n === 1 ? 'uses' : 'use'} this program \\(`));
   });
 
   it('say "not read" only to the admin and in /list or /canary, never in an alert', () => {

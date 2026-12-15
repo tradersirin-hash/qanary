@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { buildProtocolUse, INPUTS, moduleText, OUTPUT, protocolUse } from '../scripts/build-protocol-use.mjs';
 import { problemsIn } from '../scripts/check-imports.mjs';
 import { moduleTextProblems, textProblems } from '../scripts/check-text.mjs';
 import { scanSource } from '../scripts/js-source.mjs';
+import { PROTOCOL_USE } from '../src/protocolUse.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 
 blockNetwork();
@@ -77,6 +80,48 @@ describe('check-imports', () => {
   it('passes on the Worker sources and everything they import', () => {
     const out = execFileSync(process.execPath, ['scripts/check-imports.mjs'], { cwd: WATCH, encoding: 'utf8' });
     assert.match(out, /check-imports: \d+ module\(s\)/);
+  });
+});
+
+describe('build-protocol-use', () => {
+  const REPO = new URL('../../', import.meta.url);
+  const text = (path) => readFileSync(new URL(path, REPO), 'utf8').replace(/\r\n/g, '\n');
+  const inputs = JSON.parse(text(INPUTS));
+
+  it('the committed module is what the script writes from the census list', () => {
+    assert.equal(text(OUTPUT), buildProtocolUse(), 'run node watch/scripts/build-protocol-use.mjs');
+    assert.deepEqual(PROTOCOL_USE, protocolUse(inputs));
+    assert.ok(Object.isFrozen(PROTOCOL_USE) && Object.isFrozen(PROTOCOL_USE.programs));
+  });
+
+  it('counts each protocol of the list once per program, as a second count from the list gives', () => {
+    const { date, protocols, programs } = PROTOCOL_USE;
+    assert.deepEqual([date, protocols, Object.keys(programs).length], ['7 November 2026', 25, 62]);
+    for (const [id, n] of Object.entries(programs)) {
+      const users = inputs.programs.filter((p) => [p.program_ids, p.uses_programs].some((list) => list?.some((x) => x.id === id)));
+      assert.equal(n, users.length, id);
+    }
+    const named = new Set(inputs.programs.flatMap((p) => [...(p.program_ids ?? []), ...(p.uses_programs ?? [])].map((x) => x.id)));
+    assert.deepEqual(new Set(Object.keys(programs)), named, 'every program of the list, and no other');
+    assert.equal(programs.SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy, 6);
+  });
+
+  it('writes no protocol name into the module', () => {
+    const { strings, code } = scanSource(text(OUTPUT));
+    assert.deepEqual(strings.map((s) => s.value).filter((s) => !Object.hasOwn(PROTOCOL_USE.programs, s)), ['7 November 2026']);
+    for (const { protocol, defillama_slug: slug } of inputs.programs) for (const name of [protocol, slug]) assert.equal(code.includes(name), false, name);
+  });
+
+  it('counts a protocol once when its entry names a program twice, sorts the ids, and refuses a list it cannot date or count', () => {
+    const [a, b] = ['SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy', 'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd'];
+    const entry = (protocol, own, uses, at = '2027-02-03T01:00:00Z') => ({ protocol, tvl_read_at: at, program_ids: own.map((id) => ({ id })), uses_programs: uses.map((id) => ({ id })) });
+    const list = (...programs) => ({ programs });
+    assert.deepEqual(protocolUse(list(entry('one', [a, b], [a]), entry('two', [], [a], '2027-02-03T23:00:00Z'))), { date: '3 February 2027', protocols: 2, programs: { [b]: 1, [a]: 2 } });
+    assert.match(moduleText({ date: '3 February 2027', protocols: 2, programs: { [b]: 1, [a]: 2 } }), new RegExp(`\\n    '${b}': 1,\\n    '${a}': 2,\\n  }\\),\\n}\\);\\n$`));
+    assert.throws(() => protocolUse(list(entry('one', [a], []), entry('two', [a], [], '2027-02-04T00:00:00Z'))), /no single read date/);
+    assert.throws(() => protocolUse(list(entry('one', [a], [], undefined), entry('one', [b], []))), /names a protocol twice/);
+    assert.throws(() => protocolUse(list(entry('one', ['not an id'], []))), /not a program id/);
+    assert.throws(() => protocolUse(list()), /empty/);
   });
 });
 

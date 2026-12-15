@@ -57,6 +57,8 @@ Every fact line of an alert ends with one of these:
 
 Watch states facts and their level. It does not rate what it reports.
 
+One line of a program alert has no level, because it is not read from the chain: "6 of the 25 protocols in Qanary's census list of 7 November 2026 use this program (a fixed list, not on-chain data)". It is a count and names no protocol. The list is the one of the [readiness census of November 2026](../docs/readiness/2026-11.md): the 25 largest Solana DeFi protocols by TVL that day, and the programs that hold or move their users' funds. A protocol counts when its entry names the program, as its own or as a shared one. A program the list does not name gets no line. The counts are in `src/protocolUse.mjs`, which `scripts/build-protocol-use.mjs` writes from the list; run it again with each new census.
+
 Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority", "Squads v3 authority 1 of M" with "4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock", "the signer of Coral multisig M" with "6 of 13 owners (13 are Ed25519 keys); Coral has no time lock".
 
 Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added multisig members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; Scan shows it"; the alert itself is never held back for it.
@@ -187,6 +189,7 @@ Watch has no runtime dependency. The Worker and the authority engine it shares w
 node --test "watch/test/**/*.test.mjs"   # from the repository root; Node 22, nothing to install
 node watch/scripts/check-imports.mjs     # everything the Worker loads: relative .mjs imports, no node:*, Buffer or process
 node watch/scripts/check-text.mjs        # message templates and this README state facts without rating them
+node watch/scripts/build-protocol-use.mjs   # rewrites src/protocolUse.mjs from the census list (local files alone)
 node watch/scripts/record-fixtures.mjs   # re-records the public accounts the tests replay (read-only RPC); a name records one set: mainnet, stake-pools or devnet
 ```
 
@@ -205,3 +208,4 @@ The tests run the Worker against a D1 shim on `node:sqlite`, recorded public RPC
 | `src/poll.mjs`, `src/detectors.mjs` | Reading followed addresses and comparing them |
 | `src/canary.mjs` | The devnet canary |
 | `src/messages.mjs`, `src/outbox.mjs` | Message texts, digests and sending |
+| `src/protocolUse.mjs` | How many protocols of the dated census list use each program (generated) |

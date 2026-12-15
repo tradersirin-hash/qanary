@@ -226,6 +226,9 @@ export function renderAll() {
   out['refusal.immutable'] = m.refusalReply({ code: 'immutable_program', loader: 'BPF loader 2' }, A.program);
   out['refusal.tokenAccount'] = m.refusalReply({ code: 'token_account', mint: A.mint }, A.wallet);
   out['refusal.splMultisig'] = m.refusalReply({ code: 'spl_multisig', summary: splSummary }, A.splMultisig);
+  const list = { date: '7 November 2026', protocols: 25, programs: { [A.program]: 6, [A.poolProgram]: 1 } };
+  out['protocolUse.several'] = m.protocolUseLine(A.program, list);
+  out['protocolUse.one'] = m.protocolUseLine(A.poolProgram, list);
   out['refusal.stakePoolAccount'] = m.refusalReply({ code: 'stake_pool_account', owner: A.poolProgram }, addr('validator-list'));
   out['refusal.text'] = m.refusalReply('Not <followed> & co', A.program);
   out['refusal.closedProgram'] = m.refusalReply({ code: 'closed_program', programData: A.programData }, A.program);
