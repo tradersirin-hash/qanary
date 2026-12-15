@@ -6,8 +6,10 @@ import * as engine from './index.mjs';
 import { createAuthorityEngine, SCAN_LIMITS } from './index.mjs';
 import { CORAL_MULTISIG, SPL_GOVERNANCE, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_PROGRAM } from './constants.mjs';
 import { base64ToBytes, bytesToBase64 } from './bytes.mjs';
+import { addressBytes, findProgramAddress } from './keys.mjs';
+import { nativeTreasuryPda } from './governance.mjs';
 import { v4VaultPda } from './squads.mjs';
-import { governanceBytes, ixAccounts, ixParsed, key, parsedTx, prng, randomBytes, squadsV4Bytes } from './fixtures/vectors.mjs';
+import { governanceBytes, ixAccounts, ixParsed, key, parsedTx, prng, randomBytes, squadsV4Bytes, stakePoolBytes } from './fixtures/vectors.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/selftest-accounts.json', import.meta.url), 'utf8'));
 const recorded = (address) => {
@@ -269,6 +271,260 @@ describe('a candidate counts only when its account confirms it', () => {
   });
 });
 
+describe('candidates: controller accounts the caller names', () => {
+  const READ_OPTIONS = { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 0, length: 4096 } };
+  const KAMINO = { [V4_KAMINO]: recorded(V4_KAMINO) };
+  const reads = (chain) => chain.requests.filter((r) => r.method === 'getMultipleAccounts').map((r) => r.params[0]);
+  const multisigOf = (n) => ({ owner: SQUADS_V4, bytes: squadsV4Bytes({ threshold: 1, members: [{ key: key(n), mask: 7 }] }) });
+
+  it('one that derives the address verifies it with no history request', async () => {
+    // The history would name it too: nothing asks.
+    const chain = chainOf({ accounts: KAMINO, signatures: { [VAULT_0]: [entry(1)] }, transactions: { [sig(1)]: squadsExecute(V4_KAMINO, VAULT_0) } });
+    const { node, result } = await resolveOne(chain, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_KAMINO], history: true });
+    expect(node).toMatchObject({ status: 'verified', found: { source: 'known' } });
+    expect(node.found).toEqual({ source: 'known' });
+    expect(node.controller).toMatchObject({ type: 'squads_v4', multisig: V4_KAMINO, threshold: 5, timeLockSeconds: 86_400, configAuthority: null, role: 'vault', index: 0 });
+    expect(chain.counts()).toEqual({ getMultipleAccounts: 1 });
+    expect(chain.requests[0].params).toEqual([[V4_KAMINO], READ_OPTIONS]);
+    expect(result).toMatchObject({ floor: null, transactions: 0, slots: { min: SLOT + 1, max: SLOT + 1 }, stats: { calls: 1, derivations: 1, missing: 0 } });
+  });
+
+  it('is read in the same request as the address, when its account was not given', async () => {
+    const chain = chainOf({ accounts: { ...KAMINO, [VAULT_0]: SYSTEM_ACCOUNT } });
+    const { node } = await resolveOne(chain, { address: VAULT_0, candidates: [V4_KAMINO], history: true });
+    expect(node.found).toEqual({ source: 'known' });
+    expect(chain.requests.map((r) => r.params[0])).toEqual([[VAULT_0, V4_KAMINO]]);
+  });
+
+  it('works for each kind of controller, under the rules of each', async () => {
+    const treasury = await nativeTreasuryPda(SPL_GOVERNANCE, GOVERNANCE);
+    const vault20 = await v4VaultPda(V4_KAMINO, 20);
+    // A pool of another program with the stake pool layout, as one found in a transaction.
+    const [withdraw, bump] = await findProgramAddress([addressBytes(key(45)), 'withdraw'], key(46));
+    const pool = { owner: key(46), bytes: stakePoolBytes({ bump }) };
+    const cases = [
+      [vault20, V4_KAMINO, recorded(V4_KAMINO), { type: 'squads_v4', role: 'vault', index: 20 }],
+      [V3_AUTHORITY_1, V3, recorded(V3), { type: 'squads_v3', role: 'authority', index: 1, threshold: 4 }],
+      [CORAL_SIGNER, CORAL, recorded(CORAL), { type: 'coral', role: 'signer', index: null, threshold: 6 }],
+      [treasury, GOVERNANCE, { owner: SPL_GOVERNANCE, bytes: governanceBytes() }, { type: 'governance', role: 'treasury', listed: true }],
+      [WITHDRAW, POOL, recorded(POOL), { type: 'stake_pool', program: POOL_PROGRAM, role: 'withdraw_authority' }],
+      [withdraw, key(45), pool, { type: 'stake_pool', program: key(46), pool: key(45), role: 'withdraw_authority' }],
+    ];
+    for (const [address, account, value, want] of cases) {
+      const chain = chainOf({ accounts: { [account]: value } });
+      const { node } = await resolveOne(chain, { address, known: SYSTEM_ACCOUNT, candidates: [account], history: true });
+      expect(node, address).toMatchObject({ status: 'verified', controller: want, found: { source: 'known' } });
+      expect(chain.counts()).toEqual({ getMultipleAccounts: 1 });
+    }
+  });
+
+  describe('one that does not derive the address', () => {
+    const cut = squadsV4Bytes({ threshold: 2, members: Array.from({ length: 130 }, (_, i) => ({ key: key(i + 1), mask: 7 })) });
+    const broken = recorded(V4_KAMINO).bytes.slice();
+    broken[0] ^= 1;
+    const WRONG = [
+      ['another multisig', V4_JUPITER, recorded(V4_JUPITER)],
+      ['a multisig of another program', V3, recorded(V3)],
+      ['a closed account', key(90), undefined],
+      ['an account of the same address under another owner', key(90), { ...recorded(V4_KAMINO), owner: SYSTEM_PROGRAM }],
+      ['bytes that do not decode', key(90), { owner: SQUADS_V4, bytes: broken }],
+      ['an account longer than the bytes read', key(90), { owner: SQUADS_V4, bytes: cut }],
+      ['a governance outside the listed programs', GOVERNANCE, { owner: FORK, bytes: governanceBytes() }],
+    ];
+    const HISTORY = [
+      ['found in a transaction', { signatures: { [VAULT_0]: [entry(1)] }, transactions: { [sig(1)]: squadsExecute(V4_KAMINO, VAULT_0) } }],
+      ['no history', {}],
+      ['history that names no controller', { signatures: { [VAULT_0]: [entry(1), entry(2)] }, transactions: { [sig(1)]: plain(VAULT_0, 1), [sig(2)]: plain(VAULT_0, 2) } }],
+      ['a refused history', { fail: { getSignaturesForAddress: { status: 403 } } }],
+    ];
+    for (const [wrong, address, account] of WRONG) {
+      it(`is ignored (${wrong}): the history lookup gives the same answer with the same requests`, async () => {
+        for (const [name, history] of HISTORY) {
+          const accounts = { ...KAMINO, ...(account && { [address]: account }) };
+          const request = { address: VAULT_0, known: SYSTEM_ACCOUNT, history: true };
+          const before = chainOf({ accounts, ...history });
+          const without = await resolveOne(before, request);
+          const after = chainOf({ accounts, ...history });
+          const withWrong = await resolveOne(after, { ...request, candidates: [address] });
+          expect(withWrong.node, name).toEqual(without.node);
+          expect(withWrong.result.floor, name).toEqual(without.result.floor);
+          const asked = (chain) => chain.requests.map((r) => JSON.stringify([r.method, r.params]));
+          expect(asked(after), name).toEqual([JSON.stringify(['getMultipleAccounts', [[address], READ_OPTIONS]]), ...asked(before)]);
+        }
+      });
+    }
+
+    it('is ignored when its read fails, and the address is not reported as unread', async () => {
+      for (const failure of [{ status: 403 }, { code: -32602 }, { status: 500 }, { throws: true }]) {
+        const chain = chainOf({
+          accounts: KAMINO, signatures: { [VAULT_0]: [entry(1)] }, transactions: { [sig(1)]: squadsExecute(V4_KAMINO, VAULT_0) },
+          fail: { getMultipleAccounts: (r) => (r.params[0].includes(key(90)) ? failure : null) },
+        });
+        const { node } = await resolveOne(chain, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [key(90)], history: true });
+        expect(node).toMatchObject({ status: 'verified', found: { source: 'transaction', signature: sig(1) } });
+        const empty = chainOf({ fail: { getMultipleAccounts: failure } });
+        expect((await resolveOne(empty, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [key(90)], history: true })).node.gap).toEqual({ code: 'no_history' });
+      }
+      // Nor is an address of the same run whose account was given, when it is the candidate that could not be read.
+      const both = chainOf({ fail: { getMultipleAccounts: { status: 403 } } });
+      const { nodes } = await engineOn(both).resolve([{ address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V3] }, { address: V3, known: { owner: SQUADS_V3, bytes: null, space: null } }]);
+      expect([...nodes.values()].map((n) => n.gap)).toEqual([{ code: 'not_tried' }, { code: 'not_tried' }]);
+    });
+
+    it('does not hide one that does: they are tried in order', async () => {
+      const chain = chainOf({ accounts: { ...KAMINO, [V4_JUPITER]: recorded(V4_JUPITER) } });
+      const { node } = await resolveOne(chain, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_JUPITER, key(90), V4_KAMINO], history: true });
+      expect(node).toMatchObject({ status: 'verified', controller: { multisig: V4_KAMINO }, found: { source: 'known' } });
+      expect(chain.counts()).toEqual({ getMultipleAccounts: 1 });
+    });
+  });
+
+  it('never makes a multisig account sign for itself', async () => {
+    for (const [address, code] of [[V3, 'v3_multisig_account'], [V4_KAMINO, 'v4_multisig_account']]) {
+      const other = address === V3 ? V4_KAMINO : V3;
+      // Given, or read here together with the candidate.
+      const given = chainOf();
+      expect((await resolveOne(given, { address, known: recorded(address), candidates: [address, other], history: true })).node).toEqual({ address, status: 'not_identified', gap: { code } });
+      expect(given.requests).toHaveLength(0);
+      const read = chainOf({ accounts: { [address]: recorded(address), [other]: recorded(other) } });
+      expect((await resolveOne(read, { address, candidates: [address, other], history: true })).node).toEqual({ address, status: 'not_identified', gap: { code } });
+      expect(read.counts()).toEqual({ getMultipleAccounts: 1 });
+      // Named for an address whose own account the caller could not give as bytes: not even tried.
+      const unknown = chainOf({ accounts: { [address]: recorded(address) } });
+      expect((await resolveOne(unknown, { address, known: null, candidates: [address], history: true })).node.gap).toEqual({ code: 'no_history' });
+      expect(reads(unknown)).toEqual([]);
+    }
+    // A multisig in front of another one's address is not its controller either.
+    const chain = chainOf({ accounts: { [V3]: recorded(V3) } });
+    expect((await resolveOne(chain, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V3], history: true })).node.status).toBe('not_identified');
+  });
+
+  it('identifies an address that gets no history pass', async () => {
+    const chain = chainOf({ accounts: KAMINO });
+    expect((await resolveOne(chain, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_KAMINO] })).node.found).toEqual({ source: 'known' });
+    const wrong = chainOf();
+    expect((await resolveOne(wrong, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [key(90)] })).node.gap).toEqual({ code: 'not_tried' });
+    expect(wrong.counts()).toEqual({ getMultipleAccounts: 1 });
+  });
+
+  it('leaves the place in the history of an address it settled to the next one, and keeps it otherwise', async () => {
+    const vault1 = await v4VaultPda(V4_KAMINO, 1);
+    const requests = (candidates) => [
+      { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates, history: true },
+      { address: JUPITER_VAULT_0, known: SYSTEM_ACCOUNT, history: true },
+      { address: vault1, known: SYSTEM_ACCOUNT, history: true },
+    ];
+    const asked = (chain) => chain.requests.filter((r) => r.method === 'getSignaturesForAddress').map((r) => r.params[0]);
+    const right = chainOf({ accounts: KAMINO });
+    const settled = await engineOn(right).resolve(requests([V4_KAMINO]));
+    expect(settled.nodes.get(VAULT_0).found).toEqual({ source: 'known' });
+    expect(settled.nodes.get(vault1).gap).toEqual({ code: 'no_history' });
+    expect(asked(right)).toEqual([JUPITER_VAULT_0, vault1]);
+    expect(right.count('getFirstAvailableBlock')).toBe(1);
+
+    const wrong = chainOf();
+    const open = await engineOn(wrong).resolve(requests([key(90)]));
+    expect(open.nodes.get(VAULT_0).gap).toEqual({ code: 'no_history' });
+    expect(open.nodes.get(vault1).gap).toEqual({ code: 'skipped', limit: 2 });
+    expect(asked(wrong)).toEqual([JUPITER_VAULT_0, VAULT_0]);
+  });
+
+  it('are joined over the requests of one address, and anything but an address is dropped', async () => {
+    const chain = chainOf({ accounts: KAMINO });
+    const result = await engineOn(chain).resolve([
+      { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [null, 7, 'not an address', key(90), VAULT_0] },
+      { address: VAULT_0, candidates: 'not a list' },
+      { address: VAULT_0, candidates: [key(90), V4_KAMINO] },
+    ]);
+    expect(result.nodes.get(VAULT_0).found).toEqual({ source: 'known' });
+    expect(reads(chain)).toEqual([[key(90), V4_KAMINO]]);
+  });
+
+  it('costs no read when the run holds its account already', async () => {
+    const chain = chainOf();
+    const result = await engineOn(chain).resolve([{ address: V4_KAMINO, known: recorded(V4_KAMINO) }, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_KAMINO], history: true }]);
+    expect(result.nodes.get(VAULT_0).found).toEqual({ source: 'known' });
+    expect(chain.requests).toHaveLength(0);
+  });
+
+  it('keeps the limits: accounts per request, candidates per run, requests and derivations', async () => {
+    const wrong = Array.from({ length: 30 }, (_, i) => key(100 + i));
+    const accounts = { ...Object.fromEntries(wrong.map((a, i) => [a, multisigOf(i + 1)])), ...KAMINO };
+    const history = { signatures: { [VAULT_0]: [entry(1)] }, transactions: { [sig(1)]: squadsExecute(V4_KAMINO, VAULT_0) } };
+
+    const many = chainOf({ accounts, ...history });
+    const { node, result } = await resolveOne(many, { address: VAULT_0, candidates: [...wrong, V4_KAMINO], history: true });
+    // The address and 9 candidates in the first request, the tenth in another, none of the rest.
+    expect(reads(many).map((list) => list.length)).toEqual([10, 1, 1]);
+    expect(reads(many).flat().slice(0, 11)).toEqual([VAULT_0, ...wrong.slice(0, 10)]);
+    // Two wrong Squads v4 multisigs cost 256 vaults each; no third one is tried, and history finds the controller.
+    expect(node).toMatchObject({ status: 'verified', found: { source: 'transaction', signature: sig(1) } });
+    expect(result.stats.derivations).toBe(2 * 256 + 1 + 16 * 3);
+    expect(result.stats.derivations).toBeLessThanOrEqual(SCAN_LIMITS.maxDerivations);
+
+    for (const maxCalls of [1, 2, 3, 4]) {
+      const chain = chainOf({ accounts, ...history });
+      const { node: n, result: r } = await resolveOne(chain, { address: VAULT_0, candidates: wrong.slice(0, 2), history: true }, { maxCalls });
+      expect(chain.requests.length).toBeLessThanOrEqual(maxCalls);
+      expect(r.stats.calls).toBe(chain.requests.length);
+      expect(n.gap).toEqual({ code: 'calls', limit: maxCalls });
+    }
+
+    const capped = chainOf({ accounts, ...history });
+    const { node: stopped, result: cap } = await resolveOne(capped, { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: wrong.slice(0, 1), history: true }, { maxDerivations: 10 });
+    expect(cap.stats.derivations).toBe(10);
+    expect(stopped.gap).toEqual({ code: 'derivations', limit: 10 });
+  });
+
+  it('the deadline while one is read: time, and no history request', async () => {
+    const chain = chainOf({ on: ({ init }) => hang(init) });
+    const result = await engineOn(chain, { deadlineMs: 30 }).resolve([{ address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_KAMINO], history: true }]);
+    expect(result.nodes.get(VAULT_0).gap).toEqual({ code: 'time', limitMs: 30 });
+    expect(chain.counts()).toEqual({ getMultipleAccounts: 1 });
+    expect(chain.requests.every((r) => r.init.signal.aborted)).toBe(true);
+  });
+
+  it('a caller\'s abort while one is read: resolve rejects with its reason and starts no request after it', async () => {
+    const controller = new AbortController();
+    const reason = new Error('a newer scan started');
+    const chain = chainOf({
+      on: ({ init }) => {
+        controller.abort(reason);
+        return hang(init);
+      },
+    });
+    await expect(engineOn(chain).resolve([{ address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_KAMINO], history: true }], { signal: controller.signal })).rejects.toBe(reason);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(chain.counts()).toEqual({ getMultipleAccounts: 1 });
+  });
+
+  it('random ones only ever verify an address that derives from them', async () => {
+    const next = prng(1216);
+    const pick = (list) => list[next() % list.length];
+    const pairs = { [VAULT_0]: V4_KAMINO, [JUPITER_VAULT_0]: V4_JUPITER, [V3_AUTHORITY_1]: V3, [CORAL_SIGNER]: CORAL, [WITHDRAW]: POOL };
+    const stored = [...Object.values(pairs), key(40), key(41)];
+    for (let run = 0; run < 150; run++) {
+      const accounts = Object.fromEntries(Object.values(pairs).flatMap((a) => (next() % 4 ? [[a, recorded(a)]] : [])));
+      for (const a of [key(40), key(41)]) accounts[a] = { owner: pick([SQUADS_V4, SQUADS_V3, CORAL_MULTISIG, SPL_GOVERNANCE, POOL_PROGRAM, key(30)]), bytes: randomBytes(next, next() % 300), space: 5000 };
+      const chain = chainOf({ accounts, fail: { getMultipleAccounts: pick([null, null, null, { status: 403 }, { throws: true }]) } });
+      const requests = Array.from({ length: 1 + (next() % 4) }, () => ({
+        address: pick(Object.keys(pairs)), known: pick([undefined, null, SYSTEM_ACCOUNT]), history: next() % 2 === 0, candidates: Array.from({ length: next() % 4 }, () => pick(stored)),
+      }));
+      const { nodes, stats } = await engineOn(chain).resolve(requests);
+      expect(stats.calls).toBeLessThanOrEqual(SCAN_LIMITS.maxCalls);
+      expect(stats.derivations).toBeLessThanOrEqual(SCAN_LIMITS.maxDerivations);
+      for (const [address, node] of nodes) {
+        if (node.status !== 'verified') continue;
+        const named = requests.filter((r) => r.address === address).flatMap((r) => r.candidates);
+        const c = node.controller;
+        expect(node.found).toEqual({ source: 'known' });
+        expect(c.multisig ?? c.pool).toBe(pairs[address]);
+        expect(named).toContain(pairs[address]);
+      }
+    }
+  }, 60_000);
+});
+
 describe('gaps', () => {
   const pdaRequest = { address: VAULT_0, known: SYSTEM_ACCOUNT, history: true };
 
@@ -525,6 +781,7 @@ describe('API', () => {
     expect(Object.isFrozen(SCAN_LIMITS.passes)).toBe(true);
     expect(Object.isFrozen(SCAN_LIMITS.retryMs)).toBe(true);
     expect(SCAN_LIMITS).toMatchObject({ maxCalls: 12, deadlineMs: 6000, timeoutMs: 4000, historyTargets: 2, sigLimit: 40, txsPerTarget: 4, txsTotal: 6, concurrency: 2, accountSlice: 4096 });
+    expect(SCAN_LIMITS).toMatchObject({ maxCandidates: 10, candidateDerivations: 512, accountsPerCall: 10 });
   });
 
   it('refuses passes other than latest and related, and an engine without endpoints', () => {

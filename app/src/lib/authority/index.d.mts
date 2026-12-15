@@ -59,13 +59,16 @@ export type ResolveRequest = {
   address: string;
   /** The account the caller read, null for no account, undefined (or left out) to have it read. */
   known?: Known | null;
+  /** Controller accounts to try before history: one counts only when `address` derives from it as read now. */
+  candidates?: readonly string[];
   /** The address may get a pass over its latest transactions. */
   history?: boolean;
   /** Pass 2: a ProgramData with its deploy slot, or a loader-v4 program with its slot. */
   related?: { address: string; lastSlot?: number }[];
 };
 
-export type Found = { source: 'account' } | { source: 'transaction'; signature: string };
+/** 'account': the address's own account. 'known': one of the request's candidates. */
+export type Found = { source: 'account' } | { source: 'known' } | { source: 'transaction'; signature: string };
 
 export type Gap =
   | { code: 'no_history' }
@@ -106,12 +109,15 @@ export type ScanLimits = {
   readonly deadlineMs: number;
   readonly timeoutMs: number;
   readonly retryMs: readonly number[];
+  readonly maxCandidates: number;
+  readonly candidateDerivations: number;
   readonly historyTargets: number;
   readonly sigLimit: number;
   readonly txsPerTarget: number;
   readonly txsTotal: number;
   readonly concurrency: number;
   readonly reserveCalls: number;
+  readonly accountsPerCall: number;
   readonly accountSlice: number;
   readonly maxVaultIndex: number;
   readonly sameTxIndices: number;
