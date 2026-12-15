@@ -130,6 +130,8 @@ const copy = {
   censusFootMint: 'have a mint authority ({value})',
   censusFootSingleKey: 'can be minted by a single Ed25519 key on its own ({value})',
   censusFootMultisigs: 'Squads and Coral multisigs found; every member is a plain Ed25519 key',
+  censusMintNote:
+    'The {single} tokens that one Ed25519 key can mint on its own: {direct} have a single key as mint authority, and {multisig} use an SPL Token multisig with a threshold of 1 that lists at least one plain key.',
   censusScope:
     "The protocols' listed Solana TVL adds up to {tvl}, with some overlap. The tokens' full supply comes to {value} at the prices read in the same run.",
   censusContext:

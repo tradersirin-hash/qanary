@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import raw from '../../../docs/readiness/2026-11.md?raw';
 import { t } from '../copy';
-import { CENSUS } from '../data/readiness';
+import { CENSUS, TOKEN_TABLE } from '../data/readiness';
 import { REPO_URL } from '../lib/links';
 import { PATHS } from '../lib/router';
 import { escapeRe, textOf, wordsOf } from '../testText';
@@ -33,6 +33,14 @@ describe('Readiness page', () => {
     for (const table of CENSUS.tables) for (const cell of [table.title, ...table.head, ...table.rows.flat()]) expect(text).toContain(cell);
     expect(text).toContain(t('censusContext'));
     expect(text).toContain(t('censusLimitSnapshot', { slot: CENSUS.slot }));
+  });
+
+  it('says under the token table how its single-key row and the headline figure fit together', () => {
+    const note = t('censusMintNote', { single: CENSUS.singleKeyMint, direct: CENSUS.singleKeyMintDirect, multisig: CENSUS.singleKeyMintMultisig });
+    const tables = text.slice(text.indexOf(TOKEN_TABLE));
+    expect(text.split(note)).toHaveLength(2);
+    expect(tables.indexOf(note)).toBeGreaterThan(0);
+    expect(tables.indexOf(note)).toBeLessThan(tables.indexOf(CENSUS.tables[4].title));
   });
 
   it('links the report and its hash line, and shows the hash', () => {

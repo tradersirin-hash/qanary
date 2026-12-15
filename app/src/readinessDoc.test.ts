@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../../docs/readiness/2026-11.md?raw';
 import { t } from './copy';
-import { CENSUS, type CensusTable } from './data/readiness';
+import { CENSUS, TOKEN_TABLE, type CensusTable } from './data/readiness';
 
 // The Readiness page shows census #1 in aggregates. Every figure and table cell must equal docs/readiness/2026-11.md.
 const doc = raw.replace(/\r\n/g, '\n');
@@ -50,6 +50,16 @@ describe('the Readiness page and docs/readiness/2026-11.md', () => {
   it('shows every table exactly as the doc has it', () => {
     expect(docTables()).toHaveLength(5);
     expect(CENSUS.tables).toEqual(docTables());
+  });
+
+  it('splits the tokens a single key can mint as the doc does', () => {
+    const { singleKeyMint: all, singleKeyMintValue: value, singleKeyMintDirect: direct, singleKeyMintMultisig: multisig } = CENSUS;
+    expect(doc).toContain(
+      `**For ${all} tokens (${value}), one Ed25519 key can mint on its own:** ${direct} have a single key as mint authority, and ${multisig} use an SPL Token multisig with a threshold of 1 that lists at least one plain key.`,
+    );
+    expect(direct + multisig).toBe(all);
+    const row = CENSUS.tables.find((x) => x.title === TOKEN_TABLE)!.rows.find((r) => r[0] === 'Single Ed25519 key')!;
+    expect(row[1]).toBe(String(direct));
   });
 
   it("publishes the hash in the doc's hash line", () => {

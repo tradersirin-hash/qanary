@@ -1,5 +1,5 @@
 import { t } from '../copy';
-import { CENSUS, type CensusTable } from '../data/readiness';
+import { CENSUS, TOKEN_TABLE, type CensusTable } from '../data/readiness';
 import { REPO_URL } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
 import { HOW_WE_KNOW } from './HowWeKnow';
@@ -15,7 +15,7 @@ const EXTERNAL = 'inline-flex items-center gap-1 font-medium text-canary hover:u
  * The box is `relative` so it is the containing block of the hidden header qualifiers (`sr-only` is absolutely
  * positioned): without it they sit outside the scroll box and widen the whole page on a phone.
  */
-function CensusTableView({ table, id }: { table: CensusTable; id: string }) {
+function CensusTableView({ table, id, note }: { table: CensusTable; id: string; note?: string }) {
   const align = (k: number) => table.numeric.includes(k) && 'text-right';
   // A header the table repeats (the token table's two "Value" columns) gets a hidden qualifier from the column before
   // it ("Mint authority: tokens" gives "mint authority"), so a screen reader can tell the columns apart.
@@ -66,6 +66,7 @@ function CensusTableView({ table, id }: { table: CensusTable; id: string }) {
           </tbody>
         </table>
       </div>
+      {note && <p className={cn('mt-3', PROSE)}>{note}</p>}
     </div>
   );
 }
@@ -102,7 +103,16 @@ export function Readiness() {
 
       <div className="mt-12 space-y-10">
         {c.tables.map((table, i) => (
-          <CensusTableView key={table.title} table={table} id={`census-table-${i + 1}`} />
+          <CensusTableView
+            key={table.title}
+            table={table}
+            id={`census-table-${i + 1}`}
+            note={
+              table.title === TOKEN_TABLE
+                ? t('censusMintNote', { single: c.singleKeyMint, direct: c.singleKeyMintDirect, multisig: c.singleKeyMintMultisig })
+                : undefined
+            }
+          />
         ))}
       </div>
       <p className={cn('mt-6', PROSE)}>

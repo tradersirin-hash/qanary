@@ -3,10 +3,13 @@
  *  its inputs file (addresses) into the app. */
 export type CensusTable = { title: string; head: string[]; rows: string[][]; numeric: number[] };
 
+/** The table the Readiness page adds the single-key note to. */
+export const TOKEN_TABLE = 'Tokens by mint and freeze authority';
+
 export const CENSUS: {
   doc: string; readAt: string; slot: string; programs: number; upgradeable: number; protocols: number; protocolsTvl: string;
   protocolsNoTimeLock: number; tokens: number; tokensValue: string; mintAuthority: number; mintAuthorityValue: string;
-  singleKeyMint: number; singleKeyMintValue: string; multisigs: number; sha256: string; tables: CensusTable[];
+  singleKeyMint: number; singleKeyMintValue: string; singleKeyMintDirect: number; singleKeyMintMultisig: number; multisigs: number; sha256: string; tables: CensusTable[];
 } = {
   doc: 'docs/readiness/2026-11.md',
   readAt: '7 November 2026 at 08:24:12 UTC',
@@ -22,6 +25,9 @@ export const CENSUS: {
   mintAuthorityValue: '$21.64B',
   singleKeyMint: 5,
   singleKeyMintValue: '$3.80B',
+  // The two parts of singleKeyMint. The token table shows only the first as "Single Ed25519 key".
+  singleKeyMintDirect: 2,
+  singleKeyMintMultisig: 3,
   multisigs: 26,
   sha256: '334b03a1f201c808b02f43e2e1be05e2461aa47726108eb1714a07d31e1b91b0',
   tables: [
@@ -64,7 +70,7 @@ export const CENSUS: {
       numeric: [1, 2],
     },
     {
-      title: 'Tokens by mint and freeze authority',
+      title: TOKEN_TABLE,
       head: ['Authority', 'Mint authority: tokens', 'Value', 'Freeze authority: tokens', 'Value'],
       rows: [
         ['No authority (unset or revoked)', '5', '$7.74B', '13', '$11.25B'],
