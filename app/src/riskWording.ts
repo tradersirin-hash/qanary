@@ -1,11 +1,11 @@
 /** Wording Qanary never publishes about a program, token or protocol: risk labels, scores, ratings, grades and rankings,
  *  calling something vulnerable or unsafe, and calling anything quantum-proof. copy.test.ts applies it to every copy key,
- *  docWording.test.ts to README.md, docs/scan.md, docs/atlas.md and every census in docs/readiness/. A negation ("no score", "not
- *  exploitable", "does not make ... quantum-proof") is allowed.
+ *  docWording.test.ts to README.md, docs/scan.md, docs/atlas.md and every census in docs/readiness/. A negation ("no
+ *  score", "not exploitable", "does not make ... quantum-proof") is allowed.
  *
  *  It is narrower than the word list copy.test.ts applies to the Scan result keys (danger, risk, critical, safe, secure,
  *  score, rank, exploitable, quantum-proof, matched anywhere), because that list also matches ordinary prose in the docs:
- *  README.md lines 88 to 90 ("does not make ... quantum-proof", "exactly as safe as that key"), docs/scan.md lines 3,
+ *  README.md lines 90 to 92 ("does not make ... quantum-proof", "exactly as safe as that key"), docs/scan.md lines 3,
  *  109, 210, 245, 359, 364 and 365 (among them "no score", "not exploitable today", "Critical" as a heading word) and the
  *  census lines 112, 113 and 142 ("risk curators", "Excluded before ranking"). So it leaves bare "risk" and "rank"
  *  alone, and a selection by supply or TVL is not a ranking of protocols or tokens. */

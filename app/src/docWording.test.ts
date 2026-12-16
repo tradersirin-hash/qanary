@@ -4,6 +4,8 @@ import atlasDoc from '../../docs/atlas.md?raw';
 import scanDoc from '../../docs/scan.md?raw';
 import submission from '../../docs/SUBMISSION.md?raw';
 import watchReadme from '../../watch/README.md?raw';
+import { PATHS } from './lib/router';
+import { NAV } from './pages';
 import { RISK_WORDING, riskWordingHits, tokenFundingHits } from './riskWording';
 
 // The published docs follow the same rule as the site's copy: no risk labels, scores or ratings, and nothing named as
@@ -30,6 +32,11 @@ describe('published docs', () => {
       expect(text, name).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,44}pump\b/);
       expect(text, name).toContain('Qanary does not sell a token.');
     }
+  });
+
+  it('the README lists every page of the site, in the order of the header', () => {
+    const list = readme.match(/one page per part \(([^)]*)\)/)![1];
+    expect([...list.matchAll(/`([^`]+)`/g)].map((m) => m[1])).toEqual(NAV.map((n) => PATHS[n.page]));
   });
 
   it('the README states the Solana Foundation plan with its date, and the README and docs/scan.md never say Falcon was picked', () => {

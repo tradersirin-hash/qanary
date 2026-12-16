@@ -1,6 +1,6 @@
 # Qanary
 
-**The quantum canary for Solana.** Qanary shows who can change the Solana programs and tokens you rely on (one key, a multisig or a program), how strong that control is, which of those keys a future quantum computer could break, and how each fact was read. Its readiness census publishes the same answers for Solana's largest protocols and tokens, in aggregates only. On devnet it also runs a public on-chain flag that flips once someone proves elliptic-curve keys can be broken, and a post-quantum vault demo.
+**The quantum canary for Solana.** Qanary shows who can change the Solana programs and tokens you rely on (one key, a multisig or a program), how strong that control is, which of those keys a future quantum computer could break, and how each fact was read. Its readiness census publishes the same answers for Solana's largest protocols and tokens, in aggregates only. Its Atlas shows which programs several protocols rely on, who can change them, and how many signer keys sit on more than one of the multisigs behind them. On devnet it also runs a public on-chain flag that flips once someone proves elliptic-curve keys can be broken, and a post-quantum vault demo.
 
 **Live:** https://qanary.xyz (Scan on mainnet, read-only; Vault and Bounty on devnet) · **X:** [@Qanaryxyz](https://x.com/Qanaryxyz)
 
@@ -44,7 +44,7 @@ cd app && npm install && npm run dev
 cd onchain && bash scripts/wsl-build.sh
 ```
 
-`app/.npmrc` disables install scripts; dependencies are pinned exactly. The web app has one page per part (`/`, `/readiness`, `/how`, `/vault`, `/bounty`, `/qday`, `/roadmap`); `app/vercel.json` serves `index.html` for every path outside `/assets/` and `/api/`, so a new page needs no change there, and sets the security headers. Its Content-Security-Policy allows scripts only from the site itself, and `fetch` requests (`connect-src`) only to the site itself and the listed RPC and price hosts. That makes it harder for injected code to send a recovery phrase elsewhere, but a CSP cannot stop a page from navigating to another site, so it is a second line of defense, not a guarantee. A new RPC host (for example through `VITE_SOLANA_RPC` or `VITE_DEVNET_RPC`) must be added to `connect-src` there, and the build fails until it is. `npm test` runs the app's unit tests. CI checks the packages the site ships against npm's advisory database, and the whole tree, build tools included, for high-severity advisories.
+`app/.npmrc` disables install scripts; dependencies are pinned exactly. The web app has one page per part (`/`, `/atlas`, `/readiness`, `/qday`, `/how`, `/vault`, `/bounty`, `/roadmap`); `app/vercel.json` serves `index.html` for every path outside `/assets/` and `/api/`, so a new page needs no change there, and sets the security headers. Its Content-Security-Policy allows scripts only from the site itself, and `fetch` requests (`connect-src`) only to the site itself and the listed RPC and price hosts. That makes it harder for injected code to send a recovery phrase elsewhere, but a CSP cannot stop a page from navigating to another site, so it is a second line of defense, not a guarantee. A new RPC host (for example through `VITE_SOLANA_RPC` or `VITE_DEVNET_RPC`) must be added to `connect-src` there, and the build fails until it is. `npm test` runs the app's unit tests. CI checks the packages the site ships against npm's advisory database, and the whole tree, build tools included, for high-severity advisories.
 
 `wsl-build.sh` builds only from the committed `Cargo.lock` and fails if the lock is stale or the build changes it; `onchain/Anchor.toml` pins Anchor 1.2.1 and Agave 4.3.0. CI (`.github/workflows/ci.yml`) builds both programs for SBF the same way and runs every Rust test against them, the LiteSVM suites included, and fails if the test count shown on the site is out of date. CI also checks formatting against `onchain/rustfmt.toml` and runs clippy with warnings as errors.
 
@@ -66,18 +66,20 @@ Qanary Scan, Qanary Vault and Qanary Watch (built for a closed pilot beta, not r
 - **Change monitors.** [Helius Watchtower](https://github.com/helius-labs/watchtower), the Solana Foundation's [Solana Microscope](https://github.com/solana-foundation/solana-microscope), the Squads [multisig monitor](https://github.com/Solana-Multisig-Tools/multisig-monitor) and [Range](https://docs.range.org/alerting/introduction) alert a team when the programs and multisigs it watches change: upgrades, authority transfers, and member, threshold or time-lock changes.
 - **Post-quantum vaults.** Blueshift published a [Winternitz vault](https://github.com/blueshift-gg/solana-winternitz-vault) for Solana in January 2025, holding lamports behind hash-based one-time signatures. Qanary Vault is another design in this space (a devnet demo, unaudited, with new work paused) and doubles as the reference program that reads the canary.
 - **Exposure checks.** [QuantumTrace](https://quantumtrace.vercel.app) offers a free, read-only quantum-exposure check for Solana and EVM addresses.
+- **Dependency maps.** [solgov.xyz](https://solgov.xyz) maps the dependencies between named Solana protocols and lists who can upgrade their programs, for more protocols than the Atlas covers.
 
 What Qanary adds:
 
 - **Answers for anyone who depends on a program or token**, not only for the team that runs it: who can change it, how strong that control is (one Ed25519 key, m of n multisig keys, a time lock, or no key at all), and how that was established (read from the account, confirmed by re-deriving the address, or inferred from transactions and marked unconfirmed). Scan reads the authorities of any Solana address; the census answers all three for the 62 programs behind Solana's 25 largest DeFi protocols and for 22 large tokens.
 - **A repeatable public census.** [Solana quantum readiness](docs/readiness/2026-11.md) publishes aggregates only, from an open script that anyone can re-run, so the same questions can be asked again and changes show over time. November 2026 is the first edition.
+- **Shared control, as data.** The [Atlas](https://qanary.xyz/atlas) follows each shared program to the multisig that can upgrade it and to the protocols that rely on it, counts the signer keys those multisigs have in common, and says what changed since the read before. A reader can check each shared program on chain from the page. [docs/atlas.md](docs/atlas.md) gives the method, the fields and the steps to run it again.
 - **A canary flag that programs can read.** The bounty's `tripped` flag is set on-chain by proof that someone can sign with an Ed25519 key nobody holds (a bounty claim, or a drop in that key's honeypot), not by a trusted signer. It runs on devnet for now, where any program can read it and close its classical paths.
 
 ## Funding and independence
 
-Qanary is free and open source under the Apache-2.0 license, and everything it runs is free to use: Scan, the readiness census, the devnet canary and the devnet vault demo. No paid tiers are offered, and nothing is for sale.
+Qanary is free and open source under the Apache-2.0 license, and everything it runs is free to use: Scan, the Atlas, the readiness census, the devnet canary and the devnet vault demo. No paid tiers are offered, and nothing is for sale.
 
-So far Qanary has been funded by small prizes. It is applying for grants. The census publishes aggregates only and does not rate any single protocol or token.
+So far Qanary has been funded by small prizes. It is applying for grants. The census publishes aggregates only and does not rate any single protocol or token. The Atlas names protocols and programs, states who can change each program, and rates none of them.
 
 Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.
 
@@ -98,6 +100,7 @@ The plan, with no dates promised: a readiness census every quarter; Scan v2, whi
 ## Reports
 
 - [Solana quantum readiness, November 2026](docs/readiness/2026-11.md): who can upgrade the 62 programs behind Solana's 25 largest DeFi protocols, and who can mint or freeze 22 large Solana tokens. Aggregates only, read-only, re-runnable with `app/scripts/readiness.mjs`. The site shows the same figures at [qanary.xyz/readiness](https://qanary.xyz/readiness), and a test keeps them equal to the report.
+- [The Atlas](https://qanary.xyz/atlas): the programs several of those protocols rely on, who can change them and what changed since the read before. Its data is `app/src/data/atlas.json`, and [docs/atlas.md](docs/atlas.md) says how it is read. The page shows a snapshot with its date and slot.
 
 ## License
 
