@@ -426,6 +426,8 @@ describe('programs', () => {
     putUpgradeable(program, programData, KEY);
     const report = await scanSolana(program);
     expect(report).toMatchObject({ kind: 'program', control: { address: KEY, kind: 'exposed' } });
+    // The slot of the last deploy comes with the same read.
+    expect(report).toHaveProperty('deploySlot', 9);
     expect(calls('getAccountInfo')).toBe(2);
   });
 
@@ -437,7 +439,7 @@ describe('programs', () => {
 
   it('reads a loader v4 program and a builtin in 1 call', async () => {
     putLoaderV4(program, KEY, 1);
-    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: { address: KEY } });
+    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: { address: KEY }, deploySlot: 9 });
     expect(calls('getAccountInfo')).toBe(1);
 
     chain.state.calls = {};
@@ -447,7 +449,9 @@ describe('programs', () => {
 
     chain.state.calls = {};
     chain.state.accounts.set(program, { owner: NATIVE_LOADER, executable: true, data: new TextEncoder().encode('solana_config_program') });
-    expect(await scanSolana(program)).toMatchObject({ kind: 'program', control: 'builtin' });
+    const builtin = await scanSolana(program);
+    expect(builtin).toMatchObject({ kind: 'program', control: 'builtin' });
+    expect(builtin).not.toHaveProperty('deploySlot');
     expect(calls('getAccountInfo')).toBe(1);
   });
 });

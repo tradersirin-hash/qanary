@@ -244,7 +244,12 @@ type WalletCard = {
   controller?: Controller;
   gap?: ControllerGap;
 };
-type ProgramCard = { kind: 'program'; control: ProgramControl };
+type ProgramCard = {
+  kind: 'program';
+  control: ProgramControl;
+  /** The slot of its last deploy, from the account that holds its upgrade authority; left out when its loader keeps none. */
+  deploySlot?: number;
+};
 type ControlledCard = {
   kind: 'controlled';
   title: Key;
@@ -1092,7 +1097,11 @@ async function scanCard(r: Reader, a: Address, options: ScanOptions): Promise<Sc
   // Wallets: system-owned or not yet created. PDAs that hold SOL (e.g. multisig vaults) land here too.
   if (!head || head.owner === SYSTEM_PROGRAM) return scanWallet(r, a, head, options);
 
-  if (head.executable) return chainOnly({ kind: 'program', control: await lookupControl(r, await programControl(r, a, head.owner, head.bytes), options) });
+  if (head.executable) {
+    const read = await programControl(r, a, head.owner, head.bytes);
+    const deploySlot = read.related?.lastSlot;
+    return chainOnly({ kind: 'program', control: await lookupControl(r, read, options), ...(deploySlot !== undefined && { deploySlot }) });
+  }
 
   if (head.owner === LOADER_UPGRADEABLE) {
     if (head.bytes[0] === 3) {
