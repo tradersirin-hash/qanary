@@ -295,8 +295,10 @@ export function CheckResult({ check }: { check: Check | 'failed' }) {
 // ---------------------------------------------------------------------------------------------------------------
 // 2. Look up a protocol
 
-/** Facts in one line with a dot between them. The dot stays with the fact before it, so no wrapped line starts with one. */
+/** Facts in one line with a dot between them, no line without facts. The dot stays with the fact before it, so no wrapped
+ *  line starts with one. */
 function Facts({ className, items }: { className: string; items: ReactNode[] }) {
+  if (items.length === 0) return null;
   return (
     <p className={className}>
       {items.map((item, i) => (
@@ -325,7 +327,8 @@ function ProgramRow({ program, runs, entry }: { program: Program; runs: boolean;
             className={NOTE}
             items={[
               ...(deployed ? [changed(t(c.redeployed ? 'atlasRedeployedSince' : 'atlasNotRedeployedSince', since), c.redeployed)] : []),
-              changed(t(c.authority ? 'atlasNewAuthority' : 'atlasSameAuthority', since), c.authority !== null),
+              // A program that had no upgrade authority and has none now has no "same" one.
+              ...(c.authority || program.authority ? [changed(t(c.authority ? 'atlasNewAuthority' : 'atlasSameAuthority', since), c.authority !== null)] : []),
             ]}
           />
         )}
@@ -383,7 +386,7 @@ export function ProtocolEntry({ protocol, hidden }: { protocol: Protocol; hidden
           <h3 className="font-medium text-fg">{protocol.name}</h3>{' '}
           <span className="w-full text-xs text-fg-muted sm:ml-auto sm:w-auto">
             {n === 1 ? t('atlasProgram') : t('atlasPrograms', { n })}
-            {used > 0 && ` · ${t('atlasByAnother', { n: used })}`}
+            {used > 0 && ` · ${used === 1 ? t('atlasByAnother') : t('atlasByOthers', { n: used })}`}
           </span>
         </summary>
         {note && (

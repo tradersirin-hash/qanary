@@ -210,6 +210,26 @@ describe('protocol entries', () => {
     });
   });
 
+  it('count the programs other teams run, without giving two of them to one team', () => {
+    ATLAS.protocols.forEach((p, i) => {
+      const summary = textOf(ENTRIES[i].slice(0, ENTRIES[i].indexOf('</summary>')));
+      const used = p.programs.filter((x) => x.relation === 'uses').length;
+      const line = used === 0 ? null : used === 1 ? '1 run by another team' : `${used} run by other teams`;
+      if (line) expect(summary.endsWith(line), p.name).toBe(true);
+      else expect(summary, p.name).not.toContain('run by');
+    });
+  });
+
+  it('say nothing about a same or new upgrade authority on a program that has none, and leave no empty line for it', () => {
+    const withAuthority = (p: { programs: { id: string }[] }) => p.programs.filter((x) => PROGRAMS.get(x.id)!.authority !== null).length;
+    ATLAS.protocols.forEach((p, i) => {
+      const lines = textOf(ENTRIES[i]).split(/(?:Same|New) upgrade authority /).length - 1;
+      expect(lines, p.name).toBe(withAuthority(p));
+      expect(ENTRIES[i], p.name).not.toMatch(/<p[^>]*><\/p>/);
+    });
+    expect(ATLAS.programs.some((p) => p.authority === null)).toBe(true);
+  });
+
   it('are headings a screen reader can move between, with who can upgrade the programs one level below', () => {
     ATLAS.protocols.forEach((p, i) => {
       const headings = [...ENTRIES[i].matchAll(/<h([2-6])[^>]*>(.*?)<\/h\1>/g)].map((m) => [m[1], textOf(m[2])]);
