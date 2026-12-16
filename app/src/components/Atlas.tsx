@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { t } from '../copy';
 import { ATLAS, GROUPS, type Control, type Program, type Protocol } from '../data/atlas';
 import { longDate, short, utcMinute } from '../lib/format';
-import { REPO_URL, solscan } from '../lib/links';
+import { REGISTRY_URL, REPO_URL, solscan } from '../lib/links';
 import { Link, parseRoute, PATHS, sectionId, showSection } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import type { scanSolana } from '../lib/solana';
@@ -29,41 +29,16 @@ import {
   type ControlBlock,
   type Shared,
 } from './atlasFacts';
-import { ArrowUpRight, Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
-import { AddressChip, Badge, Button, Callout, Card, cn, DotList, FIELD, FIELD_LABEL, rich, Section, Spinner, Stat, StatGrid } from './ui';
+import { Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
+import {
+  AddressChip, Badge, Button, Callout, Card, cn, DotList, ExternalLink, FIELD, FIELD_LABEL, INLINE_LINK, NOTE, Part, PROSE, rich, Section, Spinner, Stat, StatGrid, StatusRow,
+} from './ui';
 
-const PROSE = 'max-w-3xl text-sm leading-6 text-fg-muted';
 const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
-const NOTE = 'text-xs leading-5 text-fg-muted';
-const INLINE_LINK = 'font-medium text-canary hover:underline';
-const REGISTRY_URL = 'https://github.com/solana-program/pq-key-registry';
 const SOLGOV_URL = 'https://solgov.xyz';
 
 const SLUGS: ReadonlySet<string> = new Set(ATLAS.protocols.map((p) => p.slug));
 const of = (part: number, total: number) => t('censusOf', { n: part, total });
-
-/** One of the page's five parts. A link to its id (/atlas#atlas-lookup) moves focus to its heading. */
-function Part({ id, title, sub, children }: { id: string; title: string; sub?: string; children: ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="mt-16">
-      <h2 id={`${id}-heading`} tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-hidden">
-        {title}
-      </h2>
-      {sub && <p className={cn('mt-3', PROSE)}>{sub}</p>}
-      {children}
-    </section>
-  );
-}
-
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className={cn('inline-flex items-center gap-1', INLINE_LINK)}>
-      {children}
-      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-      <span className="sr-only"> {t('opensNewTab')}</span>
-    </a>
-  );
-}
 
 /** Puts the place the visitor is at into the URL: a protocol's entry, or none. Back from another page then returns to it;
  *  without a fragment the browser restores the scroll position itself. Does nothing once another page is open. */
@@ -443,18 +418,6 @@ function ChangeRow({ change, onOpen }: { change: Change; onOpen: () => void }) {
           : [t('atlasChangeMultisig', { program: program.label }), ...changeLines(change)].join(' ')}
       </p>
     </li>
-  );
-}
-
-function StatusRow({ label, value, children }: { label: string; value: string; children: ReactNode }) {
-  return (
-    <div className="px-4 py-4 sm:grid sm:grid-cols-[16rem_minmax(0,1fr)] sm:gap-6 sm:px-5">
-      <dt className="text-sm leading-6 text-fg-muted">{label}</dt>
-      <dd className="mt-1 sm:mt-0">
-        <span className="block font-mono text-lg font-medium leading-6 tabular-nums text-fg">{value}</span>
-        <span className={cn('mt-1 block max-w-2xl', NOTE)}>{children}</span>
-      </dd>
-    </div>
   );
 }
 

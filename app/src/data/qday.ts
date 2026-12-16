@@ -19,6 +19,12 @@ export const ODDS = {
   url: 'https://globalriskinstitute.org/publication/quantum-threat-timeline-report-2025b/',
 };
 
+/** What /qday says about the PQ Key Registry comes from its README and, at this commit, its specification. */
+export const REGISTRY_SPEC = {
+  date: '2026-12-16',
+  url: 'https://github.com/solana-program/pq-key-registry/blob/359cd0b287ec8c6407c0c5d64109d40a0a21b041/docs/PROTOCOL.md',
+};
+
 /** Newest first in each group. */
 export const SOLANA_STATUS: Entry[] = [
   { date: '2026-12-08', text: 'pqSimd759', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/759' },

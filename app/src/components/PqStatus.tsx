@@ -1,6 +1,7 @@
 import { t } from '../copy';
 import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS, type Entry } from '../data/qday';
-import { Callout, Card, Section, SourceLink } from './ui';
+import { PqChain } from './PqChain';
+import { Callout, Card, Part, Section, SourceLink } from './ui';
 
 const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value };
 
@@ -22,12 +23,12 @@ function Timeline({ entries }: { entries: Entry[] }) {
   );
 }
 
-/** Where the move to post-quantum signatures stands: dated, sourced facts only, with no prediction. */
+/** What others state about the move to post-quantum signatures: dated, sourced facts only, with no prediction. */
 export function PqStatus() {
   return (
-    <div className="space-y-6">
+    <div className="mt-6 space-y-6">
       <Card>
-        <h2 className="mb-4 text-base font-semibold tracking-tight">{t('pqSolanaTitle')}</h2>
+        <h3 className="mb-4 text-base font-semibold tracking-tight">{t('pqSolanaTitle')}</h3>
         <Timeline entries={SOLANA_STATUS} />
         <Callout tone="info" title={t('pqGapTitle')} className="mt-5">
           {t('pqGap')}
@@ -35,11 +36,11 @@ export function PqStatus() {
       </Card>
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="mb-4 text-base font-semibold tracking-tight">{t('pqOtherTitle')}</h2>
+          <h3 className="mb-4 text-base font-semibold tracking-tight">{t('pqOtherTitle')}</h3>
           <Timeline entries={OTHER_CHAINS} />
         </Card>
         <Card>
-          <h2 className="mb-4 text-base font-semibold tracking-tight">{t('pqHardwareTitle')}</h2>
+          <h3 className="mb-4 text-base font-semibold tracking-tight">{t('pqHardwareTitle')}</h3>
           <Timeline entries={HARDWARE} />
           <p className="mt-4 text-xs leading-5 text-fg-subtle">{t('pqNoDate')}</p>
         </Card>
@@ -48,11 +49,14 @@ export function PqStatus() {
   );
 }
 
-/** The /qday page: the migration status under its title. */
+/** The /qday page: what Qanary reads from the chain, then what the sources state. */
 export function QdayPage() {
   return (
     <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
-      <PqStatus />
+      <PqChain />
+      <Part id="qday-sources" title={t('migSourcesTitle')} sub={t('migSourcesSub')}>
+        <PqStatus />
+      </Part>
     </Section>
   );
 }

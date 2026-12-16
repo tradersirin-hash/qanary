@@ -6,10 +6,9 @@ import { PQ_ACCOUNT_PROGRAMS, SCHEMA } from '../../scripts/pq-migration.mjs';
 import { REGISTRY_PROGRAM_ID } from '../../scripts/pq-registry.mjs';
 import { riskWordingHits } from '../riskWording.ts';
 import { ATLAS, GROUPS } from './atlas.ts';
-import { PQ } from './pq.ts';
+import { PQ as last, PQ_HISTORY as history, PQ_SCHEMA as schema } from './pq.ts';
 
 const text = readFileSync(new URL('./pq.json', import.meta.url), 'utf8');
-const { schema, history, ...last } = PQ;
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 const rest = ({ total, ...counts }) => [total, sum(counts)];
 const multisigs = ATLAS.groups.filter((g) => g.type !== 'governance');

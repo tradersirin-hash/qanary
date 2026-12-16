@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { KEYS, t } from '../copy';
 import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS } from '../data/qday';
 import { textOf } from '../testText';
-import { PqStatus } from './PqStatus';
+import { PqStatus, QdayPage } from './PqStatus';
 
 const ALL = [...SOLANA_STATUS, ...OTHER_CHAINS, ...HARDWARE];
 const html = renderToStaticMarkup(<PqStatus />);
-// The page's own keys. pqHint is the vault's signing hint ("post-quantum signature"), not part of this page.
-const PQ_KEYS = KEYS.filter((k) => (/^(pq|qday)[A-Z]/.test(k) && k !== 'pqHint') || k === 'pageTitleQday' || k === 'navQday');
+// The page's own keys. pqHint is the vault's signing hint ("post-quantum signature"), not part of this page. The mig keys
+// take their figures from data/pq.json, so their slots are filled in PqChain.test.tsx.
+const PQ_KEYS = KEYS.filter((k) => (/^(pq|qday|mig)[A-Z]/.test(k) && k !== 'pqHint') || k === 'pageTitleQday' || k === 'navQday');
 const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value };
 
 describe('Solana post-quantum migration status (/qday)', () => {
@@ -53,7 +54,7 @@ describe('Solana post-quantum migration status (/qday)', () => {
       expect(s, key).not.toMatch(/unverified|unconfirmed|reportedly|rumou?r|allegedly/i);
       expect(s, key).not.toMatch(/Q-Day(?! Prize)/);
       expect(s, key).not.toMatch(/exploit|hack|drain|stolen|theft/i);
-      expect(s, key).not.toMatch(/\{\w+\}/);
+      if (!key.startsWith('mig')) expect(s, key).not.toMatch(/\{\w+\}/);
     }
   });
 
@@ -62,6 +63,15 @@ describe('Solana post-quantum migration status (/qday)', () => {
     expect(t('pqOdds', VARS)).toBe(
       '28–49%: the chance of a cryptographically relevant quantum computer within 10 years, according to a Global Risk Institute expert survey.',
     );
+  });
+
+  it('keeps what is read from the chain and what a source states in two parts, the read one at the top', () => {
+    const page = renderToStaticMarkup(<QdayPage />);
+    const [chain, sources] = ['qday-chain', 'qday-sources'].map((id) => page.indexOf(`<section id="${id}"`));
+    expect(chain).toBeGreaterThan(0);
+    expect(sources).toBeGreaterThan(chain);
+    expect(page.indexOf(html)).toBeGreaterThan(sources);
+    expect(page.match(/<h2 /g)).toHaveLength(2);
   });
 
   it('keeps the record and the odds that the home strip shows', () => {

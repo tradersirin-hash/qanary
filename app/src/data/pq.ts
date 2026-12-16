@@ -1,4 +1,4 @@
-import raw from './pq.json';
+import { atlas_slot, history, keys, multisigs, programs, read_at, registry, schema, slot, steps } from './pq.json';
 
 // The data behind "Read from the chain" on /qday: for the programs of the Atlas, which kinds of keys can approve an upgrade,
 // and how far those keys have moved to post-quantum signatures. scripts/pq-migration.mjs writes pq.json from atlas.json and
@@ -36,5 +36,10 @@ export type PqRead = {
   registry: { program_id: string | null; keys_registered: number | null; keys_not_registered: number | null; keys_not_determined: number | null };
 };
 
-/** The last read, and `history` with every read of this list, the last one included, oldest first. */
-export const PQ: PqRead & { schema: number; history: PqRead[] } = raw;
+/** The last read. */
+export const PQ: PqRead = { read_at, slot, atlas_slot, keys, multisigs, programs, steps, registry };
+
+/** Every read of this list, oldest first, the last one included. Nothing on the site uses it yet, so it is a name of its own
+ *  that the build can leave out of the page. */
+export const PQ_HISTORY: PqRead[] = history;
+export const PQ_SCHEMA: number = schema;
