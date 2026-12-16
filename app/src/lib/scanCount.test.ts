@@ -30,11 +30,10 @@ describe('countScan (the site side)', () => {
     await Promise.resolve();
   });
 
-  it('is not rewritten to index.html by vercel.json', () => {
-    const [rewrite] = vercel.rewrites;
-    const source = new RegExp(`^${rewrite.source}$`);
-    expect(source.test(SCAN_COUNT_PATH)).toBe(false);
-    expect(source.test('/bounty')).toBe(true);
+  it('is not rewritten to a page by vercel.json', () => {
+    const rewritten = (path: string) => vercel.rewrites.some((r) => new RegExp(`^${r.source}$`).test(path));
+    expect(rewritten(SCAN_COUNT_PATH)).toBe(false);
+    expect(rewritten('/bounty')).toBe(true);
   });
 });
 

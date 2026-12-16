@@ -5,20 +5,24 @@ import { addressHash } from './scanLink';
 import { navigate, normalizedUrl, parseRoute, PATHS, sectionId, showSection } from './router';
 
 describe('router', () => {
-  it('maps every path to its page, whatever the case, a trailing slash or /index.html', () => {
+  it('maps every path to its page, whatever the case, a trailing slash, /index.html or .html', () => {
     for (const [page, path] of Object.entries(PATHS)) {
       expect(parseRoute(path), path).toBe(page);
       expect(parseRoute(path.toUpperCase()), path).toBe(page);
       if (path !== '/') {
         expect(parseRoute(`${path}/`), path).toBe(page);
         expect(parseRoute(`${path}/index.html`), path).toBe(page);
+        expect(parseRoute(`${path}.html`), path).toBe(page);
+        expect(normalizedUrl(`${path}.html`, '?x=1', '#a-section'), path).toBe(`${path}?x=1#a-section`);
       }
     }
   });
 
   it('keeps /qday, so old links to the page still work', () => expect(PATHS.qday).toBe('/qday'));
 
-  it('sends an unknown path to the not-found page', () => expect(parseRoute('/q-day')).toBe('notFound'));
+  it('sends an unknown path to the not-found page', () => {
+    for (const path of ['/q-day', '/q-day.html', '/.html', '/atlas.htm']) expect(parseRoute(path), path).toBe('notFound');
+  });
 
   it('drops a scanned address from every page but the scanner', () => {
     for (const [page, path] of Object.entries(PATHS)) {

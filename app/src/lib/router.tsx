@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { addressHash, hasAddress } from './scanLink';
 
-/** Every page has its own path. app/vercel.json rewrites every path outside /assets/ and /api/ to index.html, so a new page loads directly with no change there (router.test.ts checks it). */
+/** Every page has its own path. app/vercel.json rewrites every path outside /assets/ and /api/ to index.html, so a new page loads directly with no change there (router.test.ts checks it). A page with a link card of its own is served from its own file instead (src/pageCards.ts). */
 export const PATHS = {
   home: '/',
   atlas: '/atlas',
@@ -16,7 +16,8 @@ export type Page = keyof typeof PATHS;
 export type Route = Page | 'notFound';
 
 export function parseRoute(pathname: string): Route {
-  const path = pathname.toLowerCase().replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
+  // /atlas.html: the file a page with its own link card is built to.
+  const path = pathname.toLowerCase().replace(/\/index\.html$/, '/').replace(/(\w)\.html$/, '$1').replace(/\/+$/, '') || '/';
   for (const [page, p] of Object.entries(PATHS)) if (p === path) return page as Page;
   return 'notFound';
 }
@@ -24,7 +25,7 @@ export function parseRoute(pathname: string): Route {
 // Links from the old one-page site pointed at sections: /#vault and so on.
 const LEGACY_HASH: Record<string, Page> = { '#scan': 'home', '#how': 'how', '#vault': 'vault', '#bounty': 'bounty', '#qday': 'qday' };
 
-/** The URL a page load settles on: old section links, /index.html, trailing slashes and odd casing become the page's
+/** The URL a page load settles on: old section links, /index.html, /atlas.html, trailing slashes and odd casing become the page's
  *  own path; an older scan link's ?a= moves into the fragment (#a=), and other pages drop the scanned address. */
 export function normalizedUrl(pathname: string, search: string, hash: string): string {
   let route = parseRoute(pathname);

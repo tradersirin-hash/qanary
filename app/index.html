@@ -25,8 +25,10 @@
     <meta name="twitter:title" content="Qanary · The quantum canary for Solana" />
     <meta name="twitter:description" content="%QANARY_TWITTER_DESCRIPTION%" />
     <meta name="twitter:image" content="https://qanary.xyz/og.png" />
+    <meta name="twitter:image:alt" content="Qanary logo, a Q whose ring breaks into a canary's beak, beside the words: The quantum canary for Solana" />
     <!-- canonical and og:url are set per page by App (SITE_URL in src/lib/links.ts + the page path); a static
-         copy here would claim https://qanary.xyz/ on every page.
+         copy here would claim https://qanary.xyz/ on every page. A page with a link card of its own is built to its own
+         file, a copy of this one with that page's title, descriptions, image, canonical and og:url (src/pageCards.ts).
          public/og.png (1200x630) is rendered from public/qanary.svg; regenerate it if the logo changes. -->
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />

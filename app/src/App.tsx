@@ -53,7 +53,8 @@ function writeQuery(value: string) {
   window.history.replaceState(null, '', urlWithAddress(pathname, search, value));
 }
 
-/** Sets (creating if needed) a <link> or <meta> in <head>; the static HTML carries none of these per-page tags. */
+/** Sets (creating if needed) a <link> or <meta> in <head>. index.html carries none of these per-page tags; the file of a page
+ *  with its own link card (pageCards.ts) has its canonical link and og:url, which are then updated in place. */
 function setHeadTag(selector: string, create: () => HTMLElement, attr: string, value: string | null) {
   let el = document.head.querySelector<HTMLElement>(selector);
   if (value === null) {

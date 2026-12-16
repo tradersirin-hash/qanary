@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/((?!assets/|api/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/atlas", "destination": "/atlas.html" },
+    { "source": "/atlas/", "destination": "/atlas.html" },
+    { "source": "/((?!assets/|api/).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

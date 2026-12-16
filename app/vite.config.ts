@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { clusterConfig, parseCluster, type Cluster, type RpcEnv } from './src/lib/cluster.ts';
 import { allowsConnect, connectSources } from './src/lib/csp.ts';
+import { cardFile, cardHtml, PAGE_CARDS } from './src/pageCards.ts';
 import vercel from './vercel.json' with { type: 'json' };
 
 /** The index.html descriptions, naming where the Vault and the Bounty (the canary) run. */
@@ -67,7 +68,23 @@ function rpcPolicy(env: RpcEnv): Plugin {
   };
 }
 
+/** Writes one more HTML file for every page with a link card of its own (src/pageCards.ts): the finished index.html with
+ *  that page's tags. vercel.json serves it at the page's path. */
+function pageCards(): Plugin {
+  return {
+    name: 'qanary-page-cards',
+    apply: 'build',
+    // After Vite's own HTML plugin, which adds index.html to the bundle.
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const index = bundle['index.html'];
+      if (index?.type !== 'asset') throw new Error('The build has no index.html to make the page cards from.');
+      for (const card of PAGE_CARDS) this.emitFile({ type: 'asset', fileName: cardFile(card), source: cardHtml(String(index.source), card) });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
-  return { plugins: [react(), tailwindcss(), clusters(env), rpcPolicy(env)] };
+  return { plugins: [react(), tailwindcss(), clusters(env), rpcPolicy(env), pageCards()] };
 });
