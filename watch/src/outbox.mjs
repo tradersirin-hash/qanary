@@ -60,6 +60,8 @@ const backoffMs = (attempts) => MINUTE_MS * 2 ** Math.min(Math.max(0, attempts),
  * Sends due outbox rows (store.beginTick's outboxDue: { id, chat_id, text, silent, attempts, created_at }), at
  * most `perTick` and at most one per chat, in order, while `budget.take('telegram')` allows and, given `deadline`
  * and `clock`, until clock() reaches the deadline. `api(method, params)` is telegram.createApi() without a budget.
+ * `topicOf(chatId)` gives the topic a group wants Watch's messages in, or null. When Telegram says the topic is gone
+ * or closed, the message goes to the group without one, at once while the budget allows, so no alert is lost to it.
  * Returns what store.ackOutbox needs:
  * - sent: ids delivered; dropped: ids older than 24 h, not sent;
  * - retry: [{ id, notBefore, count }]: after a 429 the row waits retry_after and the tick stops sending (count
@@ -68,7 +70,7 @@ const backoffMs = (attempts) => MINUTE_MS * 2 ** Math.min(Math.max(0, attempts),
  * - dropChats: chats that blocked or removed the bot, or no longer exist (403, "chat not found");
  * - moveChats: [{ from, to }] for a group that became a supergroup (the row is sent there next tick).
  */
-export async function flush(rows, api, budget, { now = Date.now(), perTick = 12, deadline = Infinity, clock = () => Date.now() } = {}) {
+export async function flush(rows, api, budget, { now = Date.now(), perTick = 12, deadline = Infinity, clock = () => Date.now(), topicOf = () => null } = {}) {
   const result = { sent: [], dropped: [], retry: [], release: [], dropChats: [], moveChats: [] };
   const seen = new Set();
   let sends = 0;
@@ -82,7 +84,12 @@ export async function flush(rows, api, budget, { now = Date.now(), perTick = 12,
     }
     if (sends >= perTick || (deadline !== Infinity && clock() >= deadline) || (budget && !budget.take('telegram'))) break;
     sends++;
-    const reply = await api('sendMessage', sendParams(chatId, row.text, { silent: Boolean(row.silent) }));
+    const silent = Boolean(row.silent);
+    const topicId = topicOf(chatId);
+    let reply = await api('sendMessage', sendParams(chatId, row.text, { silent, topicId }));
+    if (reply.noTopic && topicId !== null && (!budget || budget.take('telegram'))) {
+      reply = await api('sendMessage', sendParams(chatId, row.text, { silent }));
+    }
     if (reply.ok) result.sent.push(row.id);
     else if (reply.retryAfter) {
       result.retry.push({ id: row.id, notBefore: now + reply.retryAfter * 1000, count: false });

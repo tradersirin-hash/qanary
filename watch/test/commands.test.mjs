@@ -260,6 +260,17 @@ describe('groups', () => {
     assert.match(w.textOf(await w.send('/list', inGroup(55))), /This chat follows 1 address/, '/list needs no admin');
   });
 
+  it('answers in the topic of the command, and in no topic when the thread is one of replies', async () => {
+    const w = await world({ open: true });
+    const r = await w.send('/id', { ...inGroup(55), topicId: 12 });
+    assert.equal(r.message_thread_id, 12);
+    assert.equal(typeof r.reply_parameters.message_id, 'number');
+    const inReplies = message('/id', inGroup(55));
+    inReplies.message.message_thread_id = 31;
+    assert.equal('message_thread_id' in (await w.run(inReplies)), false);
+    assert.equal('message_thread_id' in (await w.send('/id', inGroup(55))), false);
+  });
+
   it('counts an anonymous admin (sender_chat is the group) without asking Telegram', async () => {
     const w = await world({ open: true });
     await w.send(`/watch ${addr('p1')}`, { ...inGroup(1087968824), senderChat: GROUP });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { DEFAULT_LIMITS, loadConfig, missingSettings } from '../src/config.mjs';
+import { DEFAULT_LIMITS, loadConfig, missingSettings, topicOf } from '../src/config.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 
 blockNetwork();
@@ -56,6 +56,18 @@ describe('loadConfig', () => {
     assert.equal(c.scanBase, 'https://qanary.xyz/#a=');
     assert.equal(c.bountyPage, 'https://qanary.xyz/bounty');
     assert.equal(c.adminChatId, null);
+  });
+
+  it('gives the daily line its topic and a group its topic for alerts, and nothing for other chats or bad values', () => {
+    const c = loadConfig({ ...base, CANARY_CHANNEL: '@some_group', CANARY_TOPIC: '7', ALERT_TOPICS: ' -1001234567890:12 ,-1009:3,-1002222222222:1,-1003333333333,5:9' });
+    assert.equal(topicOf(c, '@some_group'), 7);
+    assert.equal(topicOf(c, -1001234567890), 12);
+    assert.deepEqual(Object.keys(c.alertTopics), ['-1001234567890'], 'too short an id, the General topic, no topic and a private chat are left out');
+    for (const chat of [-1002222222222, 5, 4242]) assert.equal(topicOf(c, chat), null);
+    const none = loadConfig({ ...base, ...wranglerVars(), CANARY_TOPIC: '', ALERT_TOPICS: '' });
+    assert.equal(topicOf(none, none.channel), null);
+    for (const bad of ['1', '0', '-4', 'x', '99999999999']) assert.equal(loadConfig({ ...base, CANARY_CHANNEL: '@some_group', CANARY_TOPIC: bad }).canaryTopic, null, bad);
+    assert.equal(topicOf(loadConfig(base), null), null, 'no channel');
   });
 
   it('parses ADMIN_CHAT_ID, the secret override and the limits, falling back on bad values', () => {

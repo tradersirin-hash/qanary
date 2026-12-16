@@ -14,7 +14,7 @@ export function update(name, { address = '', text } = {}) {
 
 let next = 1;
 /** A message update in a private chat (or `chat`) with `text`. */
-export function message(text, { chatId = 4242, chatType = 'private', fromId = chatId > 0 ? chatId : 4343, senderChat } = {}) {
+export function message(text, { chatId = 4242, chatType = 'private', fromId = chatId > 0 ? chatId : 4343, senderChat, topicId } = {}) {
   return {
     update_id: 910000000 + next,
     message: {
@@ -23,6 +23,7 @@ export function message(text, { chatId = 4242, chatType = 'private', fromId = ch
       ...(senderChat ? { sender_chat: { id: senderChat, type: chatType } } : {}),
       chat: { id: chatId, type: chatType, ...(chatType === 'private' ? { first_name: 'Tester' } : { title: 'Test group' }) },
       date: 1795176000,
+      ...(topicId ? { message_thread_id: topicId, is_topic_message: true } : {}),
       text,
     },
   };

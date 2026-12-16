@@ -466,7 +466,7 @@ describe('ticks end to end', () => {
   });
 
   it('posts the daily canary line to the channel silently, and nothing else there', async () => {
-    const w = world({ env: { CANARY_CHANNEL: CHANNEL } });
+    const w = world({ env: { CANARY_CHANNEL: CHANNEL, CANARY_TOPIC: '7' } });
     const noon = Date.UTC(2026, 10, 20, 12, 1, 0);
     await w.tick(noon);
     await w.tick(noon + MIN);
@@ -474,6 +474,7 @@ describe('ticks end to end', () => {
     const channel = w.sent.filter((s) => s.chat_id === CHANNEL);
     assert.equal(channel.length, 1);
     assert.equal(channel[0].disable_notification, true);
+    assert.equal(channel[0].message_thread_id, 7, 'in the topic of CANARY_TOPIC');
     assert.match(channel[0].text, /^<b>Canary status, 2026-11-20 UTC<\/b> \(devnet\)\nTripped flag: not set \(verified on-chain; two providers agree\)/);
     assert.equal(w.sent.length, 1);
   });

@@ -86,6 +86,8 @@ export function parseUpdate(update, botUsername) {
     fromId: Number.isSafeInteger(m.from?.id) ? m.from.id : null,
     senderChat: Number.isSafeInteger(m.sender_chat?.id) ? m.sender_chat.id : null,
     messageId: Number.isSafeInteger(m.message_id) ? m.message_id : null,
+    // Outside a topic, message_thread_id can name a thread of replies, which takes no new messages.
+    topicId: m.is_topic_message === true && Number.isSafeInteger(m.message_thread_id) ? m.message_thread_id : null,
     command: name.toLowerCase(),
     args: text.slice(head.length).trim().split(/\s+/).filter(Boolean).slice(0, MAX_ARGS),
     addressed: Boolean(target),
@@ -94,8 +96,8 @@ export function parseUpdate(update, botUsername) {
 }
 
 /** A sendMessage returned in the webhook's response body: Telegram runs it without a subrequest (and without
- *  telling Watch the result). In a group it replies to the command's message. */
-export function replyInBody(chatId, text, replyTo) {
+ *  telling Watch the result). In a group it replies to the command's message, in the same topic. */
+export function replyInBody(chatId, text, replyTo, topicId) {
   return {
     method: 'sendMessage',
     chat_id: chatId,
@@ -103,12 +105,20 @@ export function replyInBody(chatId, text, replyTo) {
     parse_mode: 'HTML',
     link_preview_options: { is_disabled: true },
     ...(Number.isSafeInteger(replyTo) ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
+    ...(Number.isSafeInteger(topicId) ? { message_thread_id: topicId } : {}),
   };
 }
 
-/** sendMessage parameters for a message Watch sends itself (outbox, channel, admin). */
-export function sendParams(chatId, text, { silent = false } = {}) {
-  return { chat_id: chatId, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(silent ? { disable_notification: true } : {}) };
+/** sendMessage parameters for a message Watch sends itself (outbox, channel, admin), into a topic when one is given. */
+export function sendParams(chatId, text, { silent = false, topicId = null } = {}) {
+  return {
+    chat_id: chatId,
+    text,
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+    ...(silent ? { disable_notification: true } : {}),
+    ...(Number.isSafeInteger(topicId) ? { message_thread_id: topicId } : {}),
+  };
 }
 
 /** setWebhook parameters: the derived secret, the two update kinds and at most 10 connections. */
@@ -121,6 +131,10 @@ export function webhookSettings(config, secret) {
  *  while, so that send is retried like any other error. */
 const GONE = /chat not found|bot was blocked|bot was kicked|user is deactivated|bot is not a member|PEER_ID_INVALID/i;
 
+/** 400 descriptions that mean the topic, and not the chat, takes no message: deleted, closed, or the group has no
+ *  topics any more. The message then goes to the chat without a topic (outbox.mjs). */
+const NO_TOPIC = /message thread not found|topic_(?:closed|deleted|id_invalid)/i;
+
 /**
  * Calls a Bot API method and sorts the reply:
  * - { ok: true, result }
@@ -128,6 +142,7 @@ const GONE = /chat not found|bot was blocked|bot was kicked|user is deactivated|
  * - { ok: false, status, gone: true } for 403 and "chat not found" and the like: the chat's data should go (a
  *   missing right to send in a group is not gone: it is retried)
  * - { ok: false, status, migrateTo } when a group moved to a supergroup id
+ * - { ok: false, status, error, noTopic: true } when the topic of the message is gone or closed
  * - { ok: false, status, error } otherwise ('timeout', 'network', 'refused', 'budget' or the HTTP status)
  * `budget.take('telegram')` is asked first when a budget is given. `description` is Telegram's text, for tests; logs
  * should keep to `status`.
@@ -155,7 +170,7 @@ export async function callApi(config, method, params = {}, budget, { fetch = glo
   if (status === 429) return { ok: false, status, retryAfter: Number.isInteger(p.retry_after) && p.retry_after > 0 ? p.retry_after : 5, description };
   if (Number.isSafeInteger(p.migrate_to_chat_id)) return { ok: false, status, migrateTo: p.migrate_to_chat_id, description };
   if (status === 403 || (status === 400 && GONE.test(description))) return { ok: false, status, gone: true, description };
-  return { ok: false, status, error: String(status), description };
+  return { ok: false, status, error: String(status), ...(status === 400 && NO_TOPIC.test(description) ? { noTopic: true } : {}), description };
 }
 
 /** callApi bound to a config: api(method, params). */

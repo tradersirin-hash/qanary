@@ -27,6 +27,10 @@ MAINNET_PUBLIC_RPC_2 = "https://solana-rpc.publicnode.com"
 DEVNET_PUBLIC_RPC = "https://api.devnet.solana.com"
 # The @handle of the public channel or group that gets the daily canary line. With "@<handle>" here, Watch posts none.
 CANARY_CHANNEL = "@qanaryxyz"
+# For a group with topics, the number at the end of a topic's link. CANARY_TOPIC is the topic of the daily line. ALERT_TOPICS
+# names the topic of a group's alerts, as "<group id>:<topic>" with commas between groups. Empty means the General topic.
+CANARY_TOPIC = ""
+ALERT_TOPICS = ""
 CANARY_CLUSTERS = "devnet"
 MAX_POLL_CALLS = "8"
 DAILY_CREDIT_CAP = "15000"

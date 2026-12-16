@@ -75,6 +75,25 @@ describe('flush', () => {
     assert.equal('disable_notification' in api.calls[0].params, false);
   });
 
+  it('sends into the topic of a chat, and without one when the topic is gone or closed', async () => {
+    const topics = { '@group': 7, [-1001]: 12, [-1002]: 5 };
+    const topicOf = (chatId) => topics[chatId] ?? null;
+    const api = fakeApi({ sendMessage: (p) => (p.chat_id === -1002 && 'message_thread_id' in p ? { ok: false, status: 400, error: '400', noTopic: true } : { ok: true }) });
+    const result = await flush([row(1, '@group', { silent: 1 }), row(2, -1001), row(3, -1002), row(4, 42)], api, testBudget(), { now: NOW, topicOf });
+    assert.deepEqual(api.calls.map((c) => [c.params.chat_id, c.params.message_thread_id ?? null]), [['@group', 7], [-1001, 12], [-1002, 5], [-1002, null], [42, null]]);
+    assert.equal(api.calls[0].params.disable_notification, true);
+    assert.equal(api.calls[3].params.text, 'message 3');
+    assert.deepEqual(result.sent, [1, 2, 3, 4]);
+    assert.deepEqual(result.retry, []);
+  });
+
+  it('tries a message again later when the budget has no send left for the one without a topic', async () => {
+    const api = fakeApi({ sendMessage: () => ({ ok: false, status: 400, error: '400', noTopic: true }) });
+    const result = await flush([row(1, -1001)], api, testBudget(1), { now: NOW, topicOf: () => 12 });
+    assert.equal(api.calls.length, 1);
+    assert.deepEqual(result.retry, [{ id: 1, notBefore: NOW + 60000, count: true }]);
+  });
+
   it('stops for the tick on 429 and reschedules the row after retry_after, without counting an attempt', async () => {
     const api = fakeApi({ sendMessage: (_, n) => (n === 2 ? { ok: false, status: 429, retryAfter: 30 } : { ok: true }) });
     const result = await flush([row(1, 1), row(2, 2), row(3, 3)], api, testBudget(), { now: NOW });

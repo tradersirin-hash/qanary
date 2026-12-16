@@ -72,7 +72,7 @@ export async function handleCommand(cmd, deps) {
   const known = USER_COMMANDS.has(cmd.command) || (isAdmin && ADMIN_COMMANDS.has(cmd.command));
   // In a group, a plain /cmd may be meant for another bot; answer it only when it is Watch's or addressed to Watch.
   if (!known && isGroup && !cmd.addressed) return null;
-  const reply = (text) => replyInBody(cmd.chatId, text, isGroup ? cmd.messageId : undefined);
+  const reply = (text) => replyInBody(cmd.chatId, text, isGroup ? cmd.messageId : undefined, isGroup ? cmd.topicId : undefined);
 
   const target = targetOf(cmd);
   const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, subject: target }));

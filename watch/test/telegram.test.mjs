@@ -157,6 +157,7 @@ describe('parseUpdate', () => {
       fromId: 4242,
       senderChat: null,
       messageId: 11,
+      topicId: null,
       command: 'watch',
       args: [ADDRESS],
       addressed: false,
@@ -223,6 +224,9 @@ describe('HTML and replies', () => {
       reply_parameters: { message_id: 15, allow_sending_without_reply: true },
     });
     assert.equal('reply_parameters' in replyInBody(1, 'x'), false);
+    assert.equal(replyInBody(-100, 'x', 15, 7).message_thread_id, 7, 'in the topic of the command');
+    assert.equal('message_thread_id' in replyInBody(-100, 'x', 15, null), false);
+    assert.equal(sendParams(5, 't', { topicId: 7 }).message_thread_id, 7);
     assert.deepEqual(sendParams(5, 't', { silent: true }), { chat_id: 5, text: 't', parse_mode: 'HTML', link_preview_options: { is_disabled: true }, disable_notification: true });
   });
 
@@ -258,6 +262,9 @@ describe('callApi', () => {
       // A group admin who restricts the bot, for a raid lockdown say, does not remove it: the send is retried.
       [telegramErrors.badRequest('have no rights to send a message'), { ok: false, status: 400, error: '400' }],
       [telegramErrors.badRequest('not enough rights to send text messages to the chat'), { ok: false, status: 400, error: '400' }],
+      // The topic is gone, and the chat is not: the message can go there without one.
+      [telegramErrors.badRequest('message thread not found'), { ok: false, status: 400, error: '400', noTopic: true }],
+      [telegramErrors.badRequest('TOPIC_CLOSED'), { ok: false, status: 400, error: '400', noTopic: true }],
       [telegramErrors.server(), { ok: false, status: 502, error: '502' }],
     ];
     for (const [reply, expected] of cases) {

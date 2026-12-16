@@ -28,7 +28,7 @@ import { sha256 } from '../../app/src/lib/authority/keys.mjs';
 import { createBudget, nextStride } from './budget.mjs';
 import { canaryTick } from './canary.mjs';
 import { handleUpdate } from './commands.mjs';
-import { loadConfig, missingSettings } from './config.mjs';
+import { loadConfig, missingSettings, topicOf } from './config.mjs';
 import { decodeFingerprint } from './detectors.mjs';
 import { adminNotice, BOT_COMMANDS, BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION, hasTemplate } from './messages.mjs';
 import { eventsJson, FANOUT_CHATS, fanOut, flush } from './outbox.mjs';
@@ -258,7 +258,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
 
   // 4. The due messages, and the ones just queued for chats with nothing else waiting.
   const due = [...begun.outboxDue, ...committed.outbox.filter((r) => r.id !== null && r.not_before === claimUntil)];
-  const delivery = await flush(due, createApi(config, undefined, { fetch }), reserve(budget, 1), { now, perTick: limits.outboxPerTick, clock, deadline });
+  const delivery = await flush(due, createApi(config, undefined, { fetch }), reserve(budget, 1), { now, perTick: limits.outboxPerTick, clock, deadline, topicOf: (chatId) => topicOf(config, chatId) });
   if (delivery.sent.length + delivery.dropped.length + delivery.retry.length + delivery.release.length + delivery.dropChats.length + delivery.moveChats.length) {
     d1();
     await store.ackOutbox(db, delivery);

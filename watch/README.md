@@ -179,7 +179,9 @@ If the bot token ever leaks, revoke it in BotFather and set the new one as `TELE
 
 Secrets (Cloudflare dashboard): `TELEGRAM_BOT_TOKEN` and `WEBHOOK_URL` (both required), `HELIUS_API_KEY` (optional), `ADMIN_CHAT_ID` (optional until `/id` gives it), `TELEGRAM_WEBHOOK_SECRET` (optional; replaces the secret derived from the token).
 
-Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
+Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_TOPIC`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the topic of a group's alerts (`ALERT_TOPICS`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
+
+In a group with topics, Watch answers a command in the topic where it was sent. The daily canary line goes to `CANARY_TOPIC`, and alerts go to the topic that `ALERT_TOPICS` names for the group (`<group id>:<topic>`). Both take the number at the end of the topic's link. Without them, or when the topic was deleted or closed, the message goes to the General topic. `CANARY_TOPIC` needs `CANARY_CHANNEL` to be a `@handle`, because a group's id is also where its alerts go.
 
 ## Development
 

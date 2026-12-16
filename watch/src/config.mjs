@@ -35,6 +35,10 @@ const BOT_TOKEN = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 const SECRET_TOKEN = /^[A-Za-z0-9_-]{1,256}$/;
 const CHANNEL = /^(?:@[A-Za-z][A-Za-z0-9_]{3,31}|-100\d{5,})$/;
 
+/** A topic's number in a group with topics. 1 is the General topic, which Telegram takes only as no topic at all. */
+const TOPIC_MIN = 2;
+const TOPIC_MAX = 2 ** 31 - 1;
+
 const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 function httpsUrl(v, fallback) {
@@ -53,6 +57,23 @@ function integer(v, fallback, min, max) {
   return Number.isSafeInteger(n) && n >= min && n <= max ? n : fallback;
 }
 
+/** ALERT_TOPICS, "<group id>:<topic>" pairs with commas between them, by group id. A malformed pair is left out. */
+function topicsByChat(v) {
+  const topics = {};
+  for (const pair of (text(v) ?? '').split(',')) {
+    const m = /^\s*(-\d{5,16})\s*:\s*(\d{1,10})\s*$/.exec(pair);
+    if (m && Number(m[2]) >= TOPIC_MIN && Number(m[2]) <= TOPIC_MAX) topics[m[1]] = Number(m[2]);
+  }
+  return Object.freeze(topics);
+}
+
+/** The topic a message Watch sends itself goes to, or null for none: the daily canary line has CANARY_TOPIC, and
+ *  what a group gets otherwise (alerts) has its topic of ALERT_TOPICS. */
+export function topicOf(config, chatId) {
+  if (config.channel !== null && chatId === config.channel) return config.canaryTopic;
+  return config.alertTopics[String(chatId)] ?? null;
+}
+
 /** The names of required settings that are missing or malformed (never their values). */
 export function missingSettings(env) {
   const missing = [];
@@ -68,6 +89,7 @@ export function missingSettings(env) {
  * - HELIUS_API_KEY is optional: without it, mainnet reads go to the two public RPCs and the canary has no second
  *   provider to confirm a transition with (devnet.confirm is null).
  * - ADMIN_CHAT_ID is optional until the admin sends /id; CANARY_CHANNEL is null while it is the placeholder.
+ * - CANARY_TOPIC and ALERT_TOPICS are for groups with topics; without them a message goes to the General topic.
  * - The Helius URLs carry the key, so they are never logged: log endpointOrigin(url) instead.
  */
 export function loadConfig(env) {
@@ -89,6 +111,8 @@ export function loadConfig(env) {
     webhookSecretOverride: override && SECRET_TOKEN.test(override) ? override : null,
     adminChatId,
     channel: channel && CHANNEL.test(channel) ? channel : null,
+    canaryTopic: integer(env.CANARY_TOPIC, null, TOPIC_MIN, TOPIC_MAX),
+    alertTopics: topicsByChat(env.ALERT_TOPICS),
     canaryClusters: Object.freeze((text(env.CANARY_CLUSTERS) ?? 'devnet').split(',').map((s) => s.trim()).filter((s) => s === 'devnet' || s === 'mainnet')),
     scanBase: httpsUrl(env.SCAN_BASE, DEFAULTS.SCAN_BASE),
     bountyPage: httpsUrl(env.BOUNTY_PAGE, DEFAULTS.BOUNTY_PAGE),
