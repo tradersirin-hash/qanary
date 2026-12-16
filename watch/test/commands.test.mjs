@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SYSTEM_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { handleCommand, handleUpdate, inviteLink } from '../src/commands.mjs';
-import { REPLIES } from '../src/messages.mjs';
+import { DEFAULT_LIMITS } from '../src/config.mjs';
+import { decodeFingerprint, fingerprint } from '../src/detectors.mjs';
+import { MAX_MESSAGE, REPLIES } from '../src/messages.mjs';
 import * as store from '../src/store.mjs';
 import { betaCode, parseUpdate } from '../src/telegram.mjs';
+import { squadsV4, stakePool } from './helpers/accounts.mjs';
 import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { BOT_USERNAME, message, update } from './helpers/updates.mjs';
@@ -335,6 +338,62 @@ describe('deep links and other commands', () => {
     assert.match(text, /^Canary \(devnet\): \/canary shows its status$/m);
     const bare = await handleCommand(parseUpdate(message('/list'), BOT_USERNAME), { ...w.deps(), decodeFingerprint: undefined });
     assert.match(bare.text, /: not read$/m);
+  });
+
+  it('/list sends a list longer than one message in parts of whole lines, each on request, and queues nothing', async () => {
+    // The longest list a chat can have: the most watches allowed, all stake pools, and through each a multisig.
+    const n = DEFAULT_LIMITS.maxWatchesPerChat;
+    const pools = Array.from({ length: n }, (_, i) => addr(`list-pool-${i}`));
+    const multisigs = pools.map((_, i) => addr(`list-multisig-${i}`));
+    const found = {};
+    pools.forEach((pool, i) => {
+      const key = (role, kind) => addr(`list-${role}-${i}`, kind);
+      const account = stakePool({ manager: key('manager', 'pda'), staker: key('staker'), stakeDeposit: key('deposit', 'pda'), validatorList: key('validators'), reserveStake: key('reserve'), poolMint: key('mint'), feeAccount: key('fees') });
+      const authority = (role, kind) => ({ address: key(role, kind), kind: kind ?? 'single_key' });
+      found[pool] = {
+        subject: { address: pool, kind: 'stake_pool', poll_address: pool, slice: 'full', fp: fingerprint('stake_pool', account), slot: 400000000, authority: null, follows: [{ from: pool, to: multisigs[i], role: 'manager' }] },
+        baselineFacts: { program: account.owner, poolMint: key('mint'), manager: authority('manager', 'pda'), staker: authority('staker'), stakeDepositAuthority: authority('deposit', 'pda'), slot: 400000000 },
+      };
+    });
+    const w = await world({ open: true, found });
+    for (const [i, ms] of multisigs.entries()) {
+      const account = squadsV4({ createKey: addr('list-create-key'), threshold: 1, configAuthority: addr(`list-config-${i}`), members: [{ key: KEY, mask: 7 }] });
+      await store.addWatch(w.db, 99, ms, { now: NOW, row: { kind: 'squads_v4', poll_address: ms, slice: 'full', fp: fingerprint('squads_v4', account), slot: 400000000, authority: null } });
+    }
+    for (const pool of pools) assert.match(w.textOf(await w.send(`/watch ${pool}`)), /Now watching/);
+    await w.send('/watch canary');
+    const list = async (text) => (await handleUpdate(message(text), { ...w.deps(), decodeFingerprint })).text;
+
+    const parts = [await list('/list')];
+    for (let next; (next = /^Part (\d+) of \d+\. Send (\/list \d+) for the next part\.$/m.exec(parts.at(-1))); ) {
+      assert.equal(Number(next[1]), parts.length);
+      parts.push(await list(next[2]));
+    }
+    assert.ok(parts.length > 2, `${parts.length} parts`);
+    const footer = 'Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;address&gt;';
+    for (const [i, text] of parts.entries()) {
+      assert.ok(text.length <= MAX_MESSAGE, `part ${i + 1}: ${text.length} characters`);
+      assert.deepEqual(text.split('\n').slice(-3), ['', `Part ${i + 1} of ${parts.length}.${i + 1 < parts.length ? ` Send /list ${i + 2} for the next part.` : ''}`, footer]);
+      assert.equal(text.split('<code>').length, text.split('</code>').length);
+    }
+    const lines = parts.flatMap((text) => text.split('\n').slice(0, -3).filter(Boolean));
+    assert.equal(lines[0], `<b>This chat follows ${n} addresses</b> and the canary`);
+    assert.deepEqual(lines.filter((l) => l.startsWith('Stake pool ')).map((l) => l.slice(17, l.indexOf('</code>'))), pools, 'every pool once, in the order they were added');
+    assert.deepEqual(lines.filter((l) => l.startsWith('Squads v4 multisig ')).map((l) => l.slice(25, l.indexOf('</code>'))).sort(), [...multisigs].sort(), 'every multisig once');
+    for (const l of lines.filter((x) => /^(Stake pool|Squads)/.test(x))) assert.match(l, /; last change seen at slot 400000000 \(verified on-chain\)$/, 'no line is cut');
+    assert.equal(lines.length, 2 * n + 3, 'the two headings and the canary line besides');
+
+    assert.equal(await list('/list 99'), parts.at(-1), 'past the end: the last part');
+    for (const other of ['/list 0', '/list two', '/list 1.5']) assert.equal(await list(other), parts[0], other);
+    assert.equal(w.db.peek('SELECT COUNT(*) AS n FROM outbox')[0].n, 0);
+  });
+
+  it('/list of one message says nothing about parts, whatever part is asked for', async () => {
+    const w = await world({ open: true });
+    await w.send(`/watch ${addr('p1')}`);
+    const text = w.textOf(await w.send('/list'));
+    assert.doesNotMatch(text, /Part /);
+    assert.equal(w.textOf(await w.send('/list 2')), text);
   });
 
   it('/canary reads the stored state, without RPC', async () => {

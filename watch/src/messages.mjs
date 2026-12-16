@@ -777,6 +777,9 @@ export function refusalReply(refusal, address, links) {
 // ---------------------------------------------------------------------------------------------------------------
 // /list
 
+/** Characters kept free in each part of a long list for its "Part 1 of 2. ..." line and the line breaks around it. */
+const PART_LINE_ROOM = 80;
+
 /**
  * The reply to /list. `list` is store.listWatches() ({ watches, followed }); `factsOf(row)` returns the decoded
  * fingerprint of a subjects row (detectors.decodeFingerprint) or null when it cannot be decoded:
@@ -786,19 +789,24 @@ export function refusalReply(refusal, address, links) {
  * - stake_pool: { manager, staker, stakeDepositAuthority }
  * - wallet: { exists, owner, space, executable }
  * Lines name key facts without curve checks, so a long list costs no CPU; Scan has the rest.
+ * A list longer than one Telegram message comes in parts of whole lines: `part` (from 1; a number past the last part
+ * gives the last one) picks one, and its closing lines say how to get the next. The chat asks for each part, so nothing
+ * is queued: a queued part would hold back the chat's alerts, and an update that Telegram delivers twice would send it
+ * twice.
  */
-export function listReply(list, factsOf = () => null, links) {
+export function listReply(list, factsOf = () => null, links, part = 1) {
   const { watches = [], followed = [] } = list ?? {};
   const count = watches.filter((w) => w.subject !== 'canary').length;
   if (!watches.length) return 'This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.';
   const lines = [`<b>This chat follows ${count} ${count === 1 ? 'address' : 'addresses'}</b>${watches.some((w) => w.subject === 'canary') ? ' and the canary' : ''}`];
   for (const w of watches) lines.push(w.subject === 'canary' ? 'Canary (devnet): /canary shows its status' : listLine(w, factsOf));
-  if (followed.length) {
-    lines.push('', '<b>Followed through a watched program, mint or stake pool</b>');
-    for (const f of followed) lines.push(listLine(f, factsOf, ` through ${code(f.via)}`));
-  }
-  lines.push('', `Facts are from the latest finalized read. Scan: ${escapeHtml(linksOf(links).scanBase)}&lt;address&gt;`);
-  return lines.join('\n');
+  const blocks = [lines.join('\n')];
+  if (followed.length) blocks.push(['<b>Followed through a watched program, mint or stake pool</b>', ...followed.map((f) => listLine(f, factsOf, ` through ${code(f.via)}`))].join('\n'));
+  const footer = `Facts are from the latest finalized read. Scan: ${escapeHtml(linksOf(links).scanBase)}&lt;address&gt;`;
+  const parts = digest(blocks, MAX_MESSAGE - footer.length - PART_LINE_ROOM);
+  const n = Math.min(Math.max(1, part), parts.length);
+  const next = n < parts.length ? ` Send /list ${n + 1} for the next part.` : '';
+  return [parts[n - 1], '', ...(parts.length > 1 ? [`Part ${n} of ${parts.length}.${next}`] : []), footer].join('\n');
 }
 
 const KIND_LABEL = Object.freeze({

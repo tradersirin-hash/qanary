@@ -97,8 +97,11 @@ export async function handleCommand(cmd, deps) {
       return unwatch(env, cmd.args[0]);
     case 'stop':
       return unwatch(env, 'all');
-    case 'list':
-      return reply(listReply(await store.listWatches(db, cmd.chatId), (row) => deps.decodeFingerprint?.(row.kind, row.fp) ?? null, deps.links));
+    case 'list': {
+      // /list <n>: part n of a list that does not fit one message; any other argument is ignored.
+      const part = /^\d{1,4}$/.test(cmd.args[0] ?? '') ? Number(cmd.args[0]) : 1;
+      return reply(listReply(await store.listWatches(db, cmd.chatId), (row) => deps.decodeFingerprint?.(row.kind, row.fp) ?? null, deps.links, part));
+    }
     case 'canary':
       return reply(canaryStatusReply(parseJson(ctx.meta.canary ?? 'null'), {}, deps.links));
     case 'id':

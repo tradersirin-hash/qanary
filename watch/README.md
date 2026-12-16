@@ -97,7 +97,7 @@ Watch does not store names, usernames or message text other than its own queued 
 |---|---|
 | `/watch <address>` or `/watch canary` | Follows an address, or the devnet canary |
 | `/unwatch <address>`, `/unwatch canary`, `/unwatch all` | Stops following |
-| `/list` | What the chat follows, with key facts and the slot of the last change |
+| `/list` | What the chat follows, with key facts and the slot of the last change. A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
 | `/canary` | The canary's current status |
 | `/stop` | Deletes the chat's watches and data |
 | `/id` | The chat's id |
