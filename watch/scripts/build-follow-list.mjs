@@ -26,7 +26,7 @@ import { addressBytes, findProgramAddress } from '../../app/src/lib/authority/ke
 import { v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { DEFAULT_LIMITS } from '../src/config.mjs';
 import { POOL_PROGRAMS } from '../src/detectors.mjs';
-import { V3_AUTHORITIES, VAULTS } from '../src/resolve.mjs';
+import { multisigBySigner, V3_AUTHORITIES, VAULTS } from '../src/resolve.mjs';
 import { INPUTS, listDay } from './build-protocol-use.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -94,7 +94,7 @@ export async function followList({ inputs, atlas, controllers, pools }) {
 /** What the site shows of the list: the limit of one chat, and for each protocol how many programs, stake pools and
  *  distinct multisigs a follow covers. The multisigs are those behind the authorities the Atlas and read-pools.mjs read. */
 export function followCounts(list, { atlas, pools }, addressesPerChat = DEFAULT_LIMITS.maxWatchesPerChat) {
-  const behind = new Map(Object.entries(list.multisigs).flatMap(([multisig, { signers }]) => signers.map((s) => [s, multisig])));
+  const behind = multisigBySigner(list.multisigs);
   const authority = new Map(atlas.programs.map((p) => [p.id, p.authority]));
   const count = (p) => {
     const authorities = [...p.programs.map((id) => authority.get(id)), ...p.pools.flatMap((pool) => Object.values(pools.pools[pool]))];

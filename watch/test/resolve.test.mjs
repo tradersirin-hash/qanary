@@ -6,17 +6,18 @@ import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
 import { decodeSquadsV3, decodeSquadsV4, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeStakePoolHead, depositAuthorityPda } from '../../app/src/lib/authority/stakePool.mjs';
-import { createBudget } from '../src/budget.mjs';
+import { createBudget, DATA_SLICES } from '../src/budget.mjs';
 import { handleCommand } from '../src/commands.mjs';
 import { decodeFingerprint, fingerprint, POOL_PROGRAMS } from '../src/detectors.mjs';
 import { baselineReply, refusalReply, REPLIES } from '../src/messages.mjs';
 import { kindMemo } from '../src/detectors.mjs';
-import { identifyAddress, makeIdentify, UnreadableError } from '../src/resolve.mjs';
+import { identifyAddress, makeIdentify, makeReadProtocol, PROTOCOL_SLICE, UnreadableError } from '../src/resolve.mjs';
 import { createChain } from '../src/rpc.mjs';
 import * as store from '../src/store.mjs';
 import { bufferAccount, coralMultisig, loaderV4, mint, programAccount, programData, SPL_STAKE_POOL, splMultisig, squadsV4, stakePool, systemAccount, token2022Mint, tokenAccount } from './helpers/accounts.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
-import { addressOf, createCluster, recordedAccounts, recordedStakePools, rpcRoute, selftestAccounts } from './helpers/fake-rpc.mjs';
+import { addressOf, createCluster, recordedAccounts, recordedStakePools, rpcRoute, selftestAccounts, sliced } from './helpers/fake-rpc.mjs';
+import { createProtocols, listedMultisig } from './helpers/follow.mjs';
 import { ADMIN_CHAT, addr, freshDb, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
@@ -526,6 +527,87 @@ describe('/watch dispatch on recorded accounts', () => {
   it('throws on a ProgramData that does not decode, so /watch answers "try again"', async () => {
     const w = await setup();
     await assert.rejects(w.identify(extra.badProgram[0]), UnreadableError);
+  });
+});
+
+describe('/follow reads a protocol', () => {
+  const V4 = listedMultisig('listed-v4');
+  const V3 = listedMultisig('listed-v3', 'squads_v3');
+  const CORAL = listedMultisig('listed-coral', 'coral_multisig');
+
+  it('takes 12 programs and a stake pool from one RPC call, with no derivation and no curve check, and counts its Helius credit', async () => {
+    const labels = Array.from({ length: 12 }, (_, i) => `big-${i}`);
+    const p = createProtocols({ programs: Object.fromEntries(labels.map((l, i) => [l, [V4, V3][i % 2].signers[i % 4]])), pools: { pool: { manager: CORAL.signers[0] } }, multisigs: [V4, V3, CORAL], protocols: { big: [...labels, 'pool'] } });
+    const cluster = createCluster({ accounts: p.accounts, slot: 469200000 });
+    const db = await freshDb();
+    const config = testConfig(db, { HELIUS_API_KEY: 'test-key' });
+    const readProtocol = makeReadProtocol({ db, config, now: NOW, fetch: createFakeFetch([rpcRoute('https://', cluster)]) });
+    const { value: read, digests: hashed } = await digests(() => readProtocol(p.list.protocols.big, p.list));
+    assert.equal(hashed, 0);
+    assert.deepEqual(cluster.calls.map(([method, [addresses, { dataSlice }]]) => [method, addresses.length, dataSlice]), [['getMultipleAccounts', 25, PROTOCOL_SLICE]]);
+    assert.equal((await store.getMeta(db, ['rpc_credits'])).rpc_credits, '1');
+    assert.deepEqual(read.subjects, p.addresses('big'));
+    assert.deepEqual([read.left, read.slot], [[], 469200000]);
+    assert.deepEqual(read.rows.map((r) => r.kind), [...Array(12).fill('program'), 'stake_pool', 'squads_v4', 'squads_v3', 'coral_multisig']);
+    assert.deepEqual(read.controllers.map((c) => [c.address, c.multisig, c.multisig_kind, c.vault_index]), [
+      ...V4.signers.map((s, i) => [s, V4.address, 'squads_v4', i]),
+      ...V3.signers.map((s, i) => [s, V3.address, 'squads_v3', i]),
+      [CORAL.signers[0], CORAL.address, 'coral_multisig', null],
+    ]);
+  });
+
+  it('takes the authority the accounts name now, not the one the list was built from', async () => {
+    const p = createProtocols({ programs: { moved: V4.signers[0], other: V3.signers[0] }, multisigs: [V4, V3], protocols: { one: ['moved', 'other'] } });
+    p.setAuthority('moved', addr('new-key'));
+    p.accounts.set(p.at('other'), loaderV4({ authority: V4.signers[1] }));
+    const read = await p.read('one');
+    assert.deepEqual(read.edges, [{ from: p.at('moved'), role: 'upgrade', authority: addr('new-key') }, { from: p.at('other'), role: 'upgrade', authority: V4.signers[1] }]);
+    assert.deepEqual(read.rows.map((r) => [r.address, r.kind, r.poll_address]), [
+      [p.at('moved'), 'program', p.list.programData[p.at('moved')]],
+      [p.at('other'), 'program_v4', p.at('other')],
+      [V4.address, 'squads_v4', V4.address],
+    ]);
+  });
+
+  it('leaves out, with the reason, a program no key can change and an address that holds no stake pool', async () => {
+    const programs = Object.fromEntries(['fine', 'final', 'closed', 'funded', 'finalized-v4', 'gone'].map((l) => [l, addr('some-key')]));
+    const p = createProtocols({ programs, pools: { 'fine-pool': {}, validators: { accountType: 2 }, 'gone-pool': {}, 'other-pool': {} }, protocols: { mixed: [...Object.keys(programs), 'fine-pool', 'validators', 'gone-pool', 'other-pool'] } });
+    const dataOf = (label) => p.list.programData[p.at(label)];
+    p.setAuthority('final', null);
+    p.accounts.set(dataOf('closed'), null);
+    p.accounts.set(dataOf('funded'), systemAccount({ lamports: 890880 }));
+    p.accounts.set(p.at('finalized-v4'), loaderV4({ authority: addr('next-version'), status: 'finalized' }));
+    for (const a of [p.at('gone'), dataOf('gone'), p.at('gone-pool')]) p.accounts.set(a, null);
+    p.accounts.set(p.at('other-pool'), systemAccount());
+    const read = await p.read('mixed');
+    assert.deepEqual(read.subjects, [p.at('fine'), p.at('fine-pool')]);
+    assert.deepEqual(read.rows.map((r) => r.address), read.subjects);
+    assert.deepEqual([...new Set(read.edges.map((e) => e.from))], read.subjects);
+    assert.deepEqual(read.left, [
+      ...['final', 'closed', 'funded', 'finalized-v4', 'gone'].map((l) => ({ address: p.at(l), why: 'fixed' })),
+      ...['validators', 'gone-pool', 'other-pool'].map((l) => ({ address: p.at(l), why: 'no_pool' })),
+    ]);
+  });
+
+  it('throws when one account alone does not decode: a follow is added whole or not at all', async () => {
+    const p = createProtocols({ programs: { fine: addr('some-key'), bad: addr('some-key') }, protocols: { one: ['fine', 'bad'] } });
+    p.accounts.set(p.list.programData[p.at('bad')], { ...programData({ authority: addr('k'), length: 30 }), space: 30 });
+    await assert.rejects(p.read('one'), UnreadableError);
+    p.setAuthority('bad', addr('some-key'));
+    p.accounts.set(p.at('bad'), loaderV4({ authority: addr('k'), status: 9n }));
+    await assert.rejects(p.read('one'), UnreadableError);
+  });
+
+  it('keeps the fingerprints the next tick makes from its own slices, on recorded accounts', () => {
+    const accounts = recordedAccounts(MAIN);
+    const same = (kind, account, slice) => {
+      const followed = fingerprint(kind, sliced(account, PROTOCOL_SLICE.length));
+      assert.ok(followed);
+      assert.equal(followed, fingerprint(kind, sliced(account, DATA_SLICES[slice].length)), `${kind} ${account.role}`);
+    };
+    for (const account of [accounts.get(PROGRAM_DATA), SELFTEST.get(MARINADE_PD)]) same('program', account, 'head');
+    same('program_v4', recordedAccounts('devnet-accounts.json').get(LOADER_V4_PROGRAM), 'head');
+    for (const pool of STAKE_POOLS.values()) same('stake_pool', pool, 'full');
   });
 });
 

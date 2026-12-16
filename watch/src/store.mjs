@@ -421,7 +421,7 @@ const insertOutbox = (db, row, now, { returning = false } = {}) =>
 
 /**
  * Statements that add `used` Helius credits to today's count: meta.rpc_credits restarts at `used` when meta.rpc_day
- * is not today (UTC). Additive, so a webhook's /watch and a tick that overlap both count.
+ * is not today (UTC). Additive, so a webhook's command and a tick that overlap both count.
  */
 export function creditStatements(db, used, now) {
   if (!(used > 0)) return [];
@@ -436,7 +436,7 @@ export function creditStatements(db, used, now) {
   ];
 }
 
-/** Counts the Helius credits a webhook's /watch spent (one batch; nothing when `used` is 0). */
+/** Counts the Helius credits a webhook's command spent (one batch; nothing when `used` is 0). */
 export async function recordCredits(db, used, now) {
   const statements = creditStatements(db, used, now);
   if (statements.length) await db.batch(statements);
@@ -623,7 +623,7 @@ export async function commandContext(db, { chatId, type, now, addresses = [] }) 
 /** The distinct addresses of rows of watches, which is what the limit of a chat counts; the canary does not count. */
 export const distinctAddresses = (rows) => new Set(rows.map((r) => r.subject).filter((s) => s !== 'canary'));
 
-/** The chat's /watch count for the UTC day and the global onboarding count: both count every /watch that reads
+/** The chat's count of /watch and /follow for the UTC day and the global onboarding count: both count every one that reads
  *  the chain, whatever the outcome. */
 function attemptStatements(db, chatId, now) {
   const day = dayOf(now);
@@ -637,7 +637,7 @@ function attemptStatements(db, chatId, now) {
   ];
 }
 
-/** Counts a /watch that read the chain but added nothing. */
+/** Counts a /watch or /follow that read the chain but added nothing. */
 export async function countAttempt(db, chatId, now) {
   await db.batch(attemptStatements(db, chatId, now));
 }
@@ -647,14 +647,15 @@ export async function countAttempt(db, chatId, now) {
  * - now, type: the time and the chat type (for a new chat row);
  * - row: the subjects row for a new address { kind, poll_address, slice, fp, slot, authority, bucket? }; an address
  *   that is already a subject keeps its row (and its fingerprint, so a change since then is still reported); omit
- *   it for 'canary';
+ *   it for 'canary', and for an address the chat follows as part of a protocol, which has a subjects row;
  * - controllers: controller rows to upsert, level 'verified' with multisig and multisig_kind (a Squads v4
  *   multisig's vaults 0–3, a Squads v3 multisig's authorities 0–4, a Coral multisig's signer);
  * - follows: explicit edges [{ from, to, role }];
  * - countAttempt: whether this /watch counts against the daily limits (default true).
  * For a multisig (MULTISIG_KINDS), programs whose upgrade authority is one of its verified controllers get a follows
  * edge to it; for a program, an authority that is a verified controller of a watched multisig links the two.
- * Returns { added } (false when the chat already watched it).
+ * Returns { added }: false when the chat already watched it, or when no row was given and the address has none, since
+ * nothing would read it.
  */
 export async function addWatch(db, chatId, subject, extras = {}) {
   const { now = Date.now(), type = 'private', row = null, controllers = [], follows = [] } = extras;
@@ -691,7 +692,12 @@ export async function addWatch(db, chatId, subject, extras = {}) {
     );
   }
   for (const f of follows) statements.push(db.prepare('INSERT OR IGNORE INTO follows (from_subject, to_subject, role) VALUES (?1, ?2, ?3)').bind(f.from, f.to, f.role));
-  statements.push(db.prepare('INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING RETURNING subject').bind(chatId, subject, now));
+  statements.push(
+    db
+      .prepare(`INSERT INTO watches (chat_id, subject, created_at) SELECT ?1, ?2, ?3 WHERE ?2 = 'canary' OR EXISTS (SELECT 1 FROM subjects WHERE address = ?2)
+        ON CONFLICT DO NOTHING RETURNING subject`)
+      .bind(chatId, subject, now),
+  );
   const results = await db.batch(statements);
   return { added: rowsOf(results.at(-1)).length === 1 };
 }
@@ -710,6 +716,100 @@ export async function removeWatch(db, chatId, subject) {
     db.prepare('SELECT source FROM watches WHERE chat_id = ?1 AND subject = ?2 ORDER BY source').bind(chatId, subject),
   ]);
   return { removed: rowsOf(results.at(-2)).length === 1, sources: rowsOf(results.at(-1)).map((r) => r.source) };
+}
+
+/** True in a followProtocol batch when every address of the follow (?3, a JSON array) is in watches for the chat (?1) and
+ *  the protocol (?2): its second statement puts all of them there, or none when they do not fit the limit. */
+const ALL_IN = 'NOT EXISTS (SELECT value FROM json_each(?3) EXCEPT SELECT subject FROM watches WHERE chat_id = ?1 AND source = ?2)';
+
+/**
+ * Makes the chat's rows for the protocol `slug` equal to what resolve.readProtocol read (`read`; its subjects must not be
+ * empty), in one batch: a new follow, the same one again, or one that moves to a new list. The batch checks the limit
+ * itself, so of two follows at once that do not fit together one is refused, and a refused one changes nothing but the
+ * daily counts. An address the chat follows already for another reason takes no new place, and a chat over a lowered limit
+ * can repeat a follow but not grow. An address somebody follows already keeps its subjects row and its fingerprint, so a
+ * change since the last tick is still reported. Edges go to the multisigs of `read` and to any other Watch reads that
+ * signs with an authority read now, and to the new ones from the programs other chats follow, as addWatch does.
+ * Returns { added, total, missing, multisigs, linked }: whether the follow is in place; the addresses the chat follows
+ * now; how many of the follow's addresses it does not follow (0 when added); and the multisigs behind those addresses, with
+ * how many of the addresses have one.
+ */
+export async function followProtocol(db, { chatId, type = 'private', slug, read, limit, now }) {
+  const key = [chatId, slug, JSON.stringify(read.subjects)];
+  const rows = JSON.stringify(read.rows.map((r) => ({ ...r, bucket: randomBucket() })));
+  const controllers = JSON.stringify(read.controllers);
+  const statement = (sql, ...more) => db.prepare(sql).bind(...key, ...more);
+  const results = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO chats (chat_id, type, created_at) VALUES (?1, ?2, ?3)').bind(chatId, type, now),
+    ...attemptStatements(db, chatId, now),
+    statement(
+      `INSERT INTO watches (chat_id, subject, source, created_at)
+        SELECT ?1, value, ?2, ?4 FROM json_each(?3)
+        WHERE (SELECT COUNT(*) FROM (SELECT subject FROM watches WHERE chat_id = ?1 AND source <> ?2 AND subject <> 'canary' UNION SELECT value FROM json_each(?3)))
+          <= MAX(?5, (SELECT COUNT(DISTINCT subject) FROM watches WHERE chat_id = ?1 AND subject <> 'canary'))
+        ON CONFLICT DO NOTHING`,
+      now,
+      limit,
+    ),
+    ...['head', 'full'].map((slice) =>
+      statement(
+        `UPDATE meta SET v = CAST(CAST(v AS INTEGER) + (SELECT COUNT(*) FROM json_each(?4) WHERE value->>'slice' = '${slice}'
+          AND value->>'address' NOT IN (SELECT address FROM subjects)) AS TEXT) WHERE k = 'count_${slice}' AND ${ALL_IN}`,
+        rows,
+      ),
+    ),
+    statement(
+      `INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, authority, created_at)
+        SELECT value->>'address', value->>'kind', value->>'poll_address', value->>'slice', value->>'bucket', value->>'fp', value->>'slot', value->>'authority', ?5
+        FROM json_each(?4) WHERE ${ALL_IN} ON CONFLICT(address) DO NOTHING`,
+      rows,
+      now,
+    ),
+    statement(
+      `INSERT INTO controllers (address, level, multisig, vault_index, checked_at, multisig_kind)
+        SELECT value->>'address', 'verified', value->>'multisig', value->>'vault_index', ?5, value->>'multisig_kind' FROM json_each(?4) WHERE ${ALL_IN}
+        ON CONFLICT(address) DO UPDATE SET level = 'verified', multisig = excluded.multisig, vault_index = excluded.vault_index, detail = NULL, related = NULL,
+          attempts = 0, next_at = 0, checked_at = excluded.checked_at, multisig_kind = excluded.multisig_kind WHERE controllers.level <> 'verified'`,
+      controllers,
+      now,
+    ),
+    statement(
+      `INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
+        SELECT e.value->>'from', m.address, e.value->>'role' FROM json_each(?4) e
+        JOIN controllers c ON c.address = e.value->>'authority' AND c.level = 'verified'
+        JOIN subjects m ON m.address = c.multisig AND m.kind = ${CONTROLLER_KIND} WHERE ${ALL_IN}`,
+      JSON.stringify(read.edges),
+    ),
+    statement(
+      `INSERT OR IGNORE INTO follows (from_subject, to_subject, role)
+        SELECT s.address, c.multisig, 'upgrade' FROM controllers c JOIN subjects s ON s.authority = c.address AND s.kind IN ('program', 'program_v4')
+        WHERE c.level = 'verified' AND c.address IN (SELECT value->>'address' FROM json_each(?4)) AND ${ALL_IN}`,
+      controllers,
+    ),
+    ...dropStatements(db, `chat_id = ?1 AND source = ?2 AND subject NOT IN (SELECT value FROM json_each(?3)) AND (SELECT ${ALL_IN})`, key),
+    statement(
+      `SELECT ${ALL_IN} AS added,
+        (SELECT COUNT(DISTINCT subject) FROM watches WHERE chat_id = ?1 AND subject <> 'canary') AS total,
+        (SELECT COUNT(*) FROM (SELECT value FROM json_each(?3) EXCEPT SELECT subject FROM watches WHERE chat_id = ?1)) AS missing,
+        (SELECT COUNT(DISTINCT to_subject) FROM follows WHERE from_subject IN (SELECT value FROM json_each(?3))) AS multisigs,
+        (SELECT COUNT(DISTINCT from_subject) FROM follows WHERE from_subject IN (SELECT value FROM json_each(?3))) AS linked`,
+    ),
+  ]);
+  const [r] = rowsOf(results.at(-1));
+  return { ...r, added: r.added === 1 };
+}
+
+/**
+ * Removes what the chat follows for the protocol `slug`, and what nobody needs any more with it (see dropStatements).
+ * Returns { removed, stayed, total }: how many of its addresses left the chat, how many stay because another protocol or a
+ * /watch of the chat needs them (both 0 when the chat does not follow it), and the addresses the chat follows now.
+ */
+export async function unfollowProtocol(db, chatId, slug) {
+  const results = await db.batch([...dropStatements(db, 'chat_id = ?1 AND source = ?2', [chatId, slug]), db.prepare('SELECT subject FROM watches WHERE chat_id = ?1').bind(chatId)]);
+  const left = distinctAddresses(rowsOf(results.at(-1)));
+  const dropped = rowsOf(results.at(-2)).map((r) => r.subject);
+  const stayed = dropped.filter((s) => left.has(s)).length;
+  return { removed: dropped.length - stayed, stayed, total: left.size };
 }
 
 /**

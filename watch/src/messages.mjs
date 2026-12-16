@@ -403,15 +403,17 @@ export function protocolUseLine(program, table = PROTOCOL_USE) {
 
 const VIA_LABEL = Object.freeze({ program: 'program', mint: 'mint', stake_pool: 'stake pool' });
 
-/** One recipient's text for an event. recipient: { via?, viaKind?: 'program' | 'mint' | 'stake_pool', admin? }: `via`
- *  adds the line that says through which watched program, mint or stake pool the chat follows the multisig; `admin`
- *  adds the admin extras of canary events. */
+/** One recipient's text for an event. recipient: { via?, viaKind?: 'program' | 'mint' | 'stake_pool', lists?, admin? }:
+ *  `via` adds the line that says through which watched program, mint or stake pool the chat follows the multisig; `lists`
+ *  (store.watchersOf) the line that says the address is on the list of that many protocols the chat follows, without
+ *  their names; `admin` adds the admin extras of canary events. */
 export function renderEvent(event, recipient = {}, links) {
   if (event.type.startsWith('canary_')) return canaryAlert(event, recipient, links);
   const lines = [`<b>${TITLES[event.type]}</b>`, ...eventBody(event)];
   const use = subjectGroup(event.type) === 'program' ? protocolUseLine(event.subject) : null;
   if (use) lines.push(use);
   if (recipient.via) lines.push(`You follow this multisig through ${VIA_LABEL[recipient.viaKind] ?? 'program'} ${code(recipient.via)}.`);
+  if (recipient.lists) lines.push(FOLLOW_TEXT.alert(recipient.lists, Boolean(recipient.via)));
   lines.push(readLine(event.slot), scanLine(event.subject, links));
   return lines.join('\n');
 }
@@ -781,8 +783,14 @@ export function refusalReply(refusal, address, links) {
 const PART_LINE_ROOM = 80;
 
 /**
- * The reply to /list. `list` is store.listWatches() ({ watches, followed }); `factsOf(row)` returns the decoded
- * fingerprint of a subjects row (detectors.decodeFingerprint) or null when it cannot be decoded:
+ * The reply to /list. `list`: { watches, followed } as store.listWatches() gives them, with
+ * - for the whole chat: total and limit (how many addresses it follows and may follow), and protocols, one entry per
+ *   protocol it follows: { slug, name, addresses (how many it follows for it), listed (how many the list has now, null for
+ *   a protocol that left it), changed (whether the two differ) }. A protocol takes one line: with every protocol
+ *   followed, writing out each address would take nine messages;
+ * - for /list <protocol>: protocol ({ slug, name }) alone, and the addresses it brings are written out.
+ * `factsOf(row)` returns the decoded fingerprint of a subjects row (detectors.decodeFingerprint) or null when it cannot
+ * be decoded:
  * - program: { deploySlot, authority }; program_v4: { deploySlot, authority, status }
  * - mint: { mintAuthority, freezeAuthority }; squads_v4: { threshold, timeLockSeconds, members, configAuthority }
  * - squads_v3: { threshold, keys, msChangeIndex }; coral_multisig: { threshold, owners, ownerSetSeqno }
@@ -794,18 +802,20 @@ const PART_LINE_ROOM = 80;
  * is queued: a queued part would hold back the chat's alerts, and an update that Telegram delivers twice would send it
  * twice.
  */
-export function listReply(list, factsOf = () => null, links, part = 1) {
-  const { watches = [], followed = [] } = list ?? {};
-  const count = watches.filter((w) => w.subject !== 'canary').length;
-  if (!watches.length) return 'This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.';
-  const lines = [`<b>This chat follows ${count} ${count === 1 ? 'address' : 'addresses'}</b>${watches.some((w) => w.subject === 'canary') ? ' and the canary' : ''}`];
-  for (const w of watches) lines.push(w.subject === 'canary' ? 'Canary (devnet): /canary shows its status' : listLine(w, factsOf));
-  const blocks = [lines.join('\n')];
+export function listReply({ watches, followed, protocol = null, protocols = [], total, limit }, factsOf = () => null, links, part = 1) {
+  if (!protocol && !watches.length && !protocols.length) return `This chat follows ${total} of ${limit} addresses. Send /watch &lt;address&gt; or /follow to start, or /help.`;
+  const lines = watches.map((w) => (w.subject === 'canary' ? 'Canary (devnet): /canary shows its status' : listLine(w, factsOf)));
+  const heading = protocol
+    ? `<b>${escapeHtml(protocol.name)}: ${addresses(watches.length)}</b>`
+    : `<b>This chat follows ${total} of ${limit} addresses</b>${watches.some((w) => w.subject === 'canary') ? ' and the canary' : ''}`;
+  const blocks = protocols.length
+    ? [[heading, ...FOLLOW_TEXT.list(protocols)].join('\n'), ...(lines.length ? [['<b>Watched by address</b>', ...lines].join('\n')] : [])]
+    : [[heading, ...lines].join('\n')];
   if (followed.length) blocks.push(['<b>Followed through a watched program, mint or stake pool</b>', ...followed.map((f) => listLine(f, factsOf, ` through ${code(f.via)}`))].join('\n'));
   const footer = `Facts are from the latest finalized read. Scan: ${escapeHtml(linksOf(links).scanBase)}&lt;address&gt;`;
   const parts = digest(blocks, MAX_MESSAGE - footer.length - PART_LINE_ROOM);
   const n = Math.min(Math.max(1, part), parts.length);
-  const next = n < parts.length ? ` Send /list ${n + 1} for the next part.` : '';
+  const next = n < parts.length ? ` Send /list ${protocol ? `${protocol.slug} ` : ''}${n + 1} for the next part.` : '';
   return [parts[n - 1], '', ...(parts.length > 1 ? [`Part ${n} of ${parts.length}.${next}`] : []), footer].join('\n');
 }
 
@@ -869,13 +879,106 @@ function listLine(row, factsOf, through = '') {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Following a protocol
+
+const countText = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
+const addresses = (n) => countText(n, 'address', 'addresses');
+/** "a", "a and b", "a, b and c". */
+const joined = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]);
+const namesOf = (protocols) => joined(protocols.map((p) => escapeHtml(p.name)));
+const unfollowOf = (protocols) => joined(protocols.map((p) => code(`/unfollow ${p.slug}`)));
+const onLists = (protocols) => `on the ${protocols.length === 1 ? 'list' : 'lists'} of ${namesOf(protocols)}`;
+const capacityLine = (total, limit) => `This chat follows ${total} of ${limit} addresses.`;
+
+/** Every text about followed protocols. `protocol` is { slug, name }. Names appear in the answers to /follow, /unfollow,
+ *  /list, /watch and /unwatch alone; an alert gives a count (alert). */
+export const FOLLOW_TEXT = Object.freeze({
+  /** /follow. list: { date, protocols: [{ slug, name, addresses, followed }] }. */
+  guide: ({ date, protocols }, { total, limit }) =>
+    [
+      '<b>Protocols this chat can follow</b>',
+      `Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. List of ${date}.`,
+      '',
+      ...protocols.map((p) => `${code(`/follow ${p.slug}`)}  ${escapeHtml(p.name)}: ${addresses(p.addresses)}${p.followed ? ', followed' : ''}`),
+      '',
+      'Each address counts once, also when several protocols share it. The multisigs do not count.',
+      capacityLine(total, limit),
+    ].join('\n'),
+  /** /follow <protocol>. read: resolve.readProtocol(); stored: store.followProtocol(); already: how many of the addresses
+   *  the chat followed before for another reason. */
+  following: (protocol, { read, stored, already, limit }) => {
+    const pools = read.rows.filter((r) => r.kind === 'stake_pool').length;
+    const programs = read.subjects.length - pools;
+    const parts = [programs && countText(programs, 'program', 'programs'), pools && countText(pools, 'stake pool', 'stake pools')].filter(Boolean);
+    const unlinked = read.subjects.length - stored.linked;
+    const one = read.subjects.length === 1;
+    const leftOut = (why, reason) => {
+      const left = read.left.filter((l) => l.why === why).map((l) => code(l.address));
+      return left.length ? [`Not followed, as ${reason(left.length === 1)} now: ${left.join(', ')} ${VERIFIED}`] : [];
+    };
+    return [
+      `<b>Now following ${escapeHtml(protocol.name)}</b>`,
+      `${joined(parts)} ${VERIFIED}`,
+      ...(stored.multisigs ? [`${countText(stored.multisigs, 'multisig', 'multisigs')} behind ${one ? 'it' : 'them'} ${VERIFIED}. ${stored.multisigs === 1 ? 'It does' : 'They do'} not count to the limit.`] : []),
+      ...(unlinked
+        ? [`For ${one ? 'this address' : `${unlinked} of these addresses`} Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.`]
+        : []),
+      ...leftOut('fixed', (single) => `no key can change ${single ? 'it' : 'them'}`),
+      ...leftOut('no_pool', (single) => (single ? 'it holds no stake pool' : 'they hold no stake pool')),
+      ...(already ? [`${one ? 'This address' : `${already} of these addresses`} ${already === 1 ? 'was followed already, so it is' : 'were followed already, so they are'} not counted again.`] : []),
+      capacityLine(stored.total, limit),
+      LATENCY,
+      readLine(read.slot),
+      `${code(`/unfollow ${protocol.slug}`)} stops it.`,
+    ].join('\n');
+  },
+  noRoom: (protocol, { missing, total, limit }) =>
+    `Following ${escapeHtml(protocol.name)} needs ${countText(missing, 'more address', 'more addresses')}, and this chat has ${Math.max(0, limit - total)} left: it follows ${total} of ${limit}. Nothing was added. /unwatch &lt;address&gt; and /unfollow &lt;protocol&gt; make room.`,
+  readFailed: (protocol) => `Watch could not read the accounts of ${escapeHtml(protocol.name)} just now, and nothing was added. Try again in a few minutes.`,
+  nothing: (protocol) => `Nothing on the list of ${escapeHtml(protocol.name)} can be followed now: no key can change its programs any more.`,
+  unknown: () => 'No protocol with this name is on the list. /follow shows the list.',
+  /** /unfollow <protocol>. result: store.unfollowProtocol(). */
+  stopped: (protocol, { removed, stayed, total }, limit) =>
+    [
+      `<b>Stopped following ${escapeHtml(protocol.name)}</b>`,
+      `${addresses(removed)} removed.${stayed ? ` ${stayed} ${stayed === 1 ? 'stays' : 'stay'}, because another followed protocol or a /watch of this chat needs ${stayed === 1 ? 'it' : 'them'}.` : ''}`,
+      capacityLine(total, limit),
+    ].join('\n'),
+  notFollowing: (protocol) => `This chat does not follow ${escapeHtml(protocol.name)}. /follow shows the protocols it can follow.`,
+  usageUnfollow: () => 'Send /unfollow &lt;protocol&gt;, with a name that /list shows.',
+  /** /watch of an address the chat follows through `protocols`. */
+  watchedToo: (a, protocols) => `This chat already follows ${code(a)} as part of ${namesOf(protocols)}. It now has its own watch too, so it stays after ${unfollowOf(protocols)}. It still counts once.`,
+  /** /unwatch of such an address; removed: whether it had a watch of its own. */
+  stillFollowed: (a, protocols, removed) => {
+    const stop = `${unfollowOf(protocols)} ${protocols.length === 1 ? 'stops' : 'stop'} that.`;
+    return removed
+      ? `The chat's own watch of ${code(a)} is removed. Watch still follows the address, because it is ${onLists(protocols)}. ${stop}`
+      : `This address is ${onLists(protocols)}, which this chat follows, so Watch still follows it. ${stop}`;
+  },
+  /** The lines of /list for `protocols` (see listReply). */
+  list: (protocols) => [
+    '<b>Protocols</b>',
+    ...protocols.map((p) => {
+      const head = `${escapeHtml(p.name)}: ${addresses(p.addresses)}`;
+      if (p.listed === null) return `${head}; no longer on the list of protocols, ${unfollowOf([p])} stops it`;
+      return p.changed ? `${head}; the list now has ${p.listed}, and ${code(`/follow ${p.slug}`)} reads it again` : `${head}, ${code(`/list ${p.slug}`)} shows them`;
+    }),
+    'An address counts once, also when several protocols share it.',
+  ],
+  /** The line of an alert; through: whether it is about the address a multisig is followed through. */
+  alert: (lists, through) => `${through ? 'That' : 'This'} address is on the ${lists === 1 ? 'list of a protocol' : `lists of ${lists} protocols`} you follow.`,
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 // Commands and the bot profile
 
 /** setMyCommands. */
 export const BOT_COMMANDS = Object.freeze([
   { command: 'watch', description: 'Follow a program, mint, multisig (Squads v4 or v3, Coral), stake pool or wallet' },
+  { command: 'follow', description: 'Follow every listed address of a protocol, or see the list' },
   { command: 'list', description: 'Show what this chat follows' },
   { command: 'unwatch', description: 'Stop following an address, the canary, or all' },
+  { command: 'unfollow', description: 'Stop following a protocol' },
   { command: 'canary', description: 'Show the devnet canary status' },
   { command: 'help', description: 'What Watch reads, evidence levels, limits, data kept' },
   { command: 'stop', description: "Delete this chat's watches and data" },
@@ -897,7 +1000,11 @@ export function helpReply(limits) {
     `Stake pools: Watch follows the manager, the staker and the stake deposit authority. ${POOL_NOT_FOLLOWED}`,
     '/watch canary: follow the devnet canary',
     '/unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following',
+    '/follow: the protocols this chat can follow, and how many addresses it has left',
+    "/follow &lt;protocol&gt;: follow the programs and stake pools on a protocol's list, and the multisigs behind them",
+    '/unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays',
     '/list: what this chat follows',
+    '/list &lt;protocol&gt;: the addresses followed for one protocol',
     '/canary: the canary status',
     "/stop: delete this chat's watches and data",
     "/id: this chat's id",
@@ -907,11 +1014,11 @@ export function helpReply(limits) {
     `${EVIDENCE_TEXT.inferred}: read from recent transactions, not from an account;`,
     `${EVIDENCE_TEXT.not_identified}: Watch could not tell who controls the address.`,
     '',
-    `Limits: ${limits.maxWatchesPerChat} addresses per chat, ${limits.maxWalletsPerChat} of them wallets; ${limits.addsPerChatPerDay} /watch per chat per UTC day; ${limits.commandsPerChatPerMin} commands per minute.`,
+    `Limits: ${limits.maxWatchesPerChat} addresses per chat, ${limits.maxWalletsPerChat} of them wallets; an address counts once, however many protocols and watches need it; ${limits.addsPerChatPerDay} /watch and /follow per chat per UTC day; ${limits.commandsPerChatPerMin} commands per minute.`,
     'Latency: Watch reads finalized state about once a minute. With many addresses a full pass takes a few minutes; a change that is undone between two reads is not seen, and a scheduled read can be skipped.',
-    'In a group, /watch, /unwatch and /stop need a chat admin.',
+    REPLIES.groupAdmin(),
     'Free while in beta.',
-    "Stored: this chat's id and type, the addresses it follows, timestamps and counters. Not stored: names, usernames or message text. /stop deletes this chat's data; removing the bot or blocking it does too.",
+    "Stored: this chat's id and type, the addresses and protocols it follows, timestamps and counters. Not stored: names, usernames or message text. /stop deletes this chat's data; removing the bot or blocking it does too.",
   ].join('\n');
 }
 
@@ -920,25 +1027,25 @@ export const REPLIES = Object.freeze({
     [
       '<b>Qanary Watch</b>',
       'Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.',
-      'Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.',
-      ...(open ? [] : ['Watch is in a closed beta: /watch needs the invite link.']),
+      'Send /watch &lt;address&gt; to follow one address, /follow to see the protocols this chat can follow, or /help for what Watch reads and keeps.',
+      ...(open ? [] : ['Watch is in a closed beta: /watch and /follow need the invite link.']),
     ].join('\n'),
-  closedBeta: () => 'Watch is in a closed beta: /watch needs the invite link. Without one, try again once the beta ends.',
-  inviteAccepted: () => 'Invite accepted. This chat can now use /watch.',
+  closedBeta: () => 'Watch is in a closed beta: /watch and /follow need the invite link. Without one, try again once the beta ends.',
+  inviteAccepted: () => 'Invite accepted. This chat can now use /watch and /follow.',
   inviteInvalid: () => 'This invite code is not valid.',
   inviteNotNeeded: () => 'Watch is open to every chat; no invite is needed.',
   usageWatch: () => 'Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, a stake pool, or a wallet address, or /watch canary.',
   usageUnwatch: () => 'Send /unwatch &lt;address&gt;, /unwatch canary or /unwatch all.',
   nothing: () => 'Nothing for Watch to follow at this address.',
   alreadyWatching: (a) => `This chat already watches ${code(a)}. /list shows what it follows.`,
-  limitWatches: (n) => `This chat follows ${n} addresses, the most Watch allows per chat. Send /unwatch &lt;address&gt; to make room.`,
+  limitWatches: (n, limit) => `This chat follows ${n} of ${limit} addresses, the most Watch allows per chat. /unwatch &lt;address&gt; and /unfollow &lt;protocol&gt; make room.`,
   limitWallets: (n) => `This chat follows ${n} wallets, the most Watch allows per chat. Send /unwatch &lt;address&gt; to make room.`,
-  limitDaily: (n) => `This chat has sent ${n} /watch requests today, the most Watch allows per UTC day. Try again after 00:00 UTC.`,
+  limitDaily: (n) => `This chat has sent ${n} /watch and /follow requests today, the most Watch allows per UTC day. Try again after 00:00 UTC.`,
   capacityToday: () => 'Watch is at capacity today; try again after 00:00 UTC.',
   capacityTotal: () => 'Watch follows as many addresses as it can for now; try again later.',
   readFailed: () => 'Watch could not read this address just now. Try again in a few minutes.',
-  paused: () => 'Watch is paused for maintenance; /watch works again once it resumes.',
-  groupAdmin: () => 'In a group, /watch, /unwatch and /stop need a chat admin.',
+  paused: () => 'Watch is paused for maintenance; /watch and /follow work again once it resumes.',
+  groupAdmin: () => 'In a group, /watch, /unwatch, /follow, /unfollow and /stop need a chat admin.',
   removed: (a) => `Stopped watching ${a === 'canary' ? 'the canary' : code(a)}.`,
   notWatching: (a) => `This chat does not watch ${a === 'canary' ? 'the canary' : code(a)}.`,
   stopped: () => "Watch deleted this chat's watches and queued messages. Send /start to begin again.",
@@ -946,9 +1053,9 @@ export const REPLIES = Object.freeze({
   tooMany: () => 'Too many commands from this chat; wait a minute.',
   unknown: () => 'Unknown command. /help lists the commands Watch understands.',
   id: (chatId) => `This chat's id is ${code(String(chatId))}.`,
-  opened: () => 'Watch is open: /watch works in every chat.',
-  closed: () => 'Watch is closed again: /watch needs the beta invite.',
-  pausedNow: () => 'Watch is paused: ticks read nothing and send nothing, and /watch waits. /resume restarts them.',
+  opened: () => 'Watch is open: /watch and /follow work in every chat.',
+  closed: () => 'Watch is closed again: /watch and /follow need the beta invite.',
+  pausedNow: () => 'Watch is paused: ticks read nothing and send nothing, and /watch and /follow wait. /resume restarts them.',
   resumed: () => 'Watch resumed.',
 });
 
@@ -962,7 +1069,7 @@ export function statsReply(snapshot, { inviteLink = null, limits = {} } = {}) {
     `Subjects: ${total} (${kinds}); counts head ${escapeHtml(m.count_head ?? '0')}, full ${escapeHtml(m.count_full ?? '0')}, wallets ${escapeHtml(m.count_wallets ?? '0')}`,
     `Stride: ${escapeHtml(m.stride ?? 'not recorded yet')}; calls per tick: ${escapeHtml(m.calls_per_tick ?? 'not recorded yet')} (cap ${limits.maxPollCalls ?? '?'})`,
     `RPC: mode ${escapeHtml(m.rpc_mode ?? 'not recorded yet')}; Helius credits today ${escapeHtml(m.rpc_credits ?? '0')} of ${limits.dailyCreditCap ?? '?'}${m.backoff_until ? `; backoff until ${escapeHtml(new Date(Number(m.backoff_until)).toISOString())}` : ''}`,
-    `Chats: ${snapshot.chats} (${snapshot.betaChats} redeemed the invite); watches: ${snapshot.watches} (${snapshot.canaryWatches} on the canary)`,
+    `Chats: ${snapshot.chats} (${snapshot.betaChats} redeemed the invite); watches: ${snapshot.watches} (${snapshot.canaryWatches} on the canary); protocol follows: ${snapshot.follows}`,
     `Outbox: ${snapshot.outbox} queued${snapshot.outboxOldest ? `, oldest from ${escapeHtml(new Date(snapshot.outboxOldest).toISOString())}` : ''}`,
     `Controllers: ${Object.entries(snapshot.controllers ?? {}).map(([k, n]) => `${escapeHtml(k)} ${n}`).join(', ') || 'none'}`,
     `Onboarding today: ${escapeHtml(m.onboard_count ?? '0')} of ${limits.onboardingPerDay ?? '?'}`,

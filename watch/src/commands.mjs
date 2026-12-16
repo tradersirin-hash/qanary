@@ -1,21 +1,25 @@
 // Commands, answered in the webhook's response body. Every command is idempotent (Telegram may deliver an update
-// twice) and counted against the chat's per-minute limit; /watch also counts against the chat's and Watch's daily
-// limits. While meta.open is not '1', /watch works for the admin chat and for chats that redeemed the invite.
+// twice) and counted against the chat's per-minute limit; /watch and /follow also count against the chat's and Watch's
+// daily limits. While meta.open is not '1', those two work for the admin chat and for chats that redeemed the invite.
 
 import { PLUMBING } from '../../app/src/lib/authority/constants.mjs';
 import { isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
+import { FOLLOW_LIST } from './followList.mjs';
 import * as store from './store.mjs';
-import { baselineReply, canaryStatusReply, helpReply, listReply, refusalReply, REPLIES, statsReply } from './messages.mjs';
+import { baselineReply, canaryStatusReply, FOLLOW_TEXT, helpReply, listReply, refusalReply, REPLIES, statsReply } from './messages.mjs';
 import { betaCode, parseUpdate, replyInBody, secretMatches } from './telegram.mjs';
 
 const GROUP_TYPES = new Set(['group', 'supergroup']);
 const CHAT_ADMIN = new Set(['creator', 'administrator']);
-const USER_COMMANDS = new Set(['start', 'help', 'watch', 'unwatch', 'list', 'canary', 'stop', 'id']);
+const USER_COMMANDS = new Set(['start', 'help', 'watch', 'unwatch', 'follow', 'unfollow', 'list', 'canary', 'stop', 'id']);
 const ADMIN_COMMANDS = new Set(['stats', 'open', 'close', 'pause', 'resume']);
 /** Deep-link payloads are at most 64 characters; Watch's are at most 46 ("w_" and a 44-character address). */
 const MAX_PAYLOAD = 46;
 const BETA_PAYLOAD = /^beta_([0-9a-f]{16})$/;
 const WATCH_PAYLOAD = /^w_([1-9A-HJ-NP-Za-km-z]{32,44})$/;
+const FOLLOW_PAYLOAD = /^p_([a-z0-9-]{1,44})$/;
+/** A protocol's slug: also one that has left the list, so a chat can still send /unfollow for it. */
+const SLUG = /^[a-z0-9-]{1,44}$/;
 
 /** An address Watch can follow: base58 of 32 bytes, not a small-order point, not a runtime or token program. */
 export const followable = (a) => isAddress(a) && !SMALL_ORDER.has(a) && !PLUMBING.has(a);
@@ -27,6 +31,18 @@ const parseJson = (s) => {
     return null;
   }
 };
+
+/** The entry of `list` (followList.mjs) that a chat names, whatever its case: { slug, name, programs, pools, addresses },
+ *  or null. */
+function protocolOf(list, name = '') {
+  const slug = name.toLowerCase();
+  if (!Object.hasOwn(list.protocols, slug)) return null;
+  const entry = list.protocols[slug];
+  return { slug, ...entry, addresses: [...entry.programs, ...entry.pools] };
+}
+
+/** The protocols `slugs` as messages.FOLLOW_TEXT names them; one that left the list goes by its slug. */
+const named = (list, slugs) => slugs.map((slug) => protocolOf(list, slug) ?? { slug, name: slug });
 
 /** The beta invite link, once the bot's username is known. */
 export async function inviteLink(botToken, botUsername) {
@@ -62,11 +78,13 @@ export async function handleUpdate(update, deps) {
  *   where subject is the subjects row to add { address, kind, poll_address, slice, fp, slot, authority,
  *   controllers?, follows? } and baselineFacts what messages.baselineReply shows; it may throw when the chain
  *   cannot be read;
+ * - readProtocol(entry, list): resolve.readProtocol(entry, list, chain), for /follow; it may throw in the same way;
+ * - list: the protocols /follow knows (default: followList.mjs);
  * - decodeFingerprint(kind, fp): detectors.decodeFingerprint, for /list (without it /list shows "not read");
  * - links: { scanBase, bountyPage } (defaults: messages.LINKS); log(code, data).
  */
 export async function handleCommand(cmd, deps) {
-  const { db, config, now } = deps;
+  const { db, config, now, list = FOLLOW_LIST } = deps;
   const isAdmin = config.adminChatId !== null && config.adminChatId !== undefined && cmd.chatId === config.adminChatId;
   const isGroup = GROUP_TYPES.has(cmd.chatType);
   const known = USER_COMMANDS.has(cmd.command) || (isAdmin && ADMIN_COMMANDS.has(cmd.command));
@@ -74,7 +92,7 @@ export async function handleCommand(cmd, deps) {
   if (!known && isGroup && !cmd.addressed) return null;
   const reply = (text) => replyInBody(cmd.chatId, text, isGroup ? cmd.messageId : undefined);
 
-  const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, addresses: addressesOf(cmd) }));
+  const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, addresses: addressesOf(cmd, list) }));
   // After a deploy, a command can arrive before the tick has upgraded the schema. withSchema upgrades it when the read
   // above needs the new one; this covers a version that changes only what a command writes.
   if (Number(ctx.meta.schema_version ?? 0) < store.SCHEMA_VERSION) await store.migrate(db);
@@ -85,7 +103,7 @@ export async function handleCommand(cmd, deps) {
   if (ctx.count > perMinute) return ctx.count === perMinute + 1 ? reply(REPLIES.tooMany()) : null;
   if (!known) return reply(REPLIES.unknown());
 
-  const env = { cmd, deps, ctx, isAdmin, isGroup, reply };
+  const env = { cmd, deps, ctx, list, isAdmin, isGroup, reply };
   switch (cmd.command) {
     case 'start':
       return start(env);
@@ -95,13 +113,14 @@ export async function handleCommand(cmd, deps) {
       return watch(env, cmd.args[0]);
     case 'unwatch':
       return unwatch(env, cmd.args[0]);
+    case 'follow':
+      return follow(env, cmd.args[0]);
+    case 'unfollow':
+      return unfollow(env, cmd.args[0]);
     case 'stop':
       return unwatch(env, 'all');
-    case 'list': {
-      // /list <n>: part n of a list that does not fit one message; any other argument is ignored.
-      const part = /^\d{1,4}$/.test(cmd.args[0] ?? '') ? Number(cmd.args[0]) : 1;
-      return reply(listReply(await store.listWatches(db, cmd.chatId), (row) => deps.decodeFingerprint?.(row.kind, row.fp) ?? null, deps.links, part));
-    }
+    case 'list':
+      return showList(env);
     case 'canary':
       return reply(canaryStatusReply(parseJson(ctx.meta.canary ?? 'null'), {}, deps.links));
     case 'id':
@@ -111,12 +130,12 @@ export async function handleCommand(cmd, deps) {
   }
 }
 
-/** The addresses a command is about, for the context read. */
-function addressesOf(cmd) {
-  const arg = cmd.args[0];
-  if (!arg) return [];
-  if (cmd.command === 'start') return WATCH_PAYLOAD.exec(arg)?.slice(1) ?? [];
-  return cmd.command === 'watch' ? [arg] : [];
+/** The addresses a command would add, for the context read. */
+function addressesOf(cmd, list) {
+  const arg = cmd.args[0] ?? '';
+  const asked = (command, payload) => (cmd.command === 'start' ? payload.exec(arg)?.[1] : cmd.command === command ? arg : undefined);
+  const address = asked('watch', WATCH_PAYLOAD);
+  return address ? [address] : (protocolOf(list, asked('follow', FOLLOW_PAYLOAD))?.addresses ?? []);
 }
 
 async function start(env) {
@@ -127,6 +146,8 @@ async function start(env) {
   if (payload === 'canary') return watch(env, 'canary');
   const w = WATCH_PAYLOAD.exec(payload);
   if (w) return watch(env, w[1]);
+  const p = FOLLOW_PAYLOAD.exec(payload);
+  if (p) return follow(env, p[1]);
   const b = BETA_PAYLOAD.exec(payload);
   if (b) {
     if (open) return reply(REPLIES.inviteNotNeeded());
@@ -147,16 +168,37 @@ async function canChange(env) {
   return Boolean(r?.ok && CHAT_ADMIN.has(r.result?.status));
 }
 
+/** The reply when this chat may not add anything now, or null: Watch is paused, its beta is closed to this chat, or the
+ *  sender is not an admin of the group. */
+async function gate(env) {
+  const { ctx, isAdmin } = env;
+  if (ctx.meta.paused === '1') return REPLIES.paused();
+  if (ctx.meta.open !== '1' && !isAdmin && ctx.chat?.beta !== 1) return REPLIES.closedBeta();
+  return (await canChange(env)) ? null : REPLIES.groupAdmin();
+}
+
+/** The reply when a daily limit is reached, or null. They limit what reads the chain, so a /follow counts as one /watch. */
+function dayGate({ ctx, deps: { config, now } }) {
+  const today = store.dayOf(now);
+  const chatAdds = ctx.chat && ctx.chat.add_day === today ? ctx.chat.add_count : 0;
+  if (chatAdds >= config.limits.addsPerChatPerDay) return REPLIES.limitDaily(chatAdds);
+  const onboarded = ctx.meta.onboard_day === String(today) ? Number(ctx.meta.onboard_count ?? 0) : 0;
+  return onboarded >= config.limits.onboardingPerDay ? REPLIES.capacityToday() : null;
+}
+
+/** Whether `added` addresses more would take Watch past the number it polls. */
+const pastSubjects = ({ ctx, deps }, added) => added > 0 && Number(ctx.meta.count_head ?? 0) + Number(ctx.meta.count_full ?? 0) + added > deps.config.limits.maxSubjects;
+
 async function watch(env, arg) {
-  const { cmd, deps, ctx, isAdmin, reply } = env;
+  const { cmd, deps, ctx, list, reply } = env;
   const { db, config, now } = deps;
   const limits = config.limits;
   if (!arg) return reply(REPLIES.usageWatch());
-  if (ctx.meta.paused === '1') return reply(REPLIES.paused());
-  if (ctx.meta.open !== '1' && !isAdmin && ctx.chat?.beta !== 1) return reply(REPLIES.closedBeta());
-  if (!(await canChange(env))) return reply(REPLIES.groupAdmin());
+  const refused = await gate(env);
+  if (refused) return reply(refused);
 
-  const watching = ctx.rows.some((r) => r.subject === arg && r.source === '');
+  const sources = ctx.rows.filter((r) => r.subject === arg).map((r) => r.source);
+  const watching = sources.includes('');
   if (arg === 'canary') {
     if (watching) return reply(REPLIES.canaryAlready());
     await store.addWatch(db, cmd.chatId, 'canary', { now, type: cmd.chatType, countAttempt: false });
@@ -164,16 +206,18 @@ async function watch(env, arg) {
   }
   if (!followable(arg)) return reply(REPLIES.nothing());
   if (watching) return reply(REPLIES.alreadyWatching(arg));
-  if (ctx.watchCount >= limits.maxWatchesPerChat) return reply(REPLIES.limitWatches(ctx.watchCount));
-  const today = store.dayOf(now);
-  const chatAdds = ctx.chat && ctx.chat.add_day === today ? ctx.chat.add_count : 0;
-  if (chatAdds >= limits.addsPerChatPerDay) return reply(REPLIES.limitDaily(chatAdds));
-  const onboarded = ctx.meta.onboard_day === String(today) ? Number(ctx.meta.onboard_count ?? 0) : 0;
-  if (onboarded >= limits.onboardingPerDay) return reply(REPLIES.capacityToday());
-  const subjects = Number(ctx.meta.count_head ?? 0) + Number(ctx.meta.count_full ?? 0);
+  if (sources.length) {
+    // The chat follows it as part of a protocol: a watch of its own takes no place and needs no read. It is not added when
+    // an /unfollow took the address away since the context was read; /watch then goes on as for a new address.
+    const { added } = await store.addWatch(db, cmd.chatId, arg, { now, type: cmd.chatType, countAttempt: false });
+    if (added) return reply(FOLLOW_TEXT.watchedToo(arg, named(list, sources)));
+  }
+  if (ctx.watchCount >= limits.maxWatchesPerChat) return reply(REPLIES.limitWatches(ctx.watchCount, limits.maxWatchesPerChat));
+  const today = dayGate(env);
+  if (today) return reply(today);
   const wallets = Number(ctx.meta.count_wallets ?? 0);
   const isNew = !ctx.known.has(arg);
-  if (isNew && subjects >= limits.maxSubjects) return reply(REPLIES.capacityTotal());
+  if (pastSubjects(env, isNew ? 1 : 0)) return reply(REPLIES.capacityTotal());
   if (ctx.known.get(arg) === 'wallet' && ctx.walletCount >= limits.maxWalletsPerChat) return reply(REPLIES.limitWallets(ctx.walletCount));
 
   let found;
@@ -209,8 +253,91 @@ async function watch(env, arg) {
   return reply(baselineReply({ address: arg, kind: subject.kind }, baselineFacts, deps.links));
 }
 
+/**
+ * /follow <protocol>: follows what a key can change of the protocol's list, as it is now, or answers why not and adds
+ * nothing. Sent again, it changes nothing or moves the follow to a new list. /follow alone shows the list.
+ */
+async function follow(env, arg) {
+  const { cmd, deps, ctx, list, reply } = env;
+  const { db, config, now } = deps;
+  const limit = config.limits.maxWatchesPerChat;
+  if (!arg) {
+    const followed = new Set(ctx.rows.map((r) => r.source));
+    const protocols = named(list, Object.keys(list.protocols)).map((p) => ({ slug: p.slug, name: p.name, addresses: p.addresses.length, followed: followed.has(p.slug) }));
+    return reply(FOLLOW_TEXT.guide({ date: list.date, protocols }, { total: ctx.watchCount, limit }));
+  }
+  const protocol = protocolOf(list, arg);
+  if (!protocol) return reply(FOLLOW_TEXT.unknown());
+  const refused = await gate(env);
+  if (refused) return reply(refused);
+
+  // The room is counted with every listed address; the store counts again with those the read leaves.
+  const others = store.distinctAddresses(ctx.rows.filter((r) => r.source !== protocol.slug));
+  if (new Set([...others, ...protocol.addresses]).size > Math.max(limit, ctx.watchCount)) {
+    const has = store.distinctAddresses(ctx.rows);
+    return reply(FOLLOW_TEXT.noRoom(protocol, { missing: protocol.addresses.filter((a) => !has.has(a)).length, total: ctx.watchCount, limit }));
+  }
+  const today = dayGate(env);
+  if (today) return reply(today);
+  if (pastSubjects(env, protocol.addresses.filter((a) => !ctx.known.has(a)).length)) return reply(REPLIES.capacityTotal());
+
+  let read;
+  try {
+    read = await deps.readProtocol(protocol, list);
+  } catch (e) {
+    deps.log?.('follow_read_failed', { error: e?.name ?? 'Error' });
+    await store.countAttempt(db, cmd.chatId, now);
+    return reply(FOLLOW_TEXT.readFailed(protocol));
+  }
+  if (!read.subjects.length) {
+    await store.countAttempt(db, cmd.chatId, now);
+    return reply(FOLLOW_TEXT.nothing(protocol));
+  }
+  const stored = await store.followProtocol(db, { chatId: cmd.chatId, type: cmd.chatType, slug: protocol.slug, read, limit, now });
+  // Another command of the chat took the room since the context was read.
+  if (!stored.added) return reply(FOLLOW_TEXT.noRoom(protocol, { ...stored, limit }));
+  return reply(FOLLOW_TEXT.following(protocol, { read, stored, already: read.subjects.filter((a) => others.has(a)).length, limit }));
+}
+
+/** /unfollow <protocol>: works while Watch is paused and in the closed beta, as /unwatch does. */
+async function unfollow(env, arg) {
+  const { cmd, deps, list, reply } = env;
+  if (!arg) return reply(FOLLOW_TEXT.usageUnfollow());
+  if (!(await canChange(env))) return reply(REPLIES.groupAdmin());
+  const slug = arg.toLowerCase();
+  if (!SLUG.test(slug)) return reply(FOLLOW_TEXT.unknown());
+  const result = await store.unfollowProtocol(deps.db, cmd.chatId, slug);
+  if (result.removed + result.stayed > 0) return reply(FOLLOW_TEXT.stopped(named(list, [slug])[0], result, deps.config.limits.maxWatchesPerChat));
+  const protocol = protocolOf(list, slug);
+  return reply(protocol ? FOLLOW_TEXT.notFollowing(protocol) : FOLLOW_TEXT.unknown());
+}
+
+/** /list [protocol] [part]: the part of a list that does not fit one message; an argument that is neither is ignored. */
+async function showList({ cmd, deps, ctx, list, reply }) {
+  const slugs = [...new Set(ctx.rows.map((r) => r.source))].filter(Boolean);
+  const asked = (cmd.args[0] ?? '').toLowerCase();
+  const protocol = slugs.includes(asked) ? named(list, [asked])[0] : null;
+  const other = protocol ? null : protocolOf(list, asked);
+  if (other) return reply(FOLLOW_TEXT.notFollowing(other));
+  const number = cmd.args[protocol ? 1 : 0] ?? '';
+  const part = /^\d{1,4}$/.test(number) ? Number(number) : 1;
+  const stored = await store.listWatches(deps.db, cmd.chatId, protocol?.slug);
+  const whole = { total: ctx.watchCount, limit: deps.config.limits.maxWatchesPerChat, protocols: followedProtocols(ctx.rows, slugs, list) };
+  return reply(listReply({ ...stored, ...(protocol ? { protocol } : whole) }, (row) => deps.decodeFingerprint?.(row.kind, row.fp) ?? null, deps.links, part));
+}
+
+/** The followed protocols as messages.listReply shows them, by name. */
+function followedProtocols(rows, slugs, list) {
+  return named(list, slugs)
+    .map(({ slug, name, addresses = null }) => {
+      const has = new Set(rows.filter((r) => r.source === slug).map((r) => r.subject));
+      return { slug, name, addresses: has.size, listed: addresses?.length ?? null, changed: addresses?.length !== has.size || !addresses.every((a) => has.has(a)) };
+    })
+    .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
+}
+
 async function unwatch(env, arg) {
-  const { cmd, deps, reply } = env;
+  const { cmd, deps, list, reply } = env;
   if (!arg) return reply(REPLIES.usageUnwatch());
   if (!(await canChange(env))) return reply(REPLIES.groupAdmin());
   if (arg === 'all') {
@@ -218,7 +345,8 @@ async function unwatch(env, arg) {
     return reply(REPLIES.stopped());
   }
   if (arg !== 'canary' && !isAddress(arg)) return reply(REPLIES.usageUnwatch());
-  const { removed } = await store.removeWatch(deps.db, cmd.chatId, arg);
+  const { removed, sources } = await store.removeWatch(deps.db, cmd.chatId, arg);
+  if (sources.length) return reply(FOLLOW_TEXT.stillFollowed(arg, named(list, sources), removed));
   return reply(removed ? REPLIES.removed(arg) : REPLIES.notWatching(arg));
 }
 

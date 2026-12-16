@@ -8,6 +8,7 @@ import { describe, it } from 'node:test';
 import { base58Encode } from '../../app/src/lib/authority/keys.mjs';
 import { decodeProgramData } from '../../app/src/lib/authority/program.mjs';
 import { fingerprint } from '../src/detectors.mjs';
+import { FOLLOW_LIST } from '../src/followList.mjs';
 import { createWorker, REGISTER_RETRY_MS } from '../src/index.mjs';
 import { CANARY } from '../src/messages.mjs';
 import * as store from '../src/store.mjs';
@@ -16,6 +17,7 @@ import { mint, patch, programData, splMultisig, systemAccount } from './helpers/
 import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork, createFakeFetch, createMeter, telegramErrors, telegramRoute } from './helpers/fake-fetch.mjs';
 import { addressOf, createCluster, loadFixture, publicnodeLimit, recordedAccounts, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
+import { listedAccounts } from './helpers/follow.mjs';
 import { BOT_USERNAME, message } from './helpers/updates.mjs';
 import { ADMIN_CHAT, addr, BOT_TOKEN } from './helpers/world.mjs';
 
@@ -125,12 +127,12 @@ function world({ env = {}, helius = true, heliusHook = null, telegram = {} } = {
       return worker.fetch(new Request(`https://watch.example.test${path}`, init), w.env, {});
     },
     /** Sends a command through the webhook as Telegram would; returns the reply in the response body. */
-    async send(text, { chatId = ADMIN_CHAT, at = clock } = {}) {
+    async send(text, { at = clock, chatId = ADMIN_CHAT, chatType } = {}) {
       clock = at;
       const res = await w.request('/telegram', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': await webhookSecret(BOT_TOKEN) },
-        body: JSON.stringify(message(text, { chatId })),
+        body: JSON.stringify(message(text, { chatId, chatType })),
       });
       assert.equal(res.status, 200);
       const body = await res.text();
@@ -476,6 +478,79 @@ describe('ticks end to end', () => {
     assert.equal(channel[0].disable_notification, true);
     assert.match(channel[0].text, /^<b>Canary status, 2026-11-20 UTC<\/b> \(devnet\)\nTripped flag: not set \(verified on-chain; two providers agree\)/);
     assert.equal(w.sent.length, 1);
+  });
+});
+
+describe('followed protocols end to end', () => {
+  const addressesOf = (slug) => [...FOLLOW_LIST.protocols[slug].programs, ...FOLLOW_LIST.protocols[slug].pools];
+  const bySize = Object.keys(FOLLOW_LIST.protocols).sort((a, b) => addressesOf(b).length - addressesOf(a).length);
+  /** A world in which every listed address has an account. */
+  async function listed(options) {
+    const w = world(options);
+    for (const [address, account] of listedAccounts(FOLLOW_LIST)) w.mainnet.accounts.set(address, account);
+    return w;
+  }
+  /** The reply to a command, and its subrequests: D1 calls and fetches. */
+  async function cost(w, text, opts) {
+    const { d1, fetch } = w.meter;
+    const { text: reply } = await w.send(text, opts);
+    return { reply, spent: [w.meter.d1 - d1, w.meter.fetch - fetch] };
+  }
+
+  it('sends nothing for the follow itself, then one message for a change, also when two followed protocols share the address', async () => {
+    const [one, two, program] = bySize.flatMap((a) => bySize.filter((b) => b > a).flatMap((b) => FOLLOW_LIST.protocols[a].programs.filter((p) => FOLLOW_LIST.protocols[b].programs.includes(p)).map((p) => [a, b, p])))[0];
+    const [multisig, { signers }] = Object.entries(FOLLOW_LIST.multisigs).find(([, m]) => m.kind === 'squads_v4');
+    const programDataAddress = FOLLOW_LIST.programData[program];
+    const w = await listed();
+    w.mainnet.accounts.set(programDataAddress, programData({ authority: signers[0], length: 200 }));
+    await w.send('/open');
+    for (const slug of [one, two]) assert.match((await w.send(`/follow ${slug}`, { chatId: 501 })).text, /^<b>Now following /);
+    assert.match((await w.send(`/follow ${two}`, { chatId: 502 })).text, /^<b>Now following /);
+    const unread = () => w.db.peek("SELECT COUNT(*) AS n FROM subjects WHERE slice = 'full' AND fp IS NULL")[0].n;
+    assert.ok(unread() > 0, 'the multisigs are not read yet');
+
+    const t1 = await w.tick(T0);
+    assert.deepEqual([t1.events, w.sent.length, unread()], [0, 0, 0], 'the tick stores the state of the multisigs without a message');
+
+    const account = w.mainnet.accounts.get(multisig);
+    w.mainnet.accounts.set(multisig, patch(account, 72, [3, 0]));
+    w.mainnet.slot += 5;
+    assert.equal((await w.tick(T0 + MIN)).events, 1);
+    assert.deepEqual(w.sent.map((s) => s.chat_id).sort(), [501, 502]);
+    for (const { text } of w.sent) assert.match(text, /\nYou follow this multisig through (?:program|stake pool) <code>\w+<\/code>\.\nThat address is on the lists? of /);
+
+    w.sent.length = 0;
+    w.mainnet.accounts.set(programDataAddress, programData({ authority: addr('new-upgrade-key'), length: 200 }));
+    w.mainnet.slot += 5;
+    assert.equal((await w.tick(T0 + 2 * MIN)).events, 1);
+    const line = (chatId) => w.sent.filter((s) => s.chat_id === chatId).map((s) => s.text.split('\n').filter((l) => l.startsWith('This address is on the list')));
+    assert.deepEqual(line(501), [['This address is on the lists of 2 protocols you follow.']], 'one message');
+    assert.deepEqual(line(502), [['This address is on the list of a protocol you follow.']]);
+
+    w.sent.length = 0;
+    await w.tick(T0 + 3 * MIN);
+    assert.deepEqual(w.sent, []);
+  });
+
+  it('spends 5 subrequests on a follow of the longest list, 6 in a group, and 2 on /unfollow', async () => {
+    const w = await listed();
+    await w.send('/open');
+    const [largest] = bySize;
+    const follow = await cost(w, `/follow ${largest}`, { chatId: 501 });
+    assert.ok(follow.reply.includes(`\nThis chat follows ${addressesOf(largest).length} of 100 addresses.\n`));
+    assert.deepEqual(follow.spent, [4, 1]);
+    const inGroup = { chatId: -501, chatType: 'supergroup' };
+    assert.deepEqual((await cost(w, `/follow ${largest}`, inGroup)).spent, [4, 2]);
+    assert.deepEqual((await cost(w, `/unfollow ${largest}`, { chatId: 501 })).spent, [2, 0]);
+  });
+
+  it('spends 10 of the 45 at most: the schema is behind, Helius fails and the chat is a group', async () => {
+    const w = await listed({ heliusHook: () => RPC_ERRORS.server() });
+    await store.migrate(w.db, { to: store.SCHEMA_VERSION - 1 });
+    await store.setMeta(w.db, { open: '1' });
+    const worst = await cost(w, `/follow ${bySize[0]}`, { chatId: -501, chatType: 'supergroup' });
+    assert.match(worst.reply, /^<b>Now following /);
+    assert.deepEqual(worst.spent, [7, 3], 'a call has one fallback endpoint');
   });
 });
 

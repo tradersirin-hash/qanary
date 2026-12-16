@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SYSTEM_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
-import { handleCommand, handleUpdate, inviteLink } from '../src/commands.mjs';
+import { followable, handleCommand, handleUpdate, inviteLink } from '../src/commands.mjs';
 import { DEFAULT_LIMITS } from '../src/config.mjs';
 import { decodeFingerprint, fingerprint } from '../src/detectors.mjs';
-import { MAX_MESSAGE, REPLIES } from '../src/messages.mjs';
+import { FOLLOW_LIST } from '../src/followList.mjs';
+import { FOLLOW_TEXT, MAX_MESSAGE, REPLIES } from '../src/messages.mjs';
+import { readProtocol } from '../src/resolve.mjs';
 import * as store from '../src/store.mjs';
 import { betaCode, parseUpdate } from '../src/telegram.mjs';
 import { squadsV4, stakePool } from './helpers/accounts.mjs';
 import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
+import { chainOf, createProtocols, listedAccounts, listedMultisig } from './helpers/follow.mjs';
 import { BOT_USERNAME, message, update } from './helpers/updates.mjs';
 import { ADMIN_CHAT, addr, BOT_TOKEN, fakeApi, freshDb, testConfig } from './helpers/world.mjs';
 
@@ -32,9 +35,10 @@ const spread = (i) => NOW + Math.floor(i / DEFAULT_LIMITS.addsPerChatPerDay) * 8
 /**
  * A Watch with a migrated D1 shim. `send(text, opts)` runs a message update through handleUpdate with a clock that
  * moves 61 s per update (so the per-minute limit stays out of the way unless a test pins `at`). `identify` answers
- * from `found` by address, else a program; every address it is asked about is recorded.
+ * from `found` by address, else a program; every address it is asked about is recorded. `protocols` (helpers/follow.mjs:
+ * { list, chain }) replaces the list /follow knows.
  */
-async function world({ open = false, env = {}, found = {}, chatAdmins = [], schema = null } = {}) {
+async function world({ open = false, env = {}, found = {}, chatAdmins = [], schema = null, protocols = null } = {}) {
   const db = schema === null ? await freshDb() : createD1();
   if (schema !== null) await store.migrate(db, { to: schema });
   const config = testConfig(db, env);
@@ -56,7 +60,9 @@ async function world({ open = false, env = {}, found = {}, chatAdmins = [], sche
       if (typeof f === 'function') return f(a);
       return f ?? programFound(a);
     },
-    decodeFingerprint: (kind, fp) => (fp?.startsWith('fp-') ? { deploySlot: 99, authority: KEY } : null),
+    ...(protocols ? { list: protocols.list } : {}),
+    readProtocol: (entry, list) => readProtocol(entry, list, protocols.chain),
+    decodeFingerprint: (kind, fp) => (fp?.startsWith('fp-') ? { deploySlot: 99, authority: KEY } : decodeFingerprint(kind, fp)),
   });
   const run = (u, at) => handleUpdate(u, deps(at));
   const send = (text, opts = {}) => run(message(text, opts), opts.at);
@@ -196,7 +202,7 @@ describe('limits', () => {
     const w = await world({ open: true });
     const limit = DEFAULT_LIMITS.maxWatchesPerChat;
     for (let i = 0; i < limit; i++) assert.match(w.textOf(await w.send(`/watch ${addr(`p${i}`)}`, { at: spread(i) })), /Now watching/);
-    assert.equal(w.textOf(await w.send(`/watch ${addr(`p${limit}`)}`, { at: spread(limit) })), REPLIES.limitWatches(limit));
+    assert.equal(w.textOf(await w.send(`/watch ${addr(`p${limit}`)}`, { at: spread(limit) })), REPLIES.limitWatches(limit, limit));
     assert.equal(w.identified.length, limit);
     assert.match(w.textOf(await w.send('/watch canary')), /Canary/, 'the canary does not count');
   });
@@ -262,7 +268,7 @@ describe('groups', () => {
       ['getChatMember', { chat_id: GROUP, user_id: 77 }],
     ]);
     assert.equal(w.textOf(await w.send('/stop', inGroup(55))), REPLIES.groupAdmin());
-    assert.match(w.textOf(await w.send('/list', inGroup(55))), /This chat follows 1 address/, '/list needs no admin');
+    assert.match(w.textOf(await w.send('/list', inGroup(55))), /This chat follows 1 of 100 addresses/, '/list needs no admin');
   });
 
   it('counts an anonymous admin (sender_chat is the group) without asking Telegram', async () => {
@@ -331,7 +337,7 @@ describe('deep links and other commands', () => {
 
   it('/help states the limits from the config', async () => {
     const w = await world({ env: { MAX_WATCHES_PER_CHAT: '15' } });
-    assert.match(w.textOf(await w.send('/help')), /Limits: 15 addresses per chat, 5 of them wallets; 30 \/watch per chat per UTC day; 10 commands per minute\./);
+    assert.match(w.textOf(await w.send('/help')), /Limits: 15 addresses per chat, 5 of them wallets; an address counts once, however many protocols and watches need it; 30 \/watch and \/follow per chat per UTC day; 10 commands per minute\./);
   });
 
   it('/list shows facts from the stored fingerprints, "not read" without a decoder, and the canary', async () => {
@@ -382,7 +388,7 @@ describe('deep links and other commands', () => {
       assert.equal(text.split('<code>').length, text.split('</code>').length);
     }
     const lines = parts.flatMap((text) => text.split('\n').slice(0, -3).filter(Boolean));
-    assert.equal(lines[0], `<b>This chat follows ${n} addresses</b> and the canary`);
+    assert.equal(lines[0], `<b>This chat follows ${n} of ${n} addresses</b> and the canary`);
     assert.deepEqual(lines.filter((l) => l.startsWith('Stake pool ')).map((l) => l.slice(17, l.indexOf('</code>'))), pools, 'every pool once, in the order they were added');
     assert.deepEqual(lines.filter((l) => l.startsWith('Squads v4 multisig ')).map((l) => l.slice(25, l.indexOf('</code>'))).sort(), [...multisigs].sort(), 'every multisig once');
     for (const l of lines.filter((x) => /^(Stake pool|Squads)/.test(x))) assert.match(l, /; last change seen at slot 400000000 \(verified on-chain\)$/, 'no line is cut');
@@ -409,6 +415,306 @@ describe('deep links and other commands', () => {
   });
 });
 
+describe('/follow and /unfollow', () => {
+  const V4 = listedMultisig('listed-v4');
+  const CORAL = listedMultisig('listed-coral', 'coral_multisig');
+  /** proto-a has 4 addresses behind 2 multisigs, proto-b 2; they share one program. */
+  const protocols = () =>
+    createProtocols({
+      programs: { own1: V4.signers[0], keyed: addr('some-key'), shared: V4.signers[1], onlyB: CORAL.signers[0] },
+      pools: { pool: { manager: CORAL.signers[0] } },
+      multisigs: [V4, CORAL],
+      protocols: { 'proto-a': ['own1', 'keyed', 'shared', 'pool'], 'proto-b': ['shared', 'onlyB'] },
+    });
+  const A = { slug: 'proto-a', name: 'Proto A' };
+  const B = { slug: 'proto-b', name: 'Proto B' };
+  async function following(options) {
+    const p = options?.protocols ?? protocols();
+    const w = await world({ open: true, ...options, protocols: p });
+    const say = async (text, opts) => w.textOf(await w.send(text, opts));
+    const counted = (chatId = 4242) => w.db.peek('SELECT add_count FROM chats WHERE chat_id = ?1', chatId)[0]?.add_count ?? 0;
+    return { ...w, p, say, counted, reads: p.chain.reads };
+  }
+
+  it('/follow alone lists the protocols, marks those followed, and gives the places taken', async () => {
+    const w = await following();
+    const guide = (followed, total) => FOLLOW_TEXT.guide({ date: w.p.list.date, protocols: [{ ...A, addresses: 4, followed }, { ...B, addresses: 2, followed: false }] }, { total, limit: 100 });
+    assert.equal(await w.say('/follow'), guide(false, 0));
+    await w.say('/follow proto-a');
+    assert.equal(await w.say('/follow'), guide(true, 4));
+    assert.equal(w.reads.length, 1);
+  });
+
+  it('follows a protocol by command, in capitals, and by deep link, with one read each', async () => {
+    const w = await following();
+    const text = await w.say('/follow proto-a');
+    assert.equal(text, [
+      '<b>Now following Proto A</b>',
+      '3 programs and 1 stake pool (verified on-chain)',
+      '2 multisigs behind them (verified on-chain). They do not count to the limit.',
+      'For 1 of these addresses Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.',
+      'This chat follows 4 of 100 addresses.',
+      'Watch reads finalized state about once a minute and reports changes after they execute.',
+      'Read at slot 1000 (finalized).',
+      '<code>/unfollow proto-a</code> stops it.',
+    ].join('\n'));
+    assert.deepEqual(w.watches(4242), w.p.addresses('proto-a').sort());
+    assert.deepEqual(w.identified, []);
+    for (const [chatId, sent] of [[5, '/follow PROTO-A'], [6, '/start p_proto-a']]) assert.equal(await w.say(sent, { chatId }), text, sent);
+    assert.equal(w.reads.length, 3);
+    assert.match(await w.say('/follow proto-b'), /\n1 of these addresses was followed already, so it is not counted again\.\nThis chat follows 5 of 100 addresses\./);
+  });
+
+  it('answers an update that Telegram delivers twice in the same words, with nothing added', async () => {
+    const w = await following();
+    const u = message('/start p_proto-a');
+    const replies = [w.textOf(await w.run(u)), w.textOf(await w.run(u))];
+    assert.match(replies[0], /^<b>Now following Proto A<\/b>/);
+    assert.equal(replies[1], replies[0]);
+    assert.deepEqual(w.watches(4242), w.p.addresses('proto-a').sort());
+    const stop = message('/unfollow proto-a');
+    assert.equal(w.textOf(await w.run(stop)), FOLLOW_TEXT.stopped(A, { removed: 4, stayed: 0, total: 0 }, 100));
+    assert.equal(w.textOf(await w.run(stop)), FOLLOW_TEXT.notFollowing(A));
+  });
+
+  it('answers a name that is on no list without a read, and a payload it does not know with the welcome', async () => {
+    const w = await following();
+    for (const name of ['proto-c', 'constructor', '__proto__', 'proto.a', addr('p1')]) {
+      assert.equal(await w.say(`/follow ${name}`), FOLLOW_TEXT.unknown(), name);
+      assert.equal(await w.say(`/unfollow ${name}`), FOLLOW_TEXT.unknown(), name);
+    }
+    assert.equal(await w.say('/start p_proto-c'), FOLLOW_TEXT.unknown());
+    for (const payload of [`p_${'a'.repeat(45)}`, 'p_', 'p_Proto']) assert.equal(await w.say(`/start ${payload}`), REPLIES.welcome(true), payload);
+    assert.deepEqual([w.reads, w.watches(4242), w.counted()], [[], [], 0]);
+  });
+
+  it('asks every gate before it reads the chain', async () => {
+    const shut = async (options, meta, expected, send = {}) => {
+      const w = await following(options);
+      await store.setMeta(w.db, meta);
+      assert.equal(await w.say('/follow proto-a', send), expected);
+      assert.deepEqual([w.reads, w.watches(send.chatId ?? 4242)], [[], []], expected);
+    };
+    await shut({}, { paused: '1' }, REPLIES.paused());
+    await shut({}, { open: '0' }, REPLIES.closedBeta());
+    await shut({}, {}, REPLIES.groupAdmin(), { chatId: GROUP, chatType: 'supergroup', fromId: 55 });
+    await shut({ env: { ONBOARDING_PER_DAY: '0' } }, {}, REPLIES.capacityToday());
+    await shut({ env: { MAX_SUBJECTS: '3' } }, {}, REPLIES.capacityTotal());
+
+    const w = await following({ env: { ADDS_PER_CHAT_PER_DAY: '1' } });
+    await w.say('/follow proto-a');
+    assert.equal(await w.say('/follow proto-b'), REPLIES.limitDaily(1), 'a /follow counts as one /watch');
+    assert.equal(await w.say(`/watch ${addr('p1')}`), REPLIES.limitDaily(1));
+    assert.equal(w.reads.length, 1);
+
+    const v = await following();
+    for (let i = 0; i < 10; i++) await v.send('/id', { at: NOW + i });
+    assert.equal(await v.say('/follow proto-a', { at: NOW + 10 }), REPLIES.tooMany());
+    assert.deepEqual(v.reads, []);
+  });
+
+  it('counts only the addresses that are new to Watch against the number it can poll', async () => {
+    const w = await following({ env: { MAX_SUBJECTS: '6' } });
+    assert.match(await w.say('/follow proto-a'), /Now following/, '4 addresses and 2 multisigs');
+    assert.match(await w.say('/follow proto-a', { chatId: 5 }), /Now following/);
+    assert.equal(await w.say('/follow proto-b', { chatId: 5 }), REPLIES.capacityTotal());
+  });
+
+  it('refuses a follow that does not fit, with the numbers, before any read, and counts nothing', async () => {
+    const w = await following({ env: { MAX_WATCHES_PER_CHAT: '5' } });
+    await w.say(`/watch ${w.p.at('shared')}`);
+    await w.say(`/watch ${addr('p1')}`);
+    await w.say(`/watch ${addr('p2')}`);
+    const before = w.watches(4242);
+    const refusal = 'Following Proto A needs 3 more addresses, and this chat has 2 left: it follows 3 of 5. Nothing was added. /unwatch &lt;address&gt; and /unfollow &lt;protocol&gt; make room.';
+    assert.equal(await w.say('/follow proto-a'), refusal);
+    assert.deepEqual([w.reads, w.watches(4242), w.counted()], [[], before, 3]);
+    await w.say(`/unwatch ${addr('p1')}`);
+    assert.match(await w.say('/follow proto-a'), /\nThis chat follows 5 of 5 addresses\.\n/, 'an exact fit');
+    assert.match(await w.say(`/watch ${addr('p1')}`), /^This chat follows 5 of 5 addresses, the most Watch allows per chat\./);
+  });
+
+  it('refuses it too when another command took the room while the chain was read', async () => {
+    const w = await following({ env: { MAX_WATCHES_PER_CHAT: '4' } });
+    const { mainnet } = w.p.chain;
+    const { getMultiple } = mainnet;
+    mainnet.getMultiple = async (...args) => {
+      await w.say(`/watch ${addr('p1')}`);
+      return getMultiple(...args);
+    };
+    assert.equal(await w.say('/follow proto-a'), FOLLOW_TEXT.noRoom(A, { missing: 4, total: 1, limit: 4 }));
+    assert.deepEqual(w.watches(4242), [addr('p1')]);
+  });
+
+  it('adds nothing when the chain cannot be read, or when no listed address can be followed, and counts the read', async () => {
+    const w = await following();
+    const { mainnet } = w.p.chain;
+    const { getMultiple } = mainnet;
+    mainnet.getMultiple = async () => {
+      throw new Error('down');
+    };
+    assert.equal(await w.say('/follow proto-a'), FOLLOW_TEXT.readFailed(A));
+    assert.deepEqual([w.watches(4242), w.counted()], [[], 1]);
+    mainnet.getMultiple = getMultiple;
+    for (const label of ['shared', 'onlyB']) w.p.setAuthority(label, null);
+    assert.equal(await w.say('/follow proto-b'), FOLLOW_TEXT.nothing(B));
+    assert.deepEqual([w.watches(4242), w.counted()], [[], 2]);
+    assert.match(await w.say('/follow proto-a'), new RegExp(`\\nNot followed, as no key can change it now: <code>${w.p.at('shared')}</code> \\(verified on-chain\\)\\nThis chat follows 3 of 100 addresses\\.`));
+  });
+
+  it('/unfollow removes what no other follow and no /watch of the chat needs, also while Watch is paused', async () => {
+    const w = await following();
+    assert.equal(await w.say('/unfollow'), FOLLOW_TEXT.usageUnfollow());
+    await w.say('/follow proto-a');
+    await w.say('/follow proto-b');
+    await w.say(`/watch ${w.p.at('own1')}`);
+    await store.setMeta(w.db, { paused: '1', open: '0' });
+    assert.equal(await w.say('/unfollow Proto-A'), '<b>Stopped following Proto A</b>\n2 addresses removed. 2 stay, because another followed protocol or a /watch of this chat needs them.\nThis chat follows 3 of 100 addresses.');
+    assert.deepEqual(w.watches(4242), ['own1', 'shared', 'onlyB'].map(w.p.at).sort());
+    assert.equal(await w.say('/unfollow proto-a'), FOLLOW_TEXT.notFollowing(A));
+  });
+
+  it('needs a chat admin in a group for /follow and /unfollow, and shows the list to everyone', async () => {
+    const w = await following({ chatAdmins: [77] });
+    const inGroup = (fromId) => ({ chatId: GROUP, chatType: 'supergroup', fromId });
+    assert.match(await w.say('/follow proto-a', inGroup(77)), /Now following/);
+    assert.equal(await w.say('/unfollow proto-a', inGroup(55)), REPLIES.groupAdmin());
+    assert.match(await w.say('/follow', inGroup(55)), /Proto A: 4 addresses, followed$/m);
+    assert.match(await w.say('/unfollow proto-a', inGroup(77)), /Stopped following/);
+  });
+
+  it('a protocol that left the list stays followed under its slug, and /unfollow still stops it', async () => {
+    const w = await following();
+    await w.say('/follow proto-a');
+    delete w.p.list.protocols['proto-a'];
+    assert.match(await w.say('/list'), /^proto-a: 4 addresses; no longer on the list of protocols, <code>\/unfollow proto-a<\/code> stops it$/m);
+    assert.equal(await w.say('/follow proto-a'), FOLLOW_TEXT.unknown());
+    assert.match(await w.say('/list proto-a'), /^<b>proto-a: 4 addresses<\/b>\n/);
+    assert.equal(await w.say('/unfollow proto-a'), FOLLOW_TEXT.stopped({ slug: 'proto-a', name: 'proto-a' }, { removed: 4, stayed: 0, total: 0 }, 100));
+    assert.equal(await w.say('/unfollow proto-a'), FOLLOW_TEXT.unknown());
+  });
+
+  it('/watch of an address the chat follows through protocols needs no read and no place, and /unwatch says what still needs it', async () => {
+    const w = await following({ env: { MAX_WATCHES_PER_CHAT: '5' } });
+    const shared = w.p.at('shared');
+    await w.say('/follow proto-a');
+    await w.say('/follow proto-b');
+    assert.equal(await w.say(`/unwatch ${shared}`), FOLLOW_TEXT.stillFollowed(shared, [A, B], false));
+    assert.equal(await w.say(`/watch ${shared}`), FOLLOW_TEXT.watchedToo(shared, [A, B]), 'also with every place taken');
+    assert.equal(await w.say(`/watch ${shared}`), REPLIES.alreadyWatching(shared));
+    assert.deepEqual([w.identified, w.counted()], [[], 2]);
+    assert.equal(await w.say(`/unwatch ${shared}`), FOLLOW_TEXT.stillFollowed(shared, [A, B], true));
+    await w.say('/unfollow proto-b');
+    await w.say('/unfollow proto-a');
+    assert.equal(await w.say(`/unwatch ${shared}`), REPLIES.notWatching(shared));
+  });
+
+  it('/watch goes on as for a new address when an /unfollow took it away since the context was read', async () => {
+    const w = await following();
+    const keyed = w.p.at('keyed');
+    await w.say('/follow proto-a');
+    const { prepare } = w.db;
+    const deps = w.deps();
+    // The first write of the /watch is its own row; the /unfollow lands just before it.
+    let landed = false;
+    deps.db = {
+      ...w.db,
+      prepare: prepare.bind(w.db),
+      batch: async (statements) => {
+        if (!landed && statements.some((s) => /^\s*INSERT INTO watches/.test(s.sql ?? ''))) {
+          landed = true;
+          await store.unfollowProtocol(w.db, 4242, 'proto-a');
+        }
+        return w.db.batch(statements);
+      },
+    };
+    const text = (await handleUpdate(message(`/watch ${keyed}`), deps)).text;
+    assert.equal(landed, true);
+    assert.match(text, /^<b>Now watching<\/b> program/);
+    assert.deepEqual([w.identified, w.watches(4242)], [[keyed], [keyed]]);
+  });
+
+  it('/list gives a protocol one line and its addresses on request, and says when its list has changed', async () => {
+    const w = await following();
+    await w.say('/follow proto-b');
+    await w.say('/follow proto-a');
+    await w.say(`/watch ${addr('p1')}`);
+    await w.say('/watch canary');
+    const whole = (await w.say('/list')).split('\n');
+    assert.deepEqual(whole.slice(0, 8), [
+      '<b>This chat follows 6 of 100 addresses</b> and the canary',
+      '<b>Protocols</b>',
+      'Proto A: 4 addresses, <code>/list proto-a</code> shows them',
+      'Proto B: 2 addresses, <code>/list proto-b</code> shows them',
+      'An address counts once, also when several protocols share it.',
+      '',
+      '<b>Watched by address</b>',
+      whole[7],
+    ]);
+    assert.match(whole[7], new RegExp(`^Program <code>${addr('p1')}</code>: `));
+    assert.equal(whole[8], 'Canary (devnet): /canary shows its status');
+
+    const one = await w.say('/list PROTO-B');
+    assert.match(one, /^<b>Proto B: 2 addresses<\/b>\n/);
+    assert.match(one, new RegExp(`^Program <code>${w.p.at('onlyB')}</code>: last deployed at slot 100; upgrade authority <code>${CORAL.signers[0]}</code>; last change seen at slot 1000 \\(verified on-chain\\)$`, 'm'));
+    assert.match(one, new RegExp(`^Coral multisig <code>${CORAL.address}</code> through <code>${w.p.at('onlyB')}</code>: not read$`, 'm'));
+    assert.doesNotMatch(one, new RegExp(w.p.at('own1')));
+    for (const other of ['/list proto-c', '/list 2']) assert.equal((await w.say(other)).split('\n')[0], whole[0], other);
+
+    w.p.list.protocols['proto-b'].programs.pop();
+    assert.match(await w.say('/list'), /^Proto B: 2 addresses; the list now has 1, and <code>\/follow proto-b<\/code> reads it again$/m);
+    await w.say('/follow proto-b');
+    assert.match(await w.say('/list'), /^Proto B: 1 address, <code>\/list proto-b<\/code> shows them$/m);
+    await w.say('/unfollow proto-b');
+    assert.equal(await w.say('/list proto-b'), FOLLOW_TEXT.notFollowing(B));
+  });
+
+  it('/list <protocol> comes in parts that name the protocol, each within one message', async () => {
+    const labels = Array.from({ length: 30 }, (_, i) => `many-${i}`);
+    const w = await following({ protocols: createProtocols({ programs: Object.fromEntries(labels.map((l) => [l, KEY])), protocols: { many: labels } }) });
+    await w.say('/follow many');
+    const parts = [await w.say('/list many')];
+    for (let next; (next = /^Part \d+ of \d+\. Send (\/list many \d+) for the next part\.$/m.exec(parts.at(-1))); ) parts.push(await w.say(next[1]));
+    assert.ok(parts.length > 1);
+    for (const text of parts) assert.ok(text.length <= MAX_MESSAGE);
+    assert.deepEqual(parts.join('\n').match(/^Program <code>[^<]+/gm).map((l) => l.slice(14)).sort(), labels.map(w.p.at).sort());
+  });
+
+  it('answers /follow on a database of the version before, with the watches it had', async () => {
+    const p = protocols();
+    const w = await world({ open: true, schema: 3, protocols: p });
+    w.db.sqlite.exec(`INSERT INTO chats (chat_id, type, created_at) VALUES (4242, 'private', ${NOW});
+      INSERT INTO watches (chat_id, subject, created_at) VALUES (4242, '${p.at('shared')}', ${NOW})`);
+    w.db.sqlite.prepare("INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, authority, created_at) VALUES (?, 'program', ?, 'head', 3, 'fp-old', 7, ?, 0)").run(p.at('shared'), p.list.programData[p.at('shared')], KEY);
+    const text = w.textOf(await w.send('/follow proto-b'));
+    assert.match(text, /\n1 of these addresses was followed already, so it is not counted again\.\nThis chat follows 2 of 100 addresses\./);
+    assert.match(w.textOf(await w.send('/unfollow proto-b')), /\n1 address removed\. 1 stays, /);
+    assert.deepEqual(w.watches(4242), [p.at('shared')]);
+    assert.deepEqual(w.db.peek('SELECT fp, slot FROM subjects WHERE address = ?1', p.at('shared')), [{ fp: 'fp-old', slot: 7 }]);
+  });
+
+  it('holds every listed protocol, one by one and all together, in the places of one chat', async () => {
+    const chain = chainOf(listedAccounts(FOLLOW_LIST));
+    const w = await following({ protocols: { list: FOLLOW_LIST, chain } });
+    const distinct = new Set();
+    for (const [i, [slug, { programs, pools }]] of Object.entries(FOLLOW_LIST.protocols).entries()) {
+      const addresses = [...programs, ...pools];
+      for (const a of addresses) assert.ok(followable(a), `${slug}: ${a}`);
+      assert.match(await w.say(`/follow ${slug}`, { chatId: 9000 + i }), new RegExp(`\\nThis chat follows ${addresses.length} of 100 addresses\\.`), slug);
+      const before = distinct.size;
+      for (const a of addresses) distinct.add(a);
+      const again = before + addresses.length - distinct.size;
+      const text = await w.say(`/follow ${slug}`);
+      assert.match(text, new RegExp(`\\nThis chat follows ${distinct.size} of 100 addresses\\.`), slug);
+      assert.equal(/were followed already|was followed already/.test(text), again > 0, slug);
+    }
+    const listed = await w.say('/list');
+    assert.ok(listed.startsWith(`<b>This chat follows ${distinct.size} of 100 addresses</b>\n`));
+    assert.doesNotMatch(listed, /Part /, 'one line for each protocol fits one message');
+    assert.equal(listed.match(/ shows them$/gm).length, Object.keys(FOLLOW_LIST.protocols).length);
+  });
+});
+
 describe('admin commands', () => {
   it('are refused to every other chat as unknown commands, and change nothing', async () => {
     const w = await world();
@@ -432,7 +738,7 @@ describe('admin commands', () => {
     await w.send(`/watch ${addr('p1')}`);
     const text = w.textOf(await w.send('/stats', { chatId: ADMIN_CHAT }));
     assert.match(text, /^Subjects: 1 \(program 1, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, stake_pool 0, wallet 0\); counts head 1, full 0, wallets 0$/m);
-    assert.match(text, /^Chats: 2 \(0 redeemed the invite\); watches: 1 \(0 on the canary\)$/m);
+    assert.match(text, /^Chats: 2 \(0 redeemed the invite\); watches: 1 \(0 on the canary\); protocol follows: 0$/m);
     assert.ok(text.includes(`Invite: https://t.me/${BOT_USERNAME}?start=beta_${await betaCode(BOT_TOKEN)}`));
   });
 
@@ -440,7 +746,7 @@ describe('admin commands', () => {
     const w = await world({ open: true });
     assert.equal(w.textOf(await w.send('/pause', { chatId: ADMIN_CHAT })), REPLIES.pausedNow());
     assert.equal(w.textOf(await w.send(`/watch ${addr('p1')}`)), REPLIES.paused());
-    assert.match(w.textOf(await w.send('/list')), /follows nothing yet/, 'other commands still answer');
+    assert.match(w.textOf(await w.send('/list')), /follows 0 of 100 addresses/, 'other commands still answer');
     assert.equal(w.textOf(await w.send('/resume', { chatId: ADMIN_CHAT })), REPLIES.resumed());
     assert.match(w.textOf(await w.send(`/watch ${addr('p1')}`)), /Now watching/);
   });

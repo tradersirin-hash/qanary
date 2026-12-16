@@ -36,6 +36,23 @@ describe('fanOut', () => {
     for (const r of rows) assert.equal(r.silent, false);
   });
 
+  it('says each chat on how many followed lists the address is, once for an event', () => {
+    const texts = fanOut([redeploy, squads], [
+      { chatId: 1, subject: A.program, lists: 1 },
+      { chatId: 2, subject: A.program, lists: 2 },
+      { chatId: 3, subject: A.program },
+      { chatId: 4, subject: A.multisig, via: A.program, lists: 1 },
+      { chatId: 5, subject: A.multisig, via: A.program },
+    ]).map((r) => r.text.split('\n').filter((l) => l.includes('address is on')));
+    assert.deepEqual(texts, [
+      ['This address is on the list of a protocol you follow.'],
+      ['This address is on the lists of 2 protocols you follow.'],
+      [],
+      ['That address is on the list of a protocol you follow.'],
+      [],
+    ]);
+  });
+
   it('splits a long digest into several messages, each within the limit', () => {
     const subjects = Array.from({ length: 40 }, (_, i) => addr(`many-${i}`));
     const events = subjects.map((s) => ({ ...redeploy, subject: s }));
