@@ -61,7 +61,7 @@ One line of a program alert has no level, because it is not read from the chain:
 
 Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority", "Squads v3 authority 1 of M" with "4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock", "the signer of Coral multisig M" with "6 of 13 owners (13 are Ed25519 keys); Coral has no time lock".
 
-Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added multisig members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; Scan shows it"; the alert itself is never held back for it.
+Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added multisig members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; scan this address to see it"; the alert itself is never held back for it.
 
 ## What Watch reads
 

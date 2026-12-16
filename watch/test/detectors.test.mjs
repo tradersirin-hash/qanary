@@ -865,7 +865,7 @@ describe('describeEvents', () => {
     assert.equal(tight[0].update.authority, KEY_B);
     assert.equal(tight[0].events[0].after.kind, 'single_key');
     assert.equal(tight[0].events[0].before.kind, KIND_NOT_CHECKED);
-    assert.match(renderEvent(tight[0].events[0]), /\nBefore: <code>[^<]+<\/code>, key kind not checked in this read; Scan shows it \(verified on-chain, slot 400000000\)\n/);
+    assert.match(renderEvent(tight[0].events[0]), /\nBefore: <code>[^<]+<\/code>, key kind not checked in this read; scan this address to see it \(verified on-chain, slot 400000000\)\n/);
   });
 
   it('sends a Squads change that adds more than 40 members at once, with the key kinds that fit, and is quiet afterwards', async () => {
