@@ -57,6 +57,14 @@ describe('atlas.json: protocols and programs', () => {
   });
 });
 
+describe('atlas.json: notes', () => {
+  it('says under Drift that its exchange now runs on a program the list does not have', () => {
+    const { note } = protocols.find((p) => p.slug === 'drift');
+    expect(note.text).toContain('Velocity');
+    for (const p of protocols) if (p.note?.program) expect([isAddress(p.note.program), PROGRAMS.has(p.note.program)], p.name).toEqual([true, false]);
+  });
+});
+
 describe('atlas.json: control', () => {
   it('states who controls each program in the terms of its kind', () => {
     for (const { id, authority, control: c } of programs) {
@@ -67,6 +75,8 @@ describe('atlas.json: control', () => {
       expect(c.controller_program !== null, id).toBe(c.kind === 'program');
       expect(c.evidence, id).toBe(c.group ? 'derived' : c.kind === 'program' ? 'inferred' : null);
       expect(c.time_lock_seconds !== null, id).toBe(c.kind === 'squads_v4');
+      if (c.config_authority_kind !== null) expect(c.kind, id).toBe('squads_v4');
+      if (c.config_authority_control !== null) expect([c.config_authority_kind, ['governance', 'multisig']], id).toEqual(['pda', expect.arrayContaining([c.config_authority_control])]);
       for (const n of ['threshold', 'voters', 'members']) expect(Number.isInteger(c[n]), `${id} ${n}`).toBe(multisig);
       if (multisig) expect(1 <= c.threshold && c.threshold <= c.voters && c.voters <= c.members, id).toBe(true);
     }
@@ -121,6 +131,12 @@ describe('atlas.json: changes and dates', () => {
 });
 
 describe('atlas.json: signer keys', () => {
+  /** The protocols that run a group's programs; the group itself when none of the listed ones does. */
+  const teamsOf = (g) => {
+    const run = protocols.filter((p) => p.programs.some((x) => x.relation === 'own' && g.programs.includes(x.id))).map((p) => p.slug);
+    return run.length > 0 ? run : [g.address];
+  };
+
   it('counts the keys two groups have in common once, the same from both sides', () => {
     for (const g of groups) {
       expect(new Set(g.shared_keys.map((s) => s.group)).size).toBe(g.shared_keys.length);
@@ -139,12 +155,24 @@ describe('atlas.json: signer keys', () => {
     expect(sum(spread, (s) => s.groups * (s.groups - 1) * s.keys)).toBe(sum(groups, (g) => sum(g.shared_keys, (s) => s.keys)));
   });
 
+  it('splits the spread by protocol as the pairs of multisigs allow', () => {
+    for (const s of spread) expect(s.within_one_protocol, s.groups).toBeLessThanOrEqual(s.keys);
+    expect(spread.find((s) => s.groups === 1)).toMatchObject({ within_one_protocol: spread.find((s) => s.groups === 1).keys });
+    // Keys in common, summed over the pairs of multisigs of different protocols. A key that spans protocols on n groups is
+    // in at least n - 1 of those pairs and in at most all of its own.
+    const across = sum(groups, (g) => sum(g.shared_keys, (s) => (teamsOf(g).some((team) => teamsOf(GROUPS.get(s.group)).includes(team)) ? 0 : s.keys))) / 2;
+    const spanning = spread.map((s) => ({ n: s.groups, keys: s.keys - s.within_one_protocol }));
+    expect(across).toBeGreaterThanOrEqual(sum(spanning, (s) => (s.n - 1) * s.keys));
+    expect(across).toBeLessThanOrEqual(sum(spanning, (s) => ((s.n * (s.n - 1)) / 2) * s.keys));
+  });
+
   it('lists no signer key: only known fields, and every address is a program, an authority or a controller account', () => {
     const counts = COUNTS.join();
-    const control = `kind,group,controller_program,${counts},evidence`;
+    const control = `kind,group,controller_program,${counts},config_authority_control,evidence`;
     expect(fields(ATLAS)).toBe('read_at,slot,before_read_at,before_slot,members_slot,totals,signer_key_spread,protocols,programs,groups');
     for (const p of protocols) {
-      expect(fields(p)).toBe('name,slug,category,programs');
+      expect(fields(p)).toBe('name,slug,category,programs,note');
+      if (p.note) expect(fields(p.note)).toBe('text,program');
       for (const x of p.programs) expect(fields(x)).toBe('id,relation');
     }
     for (const p of programs) {
@@ -158,7 +186,7 @@ describe('atlas.json: signer keys', () => {
       if (g.before) expect(fields(g.before)).toBe(counts);
       for (const s of g.shared_keys) expect(fields(s)).toBe('group,keys');
     }
-    for (const s of spread) expect(fields(s)).toBe('groups,keys');
+    for (const s of spread) expect(fields(s)).toBe('groups,keys,within_one_protocol');
     for (const [name, n] of Object.entries(totals)) expect(Number.isInteger(n), name).toBe(true);
 
     const earlier = programs.flatMap((p) => p.changes?.authority ?? []);
@@ -166,6 +194,7 @@ describe('atlas.json: signer keys', () => {
       ...programs.flatMap((p) => [p.id, p.authority]),
       ...earlier.map((e) => e.before),
       ...[...programs, ...earlier].flatMap((x) => [x.control.group, x.control.controller_program]),
+      ...protocols.map((p) => p.note?.program),
     ]);
     const addresses = [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]).filter(isAddress);
     expect(addresses.length).toBeGreaterThan(programs.length);
@@ -187,6 +216,7 @@ describe('atlas.json: totals and wording', () => {
       groups: groups.length,
       signer_keys: sum(spread, (s) => s.keys),
       signer_keys_on_several_groups: sum(spread, (s) => (s.groups > 1 ? s.keys : 0)),
+      signer_keys_across_protocols: sum(spread, (s) => s.keys - s.within_one_protocol),
       programs_redeployed: count(programs, (p) => p.changes?.redeployed === true),
       programs_with_a_new_authority: count(programs, (p) => Boolean(p.changes?.authority)),
       groups_with_changed_signers: count(groups, (g) => g.signers_changed === true),

@@ -40,11 +40,14 @@ describe('protocolsOf', () => {
         { protocol: 'Alpha', defillama_slug: 'Alpha', category: 'Lending', program_ids: [{ id: 'A', role: 'a' }] },
       ],
     };
-    expect(protocolsOf(inputs)).toEqual([
-      { name: 'Alpha', slug: 'alpha', category: 'Lending', programs: [{ id: 'A', relation: 'own' }] },
-      { name: 'beta', slug: 'beta', category: 'Dexs', programs: [{ id: 'B', relation: 'own' }, { id: 'S', relation: 'uses' }] },
-      { name: 'Phase.cc', slug: 'phase-cc', category: 'Liquid Staking', programs: [] },
+    const note = { text: 'Now called Alpha Two.', program: 'A2' };
+    expect(protocolsOf(inputs, { alpha: note })).toEqual([
+      { name: 'Alpha', slug: 'alpha', category: 'Lending', programs: [{ id: 'A', relation: 'own' }], note },
+      { name: 'beta', slug: 'beta', category: 'Dexs', programs: [{ id: 'B', relation: 'own' }, { id: 'S', relation: 'uses' }], note: null },
+      { name: 'Phase.cc', slug: 'phase-cc', category: 'Liquid Staking', programs: [], note: null },
     ]);
+    // A note says what the list does not have. Once the list has it, someone has to look at the note again.
+    expect(() => protocolsOf(inputs, { alpha: { ...note, program: 'S' } })).toThrow('the note on Alpha is out of date');
   });
 
   it('refuses a program listed twice and two equal slugs', () => {
@@ -67,7 +70,9 @@ describe('labelsOf', () => {
 });
 
 describe('controlOf', () => {
-  const none = { group: null, controller_program: null, threshold: null, voters: null, members: null, time_lock_seconds: null, config_authority_kind: null, evidence: null };
+  const none = {
+    group: null, controller_program: null, threshold: null, voters: null, members: null, time_lock_seconds: null, config_authority_kind: null, config_authority_control: null, evidence: null,
+  };
 
   it('reads each kind of control from a census row', () => {
     expect(controlOf({ class: 'none', address: null })).toEqual({ kind: 'none', ...none });
@@ -79,6 +84,18 @@ describe('controlOf', () => {
     expect(controlOf({ ...v3(key(5)), class: 'pda_other' })).toMatchObject({ kind: 'coral', group: key(5), voters: 3 });
     expect(controlOf(governance)).toEqual({ kind: 'governance', ...none, group: key(91), evidence: 'derived' });
     expect(controlOf(inferred)).toEqual({ kind: 'program', ...none, controller_program: key(90), evidence: 'inferred' });
+  });
+
+  it('names who signs for a config authority only when the census verified it', () => {
+    const controlled = (config) => controlOf(v4(key(2), { config_authority: { address: key(3), kind: 'pda', ...config } })).config_authority_control;
+    expect(controlled({ class: 'spl_governance', controller: governance.controller })).toBe('governance');
+    expect(controlled({ class: 'squads_v3', controller: v3(key(4)).controller })).toBe('multisig');
+    expect(controlled({ class: 'pda_other', controller: inferred.controller })).toBeNull();
+    expect(controlled({ class: 'pda_unknown', controller: { owner: null, seen_with: [], examined_transactions: 0, signatures_found: 0 } })).toBeNull();
+    expect(controlled({ class: 'single_key', kind: 'single_key' })).toBeNull();
+    expect(controlled({ class: 'spl_governance', controller: { ...governance.controller, verified: false } })).toBeNull();
+    // Its own vault signs only after a vote of its own members, which is not "another multisig".
+    expect(() => controlled({ class: 'squads_v4', controller: v4(key(2)).controller })).toThrow('its own vault');
   });
 
   it('keeps "no time lock" (0) apart from "none to set" and "not determined" (null)', () => {
@@ -212,28 +229,38 @@ describe('signerOverlap', () => {
       C: [{ group: 'A', keys: 1 }, { group: 'B', keys: 1 }],
       G: [],
     });
-    expect(o.spread).toEqual([{ groups: 1, keys: 3 }, { groups: 2, keys: 1 }, { groups: 3, keys: 1 }]);
+    // Without teams each group counts for itself, so a key on two of them is on two teams' multisigs.
+    expect(o.spread).toEqual([{ groups: 1, keys: 3, within_one_protocol: 3 }, { groups: 2, keys: 1, within_one_protocol: 0 }, { groups: 3, keys: 1, within_one_protocol: 0 }]);
     expect([o.keys, o.ed25519Keys]).toEqual([5, 4]);
     expect(Object.fromEntries(o.ed25519)).toEqual({ A: 3, B: 2, C: 2, G: 0 });
     const out = JSON.stringify([[...o.shared], [...o.ed25519], o.spread]);
     for (const n of [1, 2, 3, 4, 5]) expect(out).not.toContain(key(n));
   });
+
+  it('tells keys on several multisigs of one protocol from keys on those of different ones', () => {
+    const groups = new Map([['A', [member(1), member(2), member(3)]], ['B', [member(1), member(2), member(4)]], ['C', [member(2), member(3)]], ['D', [member(4)]]]);
+    const spread = (teams) => signerOverlap(groups, new Map(teams)).spread;
+    // Key 1 is on A and B, 2 on A, B and C, 3 on A and C, 4 on B and D.
+    expect(spread([['A', ['one']], ['B', ['one']], ['C', ['two']], ['D', ['one', 'two']]])).toEqual([{ groups: 2, keys: 3, within_one_protocol: 2 }, { groups: 3, keys: 1, within_one_protocol: 0 }]);
+    // D acts for no listed protocol, so it is nobody else's team.
+    expect(spread([['A', ['one']], ['B', ['one']], ['C', ['one']]])).toEqual([{ groups: 2, keys: 3, within_one_protocol: 2 }, { groups: 3, keys: 1, within_one_protocol: 1 }]);
+  });
 });
 
 describe('buildAtlas', () => {
   const own = (id) => ({ id, role: `${id} program: holds things` });
-  const inputs = {
+  const inputs = () => ({
     programs: [
       { protocol: 'Two', defillama_slug: 'two', category: 'Dexs', program_ids: [own('P2')], uses_programs: [own('P1')] },
       { protocol: 'One', defillama_slug: 'one', category: 'Lending', program_ids: [own('P1'), own('P3')] },
       { protocol: 'Three', defillama_slug: 'three', category: 'Lending', program_ids: [own('P4')] },
     ],
-  };
+  });
   const row = (id, slot, authority) => ({ program_id: id, last_deploy_slot: slot, upgrade_authority: authority });
   const [M1, M2, OLD] = [key(30), key(31), key(32)];
   const four = { members: 4, voters: 4 };
   const run = () => ({
-    inputs,
+    inputs: inputs(),
     results: {
       read_at: '2026-12-16T00:00:00.000Z',
       slot: 2000,
@@ -292,10 +319,22 @@ describe('buildAtlas', () => {
       signer_keys: 5,
       signer_keys_ed25519: 4,
       signer_keys_on_several_groups: 1,
+      signer_keys_across_protocols: 1,
       programs_redeployed: 1,
       programs_with_a_new_authority: 1,
       groups_with_changed_signers: 1,
     });
+  });
+
+  it('counts a multisig for the protocols that run its programs, not for those that use them', () => {
+    const r = run();
+    expect(buildAtlas(r).signer_key_spread).toEqual([{ groups: 1, keys: 4, within_one_protocol: 4 }, { groups: 2, keys: 1, within_one_protocol: 0 }]);
+    // Both multisigs now act for One, and Two only uses a program of each.
+    Object.assign(r.inputs.programs[0], { program_ids: [], uses_programs: [own('P1'), own('P2')] });
+    r.inputs.programs[1].program_ids.push(own('P2'));
+    const a = buildAtlas(r);
+    expect(a.signer_key_spread[1]).toEqual({ groups: 2, keys: 1, within_one_protocol: 1 });
+    expect(a.totals).toMatchObject({ signer_keys_on_several_groups: 1, signer_keys_across_protocols: 0 });
   });
 
   it('calls the signers changed when their number differs, even where their transactions did not settle it', () => {
@@ -321,6 +360,12 @@ describe('buildAtlas', () => {
       ['changed since the results were read', (r) => r.facts.get(M1).members.pop()],
       ['changed since the results were read', (r) => Object.assign(r.facts.get(M1), { timeLockSeconds: 60 })],
       ['changed since the results were read', (r) => Object.assign(r.facts.get(M1), { configAuthority: { address: key(9), kind: 'single_key' } })],
+      ['changed since the results were read', (r) => {
+        // Another config authority of the same kind: what the results say about the first one does not hold for it.
+        const config = (n) => ({ address: key(n), kind: 'pda' });
+        for (const p of r.results.programs) if (p.upgrade_authority.class === 'squads_v4') p.upgrade_authority.controller.config_authority = config(8);
+        Object.assign(r.facts.get(M1), { configAuthority: config(9) });
+      }],
       ['is coral as read now', (r) => Object.assign(r.facts.get(M2), { type: 'coral' })],
       ['was not read', (r) => r.facts.delete(M2)],
       ['no row for program P4', (r) => r.results.programs.pop()],

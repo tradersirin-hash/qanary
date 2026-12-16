@@ -1,7 +1,7 @@
 import raw from './atlas.json';
 
 // The Atlas page's data: who can upgrade the programs of the listed protocols. scripts/atlas.mjs writes atlas.json from
-// two runs of the readiness census and says how each field is read; nothing in it is typed by hand but a few labels.
+// two runs of the readiness census and says how each field is read; nothing in it is typed by hand but a few labels and notes.
 // It counts signer keys and names none. atlas.test.mjs checks that the rows, the counts and the totals agree.
 
 export type ControlKind = 'squads_v4' | 'squads_v3' | 'coral' | 'governance' | 'program' | 'key' | 'none';
@@ -18,6 +18,7 @@ export type Counts = {
   /** The key kind of an address that can change a Squads v4 multisig without a vote of its members. */
   config_authority_kind: 'single_key' | 'pda' | 'burned' | null;
 };
+export type ConfigKind = NonNullable<Counts['config_authority_kind']>;
 
 export type Control = Counts & {
   kind: ControlKind;
@@ -25,6 +26,9 @@ export type Control = Counts & {
   group: string | null;
   /** For kind 'program': the program that signs as the authority. */
   controller_program: string | null;
+  /** Who signs for a config authority of kind 'pda': a DAO, whose proposal has to pass, or a multisig. Null when that was
+   *  not determined, and for every other kind. */
+  config_authority_control: 'governance' | 'multisig' | null;
   /** Null for 'key' and 'none', which the program's own account answers. */
   evidence: 'derived' | 'inferred' | null;
 };
@@ -68,6 +72,8 @@ export type Protocol = {
   category: string;
   /** 'own': the protocol's team runs the program. 'uses': another team does. */
   programs: { id: string; relation: 'own' | 'uses' }[];
+  /** Written by hand: what the list does not say about this protocol, and the program that is about, if any. */
+  note: { text: string; program: string | null } | null;
 };
 
 export type Atlas = {
@@ -88,12 +94,16 @@ export type Atlas = {
     signer_keys: number;
     signer_keys_ed25519: number;
     signer_keys_on_several_groups: number;
+    /** Of those, the keys on multisigs that act for different protocols. A multisig acts for the protocols that run one of
+     *  its programs, or for itself when none of the listed ones does. */
+    signer_keys_across_protocols: number;
     programs_redeployed: number;
     programs_with_a_new_authority: number;
     groups_with_changed_signers: number;
   };
-  /** How many distinct signer keys sit on exactly `groups` groups. */
-  signer_key_spread: { groups: number; keys: number }[];
+  /** How many distinct signer keys sit on exactly `groups` groups, and for how many of them those all act for one
+   *  protocol. */
+  signer_key_spread: { groups: number; keys: number; within_one_protocol: number }[];
   protocols: Protocol[];
   programs: Program[];
   groups: Group[];

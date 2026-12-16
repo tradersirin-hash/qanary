@@ -25,7 +25,7 @@ import {
 
 const control = (c: Partial<Control>): Control => ({
   kind: 'squads_v4', threshold: 3, voters: 5, members: 5, time_lock_seconds: 0, config_authority_kind: null,
-  group: null, controller_program: null, evidence: 'derived', ...c,
+  group: null, controller_program: null, config_authority_control: null, evidence: 'derived', ...c,
 });
 
 describe('shared programs', () => {

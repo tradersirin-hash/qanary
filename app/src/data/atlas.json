@@ -3,7 +3,7 @@
  "slot": 481966839,
  "before_read_at": "2026-11-07T08:24:12.596Z",
  "before_slot": 466443963,
- "members_slot": 481983881,
+ "members_slot": 482009495,
  "totals": {
   "protocols": 25,
   "programs": 62,
@@ -14,6 +14,7 @@
   "signer_keys": 143,
   "signer_keys_ed25519": 143,
   "signer_keys_on_several_groups": 22,
+  "signer_keys_across_protocols": 9,
   "programs_redeployed": 20,
   "programs_with_a_new_authority": 1,
   "groups_with_changed_signers": 4
@@ -21,15 +22,18 @@
  "signer_key_spread": [
   {
    "groups": 1,
-   "keys": 121
+   "keys": 121,
+   "within_one_protocol": 121
   },
   {
    "groups": 2,
-   "keys": 14
+   "keys": 14,
+   "within_one_protocol": 6
   },
   {
    "groups": 3,
-   "keys": 8
+   "keys": 8,
+   "within_one_protocol": 7
   }
  ],
  "protocols": [
@@ -42,7 +46,8 @@
      "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Bybit Staked SOL (bbSOL)",
@@ -53,7 +58,8 @@
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Chainlink CCIP",
@@ -80,7 +86,8 @@
      "id": "CCiTPESGEevd7TBU8EGBKrcxuRq7jx3YtW6tPidnscaZ",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "DFDV Staked SOL (dfdvSOL)",
@@ -91,7 +98,8 @@
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Drift",
@@ -110,7 +118,11 @@
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": {
+    "text": "Drift's exchange now runs as Velocity, on a newer program with the same upgrade authority as the Drift v2 program. The programs below are those of Qanary's November list, which does not have the newer one.",
+    "program": "vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P"
+   }
   },
   {
    "name": "Forward Industries SOL (fwdSOL)",
@@ -121,7 +133,8 @@
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Helius Staked SOL (hSOL)",
@@ -132,7 +145,8 @@
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Huma",
@@ -147,7 +161,8 @@
      "id": "EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Jito",
@@ -170,7 +185,8 @@
      "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "JPool (JSOL)",
@@ -181,7 +197,8 @@
      "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Jupiter",
@@ -236,7 +253,8 @@
      "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Kamino",
@@ -259,7 +277,8 @@
      "id": "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Loopscale",
@@ -270,7 +289,8 @@
      "id": "1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Marinade",
@@ -285,7 +305,8 @@
      "id": "mnspJQyF1KdDEs5c6YJPocYdY1esBgVQFufM2dY9oDk",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Meteora",
@@ -332,7 +353,8 @@
      "id": "FarmuwXPWXvefWUeqFAa5w6rifLkq5X6E8bimYvrhCB1",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "OnRe",
@@ -343,7 +365,8 @@
      "id": "onreuGhHHgVzMWSkj2oQDLDtvvGvoepBPkqyaubFcwe",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Orca",
@@ -362,7 +385,8 @@
      "id": "DjVE6JNiYqPL2QXyCUUh8rNjHrbz9hXHNYt99MQ59qw1",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Phantom SOL (PSOL)",
@@ -373,7 +397,8 @@
      "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Phase.cc",
@@ -388,7 +413,8 @@
      "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Pump (pump.fun)",
@@ -403,7 +429,8 @@
      "id": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Raydium",
@@ -446,7 +473,8 @@
      "id": "9KEPoZmtHUrBbhWN1v1KWLMkkvwY6WLtAVUCPRtRjP4z",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Sanctum",
@@ -469,7 +497,8 @@
      "id": "unpXTU2Ndrc7WWNyEhQWe4udTzSibLPi25SXv2xbCHQ",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Sentora",
@@ -484,7 +513,8 @@
      "id": "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "Solstice (USX)",
@@ -499,7 +529,8 @@
      "id": "eUSXyKoZ6aGejYVbnp3wtWQ1E8zuokLAJPecPxxtgG3",
      "relation": "own"
     }
-   ]
+   ],
+   "note": null
   },
   {
    "name": "The Vault (vSOL)",
@@ -510,7 +541,8 @@
      "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
      "relation": "uses"
     }
-   ]
+   ],
+   "note": null
   }
  ],
  "programs": [
@@ -527,6 +559,7 @@
     "members": 9,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 473418297,
@@ -549,6 +582,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 457247303,
@@ -571,6 +605,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "inferred"
    },
    "last_deploy_slot": 470617388,
@@ -593,6 +628,7 @@
     "members": 7,
     "time_lock_seconds": 0,
     "config_authority_kind": "pda",
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 473883523,
@@ -615,6 +651,7 @@
     "members": 11,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 411884877,
@@ -637,6 +674,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 428167000,
@@ -659,6 +697,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 445763204,
@@ -681,6 +720,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 477469970,
@@ -703,6 +743,7 @@
     "members": 7,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 445049632,
@@ -725,6 +766,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "inferred"
    },
    "last_deploy_slot": 470617418,
@@ -747,6 +789,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 232526955,
@@ -769,6 +812,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": null
    },
    "last_deploy_slot": 161177892,
@@ -791,6 +835,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 459932378,
@@ -813,6 +858,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "inferred"
    },
    "last_deploy_slot": 470617450,
@@ -835,6 +881,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 463522946,
@@ -857,6 +904,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "inferred"
    },
    "last_deploy_slot": 470542742,
@@ -879,6 +927,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": null
    },
    "last_deploy_slot": null,
@@ -901,6 +950,7 @@
     "members": 9,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 426862063,
@@ -923,6 +973,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 232525455,
@@ -945,6 +996,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 468782174,
@@ -967,6 +1019,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 468783128,
@@ -989,6 +1042,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 265495360,
@@ -1011,6 +1065,7 @@
     "members": 10,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 444035168,
@@ -1033,6 +1088,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 468783280,
@@ -1055,6 +1111,7 @@
     "members": 9,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 426862901,
@@ -1077,6 +1134,7 @@
     "members": 9,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 405232560,
@@ -1099,6 +1157,7 @@
     "members": 10,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 478596751,
@@ -1121,6 +1180,7 @@
     "members": 10,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 461660004,
@@ -1143,6 +1203,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 423977638,
@@ -1165,6 +1226,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 478594274,
@@ -1187,6 +1249,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 362025476,
@@ -1209,6 +1272,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 100141975,
@@ -1226,6 +1290,7 @@
       "members": 7,
       "time_lock_seconds": null,
       "config_authority_kind": null,
+      "config_authority_control": null,
       "evidence": "derived"
      }
     }
@@ -1244,6 +1309,7 @@
     "members": 13,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 433290841,
@@ -1266,6 +1332,7 @@
     "members": 8,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 477642367,
@@ -1288,6 +1355,7 @@
     "members": 11,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 469964062,
@@ -1310,6 +1378,7 @@
     "members": 11,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 469964029,
@@ -1332,6 +1401,7 @@
     "members": 10,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 469669929,
@@ -1354,6 +1424,7 @@
     "members": 7,
     "time_lock_seconds": 0,
     "config_authority_kind": "pda",
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 476335525,
@@ -1376,6 +1447,7 @@
     "members": 7,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 441672563,
@@ -1398,6 +1470,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 333957056,
@@ -1420,6 +1493,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 457080014,
@@ -1442,6 +1516,7 @@
     "members": 7,
     "time_lock_seconds": 3600,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 429731225,
@@ -1464,6 +1539,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 457502600,
@@ -1486,6 +1562,7 @@
     "members": 7,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 416855566,
@@ -1508,6 +1585,7 @@
     "members": 6,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 453954884,
@@ -1530,6 +1608,7 @@
     "members": 10,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 419328808,
@@ -1552,6 +1631,7 @@
     "members": 10,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 419318503,
@@ -1574,6 +1654,7 @@
     "members": 10,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 419330546,
@@ -1596,6 +1677,7 @@
     "members": 6,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 473720900,
@@ -1618,6 +1700,7 @@
     "members": 6,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 453953579,
@@ -1640,6 +1723,7 @@
     "members": 6,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 430476301,
@@ -1662,6 +1746,7 @@
     "members": 10,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 419325904,
@@ -1684,6 +1769,7 @@
     "members": 6,
     "time_lock_seconds": 43200,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 473721033,
@@ -1706,6 +1792,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 333813058,
@@ -1728,6 +1815,7 @@
     "members": null,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "inferred"
    },
    "last_deploy_slot": 424444714,
@@ -1750,6 +1838,7 @@
     "members": 8,
     "time_lock_seconds": 21600,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 452310149,
@@ -1772,6 +1861,7 @@
     "members": 4,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 477469907,
@@ -1794,6 +1884,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 382570576,
@@ -1816,6 +1907,7 @@
     "members": 11,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 220337978,
@@ -1838,6 +1930,7 @@
     "members": 5,
     "time_lock_seconds": 0,
     "config_authority_kind": "pda",
+    "config_authority_control": "governance",
     "evidence": "derived"
    },
    "last_deploy_slot": 410041556,
@@ -1860,6 +1953,7 @@
     "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 349243341,
@@ -1882,6 +1976,7 @@
     "members": 12,
     "time_lock_seconds": 86400,
     "config_authority_kind": null,
+    "config_authority_control": null,
     "evidence": "derived"
    },
    "last_deploy_slot": 457152296,

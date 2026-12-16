@@ -28,6 +28,7 @@
 //   - The last deploy slot is the one in the ProgramData account. Extending that account writes it too, so a new slot
 //     does not prove that the code changed.
 //   - A signer key is any member of a multisig, with or without the permission to vote.
+//   - A multisig counts for the protocols that run one of its programs. Who holds its keys is not known from that.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -60,6 +61,18 @@ export const LABELS = Object.freeze({
   MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky: 'Mercurial Stable Swap program (legacy stable pools)',
 });
 
+/** Notes written by hand, by slug: what a reader of the entry has to know that the list does not say. `program`: an
+ *  address the note is about, or null; it must not be one the list has.
+ *  Drift, read on 16 December 2026: the program vELoC1… was first deployed on 2 July 2026, its code names its source
+ *  programs/velocity, and its upgrade authority is the one of the Drift v2 program. It had 1,000 transactions in 8
+ *  minutes; the latest 1,000 of Drift v2 took three days, and all of them failed. */
+export const NOTES = Object.freeze({
+  drift: {
+    text: "Drift's exchange now runs as Velocity, on a newer program with the same upgrade authority as the Drift v2 program. The programs below are those of Qanary's November list, which does not have the newer one.",
+    program: 'vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P',
+  },
+});
+
 /** Sorts by code unit, so the order does not depend on the machine's locale. */
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const sortedBy = (list, key) => [...list].sort((a, b) => byText(key(a), key(b)));
@@ -73,16 +86,18 @@ function fail(message) {
 
 /** The protocols of the list, in alphabetical order whatever their case. The slug is DefiLlama's, with anything but
  *  a-z, 0-9 and hyphens turned into a hyphen, so it can be an element id and a link fragment. */
-export function protocolsOf(inputs) {
+export function protocolsOf(inputs, notes = NOTES) {
   const links = (list, relation) => (list ?? []).map(({ id }) => ({ id, relation }));
   const protocols = inputs.programs.map((p) => ({
     name: p.protocol,
     slug: p.defillama_slug.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     category: p.category,
     programs: [...links(p.program_ids, 'own'), ...links(p.uses_programs, 'uses')],
-  }));
+  })).map((p) => ({ ...p, note: notes[p.slug] ?? null }));
+  const listed = new Set(protocols.flatMap((p) => p.programs.map((x) => x.id)));
   for (const p of protocols) {
     if (new Set(p.programs.map((x) => x.id)).size !== p.programs.length) fail(`${p.name} lists a program twice`);
+    if (listed.has(p.note?.program)) fail(`the note on ${p.name} is out of date: the list has ${p.note.program}`);
   }
   if (new Set(protocols.map((p) => p.slug)).size !== protocols.length) fail('two protocols have the same slug');
   return sortedBy(protocols, (p) => `${p.name.toLowerCase()}\n${p.name}`);
@@ -104,6 +119,12 @@ export function labelsOf(inputs, overrides = LABELS) {
 /** The controller account of a census controller: a multisig, a governance account or a stake pool, else null. */
 const accountOf = (controller) => controller?.multisig ?? controller?.governance ?? controller?.pool ?? null;
 
+/** Who signs for a config authority, from the controller the census found behind its address; null when it found none. */
+function configControl(config) {
+  if (config?.controller?.verified !== true) return null;
+  return config.controller.governance ? 'governance' : config.controller.multisig ? 'multisig' : null;
+}
+
 const NO_COUNTS = Object.freeze({ threshold: null, voters: null, members: null, time_lock_seconds: null, config_authority_kind: null });
 
 /**
@@ -117,20 +138,24 @@ const NO_COUNTS = Object.freeze({ threshold: null, voters: null, members: null, 
  * - time_lock_seconds: 0 is a Squads v4 multisig without a time lock. Null for Squads v3 and Coral, which have no time
  *   lock, for a governance or a program, where it was not determined, and for 'key' and 'none';
  * - config_authority_kind: the key kind of an address that can change a Squads v4 multisig on its own, null without one;
+ * - config_authority_control: who signs for a config authority that is a program-derived address: 'governance' or
+ *   'multisig', when it derives from that account. Null when that was not determined, and for the other kinds;
  * - evidence: 'derived' (the authority derives from the controller account), 'inferred' (from the transactions it signed),
  *   or null for 'key' and 'none', where the program's own account holds the whole answer.
  * Throws on a class it has no kind for, such as an authority nobody identified.
  */
 export function controlOf({ class: cls, controller }) {
-  const of = (kind, fields) => ({ kind, group: null, controller_program: null, ...NO_COUNTS, evidence: null, ...fields });
+  const of = (kind, fields) => ({ kind, group: null, controller_program: null, ...NO_COUNTS, config_authority_control: null, evidence: null, ...fields });
   if (cls === 'none') return of('none');
   if (cls === 'single_key') return of('key');
   const derived = controller?.verified === true;
   const multisig = (kind) => {
     if (!derived) fail(`multisig ${controller?.multisig} is not verified in the results`);
     const { threshold, members, voters = members, time_lock_seconds: timeLock, config_authority: config } = controller;
+    if (config?.controller?.multisig === controller.multisig) fail(`the config authority of ${controller.multisig} is its own vault: the page has no words for that yet`);
     return of(kind, {
-      group: controller.multisig, threshold, voters, members, time_lock_seconds: timeLock ?? null, config_authority_kind: config?.kind ?? null, evidence: 'derived',
+      group: controller.multisig, threshold, voters, members, time_lock_seconds: timeLock ?? null,
+      config_authority_kind: config?.kind ?? null, config_authority_control: configControl(config), evidence: 'derived',
     });
   };
   if (cls === 'squads_v4' || cls === 'squads_v3') return multisig(cls);
@@ -219,13 +244,15 @@ export async function stillDerived(listed, accounts) {
 // Signer keys in common
 
 /**
- * Counts over `groups`, Map(group address → its members [{ address, kind }]); no key leaves this function.
+ * Counts over `groups`, Map(group address → its members [{ address, kind }]); no key leaves this function. `teams`:
+ * Map(group → the protocols it acts for); a group without an entry counts as a team of its own.
  * - shared: Map(group → [{ group, keys }]), the other groups it has keys in common with and how many, most first;
  * - ed25519: Map(group → how many of its distinct keys are Ed25519 keys);
- * - spread: [{ groups, keys }], how many distinct keys sit on exactly that many groups;
+ * - spread: [{ groups, keys, within_one_protocol }], how many distinct keys sit on exactly that many groups, and for how
+ *   many of them all those groups act for one protocol;
  * - keys, ed25519Keys: distinct keys over all groups, and how many of them are Ed25519 keys.
  */
-export function signerOverlap(groups) {
+export function signerOverlap(groups, teams = new Map()) {
   const groupsOfKey = new Map();
   const isEd25519 = new Map();
   for (const [group, members] of groups) {
@@ -237,9 +264,13 @@ export function signerOverlap(groups) {
   }
   const inCommon = new Map([...groups.keys()].map((group) => [group, new Map()]));
   const ed25519 = new Map([...groups.keys()].map((group) => [group, 0]));
+  const teamsOf = (group) => teams.get(group) ?? [group];
   const spread = new Map();
   for (const [key, holders] of groupsOfKey) {
-    spread.set(holders.size, (spread.get(holders.size) ?? 0) + 1);
+    const [first, ...others] = [...holders].map(teamsOf);
+    const within = first.some((team) => others.every((t) => t.includes(team)));
+    const { keys, within_one_protocol: w } = spread.get(holders.size) ?? { keys: 0, within_one_protocol: 0 };
+    spread.set(holders.size, { keys: keys + 1, within_one_protocol: w + (within ? 1 : 0) });
     for (const a of holders) {
       if (isEd25519.get(key)) ed25519.set(a, ed25519.get(a) + 1);
       for (const b of holders) if (a !== b) inCommon.get(a).set(b, (inCommon.get(a).get(b) ?? 0) + 1);
@@ -248,7 +279,7 @@ export function signerOverlap(groups) {
   return {
     shared: new Map([...inCommon].map(([group, others]) => [group, [...others].map(([other, keys]) => ({ group: other, keys })).sort((a, b) => b.keys - a.keys || byText(a.group, b.group))])),
     ed25519,
-    spread: [...spread].map(([on, keys]) => ({ groups: on, keys })).sort((a, b) => a.groups - b.groups),
+    spread: [...spread].map(([on, counts]) => ({ groups: on, ...counts })).sort((a, b) => a.groups - b.groups),
     keys: groupsOfKey.size,
     ed25519Keys: [...isEd25519.values()].filter(Boolean).length,
   };
@@ -296,12 +327,17 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
   const controlled = new Map();
   for (const p of programs) if (p.control.group) controlled.set(p.control.group, [...(controlled.get(p.control.group) ?? []), p]);
   const earlier = countsByGroup(before);
-  for (const [group, [{ control }]] of controlled) {
+  for (const [group, [{ id, control }]] of controlled) {
     const read = facts.get(group) ?? fail(`controller account ${group} was not read`);
     if (read.type !== control.kind) fail(`${group} is ${read.type} as read now and ${control.kind} in the results`);
-    if (!sameCounts(countsOf(read), control)) fail(`${group} changed since the results were read: run readiness.mjs again`);
+    // The address too: the results say who signs for the config authority they read, not for another one.
+    const config = rows.get(id).upgrade_authority.controller.config_authority?.address ?? null;
+    if (!sameCounts(countsOf(read), control) || config !== (read.configAuthority?.address ?? null)) fail(`${group} changed since the results were read: run readiness.mjs again`);
   }
-  const overlap = signerOverlap(new Map([...controlled.keys()].map((group) => [group, facts.get(group).members ?? []])));
+  // A multisig acts for the protocols that run one of its programs. One that no listed protocol runs counts for itself.
+  const runners = (list) => protocols.filter((p) => p.programs.some((x) => x.relation === 'own' && list.some(({ id }) => id === x.id))).map((p) => p.slug);
+  const teams = new Map([...controlled].map(([group, list]) => [group, runners(list)]).filter(([, slugs]) => slugs.length > 0));
+  const overlap = signerOverlap(new Map([...controlled.keys()].map((group) => [group, facts.get(group).members ?? []])), teams);
   const groups = [...controlled.keys()].sort(byText).map((address) => {
     const [{ control }] = controlled.get(address);
     const old = earlier.get(address) ?? null;
@@ -326,6 +362,8 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
   const usedBy = new Map();
   for (const p of protocols) for (const { id } of p.programs) usedBy.set(id, (usedBy.get(id) ?? 0) + 1);
   const count = (list, test) => list.filter(test).length;
+  const onSeveral = overlap.spread.filter((s) => s.groups > 1);
+  const keysOn = (of) => onSeveral.reduce((n, s) => n + of(s), 0);
   return {
     read_at: results.read_at,
     slot: results.slot,
@@ -341,7 +379,8 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
       groups: groups.length,
       signer_keys: overlap.keys,
       signer_keys_ed25519: overlap.ed25519Keys,
-      signer_keys_on_several_groups: overlap.spread.reduce((n, s) => (s.groups > 1 ? n + s.keys : n), 0),
+      signer_keys_on_several_groups: keysOn((s) => s.keys),
+      signer_keys_across_protocols: keysOn((s) => s.keys - s.within_one_protocol),
       programs_redeployed: count(programs, (p) => p.changes?.redeployed === true),
       programs_with_a_new_authority: count(programs, (p) => p.changes !== null && p.changes.authority !== null),
       groups_with_changed_signers: count(groups, (g) => g.signers_changed === true),

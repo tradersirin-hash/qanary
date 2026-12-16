@@ -9,13 +9,13 @@ const fields = (...objects: object[]) => [...new Set(objects.flatMap(Object.keys
 describe('docs/atlas.md', () => {
   it('names every field of atlas.json', () => {
     const control = raw.programs.map((p) => p.control);
-    const names = fields(raw, ...raw.protocols, ...raw.programs, ...control, ...raw.groups, raw.signer_key_spread[0], raw.protocols[0].programs[0], { redeployed: 0, before: 0 });
+    const names = fields(raw, ...raw.protocols, ...raw.programs, ...control, ...raw.groups, raw.signer_key_spread[0], raw.protocols[0].programs[0], ...raw.protocols.flatMap((p) => p.note ?? []), { redeployed: 0, before: 0 });
     for (const name of names) expect(atlasDoc, name).toContain(`\`${name}\``);
   });
 
   it('names every kind, relation and evidence the data uses', () => {
     const used = new Set([
-      ...raw.programs.flatMap((p) => [p.control.kind, p.control.evidence, p.control.config_authority_kind]),
+      ...raw.programs.flatMap((p) => [p.control.kind, p.control.evidence, p.control.config_authority_kind, p.control.config_authority_control]),
       ...raw.protocols.flatMap((p) => p.programs.map((x) => x.relation)),
     ]);
     for (const value of used) if (value) expect(atlasDoc, value).toContain(`\`${value}\``);
