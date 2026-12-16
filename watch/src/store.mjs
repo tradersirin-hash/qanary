@@ -213,11 +213,13 @@ const metaObject = (rows) => Object.fromEntries(rows.map((r) => [r.k, r.v]));
 /** Claims the due outbox rows: the oldest row of each chat, if it is due, oldest chats first, so a chat's messages
  *  keep their order and no chat gets two in one tick. A claimed row is due again at ?3 (now + CLAIM_MS), unless the
  *  tick acknowledges or releases it first. Only the tick that took the lease (meta.lease = ?4) claims, and none while
- *  Watch is paused. RETURNING gives no order; beginTick sorts by id. */
+ *  Watch is paused or the schema is behind, since such a tick ends without sending. RETURNING gives no order; beginTick
+ *  sorts by id. */
 const OUTBOX_CLAIM = `UPDATE outbox SET not_before = ?3 WHERE id IN (
     SELECT o.id FROM outbox o JOIN (SELECT chat_id, MIN(id) AS id FROM outbox GROUP BY chat_id) f ON f.id = o.id
     WHERE o.not_before <= ?1 ORDER BY o.id LIMIT ?2)
   AND (SELECT v FROM meta WHERE k = 'lease') = ?4 AND COALESCE((SELECT v FROM meta WHERE k = 'paused'), '0') <> '1'
+  AND COALESCE((SELECT CAST(v AS INTEGER) FROM meta WHERE k = 'schema_version'), 0) >= ${SCHEMA_VERSION}
   RETURNING id, chat_id, text, silent, created_at, attempts`;
 
 const SUBJECT_FIELDS = 'address, kind, poll_address, slice, bucket, fp, slot, misses, authority';
@@ -236,7 +238,7 @@ const SUBJECTS_DUE = `WITH RECURSIVE st(s) AS (SELECT MAX(1, MIN(${BUCKETS}, COA
  * - subjects are the rows in `buckets`, or, given `minute` instead, in the buckets due at that minute with the
  *   stride in meta.stride (see SUBJECTS_DUE; budget.bucketsFor gives the same set).
  * - outboxDue holds at most `outboxLimit` rows, one per chat, claimed for this tick (see OUTBOX_CLAIM; nothing when
- *   the lease was lost or Watch is paused); queuedChats lists every chat with a queued row, due or not, so a message
+ *   the lease was lost, Watch is paused or the schema is behind); queuedChats lists every chat with a queued row, due or not, so a message
  *   queued later in the tick is sent at once only to a chat that has nothing waiting.
  * - fanoutDue is the oldest alert that still has chats to reach ({ id, events, after_chat, created_at }), or null.
  * - resolverDue and walletDue are the next phase-2 job rows, or null.

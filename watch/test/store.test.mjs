@@ -150,11 +150,13 @@ describe('migrations', () => {
   it('report a stale schema_version', async () => {
     const db = createD1();
     await store.migrate(db, { to: 1 });
+    await store.enqueue(db, [{ chatId: 1, text: 'waiting' }], NOW);
     const r = await store.beginTick(db, { now: NOW, buckets: [] });
-    assert.equal(r.stale, true);
+    assert.deepEqual([r.leased, r.stale, r.outboxDue], [true, true, []], 'it claims no message: the tick migrates and sends nothing');
     assert.equal(await store.migrate(db), true);
     assert.equal(meta(db).schema_version, '3');
-    assert.equal((await store.beginTick(db, { now: NOW + 60000, buckets: [] })).stale, false);
+    const next = await store.beginTick(db, { now: NOW + 60000, buckets: [] });
+    assert.deepEqual([next.stale, next.outboxDue.map((m) => m.text)], [false, ['waiting']]);
   });
 });
 

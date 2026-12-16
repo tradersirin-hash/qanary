@@ -282,6 +282,16 @@ describe('ticks end to end', () => {
     assert.equal((await w.tick(T0 + MIN)).status, 'ok');
   });
 
+  it('a tick that upgrades the schema leaves the waiting messages to the next tick, not to the one after a claim runs out', async () => {
+    const w = world();
+    await store.migrate(w.db, { to: 2 });
+    await store.enqueue(w.db, [{ chatId: 9000, text: 'queued before the deploy' }], T0 - MIN);
+    assert.equal((await w.tick(T0)).status, 'migrated');
+    assert.deepEqual(w.db.peek('SELECT not_before FROM outbox'), [{ not_before: 0 }]);
+    const t = await w.tick(T0 + MIN);
+    assert.deepEqual([t.status, t.sent, w.sent.map((s) => s.text)], ['ok', 1, ['queued before the deploy']]);
+  });
+
   it('stops sending at its deadline and leaves the rest to the next tick, each message sent once', async () => {
     const w = world();
     await store.migrate(w.db);
