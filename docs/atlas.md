@@ -88,9 +88,16 @@ The button on a card runs Scan's read of that program in your browser, against t
 
 ## "Follow in Telegram"
 
-Each protocol's entry can show a button that opens Telegram, where the Qanary Watch bot then follows what the entry lists. It is off while `WATCH_BOT` in `app/src/lib/links.ts` is null: the page then shows neither the button nor a word about it. To turn it on once the bot runs and answers every chat, set `WATCH_BOT` to the bot's username and remove the line of `app/src/components/Atlas.test.tsx` that expects null.
+Each protocol's entry can show a button that opens Telegram, where the Qanary Watch bot then follows the protocol's programs and stake pools. It is off while `WATCH_BOT` in `app/src/lib/links.ts` is null: the page then shows neither the button nor a word about it. To turn it on, in this order:
 
-The text under the button says how many programs, stake pools and controlling multisigs a follow covers, each address counted once, and how many addresses one chat can follow. These counts come from `app/src/data/follow.json` and not from `atlas.json`. The stake pools are in the census list, but the page has no row for them, and a program that no key can upgrade is not counted. [watch/README.md](../watch/README.md#protocols) says what a follow covers and what it does not.
+1. Bring Watch up with the [setup](../watch/README.md#setup), and check that it answers and that a tick runs every minute.
+2. Decide on the daily total of all chats: `ONBOARDING_PER_DAY` in `watch/wrangler.toml` lets them send 300 `/watch` and `/follow` a day together, and after that every chat gets "Watch is at capacity today".
+3. Send `/open` from the admin chat. Until then the bot answers `/follow` with "Watch is in a closed beta".
+4. Change the texts that say Watch is closed or not running, each with the test that holds it: `roadWatchBody` and the label of its card on the Roadmap page (`app/src/copy.test.ts`), and the lines about Watch in `README.md` and at the top of `watch/README.md` (`app/src/docWording.test.ts`).
+5. Set `WATCH_BOT` to the bot's username without @, and take out the line of `app/src/copy.test.ts` that expects null.
+6. Deploy the site, and follow one protocol through its button.
+
+The text under the button says how many programs, stake pools and controlling multisigs a follow covers, each address counted once. A note above the entries says how many addresses one chat can follow. These counts come from `app/src/data/follow.json` and not from `atlas.json`. The stake pools are in the census list, but the page has no row for them or for a multisig that is behind a pool alone: `/list <protocol>` in the bot shows both. A program that no key can upgrade is not counted. [watch/README.md](../watch/README.md#protocols) says what a follow covers and what it does not.
 
 ## How to rerun it
 

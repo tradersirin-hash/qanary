@@ -344,16 +344,19 @@ function Block({ block: { control, address, group, programs }, entry }: { block:
   );
 }
 
-/** A link that opens the Watch bot in Telegram to follow what the entry lists, with what that covers. `bot`: its username.
- *  Renders nothing while the site names no bot. */
+/** What holds for every Follow button, once above the entries. `bot`: the bot's username. Like FollowBlock, it renders nothing
+ *  while the site names no bot. */
+export function FollowNote({ bot = WATCH_BOT }: { bot?: string | null }) {
+  return bot && <p className={cn('mt-3 max-w-3xl', NOTE)}>{t('atlasFollowNote', { limit: FOLLOW.addresses_per_chat })}</p>;
+}
+
+/** A link that opens the Watch bot in Telegram to follow the protocol's programs and stake pools, with what that covers. */
 export function FollowBlock({ protocol, bot = WATCH_BOT }: { protocol: Protocol; bot?: string | null }) {
   const counts = FOLLOW.protocols[protocol.slug];
   if (!bot || !counts) return null;
   const notes = [
-    ...(counts.pools > 0 ? [t('atlasFollowPoolNote')] : []),
+    ...(counts.pools > 0 ? [t('atlasFollowPoolNote', { slug: protocol.slug })] : []),
     ...(counts.programs < protocol.programs.length ? [t('atlasFollowLeftOut')] : []),
-    t('atlasFollowUnknown'),
-    t('atlasFollowLimit', { limit: FOLLOW.addresses_per_chat }),
   ];
   return (
     <div className="border-t border-line px-4 py-4 sm:px-5">
@@ -365,7 +368,7 @@ export function FollowBlock({ protocol, bot = WATCH_BOT }: { protocol: Protocol;
         <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
       </a>
       <p className={cn('mt-3', PROSE)}>{t('atlasFollowWhat', { what: followText(counts) })}</p>
-      <p className={cn('mt-2 max-w-3xl', NOTE)}>{notes.join(' ')}</p>
+      {notes.length > 0 && <p className={cn('mt-2 max-w-3xl', NOTE)}>{notes.join(' ')}</p>}
     </div>
   );
 }
@@ -544,6 +547,7 @@ export function Atlas() {
                 ),
               })}
         </p>
+        <FollowNote />
         <ul className="mt-3 space-y-2">
           {ATLAS.protocols.map((p) => (
             <ProtocolEntry key={p.slug} protocol={p} hidden={!shown.has(p)} />

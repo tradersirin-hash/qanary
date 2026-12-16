@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clusterTag, deployment, KEYS, t, tOn, type Key } from './copy';
+import { WATCH_BOT } from './lib/links';
 import { RISK_WORDING, tokenFundingHits } from './riskWording';
 
 // Every string that names a cluster, as the site showed it when both programs ran on devnet only.
@@ -111,6 +112,8 @@ describe('scan copy', () => {
     expect(t('roadWatchTitle')).toBe('Qanary Watch');
     expect(t('roadWatchBody')).toMatch(/Built for a closed pilot beta, not open to the public; the pilot is not running yet\.$/);
     expect(t('phaseBuilt')).toBe('Built, not running');
+    // No Follow button while the site says so. When the bot runs, this text and this line change before WATCH_BOT is set.
+    expect(WATCH_BOT).toBeNull();
     // Watch v0.1 is not deployed: nothing may say a pilot runs today.
     for (const key of KEYS.filter((k) => /^(road|model|phase|funding)/.test(k))) {
       expect(t(key), key).not.toMatch(/in a closed pilot|pilot is running|^closed pilot$/i);

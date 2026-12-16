@@ -12,7 +12,7 @@ import { cardHtml, PAGE_CARDS } from '../pageCards';
 import { PAGE_META } from '../pages';
 import { riskWordingHits } from '../riskWording';
 import { escapeRe, textOf, wordsOf } from '../testText';
-import { Atlas, CheckResult, FollowBlock, ProtocolEntry } from './Atlas';
+import { Atlas, CheckResult, FollowBlock, FollowNote, ProtocolEntry } from './Atlas';
 import { approvalNotes, followText, sharedPrograms, SINCE, type Check } from './atlasFacts';
 import atlasSource from './Atlas.tsx?raw';
 
@@ -274,15 +274,16 @@ describe('protocol entries', () => {
 });
 
 describe('the Follow button', () => {
+  const note = (bot: string | null = 'example_bot') => renderToStaticMarkup(<FollowNote bot={bot} />);
   const block = (slug: string, bot: string | null = 'example_bot') => renderToStaticMarkup(<FollowBlock protocol={ATLAS.protocols.find((p) => p.slug === slug)!} bot={bot} />);
 
   it('is not on the page while WATCH_BOT names no bot, and neither the page nor its HTML file says a word about it', () => {
-    expect(WATCH_BOT).toBeNull(); // Remove this line when WATCH_BOT gets the bot's username.
     for (const p of ATLAS.protocols) expect(block(p.slug, null), p.name).toBe('');
+    expect(note(null)).toBe('');
     expect(HTML.split('?start=p_').length - 1).toBe(WATCH_BOT ? ATLAS.protocols.length : 0);
     // What each text says besides its counts and names. The name a screen reader adds is nothing but such a name.
     const texts = KEYS.filter((k) => k.startsWith('atlasFollow') && k !== 'atlasFollowName').flatMap((k) => t(k).split(/\{\w+\}/)).filter((s) => s.trim());
-    expect(texts.length).toBeGreaterThan(10);
+    expect(texts.length).toBeGreaterThan(9);
     const says = (html: string) => [...texts, 'Qanary Watch', 'Telegram', 't.me/'].filter((text) => html.includes(text) || textOf(html).includes(text));
     if (!WATCH_BOT) expect(says(HTML)).toEqual([]);
     expect(says(cardHtml(indexHtml, PAGE_CARDS.find((c) => c.page === 'atlas')!))).toEqual([]);
@@ -291,6 +292,13 @@ describe('the Follow button', () => {
   it('stands inside each entry, between the note and the programs', () => {
     expect(fn('ProtocolEntry')).toMatch(/\n {8}\)\}\n {8}<FollowBlock protocol=\{protocol\} \/>\n {8}\{controlBlocks\(protocol\)/);
     expect(fn('FollowBlock')).toMatch(/^\nexport function FollowBlock\(\{ protocol, bot = WATCH_BOT \}/);
+  });
+
+  it('has what holds for every protocol once, above the entries, with the limit of a chat', () => {
+    expect(SOURCE).toMatch(/\n {8}<FollowNote \/>\n {8}<ul className="mt-3 space-y-2">\n {10}\{ATLAS\.protocols\.map/);
+    expect(fn('FollowNote')).toMatch(/^\nexport function FollowNote\(\{ bot = WATCH_BOT \}/);
+    expect(textOf(note())).toBe(t('atlasFollowNote', { limit: FOLLOW.addresses_per_chat }));
+    expect(riskWordingHits(wordsOf(note()))).toEqual([]);
   });
 
   it('opens the bot in Telegram on the protocol, in a new tab', () => {
@@ -321,16 +329,15 @@ describe('the Follow button', () => {
     expect(what('loopscale')).toBe('1 program and 1 controlling multisig');
   });
 
-  it('explains stake pools where there are some, says when a program is left out, and always states the limit of a chat', () => {
+  it('explains stake pools where there are some, with where to see them, and says when a program is left out', () => {
     const pools = ATLAS.protocols.filter((p) => FOLLOW.protocols[p.slug]!.pools > 0).map((p) => p.slug);
     const leftOut = ATLAS.protocols.filter((p) => p.programs.some((x) => PROGRAMS.get(x.id)!.authority === null)).map((p) => p.slug);
     expect(pools).toContain('jupiter');
     expect(leftOut).toContain('orca');
-    const limit = t('atlasFollowLimit', { limit: FOLLOW.addresses_per_chat });
-    expect(limit).toMatch(/^One chat can follow \d+ addresses\./);
+    expect(t('atlasFollowPoolNote', { slug: 'jupiter' })).toContain(' /list\u00a0jupiter in the bot ');
     for (const { slug } of ATLAS.protocols) {
-      const lines = [...(pools.includes(slug) ? [t('atlasFollowPoolNote')] : []), ...(leftOut.includes(slug) ? [t('atlasFollowLeftOut')] : []), t('atlasFollowUnknown'), limit];
-      expect(textOf(block(slug).match(/<p [^>]*>(.*?)<\/p>/g)![1]), slug).toBe(lines.join(' '));
+      const lines = [...(pools.includes(slug) ? [t('atlasFollowPoolNote', { slug })] : []), ...(leftOut.includes(slug) ? [t('atlasFollowLeftOut')] : [])];
+      expect(block(slug).match(/<p [^>]*>(.*?)<\/p>/g)!.slice(1).map(textOf), slug).toEqual(lines.length ? [lines.join(' ')] : []);
     }
   });
 
