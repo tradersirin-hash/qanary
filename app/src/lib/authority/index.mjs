@@ -506,15 +506,18 @@ async function resolveRun({ endpoints, historyEndpoints, fetch, L }, requests, {
       }
     });
     const asked = targets.filter((q) => q.candidates.length === 0);
-    await Promise.all([...reads, ...askHistory(asked)]);
-
-    // The candidates, then the history of the targets they did not settle. A settled target leaves its place to the
-    // next address that wants history. Without candidates every target was asked above, and nothing is left to ask.
-    for (const q of order) await tryCandidates(q);
-    const next = wantsHistory.filter((q) => !q.settled && !asked.includes(q)).slice(0, L.historyTargets - asked.length);
-    for (const q of next) q.pass ??= newPass();
-    targets = wantsHistory.filter((q) => asked.includes(q) || next.includes(q));
-    await Promise.all(askHistory(next));
+    // Once the accounts are read: the candidates, then the history of the targets they did not settle. Neither waits
+    // for the lists asked for in wave 1, which can belong to other addresses and take until the deadline. A settled
+    // target leaves its place to the next address that wants history. Without candidates every target was asked in
+    // wave 1, and nothing is left to ask.
+    const tried = Promise.all(reads).then(async () => {
+      for (const q of order) await tryCandidates(q);
+      const next = wantsHistory.filter((q) => !q.settled && !asked.includes(q)).slice(0, L.historyTargets - asked.length);
+      for (const q of next) q.pass ??= newPass();
+      targets = wantsHistory.filter((q) => asked.includes(q) || next.includes(q));
+      await Promise.all(askHistory(next));
+    });
+    await Promise.all([tried, ...askHistory(asked)]);
 
     // Phase B: the history of each target, sharing the transaction pool.
     await Promise.all(targets.map(async (q) => {

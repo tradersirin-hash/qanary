@@ -429,6 +429,19 @@ describe('candidates: controller accounts the caller names', () => {
     expect(asked(wrong)).toEqual([JUPITER_VAULT_0, VAULT_0]);
   });
 
+  it('are tried as soon as they are read, whatever history another address still waits for', async () => {
+    const requests = [
+      { address: VAULT_0, known: SYSTEM_ACCOUNT, candidates: [V4_KAMINO], history: true },
+      { address: JUPITER_VAULT_0, known: SYSTEM_ACCOUNT, history: true },
+    ];
+    for (const slow of ['getSignaturesForAddress', 'getFirstAvailableBlock']) {
+      const chain = chainOf({ accounts: KAMINO, on: ({ method, init }) => (method === slow ? hang(init) : null) });
+      const { nodes } = await engineOn(chain, { deadlineMs: 250 }).resolve(requests);
+      expect(nodes.get(VAULT_0), slow).toMatchObject({ status: 'verified', found: { source: 'known' } });
+      expect(nodes.get(JUPITER_VAULT_0).gap, slow).toEqual({ code: 'time', limitMs: 250 });
+    }
+  });
+
   it('are joined over the requests of one address, and anything but an address is dropped', async () => {
     const chain = chainOf({ accounts: KAMINO });
     const result = await engineOn(chain).resolve([
