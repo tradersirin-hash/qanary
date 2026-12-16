@@ -1,4 +1,4 @@
-import type { Cluster } from './cluster';
+import type { Cluster } from './cluster.ts';
 
 /** Public origin; canonical and og:url point here (see index.html). */
 export const SITE_URL = 'https://qanary.xyz';
