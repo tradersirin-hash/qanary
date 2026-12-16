@@ -270,21 +270,19 @@ export function CheckResult({ check }: { check: Check | 'failed' }) {
         <Icon className="mt-0.5 h-4 w-4 shrink-0 text-info" />
         <span className="min-w-0">{t(CHECK_TITLE[result])}</span>
       </p>
-      {check !== 'failed' && (
+      {check !== 'failed' && check.facts.length > 0 && (
         <>
-          {check.facts.length > 0 && (
-            <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs leading-5 sm:grid-cols-2">
-              {check.facts.map((f) => (
-                <div key={f.label} className="flex flex-wrap gap-x-2">
-                  <dt className="text-fg-subtle">{t(f.label)}:</dt>
-                  <dd className={f.state === 'differs' ? 'font-semibold text-fg' : 'text-fg-muted'}>
-                    {f.state === 'differs' ? t('atlasCheckDiff', { now: f.now, before: f.before }) : f.now}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {check.facts.length > 0 && <p className="mt-2 text-xs leading-5 text-fg-muted">{t('atlasCheckKeys')}</p>}
+          <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs leading-5 sm:grid-cols-2">
+            {check.facts.map((f) => (
+              <div key={f.label} className="flex flex-wrap gap-x-2">
+                <dt className="text-fg-subtle">{t(f.label)}:</dt>
+                <dd className={f.state === 'differs' ? 'font-semibold text-fg' : 'text-fg-muted'}>
+                  {f.state === 'differs' ? t('atlasCheckDiff', { now: f.now, before: f.before }) : f.now}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-xs leading-5 text-fg-muted">{t('atlasCheckKeys')}</p>
           <p className="mt-2 text-xs leading-5 text-fg-subtle">
             {t('atlasCheckAt', { slot: check.slot.toLocaleString('en-US'), time: utcMinute(check.at) ?? '' })}
           </p>

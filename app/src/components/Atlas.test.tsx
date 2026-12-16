@@ -158,6 +158,8 @@ describe('the result of a check', () => {
     for (const c of ['failed', check({ result: 'not_read', facts: [] })] as const) {
       expect(show(c)).toContain(t('atlasCheckFailed'));
       expect(show(c)).not.toContain(t('atlasCheckSame'));
+      // Nothing was read, so there is no slot it was read at.
+      expect(show(c)).not.toContain('Read at slot');
     }
   });
 });
