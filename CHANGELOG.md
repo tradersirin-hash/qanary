@@ -16,16 +16,19 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 - The header lists the pages in a new order: Scan, Atlas, Readiness, PQ migration, How it works, Vault, Bounty, Roadmap. (fde6f54)
 - The wallet bar shows on the Vault and Bounty pages only, the two that use a wallet. (f32fa2b)
-- A Watch tick skips an address whose kind it does not know, and counts it in its log line, instead of ending with an error before any alert is sent. An alert that a newer version left waiting for more chats no longer stops the ticks either: its events of an unknown type are dropped and counted, and the alerts behind it go out. (5a6e151, 3f0ab11)
-- Watch answers `/list` in parts when the list is longer than one Telegram message, which Telegram refuses. `/list 2` gives the second part, and each part says whether there is another. (6a8f2f5)
+- A Watch tick skips an address whose kind it does not know, and counts it in its log line, instead of ending with an error before any alert is sent. An alert that a newer version left waiting for more chats no longer stops the ticks either: its events with an unknown type or value are dropped and counted, and the alerts behind it go out. (5a6e151, 3f0ab11, e4c2def)
+- Watch answers `/list` in parts when the list is longer than one Telegram message, which Telegram refuses. `/list 2` gives the second part, each part says whether there is another, and no part ends with a heading. (6a8f2f5, 61415b1)
 - Where Watch did not check whether an address is a key or a program-derived address, it now says "scan this address to see it" instead of "Scan shows it": a scan of the watched account does not show a former authority, nor every authority of a stake pool. (28d0a8e)
 - A Scan result with a controller it did not identify no longer says that nothing needs fixing today. It says that it cannot tell, and that it shows which addresses can change the account but not who controls every one of them. Without such a gap, the line now speaks only of what the scan read. (d018bd3)
-- The Readiness page says under its token table how the 5 tokens one key can mint split: 2 with a single key as mint authority, 3 through an SPL Token multisig with a threshold of 1. Its note on the November output says which part of it the Atlas publishes. (51ac813, 883342e)
+- The Readiness page says under its token table how the 5 tokens one key can mint split: 2 with a single key as mint authority, 3 through an SPL Token multisig with a threshold of 1. Its note on the November output says which parts of it the Atlas and its data files publish. (51ac813, 883342e, 488a6e2)
 
 ### Fixed
 
-- A link on another page that opens the scanner with an address starts the scan, also when the last scan of that address failed. Before, it only opened the scanner. (1840844, a66a6a9)
+- A link on another page that opens the scanner with an address starts the scan, also when the last scan of that address failed. Before, it only opened the scanner. It also opens the scanner at the result, which starts below the first screen, and not at the top of the page. (1840844, a66a6a9, 6d398c0)
 - A link to a section that the page hides, such as an Atlas entry the filter leaves out, moves the focus to the page title instead of nowhere. (bf6bc96)
+- Watch reads `api.mainnet-beta.solana.com` first among the public RPCs, without a Helius key and when Helius fails. It read `solana-rpc.publicnode.com` first, which refuses calls of more than 10 accounts, while Watch asks for up to 100, so Watch read little or nothing from it. (aceb685)
+- `/watch` answers "try again" when the RPC node of its second read does not have the multisig yet. Before, it said that Watch does not follow such accounts. (af877d4)
+- The Watch tick that upgrades the database schema no longer holds waiting messages back for two more minutes: the next tick sends them. (5bb5ba8)
 
 ## [1.1.0] - 2026-12-12
 
