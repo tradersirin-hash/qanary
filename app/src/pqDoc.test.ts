@@ -7,9 +7,22 @@ import raw from './data/pq.json';
 
 const objects = (value: unknown): object[] => (value && typeof value === 'object' && !Array.isArray(value) ? [value, ...Object.values(value).flatMap(objects)] : []);
 
+/** The rows of the table under "Fields of pq.json": the names in the first cell, and the whole row. */
+const FIELDS = pqDoc
+  .replace(/\r\n/g, '\n')
+  .split(/^## /m)
+  .find((s) => s.startsWith('Fields of'))!
+  .split('\n')
+  .filter((line) => line.startsWith('| `'))
+  .map((row) => ({ names: [...row.split('|')[1].matchAll(/`(\w+)`/g)].map((m) => m[1]), row }));
+
 describe('docs/pq-migration.md', () => {
-  it('names every field of pq.json', () => {
-    for (const name of new Set(objects(raw).flatMap(Object.keys))) expect(pqDoc, name).toContain(`\`${name}\``);
+  it('explains every field of pq.json in its field table, and no field that is not there', () => {
+    expect(FIELDS.flatMap((f) => f.names).sort()).toEqual(Object.keys(raw).sort());
+    for (const { names, row } of FIELDS) {
+      if (names.includes('history')) continue;
+      for (const name of names) for (const inner of new Set(objects(raw[name as keyof typeof raw]).flatMap(Object.keys))) expect(row, `${name}.${inner}`).toContain(`\`${inner}\``);
+    }
   });
 
   it('holds no figure, date or slot of the current read, which a rerun would make wrong', () => {
@@ -25,7 +38,7 @@ describe('docs/pq-migration.md', () => {
   });
 
   it('names the scripts and files that exist', () => {
-    const files = Object.keys({ ...import.meta.glob('../scripts/*.mjs'), ...import.meta.glob('./data/*') }).map((p) => p.replace('../', 'app/').replace('./', 'app/src/'));
+    const files = Object.keys({ ...import.meta.glob('../scripts/*.mjs'), ...import.meta.glob(['./*.ts', './data/*', './components/*', './lib/authority/*']) }).map((p) => p.replace('../', 'app/').replace('./', 'app/src/'));
     for (const [, path] of pqDoc.matchAll(/`(app\/[\w./-]+)`/g)) expect(files).toContain(path);
     for (const [, path] of pqDoc.matchAll(/^node (scripts\/[\w.-]+)/gm)) expect(files).toContain(`app/${path}`);
   });

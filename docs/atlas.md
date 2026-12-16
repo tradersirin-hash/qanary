@@ -97,7 +97,10 @@ node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-11.json --out <now
 # 2. Build the page's data from that read and an earlier one of the same list.
 node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results <now.json> --before <earlier.json>
 
-# 3. Check that the rows, the counts and the totals agree.
+# 3. Read the multisigs again for the migration page (/qday), which describes the same list: docs/pq-migration.md.
+node scripts/pq-migration.mjs
+
+# 4. Check that the rows, the counts and the totals agree.
 npm test
 ```
 
