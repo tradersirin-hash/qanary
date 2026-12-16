@@ -4,6 +4,10 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ## [Unreleased]
 
+### Security
+
+- The lock file uses `ws` 8.23.1, also for `viem`, instead of 8.21.0 and 8.21.3. Versions before 8.23.0 can run out of memory when the other side floods them with pings (CVE-2026-140009). The site reads the chain over HTTP and opens no connection with `ws`. (ff56a9c)
+
 ### Added
 
 - The Atlas page at `/atlas` shows the programs that several of the listed protocols rely on. Each has a card that names who can upgrade it, how many must approve, the time lock, the protocols that rely on it and the signer keys its multisig has in common with others. A button reads the program again in the browser, compares the upgrade authority, last deploy, approvals, number of members, time lock and config authority with the card, and says what differs; it does not compare which keys sign. The page also has an entry per protocol, which `/atlas#<slug>` opens, what changed since the earlier read, the post-quantum status of the signer keys, and the limits. It names protocols and rates none of them. (fde6f54, 5f377bd, 34ebc96)
