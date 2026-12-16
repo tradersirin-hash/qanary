@@ -60,9 +60,9 @@ describe('the part of /qday read from the chain', () => {
       ed25519_keys_removed: { yes: 0, no: ed, not_determined, does_not_apply },
     });
     expect(PQ.registry.program_id).toBeNull();
-    // The row says "None found", and that some protocols were not searched.
+    // The row says "None found", and names no protocol that was not searched.
     expect(PLANS.plan_published).toBe(0);
-    expect(PLANS.not_searched, 'every protocol was searched: drop the "Not searched" sentence').toBeGreaterThan(0);
+    expect(PLANS.not_searched, 'some protocols were not searched: say how many, and why, in migPlanNote').toBe(0);
     // Under "Limits": some config authorities are addresses without a private key, and none is a key.
     expect(PQ.multisigs.config_authority).toMatchObject({ ed25519_key: 0, pq_account: 0 });
     expect(PQ.multisigs.config_authority.other_address).toBeGreaterThan(0);
@@ -89,7 +89,6 @@ describe('the part of /qday read from the chain', () => {
       'None found' +
         `Searched: ${PLANS.protocols - PLANS.not_searched} of ${PLANS.protocols} protocols. ` +
         'This row counts protocols, not programs. A plan may exist that this search did not find. ' +
-        `Not searched: ${PLANS.not_searched}, where neither the site nor the blog could be read. ` +
         'A plan for wallets, for a whole company or for the network does not count as one.' +
         `Public pages searched${longDate(PLANS.searched_at)}`,
     );

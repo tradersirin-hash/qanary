@@ -85,7 +85,7 @@ The types are in `app/src/data/pq.ts`.
 
 ## How published plans are searched for
 
-The last search was on 16 December 2026. It looked for pages of every protocol of the Atlas. Those whose pages could not be read count as not searched, by the rule below. A second pass then searched in other ways for what the first had missed, and changed no answer.
+The last search was on 16 December 2026. It looked for pages of every protocol of the Atlas. A second pass then searched in other ways for what the first had missed, and changed no answer. The sites of two protocols refused the program that read the pages. They were then opened in a browser, and hold no page that counts.
 
 **What counts.** A dated public page by the team itself. It names the Solana program, its upgrade authority or the multisig behind it, and says how or when those keys move to post-quantum keys.
 
@@ -101,13 +101,13 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 
 **Which words.** "Post-quantum" and "quantum", and in longer texts also the signature schemes by name: Falcon, ML-DSA and Dilithium. The web searches put the name of the team next to these words and to "upgrade authority", "multisig", "migration" or "plan".
 
-**The answers.** A protocol whose pages were read without finding a plan is `no_page_found`. That is not proof that there is none. A protocol is `not_searched` when its official site refused access and neither its current docs nor its blog could be read. When only the home page refused access and the docs or the blog could be read, it counts as searched. The page gives these counts and no names, and this repository holds no list of answers by protocol. Next to a name, "no page found" would read as "no plan".
+**The answers.** A protocol whose pages were read without finding a plan is `no_page_found`. That is not proof that there is none. A protocol is `not_searched` when its official site refused access and neither its current docs nor its blog could be read. When only the home page refused access and the docs or the blog could be read, it counts as searched. In the last search no protocol is `not_searched`; when one is, the note of the row has to say so. The page gives these counts and no names, and this repository holds no list of answers by protocol. Next to a name, "no page found" would read as "no plan".
 
 **What the search can miss:**
 
 - X was not read directly for any team. No Discord server was opened, and almost no Telegram channel. A plan posted there and nowhere else can be missed.
 - Some official blogs refused access and were covered by web search alone. On some blogs and forums the titles were read and not every post.
-- The pages were mostly read with a program, and some sites refuse programs. A person may be able to open such a site in a browser.
+- The pages were mostly read with a program, and text that a page shows only after a click can be missed.
 - GitHub was searched by issues and pull requests, not by source code.
 - Many of these protocols use a program that another team runs. A plan for that key would have to come from the team that holds it. Some of those teams are not on the list, so their pages were searched less closely.
 - It is the answer of one day. A team can publish a plan on any later day.

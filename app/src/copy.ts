@@ -723,7 +723,7 @@ const copy = {
   migPlanAbout: 'The team has published a dated plan for moving these keys.',
   migPlanValue: 'None found',
   migPlanNote:
-    'Searched: {n} of {total} protocols. This row counts protocols, not programs. A plan may exist that this search did not find. Not searched: {left}, where neither the site nor the blog could be read. A plan for wallets, for a whole company or for the network does not count as one.',
+    'Searched: {n} of {total} protocols. This row counts protocols, not programs. A plan may exist that this search did not find. A plan for wallets, for a whole company or for the network does not count as one.',
   migBackup: 'Backup key on record',
   migBackupAbout: 'A post-quantum key is registered next to the Ed25519 key.',
   migBackupValue: 'Not available yet',

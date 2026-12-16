@@ -79,7 +79,7 @@ export function PqChain() {
           <Read />
         </StatusRow>
         <StatusRow label={t('migPlan')} about={t('migPlanAbout')} value={t('migPlanValue')}>
-          {t('migPlanNote', { n: PLANS.protocols - PLANS.not_searched, total: PLANS.protocols, left: PLANS.not_searched })}
+          {t('migPlanNote', { n: PLANS.protocols - PLANS.not_searched, total: PLANS.protocols })}
           <Evidence label="migSearched">{longDate(PLANS.searched_at)}</Evidence>
         </StatusRow>
         <StatusRow label={t('migBackup')} about={t('migBackupAbout')} value={t('migBackupValue')}>
