@@ -1092,7 +1092,8 @@ function hardSplit(line, limit) {
 /**
  * Packs messages (or lines) into as few texts of at most `limit` characters as it can: blocks are joined with a
  * blank line, a block too long for one text is split at its line breaks, and a single line too long for one text
- * is cut. Tags never span a line, so every text is valid HTML.
+ * is cut. The first line of a block, its title, goes with the second one, so no text ends with a title. Tags never span
+ * a line, so every text is valid HTML.
  */
 export function digest(blocks, limit = MAX_MESSAGE) {
   const out = [];
@@ -1110,8 +1111,11 @@ export function digest(blocks, limit = MAX_MESSAGE) {
       add(block, '\n\n');
       continue;
     }
+    const lines = block.split('\n');
+    const title = `${lines[0]}\n${lines[1]}`;
+    if (lines.length > 1 && title.length <= limit) lines.splice(0, 2, title);
     let separator = '\n\n';
-    for (const line of block.split('\n')) {
+    for (const line of lines) {
       for (const piece of line.length <= limit ? [line] : hardSplit(line, limit)) {
         add(piece, separator);
         separator = '\n';

@@ -6,6 +6,7 @@ import * as m from '../src/messages.mjs';
 import { PROTOCOL_USE } from '../src/protocolUse.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { A, EVENTS, renderAll } from './helpers/samples.mjs';
+import { addr } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -197,6 +198,26 @@ describe('the canary draft', () => {
   });
 });
 
+describe('/list in parts', () => {
+  it('keeps the heading of the followed multisigs with the first of them', () => {
+    const pool = (i) => ({ subject: addr(`part-pool-${i}`), kind: 'stake_pool', fp: 'x', slot: 400000000 });
+    const multisig = (i) => ({ subject: addr(`part-multisig-${i}`), kind: 'squads_v4', fp: 'x', slot: 400000000, via: addr('part-pool-0') });
+    const facts = (row) => (row.kind === 'stake_pool' ? { manager: A.key1, staker: A.key2, stakeDepositAuthority: A.config } : { threshold: 2, members: 5, timeLockSeconds: 0, configAuthority: null });
+    let split = 0;
+    for (let watches = 1; watches <= 20; watches++) {
+      for (const followed of [8, 16, 24, 40]) {
+        const list = { watches: Array.from({ length: watches }, (_, i) => pool(i)), followed: Array.from({ length: followed }, (_, i) => multisig(i)) };
+        const parts = [m.listReply(list, facts)];
+        while (/Send \/list \d+ for the next part/.test(parts.at(-1))) parts.push(m.listReply(list, facts, undefined, parts.length + 1));
+        if (parts.length > 1) split++;
+        for (const text of parts) assert.doesNotMatch(text, /stake pool<\/b>\n\n/, `${watches} pools, ${followed} multisigs`);
+        assert.equal(parts.join('\n').split('<b>Followed through a watched program, mint or stake pool</b>\nSquads v4 multisig').length, 2);
+      }
+    }
+    assert.ok(split > 40, `${split} lists in parts`);
+  });
+});
+
 describe('digest', () => {
   it('packs blocks into as few messages as fit, never splitting one that fits', () => {
     const block = (i) => `<b>Block ${i}</b>\n${'x'.repeat(480)}\nRead at slot ${i} (finalized).`;
@@ -225,6 +246,18 @@ describe('digest', () => {
       assert.doesNotMatch(text, /<b>|<\/b>/);
       assert.match(text, /^(?:&amp;)+$/, 'no entity is cut in half');
     }
+  });
+
+  it('never ends a message with the title of a block that it splits', () => {
+    const title = '<b>Title</b>';
+    const block = [title, ...Array.from({ length: 12 }, (_, i) => `line ${i} ${'x'.repeat(30)}`)].join('\n');
+    for (let room = 1; room < 80; room++) {
+      const first = 'y'.repeat(200 - room);
+      const out = m.digest([first, block], 200);
+      assert.ok(out.every((text) => text.length <= 200 && !text.endsWith(title)), `${room} characters left for the block`);
+      assert.deepEqual(out.join('\n').split('\n').filter(Boolean), [first, ...block.split('\n')]);
+    }
+    assert.deepEqual(m.digest([`${title}\n${'z'.repeat(200)}`], 200), [title, 'z'.repeat(200)], 'unless the line after it needs a message of its own');
   });
 
   it('returns nothing for nothing', () => {
