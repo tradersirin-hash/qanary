@@ -6,12 +6,14 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ### Added
 
-- Qanary Watch follows stake pools: `/watch <stake pool>` reports when the manager, the staker or the stake deposit authority of a pool changes, with the state before and after, and when the pool account is closed. It reads pools of the SPL stake pool program and of the two Sanctum stake pool programs, SanctumSpl and SanctumSplMulti. The reply says when the stake deposit authority is the default one that the pool program derives from the pool. It does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool. The database schema goes to version 3, which the next tick applies and which keeps every row. (9492559)
+- Qanary Watch follows stake pools: `/watch <stake pool>` reports when the manager, the staker or the stake deposit authority of a pool changes, with the state before and after, and when the pool account is closed. It reads pools of the SPL stake pool program and of the two Sanctum stake pool programs, SanctumSpl and SanctumSplMulti. The reply says when the stake deposit authority is the default one that the pool program derives from the pool. It does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool. The database schema goes to version 3, which the next tick applies and which keeps every row. (9492559, 709db28)
 - A Watch alert about a program that the readiness census list of 7 November 2026 names says how many of the list's 25 protocols use it. It gives the count and no protocol name, and says that the list is fixed and is not on-chain data. (b3844cf)
 
 ### Changed
 
-- A Watch tick skips an address whose kind it does not know, and counts it in its log line, instead of ending with an error before any alert is sent. (5a6e151)
+- A Watch tick skips an address whose kind it does not know, and counts it in its log line, instead of ending with an error before any alert is sent. An alert that a newer version left waiting for more chats no longer stops the ticks either: its events of an unknown type are dropped and counted, and the alerts behind it go out. (5a6e151, 3f0ab11)
+- Watch answers `/list` in parts when the list is longer than one Telegram message, which Telegram refuses. `/list 2` gives the second part, and each part says whether there is another. (6a8f2f5)
+- Where Watch did not check whether an address is a key or a program-derived address, it now says "scan this address to see it" instead of "Scan shows it": a scan of the watched account does not show a former authority, nor every authority of a stake pool. (28d0a8e)
 - A Scan result with a controller it did not identify no longer says that nothing needs fixing today. It says that it cannot tell, and that it shows which addresses can change the account but not who controls every one of them. Without such a gap, the line now speaks only of what the scan read. (d018bd3)
 - The Readiness page says under its token table how the 5 tokens one key can mint split: 2 with a single key as mint authority, 3 through an SPL Token multisig with a threshold of 1. (51ac813)
 
