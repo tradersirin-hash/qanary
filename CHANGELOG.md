@@ -6,6 +6,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ### Security
 
+- The site is built with Vite 8.3.7 instead of 8.3.5. Before 8.3.7, someone who could reach Vite's development server over the network could run code on the machine it runs on (GHSA-p4f5-76q4-ffq7). Qanary starts that server without `--host`, so only the same machine reaches it, and the published site does not use it. (35c99c8)
 - The lock file uses `ws` 8.23.1, also for `viem`, instead of 8.21.0 and 8.21.3. Versions before 8.23.0 can run out of memory when the other side floods them with pings (CVE-2026-140009). The site reads the chain over HTTP and opens no connection with `ws`. (ff56a9c)
 
 ### Added
