@@ -270,11 +270,19 @@ describe('a check on chain', () => {
 
     it('calls the same set the same: in another order, with other permissions, or with a key listed twice', async () => {
       expect((await now([...made].reverse())).result).toBe('same');
-      // Who may vote is in the approvals, and a key listed twice in the number of members.
+      // The approvals count the members who can vote, and the number of members counts a key listed twice.
       const silent = await now(made.map((m, i) => ({ ...m, vote: i > 0 })));
       expect([differing(silent), signerKeys(silent)!.state]).toEqual([['atlasApprovals'], 'same']);
       const twice = await now([...made, { ...made[0], vote: false }]);
       expect([differing(twice), signerKeys(twice)]).toEqual([['rowMembers'], expect.objectContaining({ state: 'same', now: `the same ${n} keys` })]);
+    });
+
+    it('does not see a vote that moved from one member to another, as docs/atlas.md says', async () => {
+      const [a, b, ...rest] = made;
+      const card: Program = { ...v4, control: { ...v4.control, voters: n - 1 } };
+      const read = (members: Member[]) => compare(card, report(authority(card, { members })));
+      expect((await read([a, { ...b, vote: false }, ...rest])).result).toBe('same');
+      expect((await read([{ ...a, vote: false }, b, ...rest])).result).toBe('same');
     });
 
     it('speaks of one key in the singular', async () => {
@@ -319,8 +327,10 @@ describe('a check on chain', () => {
     expect([moved.result, differing(moved)]).toEqual(['differs', ['upgradeAuthority']]);
   });
 
-  it('reports a revoked authority, a closed program and a plain key as a change, without multisig facts', async () => {
-    for (const c of [null, 'closed', { address: ADDRESS, kind: 'exposed' }] as ProgramControl[]) {
+  it('reports a revoked authority, a closed program, a plain key and a DAO as a change, without multisig facts', async () => {
+    // A DAO was read and has no members, which is not the same as members that were not read.
+    const dao = { type: 'governance', program: ADDRESS, governance: ADDRESS, role: 'governance', realm: ADDRESS, listed: true, found: { source: 'known' } };
+    for (const c of [null, 'closed', { address: ADDRESS, kind: 'exposed' }, { address: ADDRESS, kind: 'pda', controller: dao }] as ProgramControl[]) {
       const check = await compare(v4, report(c));
       // A closed program has no deploy to compare either.
       expect([check.result, check.facts.map((f) => f.label)]).toEqual(['differs', c === 'closed' ? ['upgradeAuthority'] : ['upgradeAuthority', 'atlasCheckDeploy']]);

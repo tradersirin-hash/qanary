@@ -265,7 +265,7 @@ describe('buildAtlas', () => {
     results: {
       read_at: '2026-12-16T00:00:00.000Z',
       slot: 2000,
-      programs: [row('P1', 1500, v4(M1)), row('P2', 900, v3(M2)), row('P3', 800, v4(M1)), row('P4', null, { class: 'none', address: null })],
+      programs: [row('P1', 1500, v4(M1, { voters: 2 })), row('P2', 900, v3(M2)), row('P3', 800, v4(M1, { voters: 2 })), row('P4', null, { class: 'none', address: null })],
       mints: [],
     },
     before: {
@@ -275,7 +275,7 @@ describe('buildAtlas', () => {
       mints: [],
     },
     facts: new Map([
-      [M1, { type: 'squads_v4', multisig: M1, threshold: 2, timeLockSeconds: 0, configAuthority: null, members: [member(1), member(2), member(3)] }],
+      [M1, { type: 'squads_v4', multisig: M1, threshold: 2, timeLockSeconds: 0, configAuthority: null, members: [member(1), member(2), member(3, { vote: false })] }],
       [M2, { type: 'squads_v3', multisig: M2, threshold: 2, members: [member(3), member(4), member(5, { kind: 'pda' })] }],
     ]),
     membersSlot: 2001,
@@ -300,9 +300,10 @@ describe('buildAtlas', () => {
       null,
     ]);
     const counts = { threshold: 2, voters: 3, members: 3, time_lock_seconds: 0, config_authority_kind: null };
+    // Key 3 cannot vote on M1, and it is one of its signers all the same.
     expect(a.groups).toEqual([
       {
-        address: M1, type: 'squads_v4', ...counts, ed25519_keys: 3, signer_fingerprint: await signerFingerprint([1, 2, 3].map(key)), programs: ['P1', 'P3'],
+        address: M1, type: 'squads_v4', ...counts, voters: 2, ed25519_keys: 3, signer_fingerprint: await signerFingerprint([1, 2, 3].map(key)), programs: ['P1', 'P3'],
         shared_keys: [{ group: M2, keys: 1 }],
         before: { ...counts, ...four }, signers_changed: true, signers_added: 1, signers_removed: 2,
       },

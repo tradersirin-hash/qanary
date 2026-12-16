@@ -99,7 +99,11 @@ LC_ALL=C sort -u members.txt | sha256sum
 
 The button on a card runs Scan's read of that program in your browser, against the RPC the site uses, and compares the upgrade authority, the slot of the last deploy, the approvals, the number of members, the signer keys, the time lock and the kind of config authority with the snapshot. It shows the slot and time of the read. A read that takes longer than 20 seconds ends as "could not read".
 
-For the signer keys it computes the fingerprint of the members it has read. So a multisig that replaced one signer with another differs from its card, although every count is the same. The result says that the set is another one and not which key changed, because the file names none. Permissions are not part of the set: a member who gained or lost the vote shows in the approvals. When the members were not read, the result says so. Where the card shows no multisig, such as for a DAO, there are no signer keys to compare, and the result says that too.
+For the signer keys it computes the fingerprint of the members it has read. So a multisig that replaced one signer with another differs from its card, although every count is the same. The result says that the set is another one and not which key changed, because the file names none. When the members were not read, the result says so. Where the card shows no multisig, such as for a DAO, there are no signer keys to compare, and the result says that too.
+
+A Squads v4 multisig gives each member the permission to propose, to vote and to execute, or only some of these. Permissions are not part of the set. The approvals show when the number of members who can vote changed. When one member lost the vote and another gained it, or when only the permission to propose or to execute changed, nothing in the result shows it.
+
+When a program moved from the multisig on its card to a DAO or to a single key, the result shows the new upgrade authority and leaves out the facts about the multisig.
 
 ## How to rerun it
 

@@ -253,10 +253,11 @@ export async function compareWithSnapshot(p: Program, group: Group | null, repor
   ];
   // A closed program has no deploy left to compare.
   if (now !== 'closed') facts.push(...deployFact(p, report.kind === 'program' ? report.deploySlot : undefined));
-  // Without an upgrade authority, or with a plain key as the new one, there is no multisig left to compare.
-  const multisig = now !== null && now !== 'closed' && (now.kind === 'pda' || now.controller) ? now : null;
-  if (isMultisig(p.control) && multisig) {
-    const c = thresholdOf(multisig.controller);
+  // Without an upgrade authority, or with a plain key or a DAO as the new one, there is no multisig left to compare. Behind a
+  // program-derived address whose controller was not identified there can be one: it was not read.
+  const authority = now === 'closed' ? null : now;
+  const c = thresholdOf(authority?.controller);
+  if (isMultisig(p.control) && (c || (authority?.kind === 'pda' && !authority.controller))) {
     const fact = (label: Key, before: string, value: string | null): Fact => ({ label, state: value === null ? 'not_read' : value === before ? 'same' : 'differs', before, now: value ?? t('authNotRead') });
     const counts = c && controllerCounts(c);
     facts.push(
