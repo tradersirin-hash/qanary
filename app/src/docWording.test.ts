@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
+import atlasDoc from '../../docs/atlas.md?raw';
 import scanDoc from '../../docs/scan.md?raw';
 import submission from '../../docs/SUBMISSION.md?raw';
 import watchReadme from '../../watch/README.md?raw';
 import { RISK_WORDING, riskWordingHits, tokenFundingHits } from './riskWording';
 
-// The published docs follow the same rule as the site's copy: aggregates only, no risk labels, scores or ratings, and
-// nothing named as vulnerable.
+// The published docs follow the same rule as the site's copy: no risk labels, scores or ratings, and nothing named as
+// vulnerable. The census is in aggregates only; the Atlas names protocols and states facts.
 const CENSUS = import.meta.glob<string>('../../docs/readiness/*.md', { query: '?raw', import: 'default', eager: true });
 const DOCS: [string, string][] = [
   ['README.md', readme],
   ['docs/scan.md', scanDoc],
+  ['docs/atlas.md', atlasDoc],
   ...Object.entries(CENSUS).map(([p, s]): [string, string] => [p.replace('../../', ''), s]),
 ];
 
