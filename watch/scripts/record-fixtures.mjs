@@ -8,10 +8,11 @@
 // for a Squads multisig or a stake pool, 66 for the canary trio), so the tests can answer any of Watch's reads from
 // it. Only public addresses are read: the readiness self-test set, one stake pool of each Sanctum stake pool program,
 // the devnet canary and the bounty program, one devnet loader-v4 program and one address with no account. Nothing
-// else from the readiness census is recorded: its per-address output stays private, so the Token-2022 mints of the
-// tests are hand-built (test/helpers/accounts.mjs), and the two stake pools are ones the census does not name, with
-// pool mints it does not name either. On-chain settings change over time, so a later recording may need test
-// expectations updated; the recording date is in each file.
+// else from the readiness census is recorded: its full per-address output is kept privately, and the Atlas publishes
+// part of it (docs/readiness/2026-11.md). So the Token-2022 mints of the tests are hand-built
+// (test/helpers/accounts.mjs), and the two stake pools are ones the census does not name, with pool mints it does not
+// name either. On-chain settings change over time, so a later recording may need test expectations updated; the
+// recording date is in each file.
 
 import { writeFileSync } from 'node:fs';
 import { bytesToBase64, utf8 } from '../../app/src/lib/authority/bytes.mjs';
