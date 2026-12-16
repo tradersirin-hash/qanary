@@ -112,16 +112,17 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 - Many of these protocols use a program that another team runs. A plan for that key would have to come from the team that holds it. Some of those teams are not on the list, so their pages were searched less closely.
 - It is the answer of one day. A team can publish a plan on any later day.
 
-The counts are in `app/src/data/pq-plans.json`. No script writes this file: the counts are typed in after a search. The types are in `app/src/data/pq-plans.ts`.
+**Adding a search.** The counts are in `app/src/data/pq-plans.json`, which keeps every search. No script writes this file: the counts are typed in after a search. The types are in `app/src/data/pq-plans.ts`. Add the new search as the last entry of `history`, and put the same values at the top of the file in place of the ones there. Never edit an earlier entry, also when a plan is found later: an entry says what a search found on its day. The day a plan is first found then shows in the history. It is the day of a search, and the plan itself can be older. From the second search on, the page has a line with the day and the count of each earlier one.
 
 | Field | Meaning |
 |---|---|
-| `schema` | The version of these fields and of the rules above |
+| `schema` | The version of these fields and of the rules above. Version 2 added `history` and changed no rule |
 | `searched_at` | The day of the search |
 | `protocols` | All protocols of the Atlas. The next three add up to it |
 | `plan_published` | For how many a page that counts was found |
 | `no_page_found` | For how many the search found no such page |
 | `not_searched` | For how many neither the official site nor current docs or a blog could be read |
+| `history` | The same fields for every search so far, oldest first, the last one included. Each entry keeps the `schema` it was made with |
 
 ## The PQ Key Registry
 
@@ -197,7 +198,7 @@ It takes under a minute and about 20 requests. Each run adds one entry to `histo
 
 - When the script stops because a multisig changed, build the Atlas again as [docs/atlas.md](atlas.md) describes.
 - When `app/src/components/PqChain.test.tsx` fails after a new read, an answer on the page has changed: rewrite the sentences in `app/src/copy.ts` to match.
-- The script does not search for plans. After a new search, type the counts and the day into `app/src/data/pq-plans.json` and change the day and the rules in the section above to match. When the Atlas lists other protocols than the last search looked for, a test fails: search again, then update the list in `app/src/data/pq-plans.test.ts`. When a page counts as a plan, or when every protocol was searched, a test fails until the row's sentences say so.
+- The script does not search for plans. After a new search, add it to `app/src/data/pq-plans.json` as "Adding a search" above says, and change the day and the rules in that section to match. When the Atlas lists other protocols than the last search looked for, a test fails: search again, then update the list in `app/src/data/pq-plans.test.ts`. When a page counts as a plan, or when a protocol was not searched, a test fails until the row's sentences say so.
 - When the Atlas was built again, run this script too. A test fails until both files come from the same Atlas read.
 
 ## Limits

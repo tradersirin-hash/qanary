@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { PQ } from '../data/pq';
-import { PLANS } from '../data/pq-plans';
+import { PLAN_HISTORY, PLANS, type PlanSearch } from '../data/pq-plans';
 import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL, REPO_URL } from '../lib/links';
@@ -37,6 +37,21 @@ const Stated = ({ urls }: { urls: string[] }) => (
     </span>
   </Evidence>
 );
+
+/** What a search found, as one entry of the line with the earlier ones: its day, the plans, and the protocols it could read. */
+const searchText = ({ searched_at, plan_published: n, protocols, not_searched }: PlanSearch) =>
+  t(n === 0 ? 'migPlanEarlierNone' : 'migPlanEarlierFound', { date: longDate(searched_at), n, searched: protocols - not_searched });
+
+/** "Plan published": the last search and, from the second one on, the results of those before it, oldest first. */
+export function PlanRow({ last, earlier }: { last: PlanSearch; earlier: PlanSearch[] }) {
+  return (
+    <StatusRow label={t('migPlan')} about={t('migPlanAbout')} value={t('migPlanValue')}>
+      {t('migPlanNote', { n: last.protocols - last.not_searched, total: last.protocols })}
+      <Evidence label="migSearched">{longDate(last.searched_at)}</Evidence>
+      {earlier.length > 0 && <span className="mt-1 block text-fg-subtle">{t('migPlanEarlier', { list: earlier.map(searchText).join('; ') })}</span>}
+    </StatusRow>
+  );
+}
 
 /** For the programs of the Atlas, which kinds of keys can approve an upgrade and how far those keys have moved. Counts from
  *  data/pq.json, and for published plans from data/pq-plans.json: it names no protocol, program or multisig, adds no steps
@@ -78,10 +93,7 @@ export function PqChain() {
           {t('migKnownNote', others)}
           <Read />
         </StatusRow>
-        <StatusRow label={t('migPlan')} about={t('migPlanAbout')} value={t('migPlanValue')}>
-          {t('migPlanNote', { n: PLANS.protocols - PLANS.not_searched, total: PLANS.protocols })}
-          <Evidence label="migSearched">{longDate(PLANS.searched_at)}</Evidence>
-        </StatusRow>
+        <PlanRow last={PLANS} earlier={PLAN_HISTORY.slice(0, -1)} />
         <StatusRow label={t('migBackup')} about={t('migBackupAbout')} value={t('migBackupValue')}>
           {t('migBackupNote')}
           <Stated urls={[REGISTRY_URL]} />
