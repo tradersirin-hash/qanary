@@ -101,7 +101,7 @@ The plan, with no dates promised: a readiness census every quarter; Scan v2, whi
 
 - [Solana quantum readiness, November 2026](docs/readiness/2026-11.md): who can upgrade the 62 programs behind Solana's 25 largest DeFi protocols, and who can mint or freeze 22 large Solana tokens. Aggregates only, read-only, re-runnable with `app/scripts/readiness.mjs`. The site shows the same figures at [qanary.xyz/readiness](https://qanary.xyz/readiness), and a test keeps them equal to the report.
 - [The Atlas](https://qanary.xyz/atlas): the programs several of those protocols rely on, who can change them and what changed since the read before. Its data is `app/src/data/atlas.json`, and [docs/atlas.md](docs/atlas.md) says how it is read. The page shows a snapshot with its date and slot.
-- [The post-quantum migration of Solana](https://qanary.xyz/qday): which kinds of keys can approve an upgrade of those 62 programs, read from the chain, and which steps of a move to post-quantum keys can be seen there. Counts only, no names. Its data is `app/src/data/pq.json`, and [docs/pq-migration.md](docs/pq-migration.md) says how it is read and what it does not prove.
+- [The post-quantum migration of Solana](https://qanary.xyz/qday): which kinds of keys can approve an upgrade of those 62 programs, read from the chain, and which steps of a move to post-quantum keys can be seen there. Counts only, no names. Its data is `app/src/data/pq.json`. One row, whether the teams have published a plan, comes from a search of public pages, with its counts in `app/src/data/pq-plans.json`. [docs/pq-migration.md](docs/pq-migration.md) says how both are made and what they do not prove.
 
 ## License
 

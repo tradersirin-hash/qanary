@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import pqDoc from '../../docs/pq-migration.md?raw';
+import { ATLAS } from './data/atlas';
 import raw from './data/pq.json';
+import { PLANS } from './data/pq-plans';
+import { longDate } from './lib/format';
+import { escapeRe } from './testText';
 
-// docs/pq-migration.md explains the part of /qday that is read from the chain: every step and every field of pq.json, and
-// nothing that a new read changes.
+// docs/pq-migration.md explains the first part of /qday: every step, every field of pq.json and of pq-plans.json, and nothing
+// that a new read changes.
 
 const objects = (value: unknown): object[] => (value && typeof value === 'object' && !Array.isArray(value) ? [value, ...Object.values(value).flatMap(objects)] : []);
 
-/** The rows of the table under "Fields of pq.json": the names in the first cell, and the whole row. */
-const FIELDS = pqDoc
-  .replace(/\r\n/g, '\n')
-  .split(/^## /m)
-  .find((s) => s.startsWith('Fields of'))!
-  .split('\n')
-  .filter((line) => line.startsWith('| `'))
-  .map((row) => ({ names: [...row.split('|')[1].matchAll(/`(\w+)`/g)].map((m) => m[1]), row }));
+const section = (title: string) => pqDoc.replace(/\r\n/g, '\n').split(/^## /m).find((s) => s.startsWith(title))!;
+/** The rows of the field table in a section: the names in the first cell, and the whole row. */
+const fieldsIn = (title: string) =>
+  section(title)
+    .split('\n')
+    .filter((line) => line.startsWith('| `'))
+    .map((row) => ({ names: [...row.split('|')[1].matchAll(/`(\w+)`/g)].map((m) => m[1]), row }));
+const FIELDS = fieldsIn('Fields of');
+const SEARCH = 'How published plans are searched for';
 
 describe('docs/pq-migration.md', () => {
   it('explains every field of pq.json in its field table, and no field that is not there', () => {
@@ -29,6 +34,17 @@ describe('docs/pq-migration.md', () => {
     for (const { slot, atlas_slot, read_at } of raw.history)
       for (const s of [slot, atlas_slot].flatMap((n) => [String(n), n.toLocaleString('en-US')]).concat(read_at.slice(0, 10))) expect(pqDoc).not.toContain(s);
     expect(pqDoc).not.toMatch(/\b\d+ (of \d+ )?(protocols|programs|multisigs|signer keys|keys)\b/i);
+  });
+
+  it('explains every field of pq-plans.json, and gives the day of the search that the page shows', () => {
+    expect(fieldsIn(SEARCH).flatMap((f) => f.names)).toEqual(Object.keys(PLANS));
+    expect(section(SEARCH)).toContain(`The last search was on ${longDate(PLANS.searched_at)}.`);
+    expect(section(SEARCH)).toContain('That is not proof that there is none.');
+  });
+
+  it('names no protocol of the Atlas', () => {
+    for (const { name } of ATLAS.protocols)
+      for (const part of name.split(/[()]/).map((s) => s.trim()).filter(Boolean)) expect(pqDoc, part).not.toMatch(new RegExp(`\\b${escapeRe(part)}\\b`));
   });
 
   it('pins the registry to one commit, and says that a registration is not protection', () => {

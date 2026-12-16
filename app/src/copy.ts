@@ -699,7 +699,8 @@ const copy = {
   qdaySub:
     'Where the move to post-quantum signatures stands on Solana and other chains: what Qanary reads from the chain, then dated entries with links to their sources. Last checked {date}.',
   bits: 'bits',
-  // The part read from the chain. Its figures are in data/pq.json, its rules in docs/pq-migration.md.
+  // The part read from the chain. Its figures are in data/pq.json, those of migPlan in data/pq-plans.json, and the rules of both in
+  // docs/pq-migration.md.
   migTitle: 'Upgrade keys of {programs} DeFi programs',
   migSub:
     'These are the {programs} programs behind {protocols} large DeFi protocols, the same list as the {atlas}. Ed25519 is the kind of key Solana wallets use today, so an Ed25519 key here is the normal case and not a flaw. A large enough quantum computer could derive its private key; no such machine exists today.',
@@ -720,8 +721,9 @@ const copy = {
   migKnownNote: 'Not determined: {unknown}, where a DAO or another program signs. Does not apply: {none}, which nobody can upgrade.',
   migPlan: 'Plan published',
   migPlanAbout: 'The team has published a dated plan for moving these keys.',
-  migPlanValue: 'Not counted yet',
-  migPlanNote: 'Teams state this, and it cannot be read from the chain. A plan for wallets or for the whole network does not count as one.',
+  migPlanValue: 'None found, {n} of {total} protocols searched',
+  migPlanNote:
+    'This row counts protocols, not programs. No page found is not proof that there is no plan. Not searched: {n}, where the official site could not be read. A plan for wallets or for the whole network does not count as one.',
   migBackup: 'Backup key on record',
   migBackupAbout: 'A post-quantum key is registered next to the Ed25519 key.',
   migBackupValue: 'Not available yet',
@@ -742,6 +744,7 @@ const copy = {
   migRead: 'Read from the chain',
   migReadAt: '{date}, slot {slot}',
   migStated: 'Stated by the source',
+  migSearched: 'Public pages searched', // for a row whose answer comes from a search, with its day
   migCheckedAt: 'checked {date}',
   migLimitBehind:
     'A key behind a DAO or another program is not seen. In {n} of the {total} multisigs, an address without a private key can change the members and the threshold without a vote, and this read does not show who signs for it.',

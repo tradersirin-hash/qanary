@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { PQ } from '../data/pq';
+import { PLANS } from '../data/pq-plans';
 import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL } from '../lib/links';
@@ -59,6 +60,8 @@ describe('the part of /qday read from the chain', () => {
       ed25519_keys_removed: { yes: 0, no: ed, not_determined, does_not_apply },
     });
     expect(PQ.registry.program_id).toBeNull();
+    // The row says "None found".
+    expect(PLANS.plan_published).toBe(0);
     // Under "Limits": some config authorities are addresses without a private key, and none is a key.
     expect(PQ.multisigs.config_authority).toMatchObject({ ed25519_key: 0, pq_account: 0 });
     expect(PQ.multisigs.config_authority.other_address).toBeGreaterThan(0);
@@ -77,7 +80,20 @@ describe('the part of /qday read from the chain', () => {
       expect(row(key).text).toContain(`${t('migStated')}checked ${longDate(CHECKED)}`);
       expect([...row(key).html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(urls);
     }
-    expect(row('migPlan').text).toBe(`Not counted yet${t('migPlanNote')}`);
+  });
+
+  it('answers "Plan published" from the search, in protocols, with its day, and never with "No" or as read from the chain', () => {
+    const { text } = row('migPlan');
+    expect(text).toBe(
+      `None found, ${PLANS.protocols - PLANS.not_searched} of ${PLANS.protocols} protocols searched` +
+        'This row counts protocols, not programs. No page found is not proof that there is no plan. ' +
+        `Not searched: ${PLANS.not_searched}, where the official site could not be read. ` +
+        'A plan for wallets or for the whole network does not count as one.' +
+        `Public pages searched${longDate(PLANS.searched_at)}`,
+    );
+    expect(text).not.toMatch(/^No\b/);
+    for (const label of ['migRead', 'migStated'] as const) expect(text).not.toContain(t(label));
+    for (const key of ['migPlanValue', 'migPlanNote', 'migSearched'] as const) expect(t(key), key).not.toMatch(/\d/);
   });
 
   it('never shows a record as a key in use, and never shows a missing count as 0', () => {

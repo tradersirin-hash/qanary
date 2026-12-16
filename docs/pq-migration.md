@@ -1,17 +1,17 @@
 # Post-quantum migration read from the chain: method, fields and how to rerun it
 
-The [migration page](https://qanary.xyz/qday) opens with counts read from the chain: for the programs of the [Atlas](atlas.md), which kinds of keys can approve an upgrade today, and whether a post-quantum key is among them. This document says what each step means, what makes each answer, and what the read does not show. It holds no figures: those are on the page, and they change with every read.
+The [migration page](https://qanary.xyz/qday) opens with counts read from the chain: for the programs of the [Atlas](atlas.md), which kinds of keys can approve an upgrade today, and whether a post-quantum key is among them. One row, about published plans, comes from a search of public pages instead. This document says what each step means, what makes each answer, and what the read does not show. It holds no figures: those are on the page, and they change with every read.
 
 That part shows counts and names no protocol, program or multisig. It gives no score and adds no steps together. Ed25519 is what Solana signs with today, so an Ed25519 key behind a program is the normal case and not a flaw.
 
 ## The steps
 
-Five steps describe an upgrade authority, and one row describes the network. They are not a ladder: a team can add a post-quantum signer without a backup key on record, and no step follows from another.
+Five steps describe an upgrade authority, and one row describes the network. They are not a ladder: a team can add a post-quantum signer without a backup key on record, and no step follows from another. The steps that are read from the chain today count programs. "Plan published" counts protocols, because a team would write one plan for all its programs.
 
 | Step | What it asks | Where the answer comes from |
 |---|---|---|
 | Keys known | Are the keys that can approve an upgrade known, down to each key? | Read from the chain |
-| Plan published | Has the team published a dated plan for moving these keys? | Stated by the source |
+| Plan published | Has the team published a dated plan for moving these keys? | A search of public pages |
 | Backup key on record | Is a post-quantum key registered next to the Ed25519 key? | Read from the chain, once the registry has a program address |
 | Post-quantum signer added | Can a post-quantum key approve an upgrade? | Read from the chain |
 | Ed25519 keys removed | Is there no Ed25519 key, or group of them, that can approve an upgrade alone? | Read from the chain |
@@ -22,13 +22,13 @@ Five steps describe an upgrade authority, and one row describes the network. The
 | Step | Yes | No | Not determined | Not available yet | Does not apply |
 |---|---|---|---|---|---|
 | Keys known | One key, or a multisig whose voting members are all keys of a known kind | Never: a key we cannot name is not determined | A DAO or another program signs, or a voting member is an address of unknown kind | | Nobody can upgrade the program |
-| Plan published | A dated public page that names the program or its authority | Never: no page found is not proof that there is none | No page found, with the date of the search | | Nobody can upgrade the program |
+| Plan published | A dated public page by the team that says how or when these keys move, by the rules below | Never: no page found is not proof that there is none | No page found, or the official site could not be read. The page gives the date of the search | | Nobody can upgrade any of its programs |
 | Backup key on record | The registry holds an account for the key, by the rules below | It holds none | The account at that address is not what the rules ask for | The registry has no program address. This is the answer for every key today | A program-derived address, which cannot register |
 | Post-quantum signer added | A voting member is an account of a reviewed post-quantum account program | All voting members are Ed25519 keys | As for "Keys known" | | Nobody can upgrade the program |
 | Ed25519 keys removed | Not given by these reads, see below | One Ed25519 key is the authority or the config authority, or the Ed25519 members can propose, approve and execute a transaction with nobody else | Everything else | | Nobody can upgrade the program |
 | Network stops accepting Ed25519 | Validators run a release that refuses them | | | The developers have given no date. This is the answer today, and the page says "No date" | |
 
-A plan for wallets or for the network is not a plan for a protocol's upgrade authority. Qanary has not looked through the plans of these protocols yet, so the page says "Not counted yet" and the data has no field for it.
+A plan for wallets or for the network is not a plan for a protocol's upgrade authority. [How published plans are searched for](#how-published-plans-are-searched-for) gives the rules, the day of the last search and what it can miss.
 
 "Keys known" and "Post-quantum signer added" look at the members that may vote. A config authority approves nothing, so it does not count there, but it can change who the members are. When it is an address without a private key, this read does not show who signs for it. The data counts those multisigs in `config_authority`, and the page gives the number under "Limits".
 
@@ -42,6 +42,7 @@ A multisig can have a post-quantum member and still answer "No" to "Ed25519 keys
 
 - **Read from the chain**: an account was read. The page gives the slot and the date.
 - **Stated by the source**: someone wrote it, and the page links to it with its date. A statement never becomes a read without an account or a transaction.
+- **Public pages searched**: the answer is what a search found and did not find, with its date. It says nothing about pages the search did not reach.
 - **Not available yet**: there is nothing to read. It is written as null in the data and never as 0.
 
 ## Method
@@ -81,6 +82,46 @@ The types are in `app/src/data/pq.ts`.
 | `steps` | For `keys_known`, `post_quantum_signer_added` and `ed25519_keys_removed`: how many programs answer `yes`, `no`, `not_determined` and `does_not_apply` |
 | `registry` | The `program_id` of the PQ Key Registry, and how many keys are registered (`keys_registered`), not registered (`keys_not_registered`) or not determined (`keys_not_determined`). All null while it has no program address |
 | `history` | The same fields for every read so far, the last one included. Each entry keeps the `schema` it was made with. A read before this file existed is not in it: it would need the member addresses of that day |
+
+## How published plans are searched for
+
+The last search was on 16 December 2026. It covered every protocol of the Atlas, and a second pass then searched in other ways for what the first had missed. The second pass changed no answer.
+
+**What counts.** A dated public page by the team itself. It names the Solana program, its upgrade authority or the multisig behind it, and says how or when those keys move to post-quantum keys.
+
+**What does not count:**
+
+- a plan for wallets, for another chain or for the whole Solana network,
+- a plan for a company or a product as a whole that does not name the keys that can upgrade its Solana programs,
+- being a member of a working group,
+- a general statement that a team follows the subject, or advice to others about keys,
+- a post, an article or a pull request by someone else.
+
+**Which pages.** For each protocol, as far as it has them and they could be read: the official site, the docs, the blog or news page, the governance forum, and the issues and pull requests of its public GitHub organization. For a staking token that a larger company issues, also that company's pages. Beyond the teams' own pages: the Solana Foundation's posts of 3, 9 and 14 December 2026, web searches for each team, press, and the text of X posts that search engines show.
+
+**Which words.** "Post-quantum" and "quantum", and in longer texts also the signature schemes by name: Falcon, ML-DSA and Dilithium. The web searches put the name of the team next to these words and to "upgrade authority", "multisig", "migration" or "plan".
+
+**The answers.** A protocol whose pages were read without finding a plan is `no_page_found`. That is not proof that there is none. A protocol whose official site could not be read is `not_searched`, also when other pages about it were. The page gives these counts and no names, and this repository holds no list of answers by protocol. Next to a name, "no page found" would read as "no plan".
+
+**What the search can miss:**
+
+- X was not read directly for any team, and most Discord and Telegram channels were not opened. A plan posted there and nowhere else can be missed.
+- Some official blogs refused access and were covered by web search alone. On some blogs and forums the titles were read and not every post.
+- The pages were mostly read with a program, and some sites refuse programs. A person may be able to open such a site in a browser.
+- GitHub was searched by issues and pull requests, not by source code.
+- Many of these protocols use a program that another team runs. A plan for that key would have to come from the team that holds it. Not every such team is on the list, and those that are not were not searched in the same way.
+- It is the answer of one day. A team can publish a plan on any later day.
+
+The counts are in `app/src/data/pq-plans.json`. No script writes this file: the counts are typed in after a search. The types are in `app/src/data/pq-plans.ts`.
+
+| Field | Meaning |
+|---|---|
+| `schema` | The version of these fields and of the rules above |
+| `searched_at` | The day of the search |
+| `protocols` | All protocols of the Atlas. The next three add up to it |
+| `plan_published` | For how many a page that counts was found |
+| `no_page_found` | For how many the search found no such page |
+| `not_searched` | For how many the official site could not be read |
 
 ## The PQ Key Registry
 
@@ -156,6 +197,7 @@ It takes under a minute and about 20 requests. Each run adds one entry to `histo
 
 - When the script stops because a multisig changed, build the Atlas again as [docs/atlas.md](atlas.md) describes.
 - When `app/src/components/PqChain.test.tsx` fails after a new read, an answer on the page has changed: rewrite the sentences in `app/src/copy.ts` to match.
+- The script does not search for plans. After a new search, type the counts and the day into `app/src/data/pq-plans.json` and change the day and the rules in the section above to match. When a page counts as a plan, a test fails until the row's sentences say so.
 - When the Atlas was built again, run this script too. A test fails until both files come from the same Atlas read.
 
 ## Limits

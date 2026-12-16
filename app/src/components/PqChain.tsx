@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { PQ } from '../data/pq';
+import { PLANS } from '../data/pq-plans';
 import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL, REPO_URL } from '../lib/links';
@@ -15,8 +16,8 @@ const RELATED = { blueshift: 'https://quantum.blueshift.gg', pqtracker: 'https:/
 
 const slotText = (slot: number) => slot.toLocaleString('en-US');
 
-/** How an answer is known: the label, then the slot or the source, each with its date. */
-function Evidence({ children, label }: { label: 'migRead' | 'migStated'; children: ReactNode }) {
+/** How an answer is known: the label, then the slot, the source or the day of the search. A slot and a source have their date. */
+function Evidence({ children, label }: { label: 'migRead' | 'migStated' | 'migSearched'; children: ReactNode }) {
   return (
     <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-subtle">
       <Badge tone={label === 'migRead' ? 'info' : 'muted'} label={label} />
@@ -38,8 +39,8 @@ const Stated = ({ urls }: { urls: string[] }) => (
 );
 
 /** For the programs of the Atlas, which kinds of keys can approve an upgrade and how far those keys have moved. Counts from
- *  data/pq.json: it names no protocol, program or multisig, adds no steps together and rates nothing. PqChain.test.tsx
- *  fails when a new read changes an answer that these sentences state. */
+ *  data/pq.json, and for published plans from data/pq-plans.json: it names no protocol, program or multisig, adds no steps
+ *  together and rates nothing. PqChain.test.tsx fails when a new read or search changes an answer that these sentences state. */
 export function PqChain() {
   const { programs: n, keys, multisigs, steps } = PQ;
   const of = (part: number) => t('censusOf', { n: part, total: n.total });
@@ -77,8 +78,9 @@ export function PqChain() {
           {t('migKnownNote', others)}
           <Read />
         </StatusRow>
-        <StatusRow label={t('migPlan')} about={t('migPlanAbout')} value={t('migPlanValue')}>
-          {t('migPlanNote')}
+        <StatusRow label={t('migPlan')} about={t('migPlanAbout')} value={t('migPlanValue', { n: PLANS.protocols - PLANS.not_searched, total: PLANS.protocols })}>
+          {t('migPlanNote', { n: PLANS.not_searched })}
+          <Evidence label="migSearched">{longDate(PLANS.searched_at)}</Evidence>
         </StatusRow>
         <StatusRow label={t('migBackup')} about={t('migBackupAbout')} value={t('migBackupValue')}>
           {t('migBackupNote')}
