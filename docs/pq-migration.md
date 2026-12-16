@@ -22,13 +22,13 @@ Five steps describe an upgrade authority, and one row describes the network. The
 | Step | Yes | No | Not determined | Not available yet | Does not apply |
 |---|---|---|---|---|---|
 | Keys known | One key, or a multisig whose voting members are all keys of a known kind | Never: a key we cannot name is not determined | A DAO or another program signs, or a voting member is an address of unknown kind | | Nobody can upgrade the program |
-| Plan published | A dated public page by the team that says how or when these keys move, by the rules below | Never: no page found is not proof that there is none | No page found, or the official site could not be read. The page gives the date of the search | | Nobody can upgrade any of its programs |
+| Plan published | A dated public page by the team that says how or when these keys move, by the rules below | Never: no page found is not proof that there is none | No page found, or neither the official site nor current docs or a blog could be read. The page gives the date of the search | | Nobody can upgrade any of its programs |
 | Backup key on record | The registry holds an account for the key, by the rules below | It holds none | The account at that address is not what the rules ask for | The registry has no program address. This is the answer for every key today | A program-derived address, which cannot register |
 | Post-quantum signer added | A voting member is an account of a reviewed post-quantum account program | All voting members are Ed25519 keys | As for "Keys known" | | Nobody can upgrade the program |
 | Ed25519 keys removed | Not given by these reads, see below | One Ed25519 key is the authority or the config authority, or the Ed25519 members can propose, approve and execute a transaction with nobody else | Everything else | | Nobody can upgrade the program |
 | Network stops accepting Ed25519 | Validators run a release that refuses them | | | The developers have given no date. This is the answer today, and the page says "No date" | |
 
-A plan for wallets or for the network is not a plan for a protocol's upgrade authority. [How published plans are searched for](#how-published-plans-are-searched-for) gives the rules, the day of the last search and what it can miss.
+A plan for wallets, for a whole company or for the network is not a plan for a protocol's upgrade authority. [How published plans are searched for](#how-published-plans-are-searched-for) gives the rules, the day of the last search and what it can miss.
 
 "Keys known" and "Post-quantum signer added" look at the members that may vote. A config authority approves nothing, so it does not count there, but it can change who the members are. When it is an address without a private key, this read does not show who signs for it. The data counts those multisigs in `config_authority`, and the page gives the number under "Limits".
 
@@ -85,7 +85,7 @@ The types are in `app/src/data/pq.ts`.
 
 ## How published plans are searched for
 
-The last search was on 16 December 2026. It covered every protocol of the Atlas, and a second pass then searched in other ways for what the first had missed. The second pass changed no answer.
+The last search was on 16 December 2026. It looked for pages of every protocol of the Atlas. Those whose pages could not be read count as not searched, by the rule below. A second pass then searched in other ways for what the first had missed, and changed no answer.
 
 **What counts.** A dated public page by the team itself. It names the Solana program, its upgrade authority or the multisig behind it, and says how or when those keys move to post-quantum keys.
 
@@ -101,15 +101,15 @@ The last search was on 16 December 2026. It covered every protocol of the Atlas,
 
 **Which words.** "Post-quantum" and "quantum", and in longer texts also the signature schemes by name: Falcon, ML-DSA and Dilithium. The web searches put the name of the team next to these words and to "upgrade authority", "multisig", "migration" or "plan".
 
-**The answers.** A protocol whose pages were read without finding a plan is `no_page_found`. That is not proof that there is none. A protocol whose official site could not be read is `not_searched`, also when other pages about it were. The page gives these counts and no names, and this repository holds no list of answers by protocol. Next to a name, "no page found" would read as "no plan".
+**The answers.** A protocol whose pages were read without finding a plan is `no_page_found`. That is not proof that there is none. A protocol is `not_searched` when its official site refused access and neither its current docs nor its blog could be read. When only the home page refused access and the docs or the blog could be read, it counts as searched. The page gives these counts and no names, and this repository holds no list of answers by protocol. Next to a name, "no page found" would read as "no plan".
 
 **What the search can miss:**
 
-- X was not read directly for any team, and most Discord and Telegram channels were not opened. A plan posted there and nowhere else can be missed.
+- X was not read directly for any team. No Discord server was opened, and almost no Telegram channel. A plan posted there and nowhere else can be missed.
 - Some official blogs refused access and were covered by web search alone. On some blogs and forums the titles were read and not every post.
 - The pages were mostly read with a program, and some sites refuse programs. A person may be able to open such a site in a browser.
 - GitHub was searched by issues and pull requests, not by source code.
-- Many of these protocols use a program that another team runs. A plan for that key would have to come from the team that holds it. Not every such team is on the list, and those that are not were not searched in the same way.
+- Many of these protocols use a program that another team runs. A plan for that key would have to come from the team that holds it. Some of those teams are not on the list, so their pages were searched less closely.
 - It is the answer of one day. A team can publish a plan on any later day.
 
 The counts are in `app/src/data/pq-plans.json`. No script writes this file: the counts are typed in after a search. The types are in `app/src/data/pq-plans.ts`.
@@ -121,7 +121,7 @@ The counts are in `app/src/data/pq-plans.json`. No script writes this file: the 
 | `protocols` | All protocols of the Atlas. The next three add up to it |
 | `plan_published` | For how many a page that counts was found |
 | `no_page_found` | For how many the search found no such page |
-| `not_searched` | For how many the official site could not be read |
+| `not_searched` | For how many neither the official site nor current docs or a blog could be read |
 
 ## The PQ Key Registry
 
@@ -197,7 +197,7 @@ It takes under a minute and about 20 requests. Each run adds one entry to `histo
 
 - When the script stops because a multisig changed, build the Atlas again as [docs/atlas.md](atlas.md) describes.
 - When `app/src/components/PqChain.test.tsx` fails after a new read, an answer on the page has changed: rewrite the sentences in `app/src/copy.ts` to match.
-- The script does not search for plans. After a new search, type the counts and the day into `app/src/data/pq-plans.json` and change the day and the rules in the section above to match. When a page counts as a plan, a test fails until the row's sentences say so.
+- The script does not search for plans. After a new search, type the counts and the day into `app/src/data/pq-plans.json` and change the day and the rules in the section above to match. When the Atlas lists other protocols than the last search looked for, a test fails: search again, then update the list in `app/src/data/pq-plans.test.ts`. When a page counts as a plan, or when every protocol was searched, a test fails until the row's sentences say so.
 - When the Atlas was built again, run this script too. A test fails until both files come from the same Atlas read.
 
 ## Limits

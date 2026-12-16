@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ATLAS } from './atlas';
 import { PLANS } from './pq-plans';
 
+// The protocols that the last search looked for, as the Atlas listed them that day. No answers: those are counts only.
+const LOOKED_FOR = [
+  'binance-staked-sol', 'bybit-staked-sol', 'chainlink', 'dfdv-staked-sol', 'drift', 'forward-industries-sol', 'helius-staked-sol', 'huma', 'jito',
+  'jpool', 'jupiter', 'kamino', 'loopscale', 'marinade', 'meteora', 'onre', 'orca', 'phantom-sol', 'phase-cc', 'pump', 'raydium', 'sanctum', 'sentora',
+  'solstice', 'the-vault',
+];
+
 describe('pq-plans.json', () => {
   it('has the fields of its type, all of them counts but the day of the search, so it can name no protocol', () => {
     const { searched_at, ...counts } = PLANS;
@@ -11,7 +18,9 @@ describe('pq-plans.json', () => {
   });
 
   it('gives every protocol of the Atlas one answer', () => {
-    expect(PLANS.protocols, 'the Atlas has other protocols now: search again by the rules in docs/pq-migration.md').toBe(ATLAS.totals.protocols);
+    const stale = 'the Atlas lists other protocols now: search again by the rules in docs/pq-migration.md';
+    expect(ATLAS.protocols.map((p) => p.slug).sort(), stale).toEqual(LOOKED_FOR);
+    expect(PLANS.protocols).toBe(LOOKED_FOR.length);
     expect(PLANS.plan_published + PLANS.no_page_found + PLANS.not_searched).toBe(PLANS.protocols);
   });
 

@@ -60,8 +60,9 @@ describe('the part of /qday read from the chain', () => {
       ed25519_keys_removed: { yes: 0, no: ed, not_determined, does_not_apply },
     });
     expect(PQ.registry.program_id).toBeNull();
-    // The row says "None found".
+    // The row says "None found", and that some protocols were not searched.
     expect(PLANS.plan_published).toBe(0);
+    expect(PLANS.not_searched, 'every protocol was searched: drop the "Not searched" sentence').toBeGreaterThan(0);
     // Under "Limits": some config authorities are addresses without a private key, and none is a key.
     expect(PQ.multisigs.config_authority).toMatchObject({ ed25519_key: 0, pq_account: 0 });
     expect(PQ.multisigs.config_authority.other_address).toBeGreaterThan(0);
@@ -85,10 +86,11 @@ describe('the part of /qday read from the chain', () => {
   it('answers "Plan published" from the search, in protocols, with its day, and never with "No" or as read from the chain', () => {
     const { text } = row('migPlan');
     expect(text).toBe(
-      `None found, ${PLANS.protocols - PLANS.not_searched} of ${PLANS.protocols} protocols searched` +
-        'This row counts protocols, not programs. No page found is not proof that there is no plan. ' +
-        `Not searched: ${PLANS.not_searched}, where the official site could not be read. ` +
-        'A plan for wallets or for the whole network does not count as one.' +
+      'None found' +
+        `Searched: ${PLANS.protocols - PLANS.not_searched} of ${PLANS.protocols} protocols. ` +
+        'This row counts protocols, not programs. A plan may exist that this search did not find. ' +
+        `Not searched: ${PLANS.not_searched}, where neither the site nor the blog could be read. ` +
+        'A plan for wallets, for a whole company or for the network does not count as one.' +
         `Public pages searched${longDate(PLANS.searched_at)}`,
     );
     expect(text).not.toMatch(/^No\b/);

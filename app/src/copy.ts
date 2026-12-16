@@ -721,9 +721,9 @@ const copy = {
   migKnownNote: 'Not determined: {unknown}, where a DAO or another program signs. Does not apply: {none}, which nobody can upgrade.',
   migPlan: 'Plan published',
   migPlanAbout: 'The team has published a dated plan for moving these keys.',
-  migPlanValue: 'None found, {n} of {total} protocols searched',
+  migPlanValue: 'None found',
   migPlanNote:
-    'This row counts protocols, not programs. No page found is not proof that there is no plan. Not searched: {n}, where the official site could not be read. A plan for wallets or for the whole network does not count as one.',
+    'Searched: {n} of {total} protocols. This row counts protocols, not programs. A plan may exist that this search did not find. Not searched: {left}, where neither the site nor the blog could be read. A plan for wallets, for a whole company or for the network does not count as one.',
   migBackup: 'Backup key on record',
   migBackupAbout: 'A post-quantum key is registered next to the Ed25519 key.',
   migBackupValue: 'Not available yet',
@@ -993,7 +993,7 @@ const copy = {
     'Paste any Solana program, token or wallet. Since version 2, each result leads with who can change it and how strong that control is, then which of those keys are Ed25519 keys and how each fact was read. Admin keys a program keeps in its own state are not read. Free, with no wallet and no sign-up.',
   roadAtlasTitle: 'Qanary Atlas',
   roadAtlasBody:
-    'Names {protocols} large DeFi protocols and the programs they run or share, and rates none of them. Who can upgrade each program was read from the chain on {date}. For the same programs, the PQ migration page counts which kinds of keys can approve an upgrade. That page names no protocol.',
+    'Names {protocols} large DeFi protocols and the programs they run or share, and rates none of them. Who can upgrade each program was read from the chain on {date}. For the same programs, the PQ migration page counts which kinds of keys can approve an upgrade. Those counts name no protocol.',
   roadCensusTitle: 'Readiness census',
   roadCensusBody:
     "Who can change the programs behind Solana's largest DeFi protocols, and who can mint or freeze large tokens, in aggregates only, from an open script anyone can re-run. The first edition is from November 2026; the plan is a new edition every quarter.",
@@ -1011,7 +1011,7 @@ const copy = {
   roadVaultBodyMainnet:
     'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. Live on mainnet and unaudited: use only amounts you can afford to lose. New work is paused until an audit is funded.',
   fundingTitle: 'Funding and independence',
-  fundingFree: 'Free and open source: the code is Apache-2.0, and Scan, the census, the canary and the vault demo are free to use.',
+  fundingFree: 'Free and open source: the code is Apache-2.0, and Scan, the Atlas, the census, the canary and the vault demo are free to use.',
   fundingPrizes: 'So far Qanary has been funded by small prizes.',
   fundingGrants: 'Qanary is applying for grants.',
   fundingNoPaid: 'No paid tiers are offered, and nothing here is for sale.',

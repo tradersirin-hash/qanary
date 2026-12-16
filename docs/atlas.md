@@ -109,6 +109,8 @@ npm test
 
 Keep the outputs of `readiness.mjs` outside the repository: you need the latest one as `--before` for the next read. If `atlas.mjs` stops because a multisig differs from the results, it changed between the two steps; run `readiness.mjs` again.
 
+When the list of protocols has changed, search for published plans again: [docs/pq-migration.md](pq-migration.md#how-published-plans-are-searched-for).
+
 `og-card.mjs` draws the card in headless Microsoft Edge on Windows, with the fonts of the site from Google Fonts; `--browser <file>` names another Chromium browser. The words on the image and its alt text are in `app/src/pageCards.ts` and take their figure from `atlas.json`. The script stores the alt text in the PNG, and a test fails when it differs from the current one. Look at the image before you commit it.
 
 ## Limits

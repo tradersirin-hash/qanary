@@ -15,7 +15,7 @@ export type PlanSearch = {
   plan_published: number;
   /** Searched, and no page counts as a plan. This is not proof that there is none. */
   no_page_found: number;
-  /** The official site could not be read, so there is no answer. */
+  /** Neither the official site nor current docs or a blog could be read, so there is no answer. */
   not_searched: number;
 };
 
