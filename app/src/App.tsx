@@ -170,6 +170,7 @@ export default function App() {
 
   // null until the first layout effect has run.
   const prevRoute = useRef<Route | null>(null);
+  const resultBox = useRef<HTMLDivElement>(null);
   // Layout effect: the jump to the top happens before the new page is painted.
   useLayoutEffect(() => {
     const meta = PAGE_META[route];
@@ -184,8 +185,10 @@ export default function App() {
     // A link to a section of a page (/how#how-we-know), followed in the app or opened directly, opens at that section
     // and moves focus to its heading.
     if (showSection(window.location.hash) || firstLoad) return;
-    // Client-side page change: open at the top and move focus to the new page's title for screen readers.
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    // Client-side page change: open at the top and move focus to the new page's title for screen readers. A link that
+    // brings an address opens the scanner at the result instead, which starts below the first screen.
+    if (route === 'home' && readQuery()) resultBox.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.getElementById(meta.heading)?.focus({ preventScroll: true });
   }, [route]);
 
@@ -440,7 +443,7 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="mt-8 space-y-3" aria-busy={loading}>
+                  <div ref={resultBox} className="mt-8 scroll-mt-4 space-y-3" aria-busy={loading}>
                     {loading && !result && <ResultSkeleton stage={stage} />}
                     {result && (
                       <div className="motion-safe:animate-rise">

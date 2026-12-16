@@ -96,6 +96,15 @@ describe('opening the scanner page', () => {
     expect(effect).toContain('writeQuery(open.restore)');
     expect(src).not.toContain('writeQuery(lastScanned.current)');
   });
+
+  it('App opens the scanner page at the result when a link on another page brings an address, and at its top otherwise', () => {
+    const src = appSource.replace(/\r\n/g, '\n');
+    const effect = src.match(/if \(showSection\(window\.location\.hash\) \|\| firstLoad\) return;\n([\s\S]*?)\n {2}\}, \[route\]\);/)?.[1];
+    expect(effect).toMatch(
+      /if \(route === 'home' && readQuery\(\)\) resultBox\.current\?\.scrollIntoView\(\{ block: 'start', behavior: 'instant' \}\);\n\s+else window\.scrollTo\(\{ top: 0, left: 0, behavior: 'instant' \}\);/,
+    );
+    expect(src).toMatch(/<div ref=\{resultBox\} [^>]*aria-busy=\{loading\}>\n\s+\{loading && !result && <ResultSkeleton/);
+  });
 });
 
 describe('normalizedUrl', () => {
