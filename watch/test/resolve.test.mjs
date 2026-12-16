@@ -392,19 +392,23 @@ describe('/watch dispatch on recorded accounts', () => {
     }
   });
 
-  it('a stake pool that the second read does not find: "try again", not a statement that it is no stake pool', async () => {
+  it('a multisig or a stake pool that the second read does not find: "try again", not a statement about what it is', async () => {
     const w = await setup();
-    const [address] = [...STAKE_POOLS].at(-1);
+    const pool = [...STAKE_POOLS].at(-1)[0];
     const read = w.cluster.answer;
     // Each second read comes from a node that has not seen the account yet.
     w.cluster.answer = (method, params) => {
-      if (params[1].dataSlice.length !== 170) w.cluster.accounts.set(address, null);
-      return read(method, params);
+      if (params[1].dataSlice.length === 170) return read(method, params);
+      const now = new Map(w.cluster.accounts);
+      for (const a of params[0]) w.cluster.accounts.set(a, null);
+      const reply = read(method, params);
+      w.cluster.accounts = now;
+      return reply;
     };
-    await assert.rejects(w.identify(address), (e) => e instanceof UnreadableError && e.message === 'stake pool was not found by the second read');
-    w.cluster.accounts.set(address, STAKE_POOLS.get(address));
+    for (const [address, what] of [[MULTISIG, 'Squads v4 multisig'], [V3_MS, 'Squads v3 multisig'], [CORAL_MS, 'Coral multisig'], [role('spl_multisig'), 'SPL Token multisig'], [pool, 'stake pool']])
+      await assert.rejects(w.identify(address), (e) => e instanceof UnreadableError && e.message === `${what} was not found by the second read`, what);
     const deps = { db: w.db, config: w.config, now: NOW, api: async () => ({ ok: true }), identify: makeIdentify({ db: w.db, config: w.config, now: NOW, fetch: w.fetch }) };
-    const reply = await handleCommand({ kind: 'command', chatId: ADMIN_CHAT, chatType: 'private', fromId: ADMIN_CHAT, senderChat: null, messageId: 1, command: 'watch', args: [address], addressed: false, target: null }, deps);
+    const reply = await handleCommand({ kind: 'command', chatId: ADMIN_CHAT, chatType: 'private', fromId: ADMIN_CHAT, senderChat: null, messageId: 1, command: 'watch', args: [MULTISIG], addressed: false, target: null }, deps);
     assert.equal(reply.text, REPLIES.readFailed());
     assert.equal(w.db.peek('SELECT COUNT(*) AS n FROM subjects')[0].n, 0);
   });

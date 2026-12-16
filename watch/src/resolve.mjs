@@ -55,6 +55,13 @@ export class UnreadableError extends Error {
 
 const refuse = (code, extra = {}) => ({ refusal: { code, ...extra } });
 
+/** Reads `address`, which the first read found, again with a longer slice: the reply, with the account in accounts[0]. */
+async function secondRead(address, what, dataSlice, chain, keep) {
+  const read = await chain.mainnet.getMultiple([address], { dataSlice, keep });
+  if (!read.accounts[0]) throw new UnreadableError(what, 'was not found by the second read');
+  return read;
+}
+
 /**
  * An authority as messages.mjs shows it ({ address, kind, controller? }), with the controller lookup for a
  * program-derived address: a verified Squads v4 vault, Squads v3 authority or Coral signer (detectors.
@@ -123,8 +130,8 @@ async function token(address, account, slot, chain, db, keep, kinds) {
   const type = tokenAccountType(account);
   if (type === 'account') return refuse('token_account', { mint: addrAt(account.bytes, 0) });
   if (type === 'multisig') {
-    const read = await chain.mainnet.getMultiple([address], { dataSlice: MULTISIG_SLICE, keep });
-    const multisig = read.accounts[0] ? decodeSplMultisig(read.accounts[0].bytes) : null;
+    const read = await secondRead(address, 'SPL Token multisig', MULTISIG_SLICE, chain, keep);
+    const multisig = decodeSplMultisig(read.accounts[0].bytes);
     return multisig?.initialized ? refuse('spl_multisig', { summary: splSummary(multisig, kinds.of) }) : refuse('nothing');
   }
   if (type !== 'mint') return refuse('not_followed', { owner: account.owner });
@@ -150,9 +157,9 @@ async function token(address, account, slot, chain, db, keep, kinds) {
 }
 
 async function squads(address, chain, db, keep, kinds) {
-  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const read = await secondRead(address, 'Squads v4 multisig', DATA_SLICES.full, chain, keep);
   const full = read.accounts[0];
-  const d = full ? decodeSquadsV4(full) : null;
+  const d = decodeSquadsV4(full);
   if (!d) return refuse('not_followed', { owner: SQUADS_V4 });
   const vaults = [];
   for (let i = 0; i < VAULTS; i++) vaults.push(await v4VaultPda(address, i));
@@ -174,9 +181,9 @@ async function squads(address, chain, db, keep, kinds) {
 
 /** The multisig's own address is authority 0 (it signs as itself), and authorities 1 to V3_AUTHORITIES are derived. */
 async function squadsV3(address, chain, db, keep, kinds) {
-  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const read = await secondRead(address, 'Squads v3 multisig', DATA_SLICES.full, chain, keep);
   const full = read.accounts[0];
-  const d = full ? decodeSquadsV3(full) : null;
+  const d = decodeSquadsV3(full);
   if (!d) return refuse('not_followed', { owner: SQUADS_V3 });
   const authorities = [address];
   for (let i = 1; i <= V3_AUTHORITIES; i++) authorities.push(await v3AuthorityPda(address, i));
@@ -198,9 +205,9 @@ async function squadsV3(address, chain, db, keep, kinds) {
 
 /** The signer is createProgramAddress([multisig, nonce]) with the nonce the account stores: one derivation. */
 async function coral(address, chain, db, keep, kinds) {
-  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const read = await secondRead(address, 'Coral multisig', DATA_SLICES.full, chain, keep);
   const full = read.accounts[0];
-  const d = full ? decodeCoral(full) : null;
+  const d = decodeCoral(full);
   if (!d) return refuse('not_followed', { owner: CORAL_MULTISIG });
   const signer = await coralSignerFromNonce(address, d.nonce);
   const linked = signer ? (await programsWithAuthority(db, [signer])).map((p) => ({ program: p.program })) : [];
@@ -226,9 +233,8 @@ async function coral(address, chain, db, keep, kinds) {
  * manager fee account and the fees are not read.
  */
 async function stakePool(address, owner, chain, db, keep, kinds) {
-  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const read = await secondRead(address, 'stake pool', DATA_SLICES.full, chain, keep);
   const full = read.accounts[0];
-  if (!full) throw new UnreadableError('stake pool', 'was not found by the second read');
   const d = decodeStakePool(full, POOL_PROGRAMS);
   if (!d) return refuse('stake_pool_account', { owner });
   const authorities = {};
