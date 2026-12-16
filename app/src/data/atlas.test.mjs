@@ -3,6 +3,7 @@
 // that tsc needs no declarations for the engine's modules.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { NOTES } from '../../scripts/atlas.mjs';
 import { signsAs } from '../lib/authority/classify.mjs';
 import { coralSignerPda } from '../lib/authority/coral.mjs';
 import { isAddress, keyKind } from '../lib/authority/keys.mjs';
@@ -60,7 +61,8 @@ describe('atlas.json: protocols and programs', () => {
 describe('atlas.json: notes', () => {
   it('says under Drift that its exchange now runs on a program the list does not have', () => {
     const { note } = protocols.find((p) => p.slug === 'drift');
-    expect(note.text).toContain('Velocity');
+    expect(note.text).toContain('Velocity, a separate program');
+    for (const p of protocols) expect(p.note, p.name).toEqual(NOTES[p.slug] ?? null);
     for (const p of protocols) if (p.note?.program) expect([isAddress(p.note.program), PROGRAMS.has(p.note.program)], p.name).toEqual([true, false]);
   });
 });

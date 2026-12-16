@@ -65,10 +65,11 @@ export const LABELS = Object.freeze({
  *  address the note is about, or null; it must not be one the list has.
  *  Drift, read on 16 December 2026: the program vELoC1… was first deployed on 2 July 2026, its code names its source
  *  programs/velocity, and its upgrade authority is the one of the Drift v2 program. It had 1,000 transactions in 8
- *  minutes; the latest 1,000 of Drift v2 took three days, and all of them failed. */
+ *  minutes; the latest 1,000 of Drift v2 took three days, and all of them failed. Source for the relaunch and the pause:
+ *  https://docs.velocity.exchange/developers/migrate-from-drift. */
 export const NOTES = Object.freeze({
   drift: {
-    text: "Drift's exchange now runs as Velocity, on a newer program with the same upgrade authority as the Drift v2 program. The programs below are those of Qanary's November list, which does not have the newer one.",
+    text: "Drift's exchange was relaunched as Velocity, a separate program with the same upgrade authority as the Drift v2 program, which its team says is paused. The programs below are those of Qanary's November list, which does not have the newer one.",
     program: 'vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P',
   },
 });
