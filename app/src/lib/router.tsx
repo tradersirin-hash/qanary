@@ -4,6 +4,7 @@ import { addressHash, hasAddress } from './scanLink';
 /** Every page has its own path. app/vercel.json rewrites every path outside /assets/ and /api/ to index.html, so a new page loads directly with no change there (router.test.ts checks it). */
 export const PATHS = {
   home: '/',
+  atlas: '/atlas',
   readiness: '/readiness',
   how: '/how',
   vault: '/vault',
@@ -80,6 +81,8 @@ export function showSection(hash: string): boolean {
   const id = sectionId(hash);
   const section = id ? document.getElementById(id) : null;
   if (!section) return false;
+  // An entry that folds (<details>) opens before the page scrolls to it.
+  if (section.tagName === 'DETAILS') (section as HTMLDetailsElement).open = true;
   section.scrollIntoView({ block: 'start', behavior: 'instant' });
   const heading = document.getElementById(section.getAttribute('aria-labelledby') ?? '');
   (heading ?? section).focus({ preventScroll: true });

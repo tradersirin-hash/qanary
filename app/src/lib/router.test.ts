@@ -35,7 +35,7 @@ describe('router', () => {
   });
 });
 
-/** A window and document just big enough for navigate() and showSection(): a URL, a history and two elements. */
+/** A window and document just big enough for navigate() and showSection(): a URL, a history and a few elements. */
 function fakeBrowser(url: string) {
   const u = new URL(url, 'https://qanary.xyz');
   const location = { pathname: u.pathname, search: u.search, hash: u.hash };
@@ -53,6 +53,8 @@ function fakeBrowser(url: string) {
   const elements: Record<string, ReturnType<typeof el>> = {
     'how-we-know': el('how-we-know', { 'aria-labelledby': 'know-title' }),
     'know-title': el('know-title'),
+    entry: Object.assign(el('entry', { 'aria-labelledby': 'entry-name' }), { tagName: 'DETAILS', open: false }),
+    'entry-name': el('entry-name'),
   };
   vi.stubGlobal('window', {
     location,
@@ -60,7 +62,7 @@ function fakeBrowser(url: string) {
     scrollTo: () => calls.push('scroll top'),
   });
   vi.stubGlobal('document', { getElementById: (id: string) => elements[id] ?? null });
-  return { location, calls };
+  return { location, calls, elements };
 }
 
 describe('links to a section of a page', () => {
@@ -92,6 +94,15 @@ describe('links to a section of a page', () => {
     navigate(`${PATHS.how}#how-we-know`);
     expect(b.location.hash).toBe('#how-we-know');
     expect(b.calls).toEqual(['scroll how-we-know', 'focus know-title']);
+  });
+
+  it('opens a closed entry before it scrolls there, and leaves other sections alone', () => {
+    const b = fakeBrowser('/atlas');
+    expect(showSection('#entry')).toBe(true);
+    expect(b.elements.entry).toHaveProperty('open', true);
+    expect(b.calls).toEqual(['scroll entry', 'focus entry-name']);
+    showSection('#how-we-know');
+    expect(b.elements['how-we-know']).not.toHaveProperty('open');
   });
 
   it('falls back to the top when the fragment names no section, and keeps a scan link on the scanner page', () => {

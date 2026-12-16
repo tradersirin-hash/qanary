@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Atlas } from './components/Atlas';
 import { EvmResult } from './components/EvmResult';
 import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
@@ -459,7 +460,11 @@ export default function App() {
           </>,
         )}
 
+        {page('atlas', <Atlas />)}
+
         {page('readiness', <Readiness />)}
+
+        {page('qday', <QdayPage />)}
 
         {page('how', <HowItWorks />)}
 
@@ -494,8 +499,6 @@ export default function App() {
             </Suspense>
           </Section>,
         )}
-
-        {page('qday', <QdayPage />)}
 
         {page('roadmap', <Roadmap />)}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amount, bigintText, decimalText, durationText, exactUnits, utcMinute } from './format';
+import { amount, bigintText, decimalText, durationText, exactUnits, longDate, utcMinute } from './format';
 
 describe('exactUnits', () => {
   it('writes a raw amount in units exactly, with no rounding', () => {
@@ -28,6 +28,14 @@ describe('decimalText', () => {
   it('leaves anything that is not a plain decimal unchanged', () => {
     expect(decimalText('1e-9')).toBe('1e-9');
     expect(decimalText('')).toBe('');
+  });
+});
+
+describe('longDate', () => {
+  it('writes the UTC date in words, from a date or a time', () => {
+    expect(longDate('2026-11-07')).toBe('7 November 2026');
+    expect(longDate('2026-12-15T22:05:44.864Z')).toBe('15 December 2026');
+    expect(longDate('2026-12-31T23:59:59.999Z')).toBe('31 December 2026');
   });
 });
 

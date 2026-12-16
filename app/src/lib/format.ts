@@ -46,6 +46,10 @@ export function utcMinute(ms: number): string | null {
   return /^\d{4}-/.test(iso) ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : null;
 }
 
+/** An ISO date or time as a UTC date in words: "7 November 2026". */
+export const longDate = (iso: string): string =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
+
 /** A slot or epoch with thousands separators: 466,443,963. */
 export const bigintText = (n: bigint): string => n.toLocaleString('en-US');
 
