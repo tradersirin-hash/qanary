@@ -56,6 +56,11 @@ describe('routes to pages', () => {
     expect(PAGE_CALLS.map(([route]) => route).sort()).toEqual(Object.keys(PAGE_META).sort());
   });
 
+  it('keeps a page mounted once it was opened, so a scan, an open vault and a filter survive a visit to another page', () => {
+    expect(APP).toMatch(/const page = \(r: Route, node: ReactNode\) =>\n\s+visited\.has\(r\) \|\| r === route \? \(\n\s+<div key=\{r\} hidden=\{r !== route\}>\n/);
+    expect(APP).toContain('if (!visited.has(route)) setVisited(new Set(visited).add(route));');
+  });
+
   it('renders each component page, and that page has the h1 App focuses after a client-side page change', () => {
     for (const [route, page] of Object.entries(COMPONENT_PAGES)) {
       expect(SLICE[route], route).toBe(`<${page.name} />)}`);

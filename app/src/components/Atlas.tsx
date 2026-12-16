@@ -1,19 +1,21 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type ToggleEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../copy';
 import { ATLAS, GROUPS, type Control, type Program, type Protocol } from '../data/atlas';
-import { longDate, utcMinute } from '../lib/format';
+import { longDate, short, utcMinute } from '../lib/format';
 import { REPO_URL, solscan } from '../lib/links';
 import { Link, parseRoute, PATHS, sectionId, showSection } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
+import type { scanSolana } from '../lib/solana';
 import {
   approvalNotes,
   approvalText,
   changeLines,
   changes,
-  compareWithSnapshot,
+  checkProgram,
   controlBlocks,
   deployText,
+  entryHash,
   isMultisig,
   matchProtocols,
   sharedKeyLines,
@@ -28,7 +30,7 @@ import {
   type Shared,
 } from './atlasFacts';
 import { ArrowUpRight, Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
-import { AddressChip, Badge, Button, Callout, Card, cn, DotList, FIELD, FIELD_LABEL, rich, Section, Stat, StatGrid } from './ui';
+import { AddressChip, Badge, Button, Callout, Card, cn, DotList, FIELD, FIELD_LABEL, rich, Section, Spinner, Stat, StatGrid } from './ui';
 
 const PROSE = 'max-w-3xl text-sm leading-6 text-fg-muted';
 const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
@@ -63,11 +65,19 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
   );
 }
 
-/** Opens the scanner on a program and scans it, without reloading the page. */
-function ScanLink({ program }: { program: Program }) {
+/** Puts the place the visitor is at into the URL: a protocol's entry, or none. Back from another page then returns to it;
+ *  without a fragment the browser restores the scroll position itself. Does nothing once another page is open. */
+function markPlace(next: string) {
+  const { pathname, search, hash } = window.location;
+  if (parseRoute(pathname) === 'atlas' && next !== hash) window.history.replaceState(null, '', pathname + search + next);
+}
+
+/** Opens the scanner on a program and scans it, without reloading the page. `entry`: the slug of the entry it stands in. */
+function ScanLink({ program, entry }: { program: Pick<Program, 'id' | 'label'>; entry?: string }) {
   return (
     <Link
       to={`${PATHS.home}${addressHash(program.id)}`}
+      onClick={() => markPlace(entry ? `#${entry}` : '')}
       aria-label={t('atlasOpenScanLabel', { program: program.label })}
       className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap text-xs font-semibold text-canary hover:underline sm:min-h-8"
     >
@@ -127,6 +137,7 @@ function SharedCard({ shared: { program, protocols }, onOpen }: { shared: Shared
   const deployed = deployText(program);
   const lock = timeLockText(c);
   const keyLines = group ? sharedKeyLines(group) : [];
+  const notes = approvalNotes(c);
   const also = group ? group.programs.length - 1 : 0;
   return (
     <Card>
@@ -154,6 +165,7 @@ function SharedCard({ shared: { program, protocols }, onOpen }: { shared: Shared
                   {lock}
                 </p>
               )}
+              {notes.length > 0 && <DotList dense className={cn('mt-3', NOTE)} items={notes} />}
               {(keyLines.length > 0 || also > 0) && (
                 <ul className="mt-4 space-y-2 border-t border-line pt-3 text-[13px] leading-5 text-fg-muted">
                   {keyLines.map((line) => (
@@ -193,43 +205,55 @@ function SharedCard({ shared: { program, protocols }, onOpen }: { shared: Shared
               {!protocols.some((p) => p.runs) && <p className={cn('mt-2', NOTE)}>{t('atlasNoRunner')}</p>}
             </div>
           </div>
-          <LiveCheck program={program} />
+          <LiveCheck program={program} title={title} />
         </div>
       </article>
     </Card>
   );
 }
 
-/** Runs Scan's read of the program in this browser and says whether it still agrees with the card. */
-function LiveCheck({ program }: { program: Program }) {
+/** Scan's read. The chain SDK loads on the first check, as it does on the first scan. */
+const readProgram: typeof scanSolana = async (address, options) => (await import('../lib/solana')).scanSolana(address, options);
+
+/** Runs Scan's read of the program in this browser and says whether it still agrees with the card. `title`: the id of the
+ *  card's heading, which tells the buttons of two cards apart for a screen reader. */
+function LiveCheck({ program, title }: { program: Program; title: string }) {
   const [state, setState] = useState<'idle' | 'reading' | 'failed' | Check>('idle');
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
   const run = async () => {
+    // A disabled button would lose the keyboard focus, so it stays enabled and a second press does nothing.
+    if (running.current) return;
     const abort = new AbortController();
     running.current = abort;
     setState('reading');
-    try {
-      // The chain SDK loads on the first check, as it does on the first scan.
-      const { scanSolana } = await import('../lib/solana');
-      const report = await scanSolana(program.id, { signal: abort.signal });
-      setState(compareWithSnapshot(program, report));
-    } catch {
-      setState('failed');
-    }
+    const result = await checkProgram(program, readProgram, abort);
+    running.current = null;
+    setState(result);
   };
 
   const reading = state === 'reading';
   return (
     <div className="mt-5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Button size="sm" loading={reading} onClick={() => void run()}>
+        <Button
+          size="sm"
+          icon={reading && <Spinner />}
+          aria-disabled={reading || undefined}
+          aria-busy={reading || undefined}
+          aria-describedby={title}
+          className={cn(reading && 'cursor-progress opacity-60')}
+          onClick={() => void run()}
+        >
           {t(reading ? 'atlasChecking' : state === 'idle' ? 'atlasCheck' : 'atlasCheckAgain')}
         </Button>
         <ScanLink program={program} />
       </div>
-      <div role="status">{state !== 'idle' && state !== 'reading' && <CheckResult check={state} />}</div>
+      <div role="status">
+        {reading && <span className="sr-only">{t('atlasChecking')}</span>}
+        {state !== 'idle' && state !== 'reading' && <CheckResult check={state} />}
+      </div>
     </div>
   );
 }
@@ -260,6 +284,7 @@ export function CheckResult({ check }: { check: Check | 'failed' }) {
               ))}
             </dl>
           )}
+          {check.facts.length > 0 && <p className="mt-2 text-xs leading-5 text-fg-muted">{t('atlasCheckKeys')}</p>}
           <p className="mt-2 text-xs leading-5 text-fg-subtle">
             {t('atlasCheckAt', { slot: check.slot.toLocaleString('en-US'), time: utcMinute(check.at) ?? '' })}
           </p>
@@ -288,7 +313,7 @@ function Facts({ className, items }: { className: string; items: ReactNode[] }) 
 
 const changed = (text: string, isNew: boolean) => (isNew ? <span className="text-sky-300">{text}</span> : text);
 
-function ProgramRow({ program, runs }: { program: Program; runs: boolean }) {
+function ProgramRow({ program, runs, entry }: { program: Program; runs: boolean; entry: string }) {
   const deployed = deployText(program);
   const since = { since: SINCE };
   const { changes: c } = program;
@@ -309,14 +334,14 @@ function ProgramRow({ program, runs }: { program: Program; runs: boolean }) {
       </div>
       <div className="mt-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 sm:mt-0">
         <AddressChip value={program.id} href={solscan(program.id)} />
-        <ScanLink program={program} />
+        <ScanLink program={program} entry={entry} />
       </div>
     </li>
   );
 }
 
-/** Some of a protocol's programs, under the controller that can upgrade them. */
-function Block({ block: { control, address, group, programs } }: { block: ControlBlock }) {
+/** Some of a protocol's programs, under the controller that can upgrade them. `entry`: the protocol's slug. */
+function Block({ block: { control, address, group, programs }, entry }: { block: ControlBlock; entry: string }) {
   const lock = timeLockText(control);
   const signers = group && signersText(group);
   const notes = [
@@ -327,40 +352,58 @@ function Block({ block: { control, address, group, programs } }: { block: Contro
   ];
   return (
     <div className="border-t border-line px-4 py-5 sm:px-5">
-      <h3 className={EYEBROW}>{t(programs.length > 1 ? 'atlasWhoMany' : 'atlasWho')}</h3>
+      <h4 className={EYEBROW}>{t(programs.length > 1 ? 'atlasWhoMany' : 'atlasWho')}</h4>
       <ControlName control={control} address={address} />
       <Facts className="mt-1.5 text-sm leading-6 text-fg-muted" items={[approvalText(control), ...(lock ? [lock] : [])]} />
       {notes.length > 0 && <DotList dense className={cn('mt-2', NOTE)} items={notes} />}
       <ul className="mt-4 divide-y divide-line/60 rounded-xl border border-line bg-ink-2">
         {programs.map(({ program, runs }) => (
-          <ProgramRow key={program.id} program={program} runs={runs} />
+          <ProgramRow key={program.id} program={program} runs={runs} entry={entry} />
         ))}
       </ul>
     </div>
   );
 }
 
+/** Keeps the URL on the entry opened last, so that its link can be copied. */
+const onEntryToggle = ({ currentTarget: entry }: ToggleEvent<HTMLDetailsElement>) => markPlace(entryHash(window.location.hash, entry.id, entry.open));
+
 /** A protocol's entry. Its id is the slug, so /atlas#kamino opens it and focuses its name (showSection in router.tsx). */
-function ProtocolEntry({ protocol, hidden }: { protocol: Protocol; hidden: boolean }) {
+export function ProtocolEntry({ protocol, hidden }: { protocol: Protocol; hidden: boolean }) {
   const n = protocol.programs.length;
   const used = protocol.programs.filter((p) => p.relation === 'uses').length;
   const name = `${protocol.slug}-name`;
+  const { note } = protocol;
   return (
     <li hidden={hidden}>
-      <details id={protocol.slug} aria-labelledby={name} className="group rounded-card border border-line bg-panel open:border-line-strong">
+      <details id={protocol.slug} aria-labelledby={name} onToggle={onEntryToggle} className="group rounded-card border border-line bg-panel open:border-line-strong">
         <summary
           id={name}
           className="relative flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 rounded-card py-3 pl-11 pr-4 hover:bg-white/[0.02] sm:pr-5 [&::-webkit-details-marker]:hidden"
         >
           <ChevronRight className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle group-open:rotate-90 motion-safe:transition-transform" />
-          <span className="font-medium text-fg">{protocol.name}</span>{' '}
+          <h3 className="font-medium text-fg">{protocol.name}</h3>{' '}
           <span className="w-full text-xs text-fg-muted sm:ml-auto sm:w-auto">
             {n === 1 ? t('atlasProgram') : t('atlasPrograms', { n })}
             {used > 0 && ` · ${t('atlasByAnother', { n: used })}`}
           </span>
         </summary>
+        {note && (
+          <div className="border-t border-line px-4 py-4 sm:px-5">
+            <p className="flex max-w-3xl gap-2 text-sm leading-6 text-fg-muted">
+              <Info className="mt-1 h-4 w-4 shrink-0 text-info" />
+              <span className="min-w-0">{note.text}</span>
+            </p>
+            {note.program && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 pl-6">
+                <AddressChip value={note.program} href={solscan(note.program)} />
+                <ScanLink program={{ id: note.program, label: short(note.program) }} entry={protocol.slug} />
+              </div>
+            )}
+          </div>
+        )}
         {controlBlocks(protocol).map((block) => (
-          <Block key={block.programs[0].program.id} block={block} />
+          <Block key={block.programs[0].program.id} block={block} entry={protocol.slug} />
         ))}
       </details>
     </li>
@@ -463,7 +506,7 @@ export function Atlas() {
       <StatGrid className="grid-cols-2 lg:grid-cols-4">
         <Stat label={t('censusStatProtocols')} value={of(n.protocols_using_another_teams_program, n.protocols)} foot={t('atlasFootAnother')} />
         <Stat label={t('censusStatPrograms')} value={of(n.programs_used_by_several_protocols, n.programs)} foot={t('atlasFootShared')} />
-        <Stat label={t('atlasStatKeys')} value={of(n.signer_keys_on_several_groups, n.signer_keys)} foot={t('atlasFootKeys')} />
+        <Stat label={t('atlasStatKeys')} value={of(n.signer_keys_on_several_groups, n.signer_keys)} foot={t('atlasFootKeys', { within: n.signer_keys_on_several_groups - n.signer_keys_across_protocols })} />
         <Stat label={t('censusStatPrograms')} value={of(n.programs_redeployed, n.programs)} foot={t('atlasFootRedeployed', since)} />
       </StatGrid>
       <Callout tone="info" className="mt-6 max-w-3xl">
@@ -562,7 +605,7 @@ export function Atlas() {
         <DotList
           className={cn('mt-4', PROSE)}
           items={[
-            t('atlasLimitSnapshot', { slot }),
+            t('atlasLimitSnapshot', { slot, membersSlot: ATLAS.members_slot.toLocaleString('en-US') }),
             t('atlasLimitCoverage', { protocols: n.protocols }),
             t('atlasLimitRelies'),
             t('atlasLimitState'),

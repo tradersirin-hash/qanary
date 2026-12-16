@@ -166,10 +166,10 @@ const copy = {
   atlasStatKeys: 'Signer keys',
   atlasFootAnother: 'rely on a program that another team runs',
   atlasFootShared: 'are used by more than one of these protocols',
-  atlasFootKeys: 'sit on more than one multisig',
+  atlasFootKeys: 'sit on more than one multisig, {within} of them only on multisigs of one protocol',
   atlasFootRedeployed: 'were redeployed since {since}',
   atlasContext:
-    'Sharing a program or a signer is normal practice and not a flaw. This page shows facts read from the chain. It does not rate any protocol, program or multisig.',
+    "Sharing a program or a signer is normal practice and not a flaw. Who can change each program is read from the chain. Which protocol runs or uses which program comes from Qanary's November list, with a source for each entry. This page does not rate any protocol, program or multisig.",
   // Who can upgrade a program: its kind, who must approve, and the time lock
   atlasWho: 'Who can upgrade it',
   atlasWhoMany: 'Who can upgrade them',
@@ -190,8 +190,13 @@ const copy = {
   atlasLockNone: 'No time lock',
   atlasLockNoneType: 'No time lock: this kind of multisig cannot hold one',
   atlasLockUnknown: 'Time lock not determined',
-  atlasConfigKey: 'One more Ed25519 key, its config authority, can change the members, threshold and time lock without a vote.',
-  atlasConfigPda: 'A program-derived address, its config authority, can change the members, threshold and time lock without a vote.',
+  atlasConfigKey: 'One more Ed25519 key, its config authority, can change the members, threshold and time lock without a vote of its members.',
+  atlasConfigDao:
+    "A DAO (SPL Governance) is its config authority: a proposal that passes there can change the members, threshold and time lock, with no vote of the multisig's members.",
+  atlasConfigMultisig:
+    "Another multisig is its config authority: an approved transaction there can change the members, threshold and time lock, with no vote of this multisig's members.",
+  atlasConfigPda:
+    'A program-derived address, its config authority, can change the members, threshold and time lock without a vote of its members. Who controls that address was not determined.',
   atlasConfigBurned: 'No key can sign for its config authority, so its members, threshold and time lock cannot change.',
   atlasKeysShared: '{k} of its {n} signer keys also sit on the multisig behind the {program}.',
   atlasKeyShared: '1 of its {n} signer keys also sits on the multisig behind the {program}.',
@@ -201,27 +206,34 @@ const copy = {
   // 1. Programs several protocols rely on
   atlasSharedTitle: 'Programs several protocols rely on',
   atlasSharedSub:
-    'Each card follows one program to the multisig that can upgrade it and to the protocols that run or use it. "Check on chain now" reads the program again in your browser and compares its upgrade authority, approvals, number of members and time lock with the card.',
+    'Each card follows one program to the multisig that can upgrade it and to the protocols that run or use it. "Check on chain now" reads the program again in your browser and compares its upgrade authority, last deploy, approvals, number of members, time lock and config authority with the card. Which keys sign is not compared.',
   atlasRely: '{n} protocols rely on it',
   atlasRunsIt: 'runs it',
   atlasNoRunner: 'None of these protocols runs the program.',
   atlasOpenScan: 'Open in Scan',
-  atlasOpenScanLabel: 'Open the {program} in Scan',
+  atlasOpenScanLabel: 'Open in Scan: {program}',
   atlasCheck: 'Check on chain now',
   atlasCheckAgain: 'Check again',
   atlasChecking: 'Checking…',
-  atlasCheckSame: 'Still matches this card',
+  atlasCheckSame: 'Everything compared here still matches this card',
   atlasCheckDiffers: 'Changed since this card was made',
   atlasCheckPartial: 'What was read still matches this card. The multisig could not be read just now, so the rest was not compared.',
   atlasCheckFailed: 'Could not read this program from the chain just now. Public RPCs sometimes rate-limit; trying again usually works.',
   atlasCheckAt: 'Read at slot {slot}, {time}',
   atlasCheckDiff: '{now} now, {before} on this card',
+  atlasCheckKeys: 'Which keys sign is not compared.',
+  atlasCheckDeploy: 'Last deployed',
+  atlasCheckSlot: 'slot {slot}',
   atlasApprovals: 'Approvals',
+  atlasCheckConfig: 'Config authority',
+  atlasConfigIsKey: 'one Ed25519 key',
+  atlasConfigIsPda: 'a program-derived address',
+  atlasConfigIsBurned: 'no key can sign for it',
   atlasNoValue: 'none',
   // 2. Look up a protocol
   atlasLookupTitle: 'Look up a protocol',
   atlasLookupSub: 'The {protocols} protocols in alphabetical order. Open one to see its programs, who can upgrade them and what changed since {since}.',
-  atlasFilter: 'Filter by protocol name or program address',
+  atlasFilter: 'Filter by protocol, program name or program address',
   atlasFilterCount: '{n} of {total} protocols shown',
   atlasFilterNone: 'No protocol on this page matches. {scan} reads any Solana program.',
   atlasPrograms: '{n} programs',
@@ -255,7 +267,7 @@ const copy = {
   // 4. Post-quantum status of these keys
   atlasKeysTitle: 'Post-quantum status of these keys',
   atlasKeysRead: 'Signer keys read',
-  atlasKeysReadNote: 'Every member of the multisigs that can upgrade a listed program, each key counted once.',
+  atlasKeysReadNote: 'Every member of the multisigs that can upgrade a listed program, with or without a vote, each key counted once.',
   atlasKeysEd: 'Of them Ed25519 keys',
   atlasKeysEdNote: 'The kind of key Solana wallets use. A large enough quantum computer could derive its private key; no such machine exists today.',
   atlasKeysPq: 'Post-quantum signers found',
@@ -272,8 +284,9 @@ const copy = {
     'A registration and enforced protection are different things. Registering records a commitment to post-quantum keys; the wallet still signs with Ed25519 until the network itself asks for those keys.',
   atlasKeysMore: 'For the wider picture, see the {link}.',
   // 5. Limits
-  atlasLimitSnapshot: 'A snapshot: the facts describe the chain at or just after slot {slot}. Authorities, signers and time locks can change at any time.',
-  atlasLimitCoverage: '{protocols} protocols, not all of Solana.',
+  atlasLimitSnapshot:
+    'A snapshot: the facts describe the chain at or just after slot {slot}. The signer keys were read again at or after slot {membersSlot}. Authorities, signers and time locks can change at any time.',
+  atlasLimitCoverage: '{protocols} protocols, the largest by Solana TVL on DefiLlama when the list was made, not all of Solana.',
   atlasLimitRelies: '"Relies on" means the programs in Qanary\'s November list that hold or move a protocol\'s funds, not every integration or oracle.',
   atlasLimitState: 'The admin keys a program keeps in its own state are not read.',
   atlasLimitKeys:

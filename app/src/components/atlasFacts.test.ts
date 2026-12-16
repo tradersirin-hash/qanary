@@ -1,16 +1,19 @@
 import type { Address } from '@solana/kit';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../copy';
 import { ATLAS, GROUPS, PROGRAMS, type Control, type Group, type Program } from '../data/atlas';
-import type { Authority, Member, ProgramControl, SolanaReport, ThresholdController } from '../lib/solana';
+import type { Authority, Member, ProgramControl, ScanOptions, SolanaReport, ThresholdController } from '../lib/solana';
 import {
   approvalNotes,
   approvalText,
   changeLines,
   changes,
+  CHECK_MS,
+  checkProgram,
   compareWithSnapshot,
   controlBlocks,
   deployText,
+  entryHash,
   isMultisig,
   matchProtocols,
   programBehind,
@@ -66,8 +69,23 @@ describe('who can upgrade a program', () => {
     expect(approvalNotes(control({}))).toEqual([]);
   });
 
-  it('names a config authority, which can change the multisig without a vote', () =>
-    expect(approvalNotes(control({ config_authority_kind: 'pda' }))).toEqual([t('atlasConfigPda')]));
+  it('names a config authority, which can change the multisig without a vote of its members, and who has to approve there', () => {
+    expect(approvalNotes(control({ config_authority_kind: 'single_key' }))).toEqual([t('atlasConfigKey')]);
+    expect(approvalNotes(control({ config_authority_kind: 'pda', config_authority_control: 'governance' }))).toEqual([t('atlasConfigDao')]);
+    expect(approvalNotes(control({ config_authority_kind: 'pda', config_authority_control: 'multisig' }))).toEqual([t('atlasConfigMultisig')]);
+    // An address whose controller nobody identified says so.
+    expect(approvalNotes(control({ config_authority_kind: 'pda' }))).toEqual([t('atlasConfigPda')]);
+    expect(t('atlasConfigPda')).toContain('not determined');
+    // Only the members' vote is left out: where a proposal has to pass, no line says that there is no vote at all.
+    for (const key of ['atlasConfigKey', 'atlasConfigDao', 'atlasConfigMultisig', 'atlasConfigPda'] as const) expect(t(key)).not.toMatch(/without a vote(?! of its members)/);
+  });
+
+  it('says that a DAO is the config authority behind Drift Vaults, and that the one behind the Jito programs was not determined', () => {
+    const notesOf = (slug: string) => controlBlocks(ATLAS.protocols.find((p) => p.slug === slug)!).flatMap((b) => approvalNotes(b.control));
+    expect(notesOf('drift')).toContain(t('atlasConfigDao'));
+    expect(notesOf('drift')).not.toContain(t('atlasConfigPda'));
+    expect(notesOf('jito')).toContain(t('atlasConfigPda'));
+  });
 
   it('tells "no time lock" from "this kind has none" and from "not determined"', () => {
     expect(timeLockText(control({ time_lock_seconds: 86_400 }))).toBe('24 h time lock');
@@ -109,12 +127,33 @@ describe('a protocol', () => {
     }
   });
 
-  it('is found by part of its name or by the whole address of one of its programs, never by part of an address', () => {
+  it('is found by part of its name, by part of the name of one of its programs, or by the start of a program address', () => {
     const p = ATLAS.protocols.find((x) => x.programs.length > 1)!;
+    const [{ id }] = p.programs;
     expect(matchProtocols(`  ${p.name.slice(0, 5).toUpperCase()} `)).toContain(p);
-    expect(matchProtocols(p.programs[0].id)).toContain(p);
-    expect(matchProtocols(p.programs[0].id.slice(0, 20))).toEqual([]);
+    expect(matchProtocols(PROGRAMS.get(id)!.label.slice(0, 12).toUpperCase())).toContain(p);
+    for (const text of [id, id.slice(0, -1), id.slice(0, 4)]) expect(matchProtocols(text), text).toEqual(ATLAS.protocols.filter((x) => x.programs.some((y) => y.id.startsWith(text)) || x.name.includes(text)));
+    // An address is read in its exact case, from its start.
+    expect(matchProtocols(id.slice(1))).toEqual([]);
+    expect(matchProtocols(id.toLowerCase())).toEqual([]);
+    expect(matchProtocols('no such protocol')).toEqual([]);
     expect(matchProtocols('')).toEqual(ATLAS.protocols);
+  });
+
+  it('is found by the words people use for it: program names, and the name its note gives', () => {
+    const slugs = (text: string) => matchProtocols(text).map((p) => p.slug);
+    expect(slugs('Whirlpool')).toEqual(['orca']);
+    expect(slugs('klend')).toContain('kamino');
+    expect(slugs('SPoo')).toEqual(ATLAS.protocols.filter((p) => p.programs.some((x) => x.id.startsWith('SPoo'))).map((p) => p.slug));
+    expect(slugs('velocity')).toEqual(['drift']);
+    expect(slugs('vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P')).toEqual(['drift']);
+  });
+
+  it('puts its slug into the URL when it opens, and takes out only its own when it closes', () => {
+    expect(entryHash('', 'drift', true)).toBe('#drift');
+    expect(entryHash('#kamino', 'drift', true)).toBe('#drift');
+    expect(entryHash('#drift', 'drift', false)).toBe('');
+    expect(entryHash('#kamino', 'drift', false)).toBe('#kamino');
   });
 
   it('states a deploy date, or the slot when the block time is not known, or nothing', () => {
@@ -159,10 +198,10 @@ describe('what changed', () => {
 });
 
 describe('a check on chain', () => {
-  const v4 = ATLAS.programs.find((p) => p.control.kind === 'squads_v4' && isMultisig(p.control) && p.control.voters === p.control.members)!;
+  const v4 = ATLAS.programs.find((p) => p.control.kind === 'squads_v4' && isMultisig(p.control) && p.control.voters === p.control.members && p.control.config_authority_kind === null)!;
   const ADDRESS = v4.id as Address;
-  const report = (c: ProgramControl): SolanaReport =>
-    ({ address: ADDRESS, read: { slots: { min: 5n, max: 9n }, at: 1_000, rpcHost: null, jupiter: 'none' }, kind: 'program', control: c }) as SolanaReport;
+  const report = (c: ProgramControl, deploySlot: number | undefined = v4.last_deploy_slot!): SolanaReport =>
+    ({ address: ADDRESS, read: { slots: { min: 5n, max: 9n }, at: 1_000, rpcHost: null, jupiter: 'none' }, kind: 'program', control: c, deploySlot }) as SolanaReport;
   const member: Member = { address: ADDRESS, kind: 'exposed', initiate: true, vote: true, execute: true };
   /** The authority and multisig the snapshot describes, with some of the multisig changed. */
   const authority = (p: Program, change: Partial<ThresholdController> = {}): Authority => ({
@@ -179,7 +218,27 @@ describe('a check on chain', () => {
   it('finds every fact of an unchanged program the same, and keeps the slot and time of the read', () => {
     const c = compareWithSnapshot(v4, report(authority(v4)));
     expect(c).toMatchObject({ result: 'same', slot: 9n, at: 1_000 });
-    expect(c.facts.map((f) => f.label)).toEqual(['upgradeAuthority', 'atlasApprovals', 'rowMembers', 'axisTimeLock']);
+    expect(c.facts.map((f) => f.label)).toEqual(['upgradeAuthority', 'atlasCheckDeploy', 'atlasApprovals', 'rowMembers', 'axisTimeLock', 'atlasCheckConfig']);
+  });
+
+  it('finds a new deploy, with the date of the one on the card and the slot of the one read', () => {
+    const c = compareWithSnapshot(v4, report(authority(v4), 482_000_001));
+    expect([c.result, differing(c)]).toEqual(['differs', ['atlasCheckDeploy']]);
+    expect(c.facts.find((f) => f.state === 'differs')).toMatchObject({ before: deployText(v4)!.replace('Last deployed ', ''), now: 'slot 482,000,001' });
+    // A loader that keeps no slot leaves nothing to compare; a slot that was not read is never "the same".
+    const none = { ...v4, last_deploy_slot: null, last_deploy_date: null };
+    expect(compareWithSnapshot(none, { ...report(authority(v4)), deploySlot: undefined } as SolanaReport).facts.map((f) => f.label)).not.toContain('atlasCheckDeploy');
+    expect(compareWithSnapshot(v4, { ...report(authority(v4)), deploySlot: undefined } as SolanaReport).result).toBe('partial');
+  });
+
+  it('finds a config authority that was added, removed or replaced by one of another kind', () => {
+    const config = (kind: Member['kind']) => ({ configAuthority: { address: ADDRESS, kind } });
+    const added = compareWithSnapshot(v4, report(authority(v4, config('exposed'))));
+    expect([added.result, differing(added)]).toEqual(['differs', ['atlasCheckConfig']]);
+    expect(added.facts.at(-1)).toMatchObject({ before: t('atlasNoValue'), now: t('atlasConfigIsKey') });
+    const governed = { ...v4, control: { ...v4.control, config_authority_kind: 'pda' as const } };
+    expect(compareWithSnapshot(governed, report(authority(v4, config('pda')))).result).toBe('same');
+    for (const change of [config('exposed'), config('burned'), { configAuthority: null }]) expect(differing(compareWithSnapshot(governed, report(authority(v4, change))))).toEqual(['atlasCheckConfig']);
   });
 
   it('names what differs: threshold, members, time lock, upgrade authority', () => {
@@ -194,14 +253,16 @@ describe('a check on chain', () => {
   it('reports a revoked authority, a closed program and a plain key as a change, without multisig facts', () => {
     for (const c of [null, 'closed', { address: ADDRESS, kind: 'exposed' }] as ProgramControl[]) {
       const check = compareWithSnapshot(v4, report(c));
-      expect([check.result, check.facts.map((f) => f.label)]).toEqual(['differs', ['upgradeAuthority']]);
+      // A closed program has no deploy to compare either.
+      expect([check.result, check.facts.map((f) => f.label)]).toEqual(['differs', c === 'closed' ? ['upgradeAuthority'] : ['upgradeAuthority', 'atlasCheckDeploy']]);
+      expect(differing(check)).toEqual(['upgradeAuthority']);
     }
   });
 
   it('says partial, not same, when the multisig was not read', () => {
     const c = compareWithSnapshot(v4, report({ address: v4.authority as Address, kind: 'pda' }));
     expect(c.result).toBe('partial');
-    expect(c.facts.filter((f) => f.state === 'not_read').map((f) => f.now)).toEqual(Array(3).fill(t('authNotRead')));
+    expect(c.facts.filter((f) => f.state === 'not_read').map((f) => f.now)).toEqual(Array(4).fill(t('authNotRead')));
   });
 
   it('says not read when the program was not', () => {
@@ -209,7 +270,47 @@ describe('a check on chain', () => {
     expect(compareWithSnapshot(v4, { ...report(null), kind: 'nonexistent' } as never)).toMatchObject({ result: 'not_read' });
   });
 
-  it('can compare every shared program: each is upgraded through a multisig with known counts', () => {
-    for (const { program } of sharedPrograms()) expect(isMultisig(PROGRAMS.get(program.id)!.control), program.label).toBe(true);
+  it('can compare every shared program: each is upgraded through a multisig with known counts, and its deploy slot is known', () => {
+    for (const { program } of sharedPrograms()) {
+      expect(isMultisig(PROGRAMS.get(program.id)!.control), program.label).toBe(true);
+      expect(program.last_deploy_slot, program.label).not.toBeNull();
+    }
+  });
+
+  describe('run from a card', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the program of that card, and compares the read with it', async () => {
+      for (const p of sharedPrograms().map((s) => s.program)) {
+        const scan = vi.fn(async () => report(authority(p), p.last_deploy_slot!));
+        const abort = new AbortController();
+        expect(await checkProgram(p, scan, abort), p.label).toMatchObject({ result: 'same' });
+        expect(scan.mock.calls).toEqual([[p.id, { signal: abort.signal }]]);
+      }
+      expect(await checkProgram(v4, async () => report(null), new AbortController())).toMatchObject({ result: 'differs' });
+    });
+
+    it('says that it failed when the read throws, never that the card still matches', async () => {
+      const scan = async () => {
+        throw new TypeError('network down');
+      };
+      expect(await checkProgram(v4, scan, new AbortController())).toBe('failed');
+    });
+
+    it('gives up after its time limit on a read that never answers, and cancels it', async () => {
+      vi.useFakeTimers();
+      const signals: AbortSignal[] = [];
+      const scan = (_: string, { signal }: ScanOptions) => {
+        signals.push(signal!);
+        return new Promise<SolanaReport>(() => {});
+      };
+      let result: unknown = null;
+      void checkProgram(v4, scan, new AbortController()).then((r) => (result = r));
+      await vi.advanceTimersByTimeAsync(CHECK_MS - 1);
+      expect([result, signals[0].aborted]).toEqual([null, false]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect([result, signals[0].aborted]).toEqual(['failed', true]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

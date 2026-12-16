@@ -2,14 +2,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import appSource from '../App.tsx?raw';
 import { t } from '../copy';
-import { ATLAS } from '../data/atlas';
+import { ATLAS, PROGRAMS } from '../data/atlas';
 import { PATHS } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import { PAGE_META } from '../pages';
 import { riskWordingHits } from '../riskWording';
 import { escapeRe, textOf, wordsOf } from '../testText';
-import { Atlas, CheckResult } from './Atlas';
-import { sharedPrograms, SINCE, type Check } from './atlasFacts';
+import { Atlas, CheckResult, ProtocolEntry } from './Atlas';
+import { approvalNotes, sharedPrograms, SINCE, type Check } from './atlasFacts';
 import atlasSource from './Atlas.tsx?raw';
 
 const HTML = renderToStaticMarkup(<Atlas />);
@@ -22,6 +22,10 @@ const part = (id: string) => {
 };
 const CARDS = part('atlas-shared').split('<article ').slice(1);
 const ENTRIES = part('atlas-lookup').split('<details ').slice(1);
+const entryOf = (slug: string) => ENTRIES[ATLAS.protocols.findIndex((p) => p.slug === slug)];
+/** The source of one function of Atlas.tsx. There is no DOM here, so what only a click or a key shows is read from it. */
+const SOURCE = atlasSource.replace(/\r\n/g, '\n');
+const fn = (name: string) => SOURCE.match(new RegExp(`\\n(?:export )?function ${name}\\([\\s\\S]*?\\n\\}\\n`))![0];
 
 describe('Atlas', () => {
   it('shows its five parts in order, each with a heading a link to it can focus', () => {
@@ -35,11 +39,19 @@ describe('Atlas', () => {
     for (const [value, foot] of [
       [`${n.protocols_using_another_teams_program} of ${n.protocols}`, t('atlasFootAnother')],
       [`${n.programs_used_by_several_protocols} of ${n.programs}`, t('atlasFootShared')],
-      [`${n.signer_keys_on_several_groups} of ${n.signer_keys}`, t('atlasFootKeys')],
+      [`${n.signer_keys_on_several_groups} of ${n.signer_keys}`, t('atlasFootKeys', { within: n.signer_keys_on_several_groups - n.signer_keys_across_protocols })],
       [`${n.programs_redeployed} of ${n.programs}`, t('atlasFootRedeployed', { since: SINCE })],
     ]) expect(TEXT).toContain(`${value}${foot}`);
     expect(TEXT).toContain(`slot ${ATLAS.slot.toLocaleString('en-US')}`);
     expect(TEXT).toContain(t('atlasContext'));
+  });
+
+  it('says which facts are read from the chain and which come from the list, and when each read was made', () => {
+    expect(t('atlasContext')).toMatch(/read from the chain\. Which protocol runs or uses which program comes from Qanary's November list/);
+    const limits = textOf(part('atlas-limits'));
+    expect(limits).toContain(`slot ${ATLAS.slot.toLocaleString('en-US')}. The signer keys were read again at or after slot ${ATLAS.members_slot.toLocaleString('en-US')}.`);
+    expect(limits).toContain('the largest by Solana TVL on DefiLlama');
+    expect(textOf(part('atlas-keys'))).toContain('with or without a vote');
   });
 
   it('carries no score, rating, ranking or risk label, and claims no post-quantum safety', () => {
@@ -87,6 +99,35 @@ describe('shared program cards', () => {
     });
   });
 
+  it('name each check button after its program for a screen reader, beside the text it shows', () => {
+    shared.forEach(({ program }, i) => {
+      expect(CARDS[i]).toMatch(new RegExp(`<h3 id="shared-${program.id}"`));
+      expect(CARDS[i].match(/<button [^>]*aria-describedby="([^"]+)"/)![1]).toBe(`shared-${program.id}`);
+    });
+  });
+
+  it('say who else can change the multisig, when someone can', () => {
+    expect(fn('SharedCard')).toContain('const notes = approvalNotes(c);');
+    expect(fn('SharedCard')).toContain('items={notes}');
+    shared.forEach(({ program }, i) => {
+      for (const note of approvalNotes(program.control)) expect(textOf(CARDS[i]), program.label).toContain(note);
+    });
+  });
+
+  it('run the check of their own program on a press, and keep the focus on the button while it reads', () => {
+    expect(fn('SharedCard')).toContain('<LiveCheck program={program} title={title} />');
+    const check = fn('LiveCheck');
+    expect(check).toContain('onClick={() => void run()}');
+    expect(check).toContain('await checkProgram(program, readProgram, abort)');
+    expect(check).toContain('setState(result)');
+    // A disabled button loses the focus. This one says that it is busy and ignores a second press.
+    expect(check).toContain('if (running.current) return;');
+    expect(check).toContain('aria-disabled={reading || undefined}');
+    expect(check).not.toMatch(/\sdisabled=|loading=/);
+    // The start of the read is announced too.
+    expect(check).toMatch(/<div role="status">\n\s+\{reading && <span className="sr-only">\{t\('atlasChecking'\)\}<\/span>\}/);
+  });
+
   it('load the chain SDK only when a check runs', () => {
     expect(atlasSource).toContain("await import('../lib/solana')");
     expect(atlasSource).not.toMatch(/^import (?!type).*lib\/solana'/m);
@@ -110,11 +151,39 @@ describe('the result of a check', () => {
 
   it('says when everything matches, when part was not read and when nothing was', () => {
     expect(show(check({ result: 'same', facts: [facts[0]] }))).toContain(t('atlasCheckSame'));
+    // It speaks of what it compared, and says what it did not.
+    expect(t('atlasCheckSame')).toContain('compared');
+    for (const result of ['same', 'differs', 'partial'] as const) expect(show(check({ result }))).toContain(t('atlasCheckKeys'));
     expect(show(check({ result: 'partial' }))).toContain(t('atlasCheckPartial'));
     for (const c of ['failed', check({ result: 'not_read', facts: [] })] as const) {
       expect(show(c)).toContain(t('atlasCheckFailed'));
       expect(show(c)).not.toContain(t('atlasCheckSame'));
     }
+  });
+});
+
+describe('links to Scan', () => {
+  it('open the scanner without reloading the page, which would drop an open vault', () => {
+    expect(fn('ScanLink')).toMatch(/return \(\n\s+<Link\n\s+to=\{`\$\{PATHS\.home\}\$\{addressHash\(program\.id\)\}`\}/);
+  });
+
+  it('are named by the text they show, then the program', () => {
+    const names = [...HTML.matchAll(/<a [^>]*href="\/#a=[^"]+"[^>]*>/g)].map((m) => m[0].match(/aria-label="([^"]+)"/)![1]);
+    expect(names.length).toBeGreaterThan(ATLAS.programs.length);
+    for (const name of names) expect(name.startsWith(`${t('atlasOpenScan')}: `), name).toBe(true);
+  });
+});
+
+describe('the filter', () => {
+  it('hides the entries it leaves out, and a link to an entry clears it first', () => {
+    const p = ATLAS.protocols[0];
+    expect(renderToStaticMarkup(<ProtocolEntry protocol={p} hidden />)).toMatch(/^<li hidden="">/);
+    expect(renderToStaticMarkup(<ProtocolEntry protocol={p} hidden={false} />)).toMatch(/^<li>/);
+    expect(SOURCE).toContain('const shown = new Set(matchProtocols(filter));');
+    expect(SOURCE).toContain('<ProtocolEntry key={p.slug} protocol={p} hidden={!shown.has(p)} />');
+    expect(SOURCE).toContain("const clearFilter = () => flushSync(() => setFilter(''));");
+    expect(SOURCE.match(/onOpen=\{clearFilter\}/g)).toHaveLength(2);
+    for (const name of ['SharedCard', 'ChangeRow']) expect(fn(name)).toMatch(/<Link\s+to=\{`\$\{PATHS\.atlas\}#\$\{protocol\.slug\}`\}\s+onClick=\{onOpen\}/);
   });
 });
 
@@ -137,6 +206,39 @@ describe('protocol entries', () => {
       const count = (key: 'atlasOwn' | 'atlasUses') => text.split(t(key)).length - 1;
       expect([count('atlasOwn'), count('atlasUses')], p.name).toEqual([p.programs.filter((x) => x.relation === 'own').length, p.programs.filter((x) => x.relation === 'uses').length]);
     });
+  });
+
+  it('are headings a screen reader can move between, with who can upgrade the programs one level below', () => {
+    ATLAS.protocols.forEach((p, i) => {
+      const headings = [...ENTRIES[i].matchAll(/<h([2-6])[^>]*>(.*?)<\/h\1>/g)].map((m) => [m[1], textOf(m[2])]);
+      expect(headings[0], p.name).toEqual(['3', p.name]);
+      expect(new Set(headings.slice(1).map(([level]) => level)), p.name).toEqual(new Set(['4']));
+    });
+  });
+
+  it('say who has to approve behind a config authority, or that it was not determined', () => {
+    expect(textOf(entryOf('drift'))).toContain(t('atlasConfigDao'));
+    expect(textOf(entryOf('jito'))).toContain(t('atlasConfigPda'));
+  });
+
+  it('show the note on a protocol with its program, and open Scan on it', () => {
+    const noted = ATLAS.protocols.filter((p) => p.note);
+    expect(noted.map((p) => p.slug)).toContain('drift');
+    for (const { slug, note } of noted) {
+      expect(textOf(entryOf(slug))).toContain(note!.text);
+      if (note!.program) expect(entryOf(slug)).toContain(`href="${PATHS.home}${addressHash(note!.program)}"`);
+      expect(PROGRAMS.has(note!.program ?? ''), slug).toBe(false);
+    }
+  });
+
+  it('keep the URL on the entry opened last, and on the one a link to Scan is followed from', () => {
+    expect(SOURCE).toContain('onToggle={onEntryToggle}');
+    expect(SOURCE).toContain('markPlace(entryHash(window.location.hash, entry.id, entry.open))');
+    expect(fn('ScanLink')).toContain("onClick={() => markPlace(entry ? `#${entry}` : '')}");
+    expect(fn('ProtocolEntry')).toContain('block={block} entry={protocol.slug}');
+    expect(fn('SharedCard')).not.toContain('entry=');
+    // The toggle event comes after the click, when another page may be open already: its URL is left alone.
+    expect(fn('markPlace')).toContain("if (parseRoute(pathname) === 'atlas' && next !== hash) window.history.replaceState(");
   });
 
   it('mark every inferred controller, and no other', () => {

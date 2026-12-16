@@ -1,7 +1,7 @@
 import { t, type Key } from '../copy';
-import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Atlas, type Control, type Counts, type Group, type Program, type Protocol } from '../data/atlas';
+import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Atlas, type ConfigKind, type Control, type Counts, type Group, type Program, type Protocol } from '../data/atlas';
 import { durationText, longDate, short } from '../lib/format';
-import type { Authority, SolanaReport } from '../lib/solana';
+import type { Authority, MemberKind, ScanOptions, SolanaReport } from '../lib/solana';
 import { controllerCounts, thresholdOf } from './verdict';
 
 // What the Atlas page derives from its data: which programs several protocols rely on, how a protocol's programs group
@@ -73,15 +73,17 @@ export function timeLockText(c: Control): string | null {
   return c.time_lock_seconds ? t('atlasLock', { duration: durationText(c.time_lock_seconds) }) : t('atlasLockNone');
 }
 
-const CONFIG: Readonly<Record<NonNullable<Control['config_authority_kind']>, Key>> = { single_key: 'atlasConfigKey', pda: 'atlasConfigPda', burned: 'atlasConfigBurned' };
+const CONFIG: Readonly<Record<ConfigKind, Key>> = { single_key: 'atlasConfigKey', pda: 'atlasConfigPda', burned: 'atlasConfigBurned' };
+/** For a program-derived config authority whose controller is known: who has to approve there. */
+const CONFIG_CONTROL: Readonly<Record<NonNullable<Control['config_authority_control']>, Key>> = { governance: 'atlasConfigDao', multisig: 'atlasConfigMultisig' };
 
 /** What else there is to know about who approves: members without a vote, and an address that can change the multisig
- *  without one. */
+ *  without a vote of its members. */
 export function approvalNotes(c: Control): string[] {
   const silent = isMultisig(c) ? c.members - c.voters : 0;
   return [
     ...(silent > 0 ? [silent === 1 ? t('atlasNonVotingOne') : t('atlasNonVoting', { n: silent })] : []),
-    ...(c.config_authority_kind ? [t(CONFIG[c.config_authority_kind])] : []),
+    ...(c.config_authority_kind ? [t(c.config_authority_control ? CONFIG_CONTROL[c.config_authority_control] : CONFIG[c.config_authority_kind])] : []),
   ];
 }
 
@@ -103,10 +105,12 @@ export function signersText(g: Group): string | null {
   return t('atlasSignersChangedBy', { since: SINCE, added: g.signers_added, removed: g.signers_removed });
 }
 
+const slotText = (slot: number): string => slot.toLocaleString('en-US');
+
 /** When the program was last deployed; null when its loader keeps no slot. */
 export function deployText(p: Program): string | null {
   if (p.last_deploy_date) return t('atlasDeployed', { date: longDate(p.last_deploy_date) });
-  return p.last_deploy_slot === null ? null : t('atlasDeployedSlot', { slot: p.last_deploy_slot.toLocaleString('en-US') });
+  return p.last_deploy_slot === null ? null : t('atlasDeployedSlot', { slot: slotText(p.last_deploy_slot) });
 }
 
 export type ControlBlock = { control: Control; address: string | null; group: Group | null; programs: { program: Program; runs: boolean }[] };
@@ -125,10 +129,26 @@ export function controlBlocks(protocol: Protocol): ControlBlock[] {
   return [...blocks.values()];
 }
 
-/** The protocols a filter text keeps: part of the name, whatever its case, or the whole address of one of its programs. */
+/** How many characters of an address a filter text needs before it is looked up as the start of one. */
+const ADDRESS_START = 4;
+
+/** The protocols a filter text keeps. Whatever its case: part of the protocol's name, of a label of its programs, or of the
+ *  note on it. In its exact case: the start of the address of one of its programs, or of the one the note is about. */
 export function matchProtocols(text: string): Protocol[] {
   const q = text.trim();
-  return ATLAS.protocols.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) || p.programs.some((x) => x.id === q));
+  const words = (s: string) => s.toLowerCase().includes(q.toLowerCase());
+  const address = (id: string) => q.length >= ADDRESS_START && id.startsWith(q);
+  return ATLAS.protocols.filter(
+    ({ name, programs, note }) =>
+      words(name) || programs.some((x) => words(PROGRAMS.get(x.id)!.label) || address(x.id)) || (note !== null && (words(note.text) || (note.program !== null && address(note.program)))),
+  );
+}
+
+/** The URL's fragment after a visitor opens or closes a protocol's entry: the entry opened last. Closing that entry takes
+ *  it out again. */
+export function entryHash(hash: string, slug: string, open: boolean): string {
+  if (open) return `#${slug}`;
+  return hash === `#${slug}` ? '' : hash;
 }
 
 export type Change = { program: Program; protocol: Protocol | null } & ({ kind: 'authority'; before: string | null; control: Control } | { kind: 'signers'; group: Group; before: Counts });
@@ -178,8 +198,23 @@ export type Fact = { label: Key; state: 'same' | 'differs' | 'not_read'; before:
  *  not_read: the program itself was not read. */
 export type Check = { result: 'same' | 'differs' | 'partial' | 'not_read'; facts: Fact[]; slot: bigint; at: number };
 
-/** Compares a Scan read of a program with its snapshot: the upgrade authority and, behind a multisig, the approvals,
- *  the number of members and the time lock. Which keys sign is not compared, since the snapshot lists none. */
+const CONFIG_IS: Readonly<Record<ConfigKind, Key>> = { single_key: 'atlasConfigIsKey', pda: 'atlasConfigIsPda', burned: 'atlasConfigIsBurned' };
+const configValue = (kind: ConfigKind | null) => t(kind ? CONFIG_IS[kind] : 'atlasNoValue');
+/** Scan's word for a key's kind as the data has it. */
+const configKind = (kind: MemberKind): ConfigKind => (kind === 'exposed' ? 'single_key' : kind);
+
+/** The last deploy: the snapshot's date, or its slot without one, beside the slot read now. */
+function deployFact(p: Program, now: number | undefined): Fact[] {
+  const { last_deploy_slot: slot, last_deploy_date: date } = p;
+  if (slot === null && now === undefined) return [];
+  const before = date ? longDate(date) : slot === null ? t('atlasNoValue') : t('atlasCheckSlot', { slot: slotText(slot) });
+  const state = now === undefined ? 'not_read' : now === slot ? 'same' : 'differs';
+  return [{ label: 'atlasCheckDeploy', state, before, now: now === undefined ? t('authNotRead') : state === 'same' ? before : t('atlasCheckSlot', { slot: slotText(now) }) }];
+}
+
+/** Compares a Scan read of a program with its snapshot: the upgrade authority, the slot of the last deploy and, behind a
+ *  multisig, the approvals, the number of members, the time lock and the kind of config authority. Which keys sign is not
+ *  compared, since the snapshot lists none. */
 export function compareWithSnapshot(p: Program, report: SolanaReport): Check {
   const read = { slot: report.read.slots.max, at: report.read.at };
   const control = report.kind === 'program' ? report.control : undefined;
@@ -194,6 +229,8 @@ export function compareWithSnapshot(p: Program, report: SolanaReport): Check {
       now: now === 'closed' ? t('vClosed') : address ? short(address) : t('atlasNoValue'),
     },
   ];
+  // A closed program has no deploy left to compare.
+  if (now !== 'closed') facts.push(...deployFact(p, report.kind === 'program' ? report.deploySlot : undefined));
   // Without an upgrade authority, or with a plain key as the new one, there is no multisig left to compare.
   const multisig = now !== null && now !== 'closed' && (now.kind === 'pda' || now.controller) ? now : null;
   if (isMultisig(p.control) && multisig) {
@@ -204,8 +241,27 @@ export function compareWithSnapshot(p: Program, report: SolanaReport): Check {
       fact('atlasApprovals', of(p.control.threshold, p.control.voters), counts && of(counts.m, counts.n)),
       fact('rowMembers', String(p.control.members), c && String(c.members.length)),
       fact('axisTimeLock', lockValue(p.control.time_lock_seconds), c && lockValue(c.timeLockSeconds)),
+      fact('atlasCheckConfig', configValue(p.control.config_authority_kind), c && configValue(c.configAuthority && configKind(c.configAuthority.kind))),
     );
   }
   const has = (state: Fact['state']) => facts.some((f) => f.state === state);
   return { result: has('differs') ? 'differs' : has('not_read') ? 'partial' : 'same', facts, ...read };
+}
+
+/** How long a check may take. Scan's controller lookup has a limit of its own; the account reads before it have none. */
+export const CHECK_MS = 20_000;
+
+/** Reads a program with Scan's read and compares it with its snapshot. 'failed' when the read fails, when `abort` aborts,
+ *  or when the read takes longer than CHECK_MS, which cancels it. */
+export async function checkProgram(program: Program, scan: (address: string, options: ScanOptions) => Promise<SolanaReport>, abort: AbortController): Promise<Check | 'failed'> {
+  const timer = setTimeout(() => abort.abort(), CHECK_MS);
+  try {
+    // Loading the chain SDK is part of the read and heeds no signal, so the abort ends the wait itself.
+    const stopped = new Promise<never>((_, reject) => abort.signal.addEventListener('abort', () => reject(abort.signal.reason)));
+    return compareWithSnapshot(program, await Promise.race([scan(program.id, { signal: abort.signal }), stopped]));
+  } catch {
+    return 'failed';
+  } finally {
+    clearTimeout(timer);
+  }
 }
