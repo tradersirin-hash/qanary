@@ -153,7 +153,7 @@ const copy = {
   censusReportLink: 'Read the full report: selection, method, sources and limits',
   censusHashLabel: 'SHA-256 of the private per-address output',
   censusHashNote:
-    'The full per-address output of this run is kept privately. The Atlas publishes part of it: who could upgrade each program in November 2026, and how many had to approve. The hash of the full output is published so it can be shown later to be unchanged.',
+    'The full per-address output of this run is kept privately. The Atlas and its data files publish part of it: who could upgrade each program in November 2026, the settings of the multisig behind it (approvals, members, time lock, config authority), whether the program was redeployed since, and, without token names, the controller accounts behind some token authorities. The hash of the full output is published so it can be shown later to be unchanged.',
   censusHashLink: 'See the hash line in the report',
   censusRerun:
     'The script and its inputs are in the repository, so anyone can re-run the census. A re-run differs where the chain has changed since slot {slot}.',

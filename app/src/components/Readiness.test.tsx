@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import raw from '../../../docs/readiness/2026-11.md?raw';
 import { t } from '../copy';
+import { ATLAS } from '../data/atlas';
 import { CENSUS, TOKEN_TABLE } from '../data/readiness';
 import { REPO_URL } from '../lib/links';
 import { PATHS } from '../lib/router';
@@ -41,6 +42,18 @@ describe('Readiness page', () => {
     expect(text.split(note)).toHaveLength(2);
     expect(tables.indexOf(note)).toBeGreaterThan(0);
     expect(tables.indexOf(note)).toBeLessThan(tables.indexOf(CENSUS.tables[4].title));
+  });
+
+  it('says which parts of the private output the Atlas and its data files publish: every field they hold of the November read', () => {
+    const published: Record<string, RegExp> = {
+      threshold: /approvals/, voters: /approvals/, members: /members/, time_lock_seconds: /time lock/, config_authority_kind: /config authority/, redeployed: /redeployed since/,
+    };
+    const note = t('censusHashNote');
+    const november = [...ATLAS.groups.flatMap((g) => Object.keys(g.before ?? {})), ...ATLAS.programs.flatMap((p) => Object.keys(p.changes ?? {}))];
+    for (const field of new Set(november)) if (field !== 'authority') expect(note, field).toMatch(published[field]);
+    expect(note).toContain('who could upgrade each program in November 2026');
+    // controllers.json has accounts behind authorities that control a token and no listed program.
+    expect(note).toContain('the controller accounts behind some token authorities');
   });
 
   it('links the report and its hash line, and shows the hash', () => {
