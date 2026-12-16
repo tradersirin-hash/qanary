@@ -588,7 +588,7 @@ describe('/watch end to end', () => {
     const accounts = recordedAccounts(MAIN);
     const helius = createCluster({ accounts, slot: 1 });
     const pub = createCluster({ accounts, slot: 1 });
-    const fetch = createFakeFetch([rpcRoute('https://mainnet.helius-rpc.com/', helius), rpcRoute('https://solana-rpc.publicnode.com', pub)]);
+    const fetch = createFakeFetch([rpcRoute('https://mainnet.helius-rpc.com/', helius), rpcRoute('https://api.mainnet-beta.solana.com', pub)]);
     const db = await freshDb();
     const config = testConfig(db, { HELIUS_API_KEY: 'test-key', DAILY_CREDIT_CAP: '100' });
     await store.setMeta(db, { rpc_day: String(store.dayOf(NOW)), rpc_credits: '100', rpc_mode: 'public' });

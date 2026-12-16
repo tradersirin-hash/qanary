@@ -4,7 +4,7 @@ import { BudgetError, createBudget } from '../src/budget.mjs';
 import { adminNotice } from '../src/messages.mjs';
 import { BACKOFF_MS, createChain, creditsToCommit } from '../src/rpc.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
-import { createCluster, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
+import { createCluster, publicnodeLimit, PUBLICNODE_ACCOUNTS, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
 import { addr, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
@@ -12,8 +12,8 @@ blockNetwork();
 const NOW = Date.UTC(2026, 10, 20, 12, 0, 0);
 const DAY = String(Math.floor(NOW / 86400000));
 const HELIUS = 'https://mainnet.helius-rpc.com/';
-const PUBLIC = 'https://solana-rpc.publicnode.com';
-const PUBLIC_2 = 'https://api.mainnet-beta.solana.com';
+const PUBLIC = 'https://api.mainnet-beta.solana.com';
+const PUBLIC_2 = 'https://solana-rpc.publicnode.com';
 const KEY = 'secret-test-key';
 const A = addr('subject-a');
 
@@ -92,6 +92,25 @@ describe('createChain on mainnet', () => {
     assert.deepEqual(chain.credits(), { usedToday: 0, used: 0, mode: 'public', reason: 'no_key' });
     assert.deepEqual(chain.notices(), [], 'no key is not news');
     assert.equal(chain.devnetConfirm, null);
+  });
+
+  it('reads full batches on the public RPCs although one of them refuses more than 10 accounts, also while Helius fails', async () => {
+    const subjects = Array.from({ length: 100 }, (_, i) => addr(`batch-${i}`));
+    for (const [label, env, heliusHook] of [
+      ['no key', {}, null],
+      ['Helius answers 503', { HELIUS_API_KEY: KEY }, RPC_ERRORS.server],
+      ['Helius answers 429', { HELIUS_API_KEY: KEY }, RPC_ERRORS.rateLimited],
+    ]) {
+      const e = endpoints({ heliusHook, public2Hook: publicnodeLimit });
+      for (const a of subjects) for (const c of [e.helius, e.pub, e.pub2]) c.accounts.set(a, account());
+      const chain = createChain(testConfig({ prepare() {} }, env), createBudget(), {}, { now: NOW, fetch: e.fetch });
+      for (const size of [100, 50, PUBLICNODE_ACCOUNTS + 1]) for (let i = 0; i < 3; i++) assert.equal((await chain.mainnet.getMultiple(subjects.slice(0, size))).accounts.length, size, label);
+      assert.equal(e.pub2.calls.length, 0, `${label}: no call is wasted on a refusal`);
+    }
+    // It stays the second one for what it does answer.
+    const e = endpoints({ publicHook: RPC_ERRORS.server, public2Hook: publicnodeLimit });
+    const chain = createChain(testConfig({ prepare() {} }), createBudget(), {}, { now: NOW, fetch: e.fetch });
+    assert.equal((await chain.mainnet.getMultiple([A])).accounts.length, 1);
   });
 
   it('retries a reply more than 150 slots below max_slot on the next endpoint, and raises max_slot', async () => {

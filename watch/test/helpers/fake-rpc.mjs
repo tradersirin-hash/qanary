@@ -102,6 +102,13 @@ export function rpcRoute(origin, cluster) {
   };
 }
 
+/** The most accounts solana-rpc.publicnode.com answers in one getMultipleAccounts call (read in December 2026). */
+export const PUBLICNODE_ACCOUNTS = 10;
+
+/** A cluster's hook that refuses more accounts than that, in the words of the real one. */
+export const publicnodeLimit = (method, params) =>
+  method === 'getMultipleAccounts' && params[0].length > PUBLICNODE_ACCOUNTS ? { status: 403, ...rpcError(-32602, `A maximum of ${PUBLICNODE_ACCOUNTS} accounts is allowed.`) } : null;
+
 export const RPC_ERRORS = {
   rateLimited: () => ({ status: 429, text: 'Too Many Requests' }),
   heliusLimit: () => rpcError(-32005, 'Too many requests'),

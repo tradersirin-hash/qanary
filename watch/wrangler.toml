@@ -22,8 +22,9 @@ database_id = "D1_DATABASE_ID_PLACEHOLDER"
 [vars]
 SCAN_BASE = "https://qanary.xyz/#a="
 BOUNTY_PAGE = "https://qanary.xyz/bounty"
-MAINNET_PUBLIC_RPC = "https://solana-rpc.publicnode.com"
-MAINNET_PUBLIC_RPC_2 = "https://api.mainnet-beta.solana.com"
+# In this order: Watch reads up to 100 accounts per call, and publicnode refuses more than 10.
+MAINNET_PUBLIC_RPC = "https://api.mainnet-beta.solana.com"
+MAINNET_PUBLIC_RPC_2 = "https://solana-rpc.publicnode.com"
 DEVNET_PUBLIC_RPC = "https://api.devnet.solana.com"
 # The public channel's @handle. While it is the placeholder, Watch posts nothing to a channel.
 CANARY_CHANNEL = "@<handle>"

@@ -15,7 +15,7 @@ import { betaCode, webhookSecret } from '../src/telegram.mjs';
 import { mint, patch, programData, splMultisig, systemAccount } from './helpers/accounts.mjs';
 import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork, createFakeFetch, createMeter, telegramErrors, telegramRoute } from './helpers/fake-fetch.mjs';
-import { addressOf, createCluster, loadFixture, recordedAccounts, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
+import { addressOf, createCluster, loadFixture, publicnodeLimit, recordedAccounts, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
 import { BOT_USERNAME, message } from './helpers/updates.mjs';
 import { ADMIN_CHAT, addr, BOT_TOKEN } from './helpers/world.mjs';
 
@@ -38,7 +38,8 @@ const total = (spent) => Object.values(spent).reduce((s, n) => s + n, 0);
 
 /**
  * A Worker with its env, a D1 shim, mainnet (the recorded accounts, behind Helius and both public RPCs), devnet
- * (the recorded canary, behind the public RPC and Helius devnet) and a Bot API that records what it is sent.
+ * (the recorded canary, behind the public RPC and Helius devnet) and a Bot API that records what it is sent. publicnode
+ * refuses calls of more than 10 accounts, as the real one does.
  * heliusHook(method, params) may return a reply for a mainnet Helius request (an error); telegram overrides Bot API
  * handlers.
  */
@@ -76,7 +77,7 @@ function world({ env = {}, helius = true, heliusHook = null, telegram = {} } = {
           return heliusHook?.(call.json.method, call.json.params) ?? mainnet.answer(call.json.method, call.json.params);
         },
       },
-      rpcRoute('https://solana-rpc.publicnode.com', mainnet),
+      { match: 'https://solana-rpc.publicnode.com', respond: ({ json }) => publicnodeLimit(json.method, json.params) ?? mainnet.answer(json.method, json.params) },
       rpcRoute('https://api.mainnet-beta.solana.com', mainnet),
       rpcRoute('https://api.devnet.solana.com', devnet),
       rpcRoute('https://devnet.helius-rpc.com/', devnetConfirm),
@@ -585,11 +586,23 @@ describe('RPC endpoints and Helius credits', () => {
     const t = await w.tick(T0);
     assert.equal(t.mode, 'public');
     assert.deepEqual(w.heliusCalls, []);
-    assert.ok(w.rpc('https://solana-rpc.publicnode.com').length >= 3);
+    assert.ok(w.rpc('https://api.mainnet-beta.solana.com').length >= 3);
     assert.equal(w.meta().rpc_mode, 'public');
     assert.equal(w.meta().stride, '2');
     assert.equal(w.meta().rpc_credits ?? '0', '0');
     assert.equal(w.rpc('https://devnet.helius-rpc.com/').length, 0);
+  });
+
+  it('reads every address due, in full batches, while Helius fails and without a key', async () => {
+    for (const options of [{ heliusHook: () => RPC_ERRORS.server() }, { helius: false }]) {
+      const w = world(options);
+      await store.migrate(w.db);
+      addWallets(w, 180, { at: T0 });
+      const t = await w.tick(T0);
+      assert.deepEqual([t.subjects, t.calls], [180, 2], 'a call of 100 addresses and one of 80');
+      assert.equal(new Set(w.rpc('https://api.mainnet-beta.solana.com').flatMap((c) => c.json.params[0])).size, 180);
+      assert.equal(w.rpc('https://solana-rpc.publicnode.com').length, 0);
+    }
   });
 
   it('leaves Helius for an hour after a 429, tells the admin once and doubles the stride', async () => {

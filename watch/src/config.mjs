@@ -1,11 +1,13 @@
 // The Worker's configuration from its env: secrets (dashboard only), the vars of wrangler.toml and the D1 binding.
 // loadConfig returns null while a required secret is missing, so the Worker answers 503 and the tick exits.
 
+// The first public RPC takes the calls of 100 and 50 accounts Watch makes (budget.PER_CALL), without a Helius key and when
+// Helius fails. publicnode refuses calls of more than 10 accounts (HTTP 403), so it is the second one.
 const DEFAULTS = Object.freeze({
   SCAN_BASE: 'https://qanary.xyz/#a=',
   BOUNTY_PAGE: 'https://qanary.xyz/bounty',
-  MAINNET_PUBLIC_RPC: 'https://solana-rpc.publicnode.com',
-  MAINNET_PUBLIC_RPC_2: 'https://api.mainnet-beta.solana.com',
+  MAINNET_PUBLIC_RPC: 'https://api.mainnet-beta.solana.com',
+  MAINNET_PUBLIC_RPC_2: 'https://solana-rpc.publicnode.com',
   DEVNET_PUBLIC_RPC: 'https://api.devnet.solana.com',
 });
 

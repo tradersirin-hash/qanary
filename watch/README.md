@@ -66,7 +66,7 @@ Telling a key from a program-derived address costs CPU, so one tick, or one `/wa
 ## What Watch reads
 
 - Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads v4, Squads v3 and Coral multisigs and stake pools (bytes 0 to 4096).
-- Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`solana-rpc.publicnode.com`, then `api.mainnet-beta.solana.com`) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
+- Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`api.mainnet-beta.solana.com`, then `solana-rpc.publicnode.com`, which answers at most 10 accounts per call) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
 - The devnet canary on the public devnet RPC, and the same accounts on Helius devnet to confirm a change of status.
 - Telegram updates of two kinds: commands sent to the bot, and the bot's own membership in a chat. In groups, privacy mode stays on, so Watch sees commands and not the conversation.
 

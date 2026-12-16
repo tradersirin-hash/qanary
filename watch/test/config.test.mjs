@@ -32,17 +32,19 @@ describe('loadConfig', () => {
   it('reads the public RPCs when there is no Helius key, and has no second canary provider then', () => {
     const c = loadConfig({ ...base, ...wranglerVars() });
     assert.equal(c.heliusKey, null);
-    assert.deepEqual(c.mainnet, ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com']);
+    // The first one answers 100 accounts in one call, the most Watch asks for; publicnode refuses more than 10.
+    assert.deepEqual(c.mainnet, ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com']);
+    assert.deepEqual(loadConfig(base).mainnet, c.mainnet, 'the defaults, without the vars');
     assert.deepEqual(c.devnet, { primary: 'https://api.devnet.solana.com', confirm: null });
   });
 
   it('builds both Helius URLs from HELIUS_API_KEY, Helius first on mainnet', () => {
     const c = loadConfig({ ...base, ...wranglerVars(), HELIUS_API_KEY: 'test-key/with?chars' });
-    assert.deepEqual(c.mainnet, ['https://mainnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars', 'https://solana-rpc.publicnode.com']);
+    assert.deepEqual(c.mainnet, ['https://mainnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars', 'https://api.mainnet-beta.solana.com']);
     assert.equal(c.devnet.primary, 'https://api.devnet.solana.com');
     assert.equal(c.devnet.confirm, 'https://devnet.helius-rpc.com/?api-key=test-key%2Fwith%3Fchars');
     // Both public RPCs stay available for the hours the credit cap or a backoff keeps Watch off Helius.
-    assert.deepEqual(c.mainnetPublic, ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com']);
+    assert.deepEqual(c.mainnetPublic, ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com']);
   });
 
   it('takes the wrangler.toml vars as the defaults say, and treats the channel placeholder as no channel', () => {
