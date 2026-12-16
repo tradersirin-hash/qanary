@@ -88,7 +88,7 @@ The button on a card runs Scan's read of that program in your browser, against t
 
 ## How to rerun it
 
-From `app/`, with Node 22 and the dependencies installed:
+From `app/`, with Node 22.18 or newer and the dependencies installed:
 
 ```bash
 # 1. Read the programs again. This uses public RPC endpoints and pauses between requests.
@@ -97,11 +97,16 @@ node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-11.json --out <now
 # 2. Build the page's data from that read and an earlier one of the same list.
 node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results <now.json> --before <earlier.json>
 
-# 3. Check that the rows, the counts and the totals agree.
+# 3. Draw the image of the page's link card again (public/og-atlas.png). It shows a figure of the new data.
+node scripts/og-card.mjs
+
+# 4. Check that the rows, the counts and the totals agree, and that the image shows the current figure.
 npm test
 ```
 
 Keep the outputs of `readiness.mjs` outside the repository: you need the latest one as `--before` for the next read. If `atlas.mjs` stops because a multisig differs from the results, it changed between the two steps; run `readiness.mjs` again.
+
+`og-card.mjs` draws the card in headless Microsoft Edge on Windows, with the fonts of the site from Google Fonts; `--browser <file>` names another Chromium browser. The words on the image and its alt text are in `app/src/pageCards.ts` and take their figure from `atlas.json`. The script stores the alt text in the PNG, and a test fails when it differs from the current one. Look at the image before you commit it.
 
 ## Limits
 
