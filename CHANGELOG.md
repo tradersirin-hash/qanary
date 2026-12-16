@@ -36,6 +36,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ### Fixed
 
+- The Watch deploy job looks for a database id in `wrangler.toml`. It looked for a placeholder anywhere in the file, and a comment held the same word, so it would have skipped every deploy. (8771f13)
 - A link on another page that opens the scanner with an address starts the scan, also when the last scan of that address failed. Before, it only opened the scanner. It also opens the scanner at the result, which starts below the first screen, and not at the top of the page. (1840844, a66a6a9, 6d398c0)
 - A link to a section that the page hides, such as an Atlas entry the filter leaves out, moves the focus to the page title instead of nowhere. (bf6bc96)
 - Watch reads `api.mainnet-beta.solana.com` first among the public RPCs, without a Helius key and when Helius fails. It read `solana-rpc.publicnode.com` first, which refuses calls of more than 10 accounts, while Watch asks for up to 100, so Watch read little or nothing from it. (aceb685)
