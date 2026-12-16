@@ -21,6 +21,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - The migration page lists the Solana Foundation's posts of 9 and 14 December 2026, the public code of the PQ Key Registry, and what the Foundation says about proving ownership from a seed. (62048a3, 6e3a98c)
 - The migration page has an answer for the step "Plan published". A search of public pages on 16 December 2026 found no dated plan by a team for its upgrade keys. It covered all 25 protocols of the Atlas. A plan may exist that the search did not find. The row counts protocols, not programs, and names none. Its counts are in `app/src/data/pq-plans.json`, and `docs/pq-migration.md` says which pages and words were searched, what counts as a plan and what the search can miss. (b881e64, 7355d6b)
 - The Roadmap page has an entry for the Atlas, which also mentions the migration page, and names the Atlas among what is free to use. (ccc7111, 7355d6b)
+- Watch writes into the topics of a Telegram group: it answers a command in the topic where it was sent, and the daily canary line and a group's alerts go to the topic set for them. When that topic was deleted or closed, the message goes to the General topic. (164f014)
 
 ### Changed
 
