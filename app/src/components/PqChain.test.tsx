@@ -106,9 +106,9 @@ describe('the part of /qday read from the chain', () => {
     const [a, b, c, d] = [made('2031-03-04', 12, 0, 0), made('2031-04-05', 12, 0, 2), made('2031-05-06', 14, 3, 1), made('2031-06-07', 14, 3, 0)];
     const answer = (last: PlanSearch, ...earlier: PlanSearch[]) => textOf(renderToStaticMarkup(<PlanRow last={last} earlier={earlier} />)).replace(`${t('migPlan')}${t('migPlanAbout')}`, '');
     expect(answer(a)).toBe(planText(a));
-    expect(answer(b, a)).toBe(`${planText(b)}Earlier searches: 4 March 2031, none found in 12 protocols.`);
-    // Plans show with the day they were first found, the searches before it keep their answer, and each counts the protocols it read.
-    expect(answer(d, a, b, c)).toContain('Earlier searches: 4 March 2031, none found in 12 protocols; 5 April 2031, none found in 10 protocols; 6 May 2031, 3 found in 13 protocols.');
+    expect(answer(b, a)).toBe(`${planText(b)}Earlier searches: 4 March 2031, found for none of 12 protocols.`);
+    // A plan shows with the day it was first found, the searches before it keep their answer, and each counts the protocols it read.
+    expect(answer(d, a, b, c)).toContain('Earlier searches: 4 March 2031, found for none of 12 protocols; 5 April 2031, found for none of 10 protocols; 6 May 2031, found for 3 of 13 protocols.');
     const keys = ['migPlanEarlier', 'migPlanEarlierNone', 'migPlanEarlierFound'] as const;
     for (const key of keys) expect(t(key), key).not.toMatch(/\d|\b(first|only|protected|secured?|safe|ready)\b/i);
   });

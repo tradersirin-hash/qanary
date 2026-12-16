@@ -38,7 +38,7 @@ const Stated = ({ urls }: { urls: string[] }) => (
   </Evidence>
 );
 
-/** What a search found, as one entry of the line with the earlier ones: its day, the plans, and the protocols it could read. */
+/** What a search found, as one entry of the line with the earlier ones: its day, for how many protocols it found a plan, and how many it could read. */
 const searchText = ({ searched_at, plan_published: n, protocols, not_searched }: PlanSearch) =>
   t(n === 0 ? 'migPlanEarlierNone' : 'migPlanEarlierFound', { date: longDate(searched_at), n, searched: protocols - not_searched });
 

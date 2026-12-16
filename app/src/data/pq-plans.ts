@@ -7,7 +7,7 @@ import raw from './pq-plans.json';
 // holds no list of answers by protocol: next to a name, "no page found" would read as "no plan". pq-plans.test.ts checks the counts.
 
 export type PlanSearch = {
-  /** The version of these fields and of the rules the search was made with. */
+  /** The version of these fields and of the rules: at the top of the file today's, in the history the one the search was made with. */
   schema: number;
   /** The day of the search, YYYY-MM-DD. */
   searched_at: string;

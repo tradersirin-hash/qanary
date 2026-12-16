@@ -122,7 +122,7 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 | `plan_published` | For how many a page that counts was found |
 | `no_page_found` | For how many the search found no such page |
 | `not_searched` | For how many neither the official site nor current docs or a blog could be read |
-| `history` | The same fields for every search so far, oldest first, the last one included. Each entry keeps the `schema` it was made with |
+| `history` | The same fields for every search so far, oldest first, the last one included. Each entry keeps the `schema` it was made with: 1 for the search of 16 December 2026, which was made before there was a history |
 
 ## The PQ Key Registry
 

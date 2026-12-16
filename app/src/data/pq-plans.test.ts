@@ -21,9 +21,14 @@ describe('pq-plans.json', () => {
   });
 
   it('keeps every search, oldest first, with the last one at the end and at the top', () => {
-    expect(PLAN_HISTORY.at(-1)).toEqual(PLANS);
+    // An entry keeps the schema it was made with, so the one at the top can be newer.
+    expect(PLAN_HISTORY.at(-1)).toEqual({ ...PLANS, schema: expect.any(Number) });
     const days = PLAN_HISTORY.map((s) => s.searched_at);
     expect(days).toEqual([...new Set(days)].sort());
+  });
+
+  it('keeps the search from before there was a history as it was published', () => {
+    expect(PLAN_HISTORY[0]).toEqual({ schema: 1, searched_at: '2026-12-16', protocols: 25, plan_published: 0, no_page_found: 25, not_searched: 0 });
   });
 
   it('gives every protocol of the Atlas one answer', () => {

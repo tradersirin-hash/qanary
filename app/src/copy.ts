@@ -728,8 +728,8 @@ const copy = {
   migPlanNote:
     'Searched: {n} of {total} protocols. This row counts protocols, not programs. A plan may exist that this search did not find. A plan for wallets, for a whole company or for the network does not count as one.',
   migPlanEarlier: 'Earlier searches: {list}.', // from the second search on
-  migPlanEarlierNone: '{date}, none found in {searched} protocols',
-  migPlanEarlierFound: '{date}, {n} found in {searched} protocols',
+  migPlanEarlierNone: '{date}, found for none of {searched} protocols',
+  migPlanEarlierFound: '{date}, found for {n} of {searched} protocols',
   migBackup: 'Backup key on record',
   migBackupAbout: 'A post-quantum key is registered next to the Ed25519 key.',
   migBackupValue: 'Not available yet',
