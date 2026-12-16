@@ -100,7 +100,7 @@ node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results 
 # 3. Draw the image of the page's link card again (public/og-atlas.png). It shows a figure of the new data.
 node scripts/og-card.mjs
 
-# 4. Check that the rows, the counts and the totals agree, and that the image shows the current figure.
+# 4. Check that the rows, the counts and the totals agree, and that the image was drawn from the current figure.
 npm test
 ```
 
