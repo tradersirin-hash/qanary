@@ -153,6 +153,8 @@ export default function App() {
   const scanAbort = useRef<AbortController | null>(null);
   // The last scanned address, put back into the URL (#a=) whenever the scanner page is shown again.
   const lastScanned = useRef('');
+  // Whether the page holds its result, or is still reading it: a link to the same address then scans nothing again.
+  const holdsLast = useRef(false);
   const wallet = useWallet();
   const canary = useCanary(CANARY_PAGES.has(route));
   const vaultCanary = useCanary(!SAME_CLUSTER && route === 'vault', VAULT_CLUSTER);
@@ -206,6 +208,7 @@ export default function App() {
     setResult(null);
     setStage(null);
     if (!detected) {
+      holdsLast.current = false;
       setError('invalid');
       setLoading(false);
       return;
@@ -213,6 +216,7 @@ export default function App() {
     setError(null);
     setInput(detected.value);
     lastScanned.current = detected.value;
+    holdsLast.current = true;
     writeQuery(detected.value);
     setLoading(true);
     try {
@@ -234,18 +238,21 @@ export default function App() {
         countScan();
       }
     } catch {
-      if (id === latestScan.current) setError('networkError');
+      if (id === latestScan.current) {
+        holdsLast.current = false;
+        setError('networkError');
+      }
     } finally {
       if (id === latestScan.current) setLoading(false);
     }
   }, []);
 
   // The scanner page opens by a page load, a link on another page (/#a=ADDRESS) or the browser's history: a new address
-  // in the URL is scanned, otherwise the last one scanned goes back into it. A layout effect, so the result for another
-  // address is never painted first.
+  // in the URL is scanned, and so is the last one when its scan failed; otherwise the last one scanned goes back into
+  // it. A layout effect, so the result for another address is never painted first.
   useLayoutEffect(() => {
     if (route !== 'home') return;
-    const open = onScannerOpen(window.location.search, window.location.hash, lastScanned.current);
+    const open = onScannerOpen(window.location.search, window.location.hash, lastScanned.current, holdsLast.current);
     if (open && 'scan' in open) void scan(open.scan);
     else if (open) writeQuery(open.restore);
   }, [route, scan]);
@@ -255,7 +262,7 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => {
       if (parseRoute(window.location.pathname) !== 'home') return;
-      const next = addressOnHashChange(window.location.search, window.location.hash, lastScanned.current);
+      const next = addressOnHashChange(window.location.search, window.location.hash, holdsLast.current ? lastScanned.current : '');
       if (next) void scan(next);
     };
     window.addEventListener('hashchange', onHashChange);

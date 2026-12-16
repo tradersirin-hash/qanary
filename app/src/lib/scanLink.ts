@@ -26,10 +26,11 @@ export function addressOnHashChange(search: string, hash: string, lastScanned: s
 }
 
 /** What the scanner page does with its URL when it opens: after a page load, a link on another page (/#a=ADDRESS) or the
- *  browser's history. An address that differs from the last one scanned is scanned. Otherwise the last one scanned,
- *  whose result the page still holds, goes back into the URL. Null when there is neither. */
-export function onScannerOpen(search: string, hash: string, lastScanned: string): { scan: string } | { restore: string } | null {
-  const next = addressOnHashChange(search, hash, lastScanned);
+ *  browser's history. `held`: the page still holds the result of the last scan, or that scan is running; not so after a
+ *  failed read or an invalid entry. The URL's address is scanned unless the page holds its result. Without one, the last
+ *  address scanned goes back into the URL. Null when there is neither. */
+export function onScannerOpen(search: string, hash: string, lastScanned: string, held: boolean): { scan: string } | { restore: string } | null {
+  const next = addressOnHashChange(search, hash, held ? lastScanned : '');
   if (next) return { scan: next };
   return lastScanned ? { restore: lastScanned } : null;
 }

@@ -57,26 +57,41 @@ describe('scan links keep the address in the fragment', () => {
 
 describe('opening the scanner page', () => {
   it('scans the address a link on another page, a page load or the history brings', () => {
-    expect(onScannerOpen('', `#a=${SOL}`, '')).toEqual({ scan: SOL });
+    expect(onScannerOpen('', `#a=${SOL}`, '', false)).toEqual({ scan: SOL });
     // An earlier scan must not put its own address back over the new one.
-    expect(onScannerOpen('', `#a=${SOL}`, EVM)).toEqual({ scan: SOL });
-    expect(onScannerOpen('?ref=x', addressHash(EVM), SOL)).toEqual({ scan: EVM });
+    expect(onScannerOpen('', `#a=${SOL}`, EVM, true)).toEqual({ scan: SOL });
+    expect(onScannerOpen('?ref=x', addressHash(EVM), SOL, true)).toEqual({ scan: EVM });
   });
 
   it('scans nothing again when the page still holds the result, and puts its address back into the URL', () => {
-    expect(onScannerOpen('', `#a=${SOL}`, SOL)).toEqual({ restore: SOL });
-    expect(onScannerOpen('', '', SOL)).toEqual({ restore: SOL });
+    expect(onScannerOpen('', `#a=${SOL}`, SOL, true)).toEqual({ restore: SOL });
+    expect(onScannerOpen('', '', SOL, true)).toEqual({ restore: SOL });
+  });
+
+  it('scans the same address again when the page does not hold its result: the last read failed, or an invalid entry replaced it', () => {
+    expect(onScannerOpen('', `#a=${SOL}`, SOL, false)).toEqual({ scan: SOL });
+    // Without an address in the URL there is nothing a link asks for.
+    expect(onScannerOpen('', '', SOL, false)).toEqual({ restore: SOL });
   });
 
   it('does nothing without an address', () => {
-    expect(onScannerOpen('', '', '')).toBeNull();
-    expect(onScannerOpen('', '#main', '')).toBeNull();
+    expect(onScannerOpen('', '', '', false)).toBeNull();
+    expect(onScannerOpen('', '#main', '', false)).toBeNull();
+  });
+
+  it('App holds the last address from the start of its scan until that scan fails or an invalid entry replaces it', () => {
+    const scan = appSource.replace(/\r\n/g, '\n').match(/const scan = useCallback\(([\s\S]*?)\n {2}\}, \[\]\);/)![1];
+    const [invalid, rest] = scan.split("setError('invalid');");
+    expect(invalid.match(/holdsLast\.current = \w+/g)).toEqual(['holdsLast.current = false']);
+    const [running, failed] = rest.split('} catch {');
+    expect(running.match(/holdsLast\.current = \w+/g)).toEqual(['holdsLast.current = true']);
+    expect(failed).toMatch(/if \(id === latestScan\.current\) \{\n\s+holdsLast\.current = false;\n\s+setError\('networkError'\);/);
   });
 
   it('runs in App whenever the route becomes the scanner page, and nothing else writes the last address back', () => {
     const src = appSource.replace(/\r\n/g, '\n');
     const effect = src.match(/useLayoutEffect\(\(\) => \{\n {4}if \(route !== 'home'\) return;\n([\s\S]*?)\n {2}\}, \[route, scan\]\);/)?.[1];
-    expect(effect).toContain('onScannerOpen(window.location.search, window.location.hash, lastScanned.current)');
+    expect(effect).toContain('onScannerOpen(window.location.search, window.location.hash, lastScanned.current, holdsLast.current)');
     expect(effect).toContain('void scan(open.scan)');
     expect(effect).toContain('writeQuery(open.restore)');
     expect(src).not.toContain('writeQuery(lastScanned.current)');
