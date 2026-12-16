@@ -22,7 +22,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 /** The day the list was read, from its protocols' tvl_read_at: they must all share one UTC day. */
-function listDay(protocols) {
+export function listDay(protocols) {
   const days = [...new Set(protocols.map((p) => String(p.tvl_read_at).slice(0, 10)))];
   const [year, month, day] = (days[0] ?? '').split('-').map(Number);
   if (days.length !== 1 || !year || !MONTHS[month - 1] || !day) throw new Error(`the list has no single read date: ${days.join(', ')}`);

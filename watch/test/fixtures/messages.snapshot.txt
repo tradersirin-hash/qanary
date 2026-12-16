@@ -988,7 +988,7 @@ verified on-chain: read from the account itself at a finalized slot;
 inferred from history: read from recent transactions, not from an account;
 not identified: Watch could not tell who controls the address.
 
-Limits: 20 addresses per chat, 5 of them wallets; 30 /watch per chat per UTC day; 10 commands per minute.
+Limits: 100 addresses per chat, 5 of them wallets; 30 /watch per chat per UTC day; 10 commands per minute.
 Latency: Watch reads finalized state about once a minute. With many addresses a full pass takes a few minutes; a change that is undone between two reads is not seen, and a scheduled read can be skipped.
 In a group, /watch, /unwatch and /stop need a chat admin.
 Free while in beta.

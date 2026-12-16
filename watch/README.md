@@ -112,7 +112,7 @@ Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and c
 
 | Limit | Default | Setting |
 |---|---|---|
-| Addresses per chat | 20, of them at most 5 wallets; multisigs followed through a program, mint or stake pool do not count | `MAX_WATCHES_PER_CHAT`, `MAX_WALLETS_PER_CHAT` |
+| Addresses per chat | 100, of them at most 5 wallets; multisigs followed through a program, mint or stake pool do not count | `MAX_WATCHES_PER_CHAT`, `MAX_WALLETS_PER_CHAT` |
 | `/watch` per chat | 30 per UTC day | `ADDS_PER_CHAT_PER_DAY` |
 | Commands per chat | 10 per minute | `COMMANDS_PER_CHAT_PER_MIN` |
 | Addresses in all | 2,000, of them at most 300 wallets | `MAX_SUBJECTS`, `MAX_WALLETS` |

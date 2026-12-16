@@ -1,0 +1,77 @@
+{
+ "read_at": "2026-12-16T22:00:42.739Z",
+ "slot": 482361910,
+ "pools": {
+  "2aMLkB5p5gVvCwKkdSo5eZAL1WwhZbxezQr1wxiynRhq": {
+   "manager": "GnTFrdUzWgdbfXVYZiGQn56e9HXiqYCBbHRZTmxcz6Fs",
+   "staker": "57V86ZRddiL4LCmVobuLybnGaxpFj41K8ZgeGwoUpyBa",
+   "stake_deposit": "3PsXP9ZjTAjWqM4YQJsKuT3DcyhqHaJ8vrXRfMf68Xoy"
+  },
+  "2iZHumJq19hyCYkD3xFoZ6dbiFbJ5nqbwALMdJBYQsJa": {
+   "manager": "8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv",
+   "staker": "57V86ZRddiL4LCmVobuLybnGaxpFj41K8ZgeGwoUpyBa",
+   "stake_deposit": "5qCzn63TnAS24QL4AQC6TA4ZAQt4WR3unZDYKp2dTsVM"
+  },
+  "3wK2g8ZdzAH8FJ7PKr2RcvGh7V9VYson5hrVsJM5Lmws": {
+   "manager": "8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv",
+   "staker": "57V86ZRddiL4LCmVobuLybnGaxpFj41K8ZgeGwoUpyBa",
+   "stake_deposit": "G7Py7AJd8SGgjpWw7T5JXj9758QmVJffYHzRj9i7JqoK"
+  },
+  "8VpRhuxa7sUUepdY3kQiTmX9rS5vx4WgaXiAnXq4KCtr": {
+   "manager": "8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv",
+   "staker": "57V86ZRddiL4LCmVobuLybnGaxpFj41K8ZgeGwoUpyBa",
+   "stake_deposit": "HTKRKG472CK7RuoBBgMHGyDip8RHH8pk5ukSmfWTb4iM"
+  },
+  "9mhGNSPArRMHpLDMSmxAvuoizBqtBGqYdT8WGuqgxNdn": {
+   "manager": "8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv",
+   "staker": "57V86ZRddiL4LCmVobuLybnGaxpFj41K8ZgeGwoUpyBa",
+   "stake_deposit": "7PTvgktZK4Eq9N5FZcyDQbhX5sDhpZo2Tz23ahcr7ZJt"
+  },
+  "CtMyWsrUtAwXWiGr9WjHT5fC3p3fgV8cyGpLTo2LJzG1": {
+   "manager": "BvcR2NhG9KC8aFoDtPTJGHxqaEUhHD8MvMCUSku6NUiN",
+   "staker": "Fs7cpbxQp5eCTwmF7y7hEAydpkTMRSiV2bu3z5JpUMi6",
+   "stake_deposit": "GCjhUMwq9TxMDG6omiWq2qmjikSDE6jEqU7M6HQA16nT"
+  },
+  "Fu9BYC6tWBo1KMKaP3CFoKfRhqv9akmy3DuYwnCyWiyC": {
+   "manager": "F3yy3FVpwq9MV321AzALFcDWZp9XBBHbMas3t4AtEtCW",
+   "staker": "7TiPpyvDqqdEZtTDZ6QWFVMo5pDx7d6EctJcjTbV6eN7",
+   "stake_deposit": "2LfSHWRxKgs7gRiikxJsetXov8aKkXKLqhXdLAKBzW5V"
+  },
+  "Hr9pzexrBge3vgmBNRR8u42CNQgBXdHm4UkUN2DH4a7r": {
+   "manager": "E225dEh1dSTAXkxAmkD59pjcd8F27Utkn5MjJz3BZ5gt",
+   "staker": "GBJ4MZe8fqpA6UVgjh19BwJPMb79KDfMv78XnFVxgH2Q",
+   "stake_deposit": "6ZAm8uw4L4PaJFDDxDGtvA4eEZdDfVPyqmHEDqku1hcA"
+  },
+  "Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb": {
+   "manager": "5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF",
+   "staker": "9BAmGVLGxzqct6bkgjWmKSv3BFB6iKYXNBQp8GWG1LDY",
+   "stake_deposit": "6hg6RMfjn3QSW6MdjH2Dg3dhF9XsVEE8CQXhjYwkRCiK"
+  },
+  "aero2ePURjuEgLKTzcUmF6RypBncBGd7pMUYCoSsVJ6": {
+   "manager": "7LqSTwcwHodtrRmPWkptKWraELTW2DpchzRWhdoS4HH1",
+   "staker": "2eUSMyDivbUy7H1fq6Rz6umm52QRYLcpaocicgy7ggGs",
+   "stake_deposit": "4Y6XeEZ2Dg2zXU9NJgdmAG9xpwAsNusLReSTLzJxtZJ8"
+  },
+  "pSPcvR8GmG9aKDUbn9nbKYjkxt9hxMS7kF1qqKJaPqJ": {
+   "manager": "87RkDTy3dEsEP9Rbfb4KoFHuQ2JNvT4xnagQLL6DKCH9",
+   "staker": "7QNebA2TGunDiiX8gpSvo2QJKck6nPYLisSMEGTQZv7g",
+   "stake_deposit": "31uA4gEUEEiM574TMAW1D8D5ePHZEPn2L18wKDXVeM3n"
+  },
+  "phasejkG1akKgqkLvfWzWY17evnH6mSWznnUspmpyeG": {
+   "manager": "7LqSTwcwHodtrRmPWkptKWraELTW2DpchzRWhdoS4HH1",
+   "staker": "DBkWPCPnGVVERwXokQWcxLwzN2bkPeD7iHAzRijm4FDp",
+   "stake_deposit": "DTws8vTwkJ1U1gpfgtbLsxydVgnDkLBoB9n1KYvw27BT"
+  },
+  "pyZMBjpWsVjKANAYK5mpNbKiws2krjRPZ2N2UYCSnbP": {
+   "manager": "8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv",
+   "staker": "57V86ZRddiL4LCmVobuLybnGaxpFj41K8ZgeGwoUpyBa",
+   "stake_deposit": "E4RWxEAxuxtwmfqJ9JVBS3Mmz4j9P66VknfzzXm3uXuv"
+  }
+ },
+ "controllers": {
+  "7LqSTwcwHodtrRmPWkptKWraELTW2DpchzRWhdoS4HH1": "GRe1iCBEeAMdEeFmEMavgXJE8Uk8tU82pyxZ4iXXAD1v",
+  "87RkDTy3dEsEP9Rbfb4KoFHuQ2JNvT4xnagQLL6DKCH9": "8PifZPW86wSNkoDrEm3n2DHLaekBNUUXYr1VXAPjtkDx",
+  "8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv": "8EamQU8L2ubwC4FHMxf5BfinEkUFknboK7gpPzvshWyo",
+  "GnTFrdUzWgdbfXVYZiGQn56e9HXiqYCBbHRZTmxcz6Fs": "A43j4x8mTpJ1rNjCnNR7NRtKx98PHDnzT2rFZuzZn2RJ"
+ }
+}

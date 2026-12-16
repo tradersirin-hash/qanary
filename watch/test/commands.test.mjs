@@ -25,6 +25,10 @@ const programFound = (a) => ({
 });
 const walletFound = (a) => ({ subject: { address: a, kind: 'wallet', poll_address: a, slice: 'head', fp: '-', slot: 100, authority: null }, baselineFacts: { exists: false, slot: 100 } });
 
+/** When the i-th of many /watch is sent: 61 s after the one before, and on the next day once a chat has sent the most a
+ *  UTC day allows. */
+const spread = (i) => NOW + Math.floor(i / DEFAULT_LIMITS.addsPerChatPerDay) * 86400000 + (i % DEFAULT_LIMITS.addsPerChatPerDay) * 61000;
+
 /**
  * A Watch with a migrated D1 shim. `send(text, opts)` runs a message update through handleUpdate with a clock that
  * moves 61 s per update (so the per-minute limit stays out of the way unless a test pins `at`). `identify` answers
@@ -188,11 +192,12 @@ describe('/watch and /unwatch', () => {
 });
 
 describe('limits', () => {
-  it('refuses the 21st watch of a chat before reading the chain', async () => {
+  it('refuses one watch more than a chat may have, before reading the chain', async () => {
     const w = await world({ open: true });
-    for (let i = 0; i < 20; i++) assert.match(w.textOf(await w.send(`/watch ${addr(`p${i}`)}`)), /Now watching/);
-    assert.equal(w.textOf(await w.send(`/watch ${addr('p20')}`)), REPLIES.limitWatches(20));
-    assert.equal(w.identified.length, 20);
+    const limit = DEFAULT_LIMITS.maxWatchesPerChat;
+    for (let i = 0; i < limit; i++) assert.match(w.textOf(await w.send(`/watch ${addr(`p${i}`)}`, { at: spread(i) })), /Now watching/);
+    assert.equal(w.textOf(await w.send(`/watch ${addr(`p${limit}`)}`, { at: spread(limit) })), REPLIES.limitWatches(limit));
+    assert.equal(w.identified.length, limit);
     assert.match(w.textOf(await w.send('/watch canary')), /Canary/, 'the canary does not count');
   });
 
@@ -360,7 +365,7 @@ describe('deep links and other commands', () => {
       const account = squadsV4({ createKey: addr('list-create-key'), threshold: 1, configAuthority: addr(`list-config-${i}`), members: [{ key: KEY, mask: 7 }] });
       await store.addWatch(w.db, 99, ms, { now: NOW, row: { kind: 'squads_v4', poll_address: ms, slice: 'full', fp: fingerprint('squads_v4', account), slot: 400000000, authority: null } });
     }
-    for (const pool of pools) assert.match(w.textOf(await w.send(`/watch ${pool}`)), /Now watching/);
+    for (const [i, pool] of pools.entries()) assert.match(w.textOf(await w.send(`/watch ${pool}`, { at: spread(i) })), /Now watching/);
     await w.send('/watch canary');
     const list = async (text) => (await handleUpdate(message(text), { ...w.deps(), decodeFingerprint })).text;
 

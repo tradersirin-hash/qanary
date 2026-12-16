@@ -17,7 +17,7 @@ const LIMITS = Object.freeze({
   dailyCreditCap: ['DAILY_CREDIT_CAP', 15000, 0, 1000000],
   maxSubjects: ['MAX_SUBJECTS', 2000, 1, 100000],
   maxWallets: ['MAX_WALLETS', 300, 0, 100000],
-  maxWatchesPerChat: ['MAX_WATCHES_PER_CHAT', 20, 1, 1000],
+  maxWatchesPerChat: ['MAX_WATCHES_PER_CHAT', 100, 1, 1000],
   maxWalletsPerChat: ['MAX_WALLETS_PER_CHAT', 5, 0, 1000],
   addsPerChatPerDay: ['ADDS_PER_CHAT_PER_DAY', 30, 1, 10000],
   commandsPerChatPerMin: ['COMMANDS_PER_CHAT_PER_MIN', 10, 1, 1000],
