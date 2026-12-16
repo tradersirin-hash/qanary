@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CORAL_MULTISIG, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { coralSignerFromNonce, coralSignerPda, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
 import { decodeSquadsV3, decodeSquadsV4, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeStakePoolHead, depositAuthorityPda } from '../../app/src/lib/authority/stakePool.mjs';
@@ -349,6 +350,19 @@ describe('/watch dispatch on recorded accounts', () => {
       if (isDefault) assert.match(text, new RegExp(`: the stake pool program, which derives this address from the pool as its default stake deposit authority \\(verified on-chain: derived from <code>${address}</code>\\)\\n`));
     }
     assert.deepEqual([...STAKE_POOLS.values()].map((p) => p.owner).sort(), [...POOL_PROGRAMS].sort());
+  });
+
+  it('a stake pool read after the curve checks are spent: the default stake deposit authority is still named, the other keys read "not checked"', async () => {
+    const pools = [...STAKE_POOLS].filter(([, pool]) => pool.owner !== SPL_STAKE_POOL);
+    assert.equal(pools.length, 2, 'the two Sanctum pools hold the default one');
+    for (const [address] of pools) {
+      const w = await setup();
+      const chain = createChain(w.config, createBudget(), {}, { now: NOW, fetch: w.fetch });
+      const { baselineFacts } = await identifyAddress(address, chain, w.db, { kinds: kindMemo(createBudget({ curveChecks: 0 })) });
+      assert.equal(baselineFacts.manager.kind, KIND_NOT_CHECKED);
+      assert.equal(baselineFacts.stakeDepositAuthority.kind, 'pda', 'derived from the pool, so it needs no curve check');
+      assert.deepEqual(baselineFacts.stakeDepositAuthority.controller, { type: 'stake_pool_default', pool: address });
+    }
   });
 
   it('a stake pool whose manager and staker are a vault of a watched multisig: linked once per role, with no derivation; a key is never compared with the default', async () => {

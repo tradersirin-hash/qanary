@@ -256,6 +256,21 @@ describe('ticks end to end', () => {
     assert.equal(w.meter.total - before, 4);
   });
 
+  it('counts the addresses of a kind it does not know in its summary and its log line, and reads the others', async () => {
+    const w = await watching();
+    const t1 = await w.tick(T0);
+    assert.equal(t1.unknown, 0);
+    // A row of a newer version, whose schema admits the kind; every bucket is due with a stride of 1.
+    w.db.sqlite.exec('PRAGMA ignore_check_constraints = ON');
+    w.db.sqlite.prepare("INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, created_at) VALUES (?1, 'kind_of_a_newer_version', ?1, 'full', 0, 'x', 1, 0)").run(addr('row-of-a-newer-version'));
+    w.db.sqlite.exec('PRAGMA ignore_check_constraints = OFF');
+    changeThreshold(w);
+    const t2 = await w.tick(T0 + MIN);
+    assert.deepEqual([t2.status, t2.unknown, t2.events, t2.sent], ['ok', 1, 1, 2]);
+    assert.equal(w.logs.at(-1).code, 'tick');
+    assert.equal(w.logs.at(-1).unknown, 1);
+  });
+
   it('an overlapping tick loses the lease and reads nothing', async () => {
     const w = await watching();
     const [a, b] = await Promise.all([w.tick(T0), w.tick(T0)]);

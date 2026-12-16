@@ -583,6 +583,34 @@ describe('diff: stake pools', () => {
     assert.deepEqual(await store.watchersOf(db, [msAddress]), [{ chatId: 1, subject: msAddress }, { chatId: 2, subject: msAddress, via: POOL, viaKind: 'stake_pool' }]);
   });
 
+  it('keeps the link of a role that did not change: a new staker leaves the manager linked to its multisig', async () => {
+    const db = await freshDb();
+    const ms = at('squads_v4_multisig');
+    const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
+    const VAULT = addr('vault-0', 'pda');
+    const before = { ...base, manager: VAULT };
+    const pool = subject('stake_pool', stakePool(before), { address: POOL });
+    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await store.addWatch(db, 2, POOL, { now: 1, row: pool, follows: [{ from: POOL, to: msAddress, role: 'manager' }] });
+    const results = [diff(pool, read(stakePool({ ...before, staker: NEW_KEY })))];
+    assert.deepEqual(await describeEvents(results, { subjects: [pool], chain: stubChain(new Map()), db, budget: createBudget() }), { deferred: 0 });
+    assert.deepEqual(results[0].update.follows, [{ role: 'staker', to: null }], 'the roles that did not change are left alone');
+    await store.commitTick(db, { subjectUpdates: [results[0].update], now: 2 });
+    assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: POOL, to_subject: msAddress, role: 'manager' }]);
+    assert.deepEqual(await store.watchersOf(db, [msAddress]), [{ chatId: 1, subject: msAddress }, { chatId: 2, subject: msAddress, via: POOL, viaKind: 'stake_pool' }]);
+  });
+
+  it('says that the default address was not checked for the stake deposit authority alone', async () => {
+    const line = /An alert does not check whether this is the default address/;
+    for (const [change, field, says] of [[{ manager: PDA }, 'manager', false], [{ staker: PDA }, 'staker', false], [{ stakeDeposit: PDA }, 'stakeDepositAuthority', true]]) {
+      const results = [diff(s(), read(stakePool({ ...base, ...change })))];
+      await describeEvents(results, { subjects: [s()], chain: stubChain(new Map()), db: await freshDb(), budget: createBudget() });
+      const e = results[0].events[0];
+      assert.deepEqual(e[field].after.controller, { type: 'not_identified' }, field);
+      assert.equal(line.test(renderEvent(e)), says, field);
+    }
+  });
+
   it('holds nothing back when the token read of another alert fails', async () => {
     const MINT = addr('pool-neighbour-mint');
     const m = subject('mint', mint({ mintAuthority: KEY_A }), { address: MINT });
