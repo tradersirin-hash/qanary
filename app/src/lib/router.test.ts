@@ -44,8 +44,9 @@ function fakeBrowser(url: string) {
     Object.assign(location, { pathname: n.pathname, search: n.search, hash: n.hash });
   };
   const calls: string[] = [];
-  const el = (id: string, attrs: Record<string, string> = {}) => ({
+  const el = (id: string, attrs: Record<string, string> = {}, hidden = false) => ({
     id,
+    closest: (selector: string) => (selector === '[hidden]' && hidden ? {} : null),
     getAttribute: (name: string) => attrs[name] ?? null,
     scrollIntoView: () => calls.push(`scroll ${id}`),
     focus: () => calls.push(`focus ${id}`),
@@ -55,6 +56,7 @@ function fakeBrowser(url: string) {
     'know-title': el('know-title'),
     entry: Object.assign(el('entry', { 'aria-labelledby': 'entry-name' }), { tagName: 'DETAILS', open: false }),
     'entry-name': el('entry-name'),
+    filtered: el('filtered', { 'aria-labelledby': 'entry-name' }, true),
   };
   vi.stubGlobal('window', {
     location,
@@ -103,6 +105,12 @@ describe('links to a section of a page', () => {
     expect(b.calls).toEqual(['scroll entry', 'focus entry-name']);
     showSection('#how-we-know');
     expect(b.elements['how-we-know']).not.toHaveProperty('open');
+  });
+
+  it('finds no section in one that is hidden, so the page falls back to its title', () => {
+    const b = fakeBrowser('/atlas');
+    expect(showSection('#filtered')).toBe(false);
+    expect(b.calls).toEqual([]);
   });
 
   it('falls back to the top when the fragment names no section, and keeps a scan link on the scanner page', () => {

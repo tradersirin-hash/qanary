@@ -76,11 +76,12 @@ export function sectionId(hash: string): string | null {
 }
 
 /** Scrolls to the section `hash` names and focuses its heading (the element its aria-labelledby names, else the section
- *  itself). False, doing nothing, when the fragment names no element on the page. */
+ *  itself). False, doing nothing, when the fragment names no element on the page or one that is hidden, such as an entry
+ *  a filter leaves out: it can be neither scrolled to nor focused. */
 export function showSection(hash: string): boolean {
   const id = sectionId(hash);
   const section = id ? document.getElementById(id) : null;
-  if (!section) return false;
+  if (!section || section.closest('[hidden]')) return false;
   // An entry that folds (<details>) opens before the page scrolls to it.
   if (section.tagName === 'DETAILS') (section as HTMLDetailsElement).open = true;
   section.scrollIntoView({ block: 'start', behavior: 'instant' });
