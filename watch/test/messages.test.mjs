@@ -140,8 +140,15 @@ describe('templates', () => {
     }
   });
 
+  it('exist for every event type Watch makes, and hasTemplate names those and no others', () => {
+    const sampled = new Set(Object.values(EVENTS).map(([event]) => event.type));
+    for (const type of [...Object.keys(m.TITLES), ...sampled]) assert.equal(m.hasTemplate(type), true, type);
+    assert.deepEqual(Object.keys(m.TITLES).filter((type) => !sampled.has(type)), [], 'every title is rendered in a sample');
+    for (const type of ['program_painted', 'canary_painted', 'toString', '', undefined]) assert.equal(m.hasTemplate(type), false, String(type));
+  });
+
   it('refuse an event type without a template', () => {
-    assert.throws(() => m.renderEvent({ type: 'program_painted', subject: A.program, slot: 1 }), /no template/);
+    for (const type of ['program_painted', 'canary_painted']) assert.throws(() => m.renderEvent({ type, subject: A.program, slot: 1 }), /no template/);
     assert.throws(() => m.baselineReply({ address: A.program, kind: 'stake' }, {}), /no baseline template/);
   });
 

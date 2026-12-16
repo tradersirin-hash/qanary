@@ -428,6 +428,23 @@ export function renderEvent(event, recipient = {}, links) {
 // - canary_program_redeployed: { deploySlot: [b, a] }; canary_program_authority_changed: { authority: [b, a] }
 // `confirmed` is true when the public RPC and the second provider agree.
 
+/** What the title line of each canary event says. */
+const CANARY_TITLES = Object.freeze({
+  canary_tripped: 'the tripped flag is set',
+  canary_signed: 'the canary key signed a transaction',
+  canary_drained: 'the honeypot is below its recorded baseline',
+  canary_history_gap: 'not every transaction was read',
+  canary_alive: 'status alive',
+  canary_missing: 'account not read',
+  canary_unconfirmed: 'the two providers disagree',
+  canary_program_redeployed: 'bounty program redeployed',
+  canary_program_authority_changed: 'bounty program upgrade authority changed',
+});
+
+/** Whether renderEvent has a text for an event type. Every type this version makes has one; an alert that still has
+ *  chats to reach can hold a type of a newer version (index.mjs). */
+export const hasTemplate = (type) => Object.hasOwn(TITLES, type) || Object.hasOwn(CANARY_TITLES, type);
+
 const explorerUrl = (kind, id, cluster, links) => `${linksOf(links).explorer}/${kind}/${id}${cluster === 'mainnet' ? '' : `?cluster=${cluster}`}`;
 
 function canaryFooter(cluster, links, explorer) {
@@ -446,12 +463,12 @@ function canaryLines(e, recipient, links) {
 
 function canaryBody(e, recipient, links) {
   const cluster = e.cluster ?? 'devnet';
-  const title = (what) => `<b>Canary (${escapeHtml(cluster)}): ${what}</b>`;
+  const title = `<b>Canary (${escapeHtml(cluster)}): ${CANARY_TITLES[e.type]}</b>`;
   const accountLink = explorerUrl('address', CANARY.account, cluster, links);
   switch (e.type) {
     case 'canary_tripped':
       return [
-        title('the tripped flag is set'),
+        title,
         e.claimer
           ? `Tripped at slot ${num(e.trippedSlot)}; claimer ${code(e.claimer)} (${EVIDENCE_TEXT.verified} at slot ${num(e.slot)}${agree(e)})`
           : `Tripped at slot ${num(e.trippedSlot)}; no claimer, so a honeypot drop tripped it (${EVIDENCE_TEXT.verified} at slot ${num(e.slot)}${agree(e)})`,
@@ -460,13 +477,13 @@ function canaryBody(e, recipient, links) {
       ];
     case 'canary_signed':
       return [
-        title('the canary key signed a transaction'),
+        title,
         `The canary key signed transaction ${code(e.signature)} at slot ${num(e.signatureSlot)} (${EVIDENCE_TEXT.verified}: signer list${agree(e)}). The program does not take a signature as proof yet, so the flag is not set.`,
         ...canaryFooter(cluster, links, explorerUrl('tx', e.signature, cluster, links)),
       ];
     case 'canary_drained': {
       const lines = [
-        title('the honeypot is below its recorded baseline'),
+        title,
         `Honeypot ${formatSol(e.balance)} SOL is below its recorded baseline ${formatSol(e.baseline)} SOL (${EVIDENCE_TEXT.verified}${agree(e)}). The tripped flag is not set yet; check_honeypot, which anyone can send, sets it.`,
       ];
       if (recipient.admin) lines.push(`Send check_honeypot from /bounty now: ${escapeHtml(linksOf(links).bountyPage)}`);
@@ -474,34 +491,34 @@ function canaryBody(e, recipient, links) {
     }
     case 'canary_history_gap':
       return [
-        title('not every transaction was read'),
+        title,
         `More transactions mention the canary key than Watch reads; a signature by the key is not ruled out (${EVIDENCE_TEXT.not_identified}).`,
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.honeypot, cluster, links)),
       ];
     case 'canary_alive':
-      return [title('status alive'), `Tripped flag not set; honeypot at or above its recorded baseline ${VERIFIED}`, readLine(e.slot), ...canaryFooter(cluster, links, accountLink)];
+      return [title, `Tripped flag not set; honeypot at or above its recorded baseline ${VERIFIED}`, readLine(e.slot), ...canaryFooter(cluster, links, accountLink)];
     case 'canary_missing':
       return [
-        title('account not read'),
+        title,
         `The canary account could not be read, or was not owned by the bounty program, on ${num(e.strikes ?? 2)} consecutive reads (${EVIDENCE_TEXT.not_read}). Nothing was sent to subscribers; check the cluster and the program as runbook section 2 describes.`,
         ...canaryFooter(cluster, links, accountLink),
       ];
     case 'canary_unconfirmed':
       return [
-        title('the two providers disagree'),
+        title,
         `The public RPC reads ${escapeHtml(e.primary)} and the second provider reads ${escapeHtml(e.confirm)} after 3 reads (${EVIDENCE_TEXT.not_identified}). Nothing was sent to subscribers or the channel.`,
         ...canaryFooter(cluster, links, accountLink),
       ];
     case 'canary_program_redeployed':
       return [
-        title('bounty program redeployed'),
+        title,
         `Program ${code(CANARY.program)}: last-deployed slot ${arrow(e.deploySlot)} ${VERIFIED}`,
         readLine(e.slot),
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.program, cluster, links)),
       ];
     case 'canary_program_authority_changed':
       return [
-        title('bounty program upgrade authority changed'),
+        title,
         `Program ${code(CANARY.program)}: upgrade authority ${orNone(e.authority[0])} → ${orNone(e.authority[1])} ${VERIFIED}`,
         readLine(e.slot),
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.program, cluster, links)),
