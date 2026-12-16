@@ -21,6 +21,14 @@ describe('docs/atlas.md', () => {
     for (const value of used) if (value) expect(atlasDoc, value).toContain(`\`${value}\``);
   });
 
+  it('says which protocols the list leaves out, and explains each null of the time lock and of the earlier counts', () => {
+    expect(atlasDoc).toContain('without centralized exchanges');
+    const row = (name: string) => atlasDoc.split('\n').find((l) => l.startsWith(`| \`${name}\` |`))!;
+    const names: Record<string, string> = { squads_v3: 'Squads v3', coral: 'Coral' };
+    for (const { control: c } of raw.programs) if (c.time_lock_seconds === null) expect(row('time_lock_seconds')).toContain(names[c.kind] ?? `\`${c.kind}\``);
+    for (const g of raw.groups) if (g.before === null && g.type === 'governance') expect(row('before')).toContain('governance account');
+  });
+
   it('holds no figure, date or slot of the current read, which a rerun would make wrong', () => {
     const dated = [raw.slot, raw.before_slot, raw.members_slot].flatMap((n) => [String(n), n.toLocaleString('en-US')]);
     for (const s of [...dated, raw.read_at.slice(0, 10), raw.before_read_at.slice(0, 10)]) expect(atlasDoc).not.toContain(s);

@@ -50,7 +50,7 @@ describe('Atlas', () => {
     expect(t('atlasContext')).toMatch(/read from the chain\. Which protocol runs or uses which program comes from Qanary's November list/);
     const limits = textOf(part('atlas-limits'));
     expect(limits).toContain(`slot ${ATLAS.slot.toLocaleString('en-US')}. The signer keys were read again at or after slot ${ATLAS.members_slot.toLocaleString('en-US')}.`);
-    expect(limits).toContain('the largest by Solana TVL on DefiLlama');
+    expect(limits).toContain(`${ATLAS.totals.protocols} DeFi protocols, the largest by Solana TVL on DefiLlama when the list was made, without centralized exchanges`);
     expect(textOf(part('atlas-keys'))).toContain('with or without a vote');
   });
 

@@ -8,7 +8,7 @@ Sharing a program or a signer is normal practice and not a flaw. Who can change 
 
 Everything on the page comes from one file, `app/src/data/atlas.json`. `app/scripts/atlas.mjs` writes it from three inputs:
 
-- **The census list**, [`docs/readiness/inputs-2026-11.json`](readiness/inputs-2026-11.json): the protocols (the largest by Solana TVL on DefiLlama when the list was made), the programs each one runs (`program_ids`) and the programs of other teams that hold or move its funds (`uses_programs`), each with its role and a source.
+- **The census list**, [`docs/readiness/inputs-2026-11.json`](readiness/inputs-2026-11.json): the protocols (the largest DeFi protocols by Solana TVL on DefiLlama when the list was made, without centralized exchanges and chain-level entries), the programs each one runs (`program_ids`) and the programs of other teams that hold or move its funds (`uses_programs`), each with its role and a source.
 - **The read the page shows**: the output of `app/scripts/readiness.mjs` for that list. The script reads each program's upgrade authority and looks for the controller behind it.
 - **An earlier read**: an output of the same script for the same list, to say what changed since.
 
@@ -66,7 +66,7 @@ The types are in `app/src/data/atlas.ts`.
 | `group` | The multisig or governance account, an `address` in `groups` |
 | `controller_program` | For `program`: the program that signs |
 | `threshold`, `voters`, `members` | `threshold` of `voters` must approve. A Squads v4 multisig can have members who cannot vote. Null when the kind has no such count |
-| `time_lock_seconds` | 0: a Squads v4 multisig without a time lock. Null: Squads v3 and Coral cannot hold one; for `governance` and `program` it was not determined, which is not the same as none |
+| `time_lock_seconds` | 0: a Squads v4 multisig without a time lock. Null: Squads v3 and Coral cannot hold one, and for `key` and `none` there is no multisig to hold one; for `governance` and `program` it was not determined, which is not the same as none |
 | `config_authority_kind` | The kind of an address that can change a Squads v4 multisig without a vote of its members: `single_key`, `pda`, or `burned` when no key can sign for it. Null without one |
 | `config_authority_control` | Who signs for a config authority of kind `pda`, when it derives from an account that was read: `governance` (an SPL Governance account, where a proposal has to pass) or `multisig`. Null when that was not determined, and for the other kinds |
 | `evidence` | `derived` or `inferred`. Null for `key` and `none`, where the program's own account holds the whole answer |
@@ -79,7 +79,7 @@ The types are in `app/src/data/atlas.ts`.
 | `ed25519_keys` | How many of its members are Ed25519 keys |
 | `programs` | The listed programs it can upgrade |
 | `shared_keys` | The other groups that hold some of the same signer keys, with the number of `keys` |
-| `before` | Its counts in the earlier read; null when it controlled no listed program then |
+| `before` | Its counts in the earlier read; null when it controlled no listed program then, and for a governance account, which has no such counts |
 | `signers_changed`, `signers_added`, `signers_removed` | Whether its signer keys changed since, and by how many; null when not determined |
 
 ## "Check on chain now"

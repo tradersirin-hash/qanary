@@ -291,7 +291,7 @@ const copy = {
   // 5. Limits
   atlasLimitSnapshot:
     'A snapshot: the facts describe the chain at or just after slot {slot}. The signer keys were read again at or after slot {membersSlot}. Authorities, signers and time locks can change at any time.',
-  atlasLimitCoverage: '{protocols} protocols, the largest by Solana TVL on DefiLlama when the list was made, not all of Solana.',
+  atlasLimitCoverage: '{protocols} DeFi protocols, the largest by Solana TVL on DefiLlama when the list was made, without centralized exchanges; not all of Solana.',
   atlasLimitRelies: '"Relies on" means the programs in Qanary\'s November list that hold or move a protocol\'s funds, not every integration or oracle.',
   atlasLimitState: 'The admin keys a program keeps in its own state are not read.',
   atlasLimitKeys:

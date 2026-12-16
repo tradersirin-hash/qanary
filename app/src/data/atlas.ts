@@ -12,8 +12,8 @@ export type Counts = {
   threshold: number | null;
   voters: number | null;
   members: number | null;
-  /** 0: a Squads v4 multisig without a time lock. Null: Squads v3 and Coral have none to set; for a governance or a
-   *  program it was not determined, which is not the same as having none. */
+  /** 0: a Squads v4 multisig without a time lock. Null: Squads v3 and Coral have none to set, nor do a key and a program
+   *  that nobody can upgrade; for a governance or a program it was not determined, which is not the same as having none. */
   time_lock_seconds: number | null;
   /** The key kind of an address that can change a Squads v4 multisig without a vote of its members. */
   config_authority_kind: 'single_key' | 'pda' | 'burned' | null;
