@@ -18,7 +18,7 @@ import { bufferAccount, coralMultisig, loaderV4, mint, programAccount, programDa
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
 import { addressOf, createCluster, recordedAccounts, recordedStakePools, rpcRoute, selftestAccounts, sliced } from './helpers/fake-rpc.mjs';
 import { createProtocols, listedMultisig } from './helpers/follow.mjs';
-import { ADMIN_CHAT, addr, freshDb, testConfig } from './helpers/world.mjs';
+import { ADMIN_CHAT, addr, addWatch, freshDb, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -173,7 +173,7 @@ describe('/watch dispatch on recorded accounts', () => {
   it('links in both orders: a program watched after its multisig shows the vault, a multisig watched after the program lists it', async () => {
     const w = await setup();
     const ms = (await w.identify(MULTISIG)).result;
-    await store.addWatch(w.db, 1, MULTISIG, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
+    await addWatch(w.db, 1, MULTISIG, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
     const program = (await w.identify(PROGRAM)).result;
     assert.equal(program.baselineFacts.authority.controller.type, 'squads_v4_vault');
     assert.equal(program.baselineFacts.authority.controller.vault_index, 0);
@@ -184,7 +184,7 @@ describe('/watch dispatch on recorded accounts', () => {
 
     const other = await setup();
     const p = (await other.identify(PROGRAM)).result;
-    await store.addWatch(other.db, 1, PROGRAM, { now: NOW, row: p.subject });
+    await addWatch(other.db, 1, PROGRAM, { now: NOW, row: p.subject });
     const m = (await other.identify(MULTISIG)).result;
     assert.deepEqual(m.baselineFacts.linked, [{ program: PROGRAM, vault_index: 0 }]);
   });
@@ -223,19 +223,19 @@ describe('/watch dispatch on recorded accounts', () => {
     for (const p of [P1, P0]) {
       const found = (await w.identify(p)).result;
       assert.equal(found.baselineFacts.authority.controller.type, 'not_identified', 'nothing to link to yet');
-      await store.addWatch(w.db, 1, p, { now: NOW, row: found.subject });
+      await addWatch(w.db, 1, p, { now: NOW, row: found.subject });
     }
     const ms = (await w.identify(V3_MS)).result;
     assert.deepEqual(ms.baselineFacts.linked, [{ program: P1, authority_index: 1 }, { program: P0, authority_index: 0 }].sort((a, b) => (a.program < b.program ? -1 : 1)));
     const text = baselineReply({ address: V3_MS, kind: 'squads_v3' }, ms.baselineFacts);
     assert.match(text, new RegExp(`\\nProgram <code>${P1}</code>: its upgrade authority is authority 1 of this multisig, so its watchers now follow this multisig too \\(verified on-chain\\)`));
     assert.match(text, new RegExp(`\\nProgram <code>${P0}</code>: its upgrade authority is this multisig itself \\(authority 0\\), so its watchers now follow this multisig too \\(verified on-chain\\)`));
-    await store.addWatch(w.db, 2, V3_MS, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
+    await addWatch(w.db, 2, V3_MS, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
     assert.deepEqual(w.db.peek('SELECT from_subject, to_subject, role FROM follows ORDER BY from_subject'), [P0, P1].sort().map((p) => ({ from_subject: p, to_subject: V3_MS, role: 'upgrade' })));
 
     const other = await setup();
     const m = (await other.identify(V3_MS)).result;
-    await store.addWatch(other.db, 2, V3_MS, { now: NOW, row: m.subject, controllers: m.subject.controllers });
+    await addWatch(other.db, 2, V3_MS, { now: NOW, row: m.subject, controllers: m.subject.controllers });
     const p1 = (await other.identify(P1)).result;
     const d = decodeSquadsV3(SELFTEST.get(V3_MS));
     assert.deepEqual(p1.baselineFacts.authority, { address: V3_AUTHORITY_1, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 1, multisig: V3_MS, ...summarizeSquadsV3(d) } });
@@ -243,10 +243,10 @@ describe('/watch dispatch on recorded accounts', () => {
       baselineReply({ address: P1, kind: 'program' }, p1.baselineFacts),
       new RegExp(`\\nController: Squads v3 authority 1 of <code>${V3_MS}</code> \\(verified on-chain: derived from <code>${V3_MS}</code>\\)\\n<code>${V3_MS}</code>: 4 of 6 members \\(6 are Ed25519 keys\\); Squads v3 has no time lock \\(verified on-chain\\)\\n`),
     );
-    await store.addWatch(other.db, 1, P1, { now: NOW, row: p1.subject });
+    await addWatch(other.db, 1, P1, { now: NOW, row: p1.subject });
     const p0 = (await other.identify(P0)).result;
     assert.equal(p0.baselineFacts.authority.controller.authority_index, 0);
-    await store.addWatch(other.db, 1, P0, { now: NOW, row: p0.subject });
+    await addWatch(other.db, 1, P0, { now: NOW, row: p0.subject });
     assert.equal(other.db.peek('SELECT COUNT(*) AS n FROM follows WHERE to_subject = ?1', V3_MS)[0].n, 2);
   });
 
@@ -255,7 +255,7 @@ describe('/watch dispatch on recorded accounts', () => {
     const program = (await w.identify(MARINADE)).result;
     assert.equal(program.subject.authority, CORAL_SIGNER);
     assert.equal(program.baselineFacts.authority.controller.type, 'not_identified');
-    await store.addWatch(w.db, 1, MARINADE, { now: NOW, row: program.subject });
+    await addWatch(w.db, 1, MARINADE, { now: NOW, row: program.subject });
     const { value, digests: n } = await digests(() => w.identify(CORAL_MS));
     const { result, calls } = value;
     assert.equal(calls.length, 2);
@@ -275,7 +275,7 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.match(text, new RegExp(`^<b>Now watching</b> Coral multisig <code>${CORAL_MS}</code>\\n6 of 13 owners \\(13 are Ed25519 keys\\); Coral has no time lock \\(verified on-chain\\)\\nOwner set sequence number 1 \\(verified on-chain\\)\\n`));
     assert.match(text, new RegExp(`\\nSigner: <code>${CORAL_SIGNER}</code> \\(verified on-chain: derived from <code>${CORAL_MS}</code> and its stored nonce 253\\)\\n`));
     assert.match(text, new RegExp(`\\nProgram <code>${MARINADE}</code>: its upgrade authority is the signer of this multisig, so its watchers now follow this multisig too \\(verified on-chain\\)\\n`));
-    await store.addWatch(w.db, 2, CORAL_MS, { now: NOW, row: subject, controllers: subject.controllers });
+    await addWatch(w.db, 2, CORAL_MS, { now: NOW, row: subject, controllers: subject.controllers });
     assert.deepEqual(await store.watchersOf(w.db, [CORAL_MS]), [{ chatId: 1, subject: CORAL_MS, via: MARINADE, viaKind: 'program' }, { chatId: 2, subject: CORAL_MS }]);
 
     const again = (await w.identify(MARINADE)).result;
@@ -318,7 +318,7 @@ describe('/watch dispatch on recorded accounts', () => {
   it('a mint whose mint authority is the signer of a watched Coral multisig gets a mint follows edge', async () => {
     const w = await setup();
     const ms = (await w.identify(CORAL_MS)).result;
-    await store.addWatch(w.db, 2, CORAL_MS, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
+    await addWatch(w.db, 2, CORAL_MS, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
     const MINT = addr('coral-signer-mint');
     w.cluster.accounts.set(MINT, padded(mint({ mintAuthority: CORAL_SIGNER })));
     w.cluster.accounts.set(CORAL_SIGNER, null);
@@ -373,14 +373,14 @@ describe('/watch dispatch on recorded accounts', () => {
     assert.equal(before.baselineFacts.manager.controller.type, 'not_identified');
     assert.equal(before.subject.follows, undefined);
     const ms = (await w.identify(MULTISIG)).result;
-    await store.addWatch(w.db, 2, MULTISIG, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
+    await addWatch(w.db, 2, MULTISIG, { now: NOW, row: ms.subject, controllers: ms.subject.controllers });
     const { value, digests: n } = await digests(() => w.identify(POOL));
     assert.equal(n, 0, 'the stake deposit authority is a key, so there is nothing to derive');
     const { subject, baselineFacts } = value.result;
     assert.equal(baselineFacts.manager.controller.type, 'squads_v4_vault');
     assert.equal(baselineFacts.stakeDepositAuthority.kind, 'single_key');
     assert.deepEqual(subject.follows, ['manager', 'staker'].map((role) => ({ from: POOL, to: MULTISIG, role })));
-    await store.addWatch(w.db, 1, POOL, { now: NOW, row: subject, follows: subject.follows });
+    await addWatch(w.db, 1, POOL, { now: NOW, row: subject, follows: subject.follows });
     assert.deepEqual(await store.watchersOf(w.db, [MULTISIG]), [{ chatId: 1, subject: MULTISIG, via: POOL, viaKind: 'stake_pool' }, { chatId: 2, subject: MULTISIG }]);
   });
 
@@ -561,12 +561,28 @@ describe('/follow reads a protocol', () => {
     p.setAuthority('moved', addr('new-key'));
     p.accounts.set(p.at('other'), loaderV4({ authority: V4.signers[1] }));
     const read = await p.read('one');
-    assert.deepEqual(read.edges, [{ from: p.at('moved'), role: 'upgrade', authority: addr('new-key') }, { from: p.at('other'), role: 'upgrade', authority: V4.signers[1] }]);
+    assert.deepEqual(read.edges, [{ from: p.at('moved'), role: 'upgrade', authority: addr('new-key'), slot: 1000 }, { from: p.at('other'), role: 'upgrade', authority: V4.signers[1], slot: 1000 }]);
     assert.deepEqual(read.rows.map((r) => [r.address, r.kind, r.poll_address]), [
       [p.at('moved'), 'program', p.list.programData[p.at('moved')]],
       [p.at('other'), 'program_v4', p.at('other')],
       [V4.address, 'squads_v4', V4.address],
     ]);
+  });
+
+  it('reads once more what the first reply lacks, and takes the state and the slot of that read', async () => {
+    const p = createProtocols({ programs: { fine: V4.signers[0], late: V4.signers[0], final: addr('k') }, pools: { pool: {} }, multisigs: [V4], protocols: { one: ['fine', 'late', 'final', 'pool'] } });
+    p.setAuthority('final', null);
+    const lateData = p.list.programData[p.at('late')];
+    const { getMultiple } = p.chain.mainnet;
+    p.chain.mainnet.getMultiple = async (addresses, options) => {
+      const { slot, accounts } = await getMultiple(addresses, options);
+      return p.chain.reads.length > 1 ? { slot: slot + 3, accounts } : { slot, accounts: accounts.map((a, i) => ([lateData, p.at('pool')].includes(addresses[i]) ? null : a)) };
+    };
+    const read = await p.read('one');
+    assert.deepEqual(p.chain.reads[1], [p.at('late'), lateData, p.at('pool')], 'what the first call found is not read again');
+    assert.deepEqual(read.rows.map((r) => [r.address, r.slot]), [[p.at('fine'), 1000], [p.at('late'), 1003], [p.at('pool'), 1003], [V4.address, null]]);
+    assert.deepEqual([...new Set(read.edges.map((e) => e.slot))], [1000, 1003]);
+    assert.deepEqual([read.left, read.slot], [[{ address: p.at('final'), why: 'fixed' }], 1000]);
   });
 
   it('leaves out, with the reason, a program no key can change and an address that holds no stake pool', async () => {
@@ -583,6 +599,7 @@ describe('/follow reads a protocol', () => {
     assert.deepEqual(read.subjects, [p.at('fine'), p.at('fine-pool')]);
     assert.deepEqual(read.rows.map((r) => r.address), read.subjects);
     assert.deepEqual([...new Set(read.edges.map((e) => e.from))], read.subjects);
+    assert.deepEqual(p.chain.reads[1], [...['closed', 'gone'].flatMap((l) => [p.at(l), dataOf(l)]), p.at('gone-pool')]);
     assert.deepEqual(read.left, [
       ...['final', 'closed', 'funded', 'finalized-v4', 'gone'].map((l) => ({ address: p.at(l), why: 'fixed' })),
       ...['validators', 'gone-pool', 'other-pool'].map((l) => ({ address: p.at(l), why: 'no_pool' })),
@@ -649,8 +666,8 @@ describe('/watch end to end', () => {
     ]);
     assert.equal((await store.getMeta(db, ['count_full'])).count_full, '2');
     const list = (await cmd('list', [], NOW + 183000)).text;
-    assert.match(list, new RegExp(`Coral multisig <code>${CORAL_MS}</code>: 6 of 13 owners; owner set sequence number 1; last change seen at slot \\d+ \\(verified on-chain\\)`));
-    assert.match(list, new RegExp(`Squads v3 multisig <code>${V3_MS}</code>: 4 of 6 members; multisig change index \\d+; last change seen at slot \\d+ \\(verified on-chain\\)`));
+    assert.match(list, new RegExp(`Coral multisig <code>${CORAL_MS}</code>: 6 of 13 owners; owner set sequence number 1; no change seen since slot \\d+ \\(verified on-chain\\)`));
+    assert.match(list, new RegExp(`Squads v3 multisig <code>${V3_MS}</code>: 4 of 6 members; multisig change index \\d+; no change seen since slot \\d+ \\(verified on-chain\\)`));
   });
 
   it('follows a stake pool through /watch, and lists it with its three authorities', async () => {
@@ -665,7 +682,7 @@ describe('/watch end to end', () => {
     assert.deepEqual(db.peek('SELECT address, kind, slice, authority FROM subjects'), [{ address, kind: 'stake_pool', slice: 'full', authority: null }]);
     assert.equal((await store.getMeta(db, ['count_full'])).count_full, '1');
     const list = (await cmd('list', [], NOW + 61000)).text;
-    assert.ok(list.includes(`Stake pool <code>${address}</code>: manager <code>${d.manager}</code>; staker <code>${d.staker}</code>; stake deposit authority <code>${d.stakeDepositAuthority}</code>; last change seen at slot 469200000 (verified on-chain)`), list);
+    assert.ok(list.includes(`Stake pool <code>${address}</code>: manager <code>${d.manager}</code>; staker <code>${d.staker}</code>; stake deposit authority <code>${d.stakeDepositAuthority}</code>; no change seen since slot 469200000 (verified on-chain)`), list);
     assert.match((await cmd('unwatch', [address], NOW + 122000)).text, /^Stopped watching/);
     assert.equal(db.peek('SELECT COUNT(*) AS n FROM subjects')[0].n, 0);
   });

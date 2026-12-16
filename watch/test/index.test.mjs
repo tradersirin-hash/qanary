@@ -19,7 +19,7 @@ import { blockNetwork, createFakeFetch, createMeter, telegramErrors, telegramRou
 import { addressOf, createCluster, loadFixture, publicnodeLimit, recordedAccounts, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
 import { listedAccounts } from './helpers/follow.mjs';
 import { BOT_USERNAME, message } from './helpers/updates.mjs';
-import { ADMIN_CHAT, addr, BOT_TOKEN } from './helpers/world.mjs';
+import { ADMIN_CHAT, addr, addWatch, BOT_TOKEN } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -349,13 +349,13 @@ describe('ticks end to end', () => {
     const w = await watching();
     await w.tick(T0);
     // 250 more chats watch the multisig; chat 9999 starts after the change and is not told of it.
-    for (let chat = 1; chat <= 250; chat++) await store.addWatch(w.db, chat, MULTISIG, { now: T0, countAttempt: false });
+    for (let chat = 1; chat <= 250; chat++) await addWatch(w.db, chat, MULTISIG, { now: T0, countAttempt: false });
     changeThreshold(w);
     const t1 = await w.tick(T0 + MIN);
     assert.equal(t1.events, 1);
     assert.equal(t1.queued, 100, 'chats 1 to 100');
     assert.deepEqual(w.db.peek('SELECT after_chat FROM fanout'), [{ after_chat: 100 }]);
-    await store.addWatch(w.db, 9999, MULTISIG, { now: T0 + MIN + 1, countAttempt: false });
+    await addWatch(w.db, 9999, MULTISIG, { now: T0 + MIN + 1, countAttempt: false });
     changeThreshold(w); // a second change, while the first still has chats to reach
     const t2 = await w.tick(T0 + 2 * MIN);
     assert.equal(t2.events, 1, 'the first change is not found again; this is the second');
@@ -532,7 +532,27 @@ describe('followed protocols end to end', () => {
     assert.deepEqual(w.sent, []);
   });
 
-  it('spends 5 subrequests on a follow of the longest list, 6 in a group, and 2 on /unfollow', async () => {
+  it('names the listed multisig that an authority moves to, also when nothing reads it yet, and /follow sent again follows it', async () => {
+    const slug = bySize.at(-1);
+    const [program] = FOLLOW_LIST.protocols[slug].programs;
+    const w = await listed();
+    await w.send('/open');
+    await w.send(`/follow ${slug}`, { chatId: 501 });
+    await w.tick(T0);
+    const reads = (address) => w.db.peek('SELECT COUNT(*) AS n FROM subjects WHERE address = ?1', address)[0].n === 1;
+    const [multisig, { signers }] = Object.entries(FOLLOW_LIST.multisigs).find(([address, m]) => m.kind === 'squads_v4' && !reads(address));
+    w.mainnet.accounts.set(FOLLOW_LIST.programData[program], programData({ authority: signers[0], length: 200 }));
+    w.mainnet.slot += 5;
+    await w.tick(T0 + MIN);
+    assert.equal(w.sent.length, 1);
+    assert.match(w.sent[0].text, new RegExp(`Squads v4 vault 0 of <code>${multisig}</code> .*\\nWatch does not follow <code>${multisig}</code> now\\.`));
+    assert.equal(reads(multisig), false);
+    await w.send(`/follow ${slug}`, { chatId: 501 });
+    assert.equal(reads(multisig), true);
+    assert.match((await w.send(`/list ${slug}`, { chatId: 501 })).text, new RegExp(`^Squads v4 multisig <code>${multisig}</code> through <code>${program}</code>: not read$`, 'm'));
+  });
+
+  it('spends 5 subrequests on a follow of the longest list, 6 in a group, one less without a Helius key, and 2 on /unfollow', async () => {
     const w = await listed();
     await w.send('/open');
     const [largest] = bySize;
@@ -542,15 +562,28 @@ describe('followed protocols end to end', () => {
     const inGroup = { chatId: -501, chatType: 'supergroup' };
     assert.deepEqual((await cost(w, `/follow ${largest}`, inGroup)).spent, [4, 2]);
     assert.deepEqual((await cost(w, `/unfollow ${largest}`, { chatId: 501 })).spent, [2, 0]);
+    const keyless = await listed({ helius: false });
+    await keyless.send('/open');
+    assert.deepEqual((await cost(keyless, `/follow ${largest}`, { chatId: 501 })).spent, [3, 1], 'no credits to count');
   });
 
-  it('spends 10 of the 45 at most: the schema is behind, Helius fails and the chat is a group', async () => {
+  it('spends 12 of the 45 at most: the schema is behind, Helius fails, the chat is a group, and a second read of a missing account fails once', async () => {
     const w = await listed({ heliusHook: () => RPC_ERRORS.server() });
+    const { answer } = w.mainnet;
+    let replies = 0;
+    w.mainnet.answer = (method, params) => {
+      const n = ++replies;
+      if (n === 2) return RPC_ERRORS.server();
+      const reply = answer(method, params);
+      // The programs come before their ProgramData accounts.
+      if (n === 1) reply.json.result.value[FOLLOW_LIST.protocols[bySize[0]].programs.length] = null;
+      return reply;
+    };
     await store.migrate(w.db, { to: store.SCHEMA_VERSION - 1 });
     await store.setMeta(w.db, { open: '1' });
     const worst = await cost(w, `/follow ${bySize[0]}`, { chatId: -501, chatType: 'supergroup' });
     assert.match(worst.reply, /^<b>Now following /);
-    assert.deepEqual(worst.spent, [7, 3], 'a call has one fallback endpoint');
+    assert.deepEqual(worst.spent, [7, 5], 'the two reads have two fallbacks between them');
   });
 });
 
@@ -572,9 +605,9 @@ describe('the subrequest budget', () => {
     w.mainnet.accounts.set(busyMint, mint({ mintAuthority: tokenMultisig }));
     w.mainnet.accounts.set(tokenMultisig, splMultisig({ m: 2, signers: [addr('busy-signer-1'), addr('busy-signer-2'), addr('busy-signer-3')] }));
     w.mainnet.accounts.set(busyProgramData, programData({ authority: newPda }));
-    await store.addWatch(w.db, 7001, busyMint, { now: at, row: { kind: 'mint', poll_address: busyMint, slice: 'head', fp: fingerprint('mint', mint({ mintAuthority: oldKey })), slot, authority: null, bucket: 5 } });
-    await store.addWatch(w.db, 7002, busyProgram, { now: at, row: { kind: 'program', poll_address: busyProgramData, slice: 'head', fp: fingerprint('program', programData({ authority: oldKey })), slot, authority: oldKey, bucket: 9 } });
-    await store.addWatch(w.db, 7003, 'canary', { now: at, countAttempt: false });
+    await addWatch(w.db, 7001, busyMint, { now: at, row: { kind: 'mint', poll_address: busyMint, slice: 'head', fp: fingerprint('mint', mint({ mintAuthority: oldKey })), slot, authority: null, bucket: 5 } });
+    await addWatch(w.db, 7002, busyProgram, { now: at, row: { kind: 'program', poll_address: busyProgramData, slice: 'head', fp: fingerprint('program', programData({ authority: oldKey })), slot, authority: oldKey, bucket: 9 } });
+    await addWatch(w.db, 7003, 'canary', { now: at, countAttempt: false });
     // 15 chats with a message waiting.
     await store.enqueue(w.db, Array.from({ length: 15 }, (_, i) => ({ chatId: 8000 + i, text: `queued ${i}` })), at - MIN);
     // The canary as an earlier tick left it, and a honeypot now below its baseline on both providers.

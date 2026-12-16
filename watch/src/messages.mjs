@@ -785,9 +785,9 @@ const PART_LINE_ROOM = 80;
 /**
  * The reply to /list. `list`: { watches, followed } as store.listWatches() gives them, with
  * - for the whole chat: total and limit (how many addresses it follows and may follow), and protocols, one entry per
- *   protocol it follows: { slug, name, addresses (how many it follows for it), listed (how many the list has now, null for
- *   a protocol that left it), changed (whether the two differ) }. A protocol takes one line: with every protocol
- *   followed, writing out each address would take nine messages;
+ *   protocol it follows: { slug, name, addresses (how many it follows for it), differ (how many addresses are among these
+ *   or on its list now but not both, null for a protocol that left the list) }. A protocol takes one line: with every
+ *   protocol followed, writing out each address would take nine messages;
  * - for /list <protocol>: protocol ({ slug, name }) alone, and the addresses it brings are written out.
  * `factsOf(row)` returns the decoded fingerprint of a subjects row (detectors.decodeFingerprint) or null when it cannot
  * be decoded:
@@ -834,8 +834,9 @@ const countOf = (list, n) => (Array.isArray(list) ? list.length : n);
 function listLine(row, factsOf, through = '') {
   const head = `${KIND_LABEL[row.kind] ?? 'Address'} ${code(row.subject)}${through}`;
   if (!row.kind || row.fp === null || row.fp === undefined) return `${head}: ${EVIDENCE_TEXT.not_read}`;
-  const changed = row.slot !== null && row.slot !== undefined ? `; last change seen at slot ${num(row.slot)}` : '';
-  if (row.fp === '-') return `${head}: no account at this address${changed} ${VERIFIED}`;
+  // The slot of the first read, or of the one that found the latest change.
+  const since = row.slot !== null && row.slot !== undefined ? `; no change seen since slot ${num(row.slot)}` : '';
+  if (row.fp === '-') return `${head}: no account at this address${since} ${VERIFIED}`;
   let f = null;
   try {
     f = factsOf(row);
@@ -875,7 +876,7 @@ function listLine(row, factsOf, through = '') {
     default:
       return `${head}: ${EVIDENCE_TEXT.not_read}`;
   }
-  return `${head}: ${text}${changed} ${VERIFIED}`;
+  return `${head}: ${text}${since} ${VERIFIED}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -897,20 +898,22 @@ export const FOLLOW_TEXT = Object.freeze({
   guide: ({ date, protocols }, { total, limit }) =>
     [
       '<b>Protocols this chat can follow</b>',
-      `Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. List of ${date}.`,
+      `Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. A stake pool is an account through which many holders stake their SOL together. List of ${date}.`,
       '',
       ...protocols.map((p) => `${code(`/follow ${p.slug}`)}  ${escapeHtml(p.name)}: ${addresses(p.addresses)}${p.followed ? ', followed' : ''}`),
       '',
-      'Each address counts once, also when several protocols share it. The multisigs do not count.',
+      'Each address counts once, also when several protocols share it. The multisigs behind them do not count.',
       capacityLine(total, limit),
     ].join('\n'),
-  /** /follow <protocol>. read: resolve.readProtocol(); stored: store.followProtocol(); already: how many of the addresses
-   *  the chat followed before for another reason. */
-  following: (protocol, { read, stored, already, limit }) => {
+  /** /follow <protocol>. read: resolve.readProtocol(); stored: store.followProtocol(); shared: how many of the addresses
+   *  the chat follows for another reason too. */
+  following: (protocol, { read, stored, shared, limit }) => {
     const pools = read.rows.filter((r) => r.kind === 'stake_pool').length;
     const programs = read.subjects.length - pools;
+    const poolAuthorities = read.edges.length - programs;
     const parts = [programs && countText(programs, 'program', 'programs'), pools && countText(pools, 'stake pool', 'stake pools')].filter(Boolean);
-    const unlinked = read.subjects.length - stored.linked;
+    const unlinkedPrograms = programs - stored.programs;
+    const unlinkedRoles = poolAuthorities - stored.roles;
     const one = read.subjects.length === 1;
     const leftOut = (why, reason) => {
       const left = read.left.filter((l) => l.why === why).map((l) => code(l.address));
@@ -920,12 +923,18 @@ export const FOLLOW_TEXT = Object.freeze({
       `<b>Now following ${escapeHtml(protocol.name)}</b>`,
       `${joined(parts)} ${VERIFIED}`,
       ...(stored.multisigs ? [`${countText(stored.multisigs, 'multisig', 'multisigs')} behind ${one ? 'it' : 'them'} ${VERIFIED}. ${stored.multisigs === 1 ? 'It does' : 'They do'} not count to the limit.`] : []),
-      ...(unlinked
-        ? [`For ${one ? 'this address' : `${unlinked} of these addresses`} Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.`]
+      ...(unlinkedPrograms
+        ? [`For ${programs === 1 ? 'the program' : `${unlinkedPrograms} of the ${programs} programs`} Watch names no multisig: the upgrade authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.`]
+        : []),
+      ...(unlinkedRoles
+        ? [`A stake pool has three authorities: a manager, a staker and a stake deposit authority. For ${unlinkedRoles} of the ${poolAuthorities} here Watch names no multisig. A change of ${unlinkedRoles === 1 ? 'it' : 'them'} is still reported, and ${code(`/list ${protocol.slug}`)} shows each one.`]
         : []),
       ...leftOut('fixed', (single) => `no key can change ${single ? 'it' : 'them'}`),
       ...leftOut('no_pool', (single) => (single ? 'it holds no stake pool' : 'they hold no stake pool')),
-      ...(already ? [`${one ? 'This address' : `${already} of these addresses`} ${already === 1 ? 'was followed already, so it is' : 'were followed already, so they are'} not counted again.`] : []),
+      ...(stored.dropped ? [`This follow no longer covers ${addresses(stored.dropped)} it had before.`] : []),
+      ...(shared
+        ? [`${one ? 'This address' : `${shared} of these addresses`} ${shared === 1 ? 'is' : 'are'} also followed for another protocol or by a /watch of this chat, so ${shared === 1 ? 'it counts' : 'they count'} once.`]
+        : []),
       capacityLine(stored.total, limit),
       LATENCY,
       readLine(read.slot),
@@ -960,8 +969,8 @@ export const FOLLOW_TEXT = Object.freeze({
     '<b>Protocols</b>',
     ...protocols.map((p) => {
       const head = `${escapeHtml(p.name)}: ${addresses(p.addresses)}`;
-      if (p.listed === null) return `${head}; no longer on the list of protocols, ${unfollowOf([p])} stops it`;
-      return p.changed ? `${head}; the list now has ${p.listed}, and ${code(`/follow ${p.slug}`)} reads it again` : `${head}, ${code(`/list ${p.slug}`)} shows them`;
+      if (p.differ === null) return `${head}; no longer on the list of protocols, ${unfollowOf([p])} stops it`;
+      return p.differ ? `${head}; its list differs by ${addresses(p.differ)}. ${code(`/follow ${p.slug}`)} reads the list again and names what it leaves out` : `${head}, ${code(`/list ${p.slug}`)} shows them`;
     }),
     'An address counts once, also when several protocols share it.',
   ],
@@ -1000,7 +1009,7 @@ export function helpReply(limits) {
     `Stake pools: Watch follows the manager, the staker and the stake deposit authority. ${POOL_NOT_FOLLOWED}`,
     '/watch canary: follow the devnet canary',
     '/unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following',
-    '/follow: the protocols this chat can follow, and how many addresses it has left',
+    '/follow: the protocols this chat can follow, and how many addresses it follows and may follow',
     "/follow &lt;protocol&gt;: follow the programs and stake pools on a protocol's list, and the multisigs behind them",
     '/unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays',
     '/list: what this chat follows',

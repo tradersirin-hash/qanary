@@ -4,7 +4,7 @@ import * as store from '../src/store.mjs';
 import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { createProtocols, listedMultisig } from './helpers/follow.mjs';
-import { addr, freshDb } from './helpers/world.mjs';
+import { addr, addWatch, createChat, freshDb } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -164,7 +164,7 @@ describe('migrations', () => {
 
   it('do nothing the second time, and keep the data', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
     assert.equal(await store.migrate(db), false);
     assert.equal(count(db, 'subjects'), 1);
   });
@@ -212,8 +212,8 @@ describe('tick lease', () => {
 
   it('loads only the subjects of the given buckets', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: { ...programRow(), bucket: 3 } });
-    await store.addWatch(db, 1, MINT, { now: NOW, row: { ...mintRow(), bucket: 7 } });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: { ...programRow(), bucket: 3 } });
+    await addWatch(db, 1, MINT, { now: NOW, row: { ...mintRow(), bucket: 7 } });
     const r = await store.beginTick(db, { now: NOW, buckets: [3, 35] });
     assert.deepEqual(r.subjects.map((s) => s.address), [PROGRAM]);
     assert.equal(r.subjects[0].fp, 'fp-program');
@@ -222,7 +222,7 @@ describe('tick lease', () => {
   it('given the minute instead, loads the buckets due with the stride in meta.stride (1 when unset), in the same call', async () => {
     const db = await freshDb();
     const rows = [3, 7, 11, 40, -1].map((bucket, i) => [addr(`stride-subject-${i}`), bucket]);
-    for (const [a, bucket] of rows) await store.addWatch(db, 1, a, { now: NOW, row: { ...walletRow(), poll_address: a, bucket } });
+    for (const [a, bucket] of rows) await addWatch(db, 1, a, { now: NOW, row: { ...walletRow(), poll_address: a, bucket } });
     const due = async (minute, at) => (await store.beginTick(db, { now: at, minute })).subjects.map((s) => s.bucket).sort((x, y) => x - y);
     assert.deepEqual(await due(5, NOW), [3, 7, 11, 40], 'stride 1 reads every bucket, never -1');
     await store.setMeta(db, { stride: '4' });
@@ -254,8 +254,8 @@ describe('credits and vault lookups', () => {
 
   it('finds verified vaults with their multisig fingerprint, and programs whose authority is a vault', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow(VAULT1) });
+    await addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow(VAULT1) });
     const found = await store.vaultControllers(db, [VAULT0, VAULT1, addr('not-a-vault', 'pda'), null]);
     assert.deepEqual([...found.entries()].sort((x, y) => x[1].vaultIndex - y[1].vaultIndex), [
       [VAULT0, { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: 'fp-ms', followed: true }],
@@ -276,9 +276,9 @@ describe('watches', () => {
   });
 
   it('add a subject once, with a random bucket, and keep its fingerprint when another chat adds it', async () => {
-    assert.deepEqual(await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() }), { added: true });
-    assert.deepEqual(await store.addWatch(db, 2, PROGRAM, { now: NOW + 1, row: { ...programRow(), fp: 'newer', slot: 200 } }), { added: true });
-    assert.deepEqual(await store.addWatch(db, 2, PROGRAM, { now: NOW + 2, row: programRow() }), { added: false });
+    assert.deepEqual(await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() }), { added: true, gone: false });
+    assert.deepEqual(await addWatch(db, 2, PROGRAM, { now: NOW + 1, row: { ...programRow(), fp: 'newer', slot: 200 } }), { added: true, gone: false });
+    assert.deepEqual(await addWatch(db, 2, PROGRAM, { now: NOW + 2, row: programRow() }), { added: false, gone: false });
     const [s] = db.peek('SELECT * FROM subjects');
     assert.equal(s.fp, 'fp-program');
     assert.equal(s.slot, 100);
@@ -288,10 +288,10 @@ describe('watches', () => {
   });
 
   it('keep the subject counts in meta as subjects come and go', async () => {
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
-    await store.addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow() });
-    await store.addWatch(db, 1, WALLET, { now: NOW, row: walletRow() });
-    await store.addWatch(db, 2, WALLET, { now: NOW, row: walletRow() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow() });
+    await addWatch(db, 1, WALLET, { now: NOW, row: walletRow() });
+    await addWatch(db, 2, WALLET, { now: NOW, row: walletRow() });
     assert.deepEqual([meta(db).count_head, meta(db).count_full, meta(db).count_wallets], ['2', '1', '1']);
     await store.removeWatch(db, 1, WALLET);
     assert.equal(meta(db).count_wallets, '1', 'chat 2 still watches the wallet');
@@ -303,21 +303,42 @@ describe('watches', () => {
   });
 
   it('unwatch is idempotent and drops a subject nobody watches', async () => {
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
     assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: true, sources: [] });
     assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: false, sources: [] });
     assert.equal(count(db, 'subjects'), 0);
   });
 
   it('adds no watch without a row of an address nobody follows: nothing would read it', async () => {
-    assert.deepEqual(await store.addWatch(db, 1, PROGRAM, { now: NOW, countAttempt: false }), { added: false });
+    assert.deepEqual(await addWatch(db, 1, PROGRAM, { now: NOW, countAttempt: false }), { added: false, gone: false });
     assert.equal(count(db, 'watches'), 0);
-    await store.addWatch(db, 2, PROGRAM, { now: NOW, row: programRow() });
-    assert.deepEqual(await store.addWatch(db, 1, PROGRAM, { now: NOW, countAttempt: false }), { added: true });
+    await addWatch(db, 2, PROGRAM, { now: NOW, row: programRow() });
+    assert.deepEqual(await addWatch(db, 1, PROGRAM, { now: NOW, countAttempt: false }), { added: true, gone: false });
+  });
+
+  it('adds nothing for a chat whose data a /stop or a kick deleted while the chain was read', async () => {
+    assert.deepEqual(await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() }), { added: false, gone: true });
+    assert.deepEqual(await store.addWatch(db, 1, 'canary', { now: NOW, countAttempt: false }), { added: false, gone: true });
+    assert.deepEqual([count(db, 'chats'), count(db, 'watches')], [0, 0]);
+  });
+
+  it('stores what an address holds now when it was followed as a plain account before, and keeps a program that a lagging node does not find', async () => {
+    const plain = { ...walletRow(), poll_address: PROGRAM };
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: plain });
+    assert.deepEqual([meta(db).count_head, meta(db).count_wallets], ['1', '1']);
+    for (const row of [programRow(), plain]) {
+      await addWatch(db, 2, PROGRAM, { now: NOW, row });
+      assert.deepEqual(db.peek('SELECT kind, poll_address, fp, slot, authority FROM subjects'), [{ kind: 'program', poll_address: programRow().poll_address, fp: 'fp-program', slot: 100, authority: addr('upgrade-key') }]);
+      assert.deepEqual([meta(db).count_head, meta(db).count_wallets], ['1', '0']);
+    }
+    const pool = addr('stake-pool');
+    await addWatch(db, 1, pool, { now: NOW, row: { ...walletRow(), poll_address: pool } });
+    await addWatch(db, 2, pool, { now: NOW, row: { kind: 'stake_pool', poll_address: pool, slice: 'full', fp: 'fp-pool', slot: 100, authority: null } });
+    assert.deepEqual([meta(db).count_head, meta(db).count_full, meta(db).count_wallets], ['1', '1', '0']);
   });
 
   it('the canary is a watch without a subjects row', async () => {
-    await store.addWatch(db, 1, 'canary', { now: NOW, countAttempt: false });
+    await addWatch(db, 1, 'canary', { now: NOW, countAttempt: false });
     assert.equal(count(db, 'subjects'), 0);
     const ctx = await store.commandContext(db, { chatId: 1, type: 'private', now: NOW });
     assert.deepEqual(ctx.rows, [{ subject: 'canary', source: '', kind: null }]);
@@ -326,9 +347,9 @@ describe('watches', () => {
   });
 
   it('/stop deletes the chat row, its watches, its outbox and subjects nobody else needs', async () => {
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
-    await store.addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
-    await store.addWatch(db, 2, MINT, { now: NOW, row: mintRow() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
+    await addWatch(db, 2, MINT, { now: NOW, row: mintRow() });
     await store.enqueue(db, [{ chatId: 1, text: 'a' }, { chatId: 2, text: 'b' }], NOW);
     await store.removeWatch(db, 1, 'all');
     assert.deepEqual(db.peek('SELECT chat_id FROM chats'), [{ chat_id: 2 }]);
@@ -338,9 +359,9 @@ describe('watches', () => {
   });
 
   it('list a chat\'s watches in order, with the subjects followed through them', async () => {
-    await store.addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
-    await store.addWatch(db, 2, PROGRAM, { now: NOW + 1, row: programRow(VAULT1) });
-    await store.addWatch(db, 2, 'canary', { now: NOW + 2, countAttempt: false });
+    await addWatch(db, 1, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 2, PROGRAM, { now: NOW + 1, row: programRow(VAULT1) });
+    await addWatch(db, 2, 'canary', { now: NOW + 2, countAttempt: false });
     const list = await store.listWatches(db, 2);
     assert.deepEqual(list.watches.map((w) => [w.subject, w.kind ?? null]), [[PROGRAM, 'program'], ['canary', null]]);
     assert.deepEqual(list.followed.map((f) => [f.subject, f.via, f.kind]), [[MULTISIG, PROGRAM, 'squads_v4']]);
@@ -354,9 +375,9 @@ describe('follows and fan-out', () => {
   });
 
   it('a multisig watched after the program links the program whose authority is one of its vaults', async () => {
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
-    await store.addWatch(db, 11, PROGRAM_B, { now: NOW, row: { ...programRow(addr('other-key')), poll_address: addr('programdata-b', 'pda') } });
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    await addWatch(db, 11, PROGRAM_B, { now: NOW, row: { ...programRow(addr('other-key')), poll_address: addr('programdata-b', 'pda') } });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG, role: 'upgrade' }]);
     const watchers = await store.watchersOf(db, [MULTISIG]);
     assert.deepEqual(
@@ -369,8 +390,8 @@ describe('follows and fan-out', () => {
   });
 
   it('a program watched after the multisig is linked to it too', async () => {
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT1) });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT1) });
     assert.deepEqual(db.peek('SELECT from_subject, to_subject FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG }]);
   });
 
@@ -384,10 +405,10 @@ describe('follows and fan-out', () => {
     // Authority 0 of a Squads v3 multisig is the multisig's own address.
     const v3Controllers = [V3, AUTH1].map((address, i) => ({ address, level: 'verified', multisig: V3, multisig_kind: 'squads_v3', vault_index: i }));
     const coralControllers = [{ address: SIGNER, level: 'verified', multisig: CORAL, multisig_kind: 'coral_multisig', vault_index: null }];
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(AUTH1) });
-    await store.addWatch(db, 20, V3, { now: NOW, row: v3Row, controllers: v3Controllers });
-    await store.addWatch(db, 20, CORAL, { now: NOW, row: coralRow, controllers: coralControllers });
-    await store.addWatch(db, 11, PROGRAM_B, { now: NOW, row: { ...programRow(SIGNER), poll_address: addr('programdata-b', 'pda') } });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(AUTH1) });
+    await addWatch(db, 20, V3, { now: NOW, row: v3Row, controllers: v3Controllers });
+    await addWatch(db, 20, CORAL, { now: NOW, row: coralRow, controllers: coralControllers });
+    await addWatch(db, 11, PROGRAM_B, { now: NOW, row: { ...programRow(SIGNER), poll_address: addr('programdata-b', 'pda') } });
     const edges = db.peek('SELECT from_subject, to_subject, role FROM follows').sort((a, b) => a.to_subject.localeCompare(b.to_subject));
     assert.deepEqual(edges, [{ from_subject: PROGRAM, to_subject: V3, role: 'upgrade' }, { from_subject: PROGRAM_B, to_subject: CORAL, role: 'upgrade' }].sort((a, b) => a.to_subject.localeCompare(b.to_subject)));
     const found = await store.vaultControllers(db, [V3, AUTH1, SIGNER]);
@@ -400,29 +421,29 @@ describe('follows and fan-out', () => {
   });
 
   it('a vault row written without multisig_kind after the migration (version 1 code during a deploy) still belongs to its Squads v4 multisig', async () => {
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow() });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow() });
     // The INSERT version 1 wrote: no multisig_kind column.
     await exec(db, ['INSERT INTO controllers (address, level, multisig, vault_index, checked_at) VALUES (?1, ?2, ?3, ?4, ?5)', VAULT0, 'verified', MULTISIG, 0, NOW]);
     assert.deepEqual(db.peek('SELECT multisig_kind FROM controllers WHERE address = ?1', VAULT0), [{ multisig_kind: null }]);
     assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: 'fp-ms', followed: true });
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
     assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG, role: 'upgrade' }]);
   });
 
   it('no link to a multisig nobody watches, even with its vault rows kept', async () => {
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     assert.equal((await store.vaultControllers(db, [VAULT0])).get(VAULT0).followed, true);
     await store.removeWatch(db, 20, MULTISIG);
     assert.equal(count(db, 'controllers'), 2, 'verified vault rows stay');
     assert.deepEqual((await store.vaultControllers(db, [VAULT0])).get(VAULT0), { multisig: MULTISIG, multisigKind: 'squads_v4', vaultIndex: 0, multisigFp: null, followed: false });
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
     assert.equal(count(db, 'follows'), 0);
   });
 
   it('pages the chats to tell by chat id, with what is left after a page, and can leave out later watches', async () => {
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
-    for (const chat of [-1003, 5, 20, 30]) await store.addWatch(db, chat, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
-    await store.addWatch(db, 40, MULTISIG, { now: NOW + 60000 });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    for (const chat of [-1003, 5, 20, 30]) await addWatch(db, chat, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 40, MULTISIG, { now: NOW + 60000 });
     const first = await store.watchersPage(db, [MULTISIG], { limit: 3 });
     assert.deepEqual(first.watchers.map((w) => w.chatId), [-1003, 5, 10]);
     assert.deepEqual(first.watchers[2], { chatId: 10, subject: MULTISIG, via: PROGRAM, viaKind: 'program' });
@@ -434,14 +455,14 @@ describe('follows and fan-out', () => {
   });
 
   it('a direct watch wins over a follows edge for the same chat', async () => {
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
-    await store.addWatch(db, 10, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    await addWatch(db, 10, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     assert.deepEqual(await store.watchersOf(db, [MULTISIG]), [{ chatId: 10, subject: MULTISIG }]);
   });
 
   it('a followed multisig stays a subject while the program is watched, and goes with it', async () => {
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     await store.removeWatch(db, 20, MULTISIG);
     assert.deepEqual(db.peek('SELECT address FROM subjects ORDER BY address').map((r) => r.address).sort(), [PROGRAM, MULTISIG].sort());
     await store.removeWatch(db, 10, PROGRAM);
@@ -451,8 +472,8 @@ describe('follows and fan-out', () => {
   });
 
   it('commitTick replaces a follows edge when the authority moves', async () => {
-    await store.addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: programRow(VAULT0) });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: PROGRAM, authority: addr('new-key'), fp: 'fp2', slot: 300, follows: [{ role: 'upgrade', to: null }] }] });
     assert.equal(count(db, 'follows'), 0);
     assert.deepEqual(db.peek('SELECT authority, fp, slot FROM subjects WHERE address = ?1', PROGRAM), [{ authority: addr('new-key'), fp: 'fp2', slot: 300 }]);
@@ -460,9 +481,24 @@ describe('follows and fan-out', () => {
     assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: PROGRAM, to_subject: MULTISIG, role: 'upgrade' }]);
   });
 
+  it('a /watch whose read is older than the stored state links nothing by it: the tick that stored the state has set its edges', async () => {
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    const pool = addr('stake-pool');
+    const poolRow = (slot) => ({ kind: 'stake_pool', poll_address: pool, slice: 'full', fp: 'fp-pool', slot, authority: null });
+    const manager = [{ from: pool, to: MULTISIG, role: 'manager' }];
+    await addWatch(db, 10, PROGRAM, { now: NOW, row: { ...programRow(addr('new-key')), slot: 300 } });
+    await addWatch(db, 10, pool, { now: NOW, row: poolRow(300) });
+    await addWatch(db, 11, PROGRAM, { now: NOW, row: { ...programRow(VAULT0), slot: 299 } });
+    await addWatch(db, 11, pool, { now: NOW, row: poolRow(299), follows: manager });
+    assert.equal(count(db, 'follows'), 0);
+    await addWatch(db, 12, PROGRAM, { now: NOW, row: { ...programRow(VAULT0), slot: 300 } });
+    await addWatch(db, 12, pool, { now: NOW, row: poolRow(300), follows: manager });
+    assert.equal(count(db, 'follows'), 2, 'a read that is not older does');
+  });
+
   it('keeps one edge per role: a mint whose two authorities are vaults of one multisig keeps the other when one changes', async () => {
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
-    await store.addWatch(db, 10, MINT, { now: NOW, row: mintRow(), follows: ['mint', 'freeze'].map((role) => ({ from: MINT, to: MULTISIG, role })) });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 10, MINT, { now: NOW, row: mintRow(), follows: ['mint', 'freeze'].map((role) => ({ from: MINT, to: MULTISIG, role })) });
     assert.deepEqual(db.peek('SELECT role FROM follows ORDER BY role').map((r) => r.role), ['freeze', 'mint']);
     await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: MINT, fp: 'fp-mint-2', follows: [{ role: 'mint', to: null }] }] });
     assert.deepEqual(db.peek('SELECT from_subject, to_subject, role FROM follows'), [{ from_subject: MINT, to_subject: MULTISIG, role: 'freeze' }]);
@@ -471,9 +507,9 @@ describe('follows and fan-out', () => {
 
   it('names a stake pool as what a chat follows a multisig through, for each of its three roles, and lists the multisig under /list', async () => {
     const pool = addr('stake-pool');
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     for (const role of ['manager', 'staker', 'stake_deposit']) {
-      await store.addWatch(db, 10, pool, { now: NOW, row: { kind: 'stake_pool', poll_address: pool, slice: 'full', fp: 'fp-pool', slot: 5, authority: null }, follows: [{ from: pool, to: MULTISIG, role }] });
+      await addWatch(db, 10, pool, { now: NOW, row: { kind: 'stake_pool', poll_address: pool, slice: 'full', fp: 'fp-pool', slot: 5, authority: null }, follows: [{ from: pool, to: MULTISIG, role }] });
       assert.deepEqual((await store.watchersOf(db, [MULTISIG]))[0], { chatId: 10, subject: MULTISIG, via: pool, viaKind: 'stake_pool' }, role);
       assert.deepEqual((await store.listWatches(db, 10)).followed.map((f) => [f.subject, f.via]), [[MULTISIG, pool]]);
       await store.removeWatch(db, 10, pool);
@@ -486,7 +522,7 @@ describe('follows and fan-out', () => {
 describe('commitTick', () => {
   it('writes fingerprints, outbox rows, controllers and meta in one batch', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
     const calls = db.calls;
     await store.commitTick(db, {
       now: NOW,
@@ -505,8 +541,8 @@ describe('commitTick', () => {
 
   it('is atomic: a failing statement rolls back the fingerprint and the outbox together', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
-    await store.addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
+    await addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
     await assert.rejects(
       store.commitTick(db, {
         now: NOW,
@@ -578,7 +614,7 @@ describe('outbox', () => {
 
   it('ackOutbox deletes sent rows, reschedules retries, drops rows at 5 attempts and cleans up gone chats', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 3, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 3, PROGRAM, { now: NOW, row: programRow() });
     await store.enqueue(db, [{ chatId: 1, text: 'sent' }, { chatId: 2, text: 'retry' }, { chatId: 3, text: 'gone' }, { chatId: 4, text: 'flood' }], NOW);
     db.sqlite.prepare('UPDATE outbox SET attempts = 4 WHERE text = ?').run('retry');
     const ids = Object.fromEntries(db.peek('SELECT id, text FROM outbox').map((r) => [r.text, r.id]));
@@ -594,7 +630,7 @@ describe('outbox', () => {
 
   it('moves a chat that became a supergroup, with its watches and queued rows', async () => {
     const db = await freshDb();
-    await store.addWatch(db, -5, PROGRAM, { now: NOW, type: 'group', row: programRow() });
+    await addWatch(db, -5, PROGRAM, { now: NOW, type: 'group', row: programRow() });
     await store.enqueue(db, [{ chatId: -5, text: 'queued' }], NOW);
     await store.ackOutbox(db, { moveChats: [{ from: -5, to: -1005 }] });
     assert.deepEqual(db.peek('SELECT chat_id, subject FROM watches'), [{ chat_id: -1005, subject: PROGRAM }]);
@@ -615,8 +651,8 @@ describe('command limits', () => {
 
   it('commandContext reads everything a command needs in one call', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 7, WALLET, { now: NOW, row: walletRow() });
-    await store.addWatch(db, 7, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 7, WALLET, { now: NOW, row: walletRow() });
+    await addWatch(db, 7, PROGRAM, { now: NOW, row: programRow() });
     const calls = db.calls;
     const ctx = await store.commandContext(db, { chatId: 7, type: 'private', now: NOW, addresses: [WALLET, MINT] });
     assert.equal(db.calls - calls, 1);
@@ -632,7 +668,7 @@ describe('command limits', () => {
 
   it('daily counters start over on a new UTC day', async () => {
     const db = await freshDb();
-    await store.addWatch(db, 7, PROGRAM, { now: NOW, row: programRow() });
+    await addWatch(db, 7, PROGRAM, { now: NOW, row: programRow() });
     await store.countAttempt(db, 7, NOW);
     const tomorrow = NOW + 86400000;
     await store.countAttempt(db, 7, tomorrow);
@@ -662,7 +698,14 @@ describe('following a protocol', () => {
     p = protocols();
   });
 
-  const follow = async (chatId, slug, { limit = 100, now = NOW } = {}) => store.followProtocol(db, { chatId, slug, read: await p.read(slug), limit, now });
+  const follow = async (chatId, slug, { limit = 100, now = NOW } = {}) => {
+    const read = await p.read(slug);
+    createChat(db, chatId);
+    return store.followProtocol(db, { chatId, slug, read, limit, now });
+  };
+  /** What a follow of proto-a returns when it is in place: three of its four programs and two authorities of its pool have a
+   *  multisig. */
+  const IN_PLACE = { added: true, gone: false, total: 5, missing: 0, dropped: 0, multisigs: 2, programs: 3, roles: 2 };
   const rows = (chatId) => db.peek('SELECT subject, source FROM watches WHERE chat_id = ?1 ORDER BY source, subject', chatId).map((r) => [r.source, r.subject]);
   const rowsOf = (...slugs) => slugs.flatMap((slug) => p.addresses(slug).sort().map((a) => [slug, a]));
   const polled = (address) => db.peek('SELECT COUNT(*) AS n FROM subjects WHERE address = ?1', address)[0].n === 1;
@@ -677,11 +720,12 @@ describe('following a protocol', () => {
 
   it('adds the addresses, their subjects, the multisigs behind them, the edges and the counts in one batch', async () => {
     const read = await p.read('proto-a');
+    createChat(db, 1);
     const { calls } = db;
     const statements = db.statements.length;
-    const result = await store.followProtocol(db, { chatId: 1, type: 'group', slug: 'proto-a', read, limit: 100, now: NOW });
-    assert.deepEqual([db.calls - calls, db.statements.length - statements], [1, 18]);
-    assert.deepEqual(result, { added: true, total: 5, missing: 0, multisigs: 2, linked: 4 });
+    const result = await store.followProtocol(db, { chatId: 1, slug: 'proto-a', read, limit: 100, now: NOW });
+    assert.deepEqual([db.calls - calls, db.statements.length - statements], [1, 21]);
+    assert.deepEqual(result, IN_PLACE);
     assert.deepEqual(rows(1), rowsOf('proto-a'));
     assert.deepEqual(
       db.peek('SELECT address, kind, poll_address, slice, fp IS NULL AS unread, authority FROM subjects ORDER BY kind, address'),
@@ -695,8 +739,8 @@ describe('following a protocol', () => {
     const edges = db.peek('SELECT from_subject, to_subject, role FROM follows').map((e) => `${e.from_subject} ${e.role} ${e.to_subject}`).sort();
     assert.deepEqual(edges, [['own1', 'upgrade', V4], ['shared', 'upgrade', V4], ['own2', 'upgrade', V3], ['pool', 'manager', V4], ['pool', 'staker', V4]].map(([from, role, m]) => `${p.at(from)} ${role} ${m.address}`).sort());
     assert.deepEqual((await store.vaultControllers(db, [V3.signers[1]])).get(V3.signers[1]), { multisig: V3.address, multisigKind: 'squads_v3', vaultIndex: 1, multisigFp: null, followed: true });
-    assert.equal(count(db, 'controllers'), 4 + 5);
-    assert.deepEqual(db.peek('SELECT type, add_count FROM chats'), [{ type: 'group', add_count: 1 }]);
+    assert.equal(count(db, 'controllers'), 4 + 5 + 1, 'what every listed multisig signs with');
+    assert.deepEqual(db.peek('SELECT add_count FROM chats'), [{ add_count: 1 }]);
     consistent();
 
     await follow(1, 'proto-b');
@@ -707,7 +751,7 @@ describe('following a protocol', () => {
   it('changes no row when the same follow is sent again, as Telegram may deliver an update twice', async () => {
     await follow(1, 'proto-a');
     const before = dump();
-    assert.deepEqual(await follow(1, 'proto-a', { now: NOW + 5000 }), { added: true, total: 5, missing: 0, multisigs: 2, linked: 4 });
+    assert.deepEqual(await follow(1, 'proto-a', { now: NOW + 5000 }), IN_PLACE);
     assert.deepEqual(dump(), before);
     consistent();
   });
@@ -717,7 +761,7 @@ describe('following a protocol', () => {
     await follow(2, 'proto-b');
     const entry = p.list.protocols['proto-a'];
     entry.programs = [p.at('own1'), p.at('keyed'), p.at('onlyB')];
-    assert.deepEqual(await follow(1, 'proto-a'), { added: true, total: 4, missing: 0, multisigs: 2, linked: 3 });
+    assert.deepEqual(await follow(1, 'proto-a'), { ...IN_PLACE, total: 4, dropped: 2, programs: 2 });
     assert.deepEqual(rows(1), rowsOf('proto-a'));
     assert.deepEqual([polled(p.at('own2')), polled(p.at('shared'))], [false, true], 'chat 2 still needs the shared program');
     assert.deepEqual(db.peek('SELECT COUNT(*) AS n FROM follows WHERE from_subject = ?1', p.at('own2')), [{ n: 0 }]);
@@ -729,9 +773,9 @@ describe('following a protocol', () => {
   });
 
   it('refuses a follow that does not fit whole, and changes nothing but the daily counts', async () => {
-    await store.addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
+    await addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
     const before = dump();
-    assert.deepEqual(await follow(1, 'proto-a', { limit: 5 }), { added: false, total: 1, missing: 5, multisigs: 0, linked: 0 });
+    assert.deepEqual(await follow(1, 'proto-a', { limit: 5 }), { ...IN_PLACE, added: false, total: 1, missing: 5, multisigs: 0, programs: 0, roles: 0 });
     assert.deepEqual(dump(), before);
     assert.equal(db.peek('SELECT add_count FROM chats')[0].add_count, 2);
     consistent();
@@ -743,15 +787,15 @@ describe('following a protocol', () => {
     await follow(1, 'proto-a', { limit: 5 });
     const before = dump();
     p.list.protocols['proto-a'].programs.push(p.at('onlyB'));
-    assert.deepEqual(await follow(1, 'proto-a', { limit: 5 }), { added: false, total: 5, missing: 1, multisigs: 2, linked: 4 });
+    assert.deepEqual(await follow(1, 'proto-a', { limit: 5 }), { ...IN_PLACE, added: false, missing: 1 });
     assert.deepEqual(dump(), before);
   });
 
   it('lets a chat over a lowered limit repeat a follow, but not grow', async () => {
     await follow(1, 'proto-a');
-    await store.addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
-    assert.deepEqual(await follow(1, 'proto-a', { limit: 3 }), { added: true, total: 6, missing: 0, multisigs: 2, linked: 4 });
-    assert.deepEqual(await follow(1, 'proto-b', { limit: 3 }), { added: false, total: 6, missing: 1, multisigs: 1, linked: 1 });
+    await addWatch(db, 1, MINT, { now: NOW, row: mintRow() });
+    assert.deepEqual(await follow(1, 'proto-a', { limit: 3 }), { ...IN_PLACE, total: 6 });
+    assert.deepEqual(await follow(1, 'proto-b', { limit: 3 }), { ...IN_PLACE, added: false, total: 6, missing: 1, multisigs: 1, programs: 1, roles: 0 });
   });
 
   it('refuses one of two follows at once that do not fit together', async () => {
@@ -775,7 +819,7 @@ describe('following a protocol', () => {
       await follow(1, 'proto-b');
       assert.equal(await total(1), 6, 'proto-b brings one address more, not two');
       assert.deepEqual(await store.watchersOf(db, [shared]), [{ chatId: 1, subject: shared, lists: 2 }]);
-      await store.addWatch(db, 1, shared, { now: NOW, countAttempt: false });
+      await addWatch(db, 1, shared, { now: NOW, countAttempt: false });
       assert.equal(await total(1), 6);
       assert.deepEqual(await store.watchersOf(db, [shared]), [{ chatId: 1, subject: shared }], 'its own watch needs no reason');
       assert.equal(db.peek('SELECT COUNT(*) AS n FROM subjects WHERE address = ?1', shared)[0].n, 1);
@@ -796,8 +840,8 @@ describe('following a protocol', () => {
   it('/unfollow says how many addresses go and how many stay; a protocol the chat does not follow changes nothing', async () => {
     await follow(1, 'proto-a');
     await follow(1, 'proto-b');
-    await store.addWatch(db, 1, p.at('keyed'), { now: NOW, countAttempt: false });
-    await store.addWatch(db, 1, 'canary', { now: NOW, countAttempt: false });
+    await addWatch(db, 1, p.at('keyed'), { now: NOW, countAttempt: false });
+    await addWatch(db, 1, 'canary', { now: NOW, countAttempt: false });
     assert.deepEqual(await store.unfollowProtocol(db, 1, 'proto-a'), { removed: 3, stayed: 2, total: 3 });
     assert.deepEqual(rows(1).map(([, s]) => s).sort(), ['canary', p.at('keyed'), p.at('shared'), p.at('onlyB')].sort());
     const before = dump();
@@ -808,19 +852,76 @@ describe('following a protocol', () => {
 
   it('keeps the row and the fingerprint of an address somebody follows already, so a change since the last read is still reported', async () => {
     const old = { ...programRow(V4.signers[0]), poll_address: p.list.programData[p.at('own1')], fp: 'fp-before-the-change', slot: 7 };
-    await store.addWatch(db, 9, p.at('own1'), { now: NOW, row: old });
+    await addWatch(db, 9, p.at('own1'), { now: NOW, row: old });
     await follow(1, 'proto-a');
     assert.deepEqual(db.peek('SELECT fp, slot FROM subjects WHERE address = ?1', p.at('own1')), [{ fp: 'fp-before-the-change', slot: 7 }]);
     consistent();
   });
 
+  it('links nothing by an authority that is older than the stored one, when the read came from a node that lags', async () => {
+    await follow(9, 'proto-b');
+    const read = await p.read('proto-a');
+    // The next tick finds that the shared program moved to a key, and stores it before this follow is written.
+    await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: p.at('shared'), fp: 'fp-2', slot: read.slot + 1, authority: addr('new-key'), follows: [{ role: 'upgrade', to: null }] }] });
+    createChat(db, 1);
+    const edgesOf = (label) => db.peek('SELECT to_subject FROM follows WHERE from_subject = ?1', p.at(label)).map((r) => r.to_subject);
+    assert.equal((await store.followProtocol(db, { chatId: 1, slug: 'proto-a', read, limit: 100, now: NOW })).programs, 2);
+    assert.deepEqual([edgesOf('shared'), edgesOf('own1')], [[], [V4.address]]);
+    // A redeploy under the same authority is newer too, and the edge is right.
+    await store.commitTick(db, { now: NOW, subjectUpdates: [{ address: p.at('shared'), fp: 'fp-3', slot: read.slot + 2, authority: V4.signers[1] }] });
+    await store.followProtocol(db, { chatId: 1, slug: 'proto-a', read, limit: 100, now: NOW });
+    assert.deepEqual(edgesOf('shared'), [V4.address]);
+  });
+
+  it('adds nothing for a chat whose data a /stop or a kick deleted while the chain was read', async () => {
+    const read = await p.read('proto-a');
+    const result = await store.followProtocol(db, { chatId: 1, slug: 'proto-a', read, limit: 100, now: NOW });
+    assert.deepEqual([result.added, result.gone], [false, true]);
+    assert.deepEqual(['chats', ...TABLES].map((t) => count(db, t)), [0, 0, 0, 0, 0]);
+    consistent();
+  });
+
+  it('a second reason to follow an address keeps the time of the one before, so an alert that is still going out reaches the chat', async () => {
+    const shared = p.at('shared');
+    const told = async (createdBefore) => (await store.watchersPage(db, [shared], { createdBefore })).watchers.map((w) => w.chatId);
+    const later = NOW + 60000;
+    await follow(1, 'proto-a');
+    await addWatch(db, 1, shared, { now: later, countAttempt: false });
+    await store.unfollowProtocol(db, 1, 'proto-a');
+    await follow(2, 'proto-a');
+    await follow(2, 'proto-b', { now: later });
+    await store.unfollowProtocol(db, 2, 'proto-a');
+    await follow(3, 'proto-b', { now: later });
+    assert.deepEqual(await told(NOW), [1, 2], 'chat 3 started after the change');
+    assert.deepEqual(await told(later), [1, 2, 3]);
+  });
+
+  it('stores what a listed address holds now when a chat followed it as a plain account before', async () => {
+    for (const [chat, label] of [[7, 'own1'], [8, 'pool']]) await addWatch(db, chat, p.at(label), { now: NOW, row: { ...walletRow(), poll_address: p.at(label) } });
+    const before = dump();
+    await follow(1, 'proto-a', { limit: 4 });
+    assert.deepEqual(dump(), before, 'a refused follow changes no row');
+    await follow(1, 'proto-a');
+    assert.deepEqual(['own1', 'pool'].map((l) => db.peek('SELECT kind, slice, slot FROM subjects WHERE address = ?1', p.at(l))[0]), [{ kind: 'program', slice: 'head', slot: 1000 }, { kind: 'stake_pool', slice: 'full', slot: 1000 }]);
+    consistent();
+  });
+
+  it('keeps what each listed multisig signs with, so an alert can name one that an authority moves to, but links no program to a multisig that nothing reads', async () => {
+    await addWatch(db, 9, PROGRAM, { now: NOW, row: programRow(CORAL.signers[0]) });
+    await follow(1, 'proto-a');
+    assert.deepEqual((await store.vaultControllers(db, CORAL.signers)).get(CORAL.signers[0]), { multisig: CORAL.address, multisigKind: 'coral_multisig', vaultIndex: null, multisigFp: null, followed: false });
+    assert.deepEqual(db.peek('SELECT * FROM follows WHERE to_subject = ?1', CORAL.address), []);
+    await follow(1, 'proto-b');
+    assert.deepEqual(await store.watchersOf(db, [CORAL.address]), [{ chatId: 1, subject: CORAL.address, via: p.at('onlyB'), viaKind: 'program', lists: 1 }, { chatId: 9, subject: CORAL.address, via: PROGRAM, viaKind: 'program' }]);
+  });
+
   it("links the programs other chats follow to a multisig that is new here, and this protocol's to one that others brought", async () => {
-    await store.addWatch(db, 9, PROGRAM, { now: NOW, row: programRow(V4.signers[3]) });
+    await addWatch(db, 9, PROGRAM, { now: NOW, row: programRow(V4.signers[3]) });
     await store.commitTick(db, { now: NOW, controllerUpdates: [{ address: V4.signers[3], level: 'not_identified' }] });
-    await store.addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
+    await addWatch(db, 20, MULTISIG, { now: NOW, row: multisigRow(), controllers: vaults() });
     p.setAuthority('keyed', VAULT1);
     const result = await follow(1, 'proto-a');
-    assert.deepEqual([result.multisigs, result.linked], [3, 5], 'the authority read now decides, also when the list does not know it');
+    assert.deepEqual([result.multisigs, result.programs], [3, 4], 'the authority read now decides, also when the list does not know it');
     assert.deepEqual((await store.watchersOf(db, [V4.address])).find((w) => w.chatId === 9), { chatId: 9, subject: V4.address, via: PROGRAM, viaKind: 'program' });
     assert.deepEqual((await store.watchersOf(db, [MULTISIG])).find((w) => w.chatId === 1), { chatId: 1, subject: MULTISIG, via: p.at('keyed'), viaKind: 'program', lists: 1 });
     assert.equal(db.peek('SELECT level FROM controllers WHERE address = ?1', V4.signers[3])[0].level, 'verified');
@@ -831,7 +932,7 @@ describe('following a protocol', () => {
     p.list.protocols['proto-c'] = onlyShared;
     for (const chat of [1, 2, 3, 4]) await follow(chat, 'proto-c');
     await follow(2, 'proto-b');
-    await store.addWatch(db, 3, p.at('shared'), { now: NOW, countAttempt: false });
+    await addWatch(db, 3, p.at('shared'), { now: NOW, countAttempt: false });
     await follow(4, 'proto-a');
     const via = (a, lists) => ({ via: a, viaKind: 'program', ...(lists ? { lists } : {}) });
     const low = ['own1', 'shared', 'pool'].map(p.at).sort()[0];
@@ -847,7 +948,7 @@ describe('following a protocol', () => {
   it('lists the addresses of one protocol, or those of the chat itself, with the multisigs behind each', async () => {
     await follow(1, 'proto-a');
     await follow(1, 'proto-b');
-    await store.addWatch(db, 1, p.at('onlyB'), { now: NOW + 1, countAttempt: false });
+    await addWatch(db, 1, p.at('onlyB'), { now: NOW + 1, countAttempt: false });
     const listed = async (source) => {
       const { watches, followed } = await store.listWatches(db, 1, source);
       return [watches.map((w) => w.subject).sort(), followed.map((f) => f.subject).sort()];
@@ -883,7 +984,7 @@ describe('retention', () => {
   it('drops old outbox rows, orphans, stale controllers and idle chats, and recounts', async () => {
     const db = await freshDb();
     const old = NOW - 2 * 86400000;
-    await store.addWatch(db, 1, PROGRAM, { now: old, row: programRow(addr('stale-pda', 'pda')) });
+    await addWatch(db, 1, PROGRAM, { now: old, row: programRow(addr('stale-pda', 'pda')) });
     await store.enqueue(db, [{ chatId: 1, text: 'old' }], old);
     await store.enqueue(db, [{ chatId: 1, text: 'new' }], NOW);
     await store.commitTick(db, {

@@ -26,7 +26,7 @@ When a new authority is a program-derived address, Watch names its controller wh
 - authority 1, 2, 3 or 4 of a Squads v3 multisig, or the Squads v3 multisig's own address, which squads-mpl signs as for authority 0;
 - the signer of a Coral multisig, derived from the multisig and the nonce its account stores.
 
-`/watch <multisig>` derives these addresses once, at most 4 per multisig (`/follow` takes them from its list), and links the watched programs whose upgrade authority is one of them; a program, mint or stake pool watched later, or whose authority moves to one of them, is linked too. A mint or stake pool watched before its multisig is not linked until then. A chat that watches a program (or mint, or stake pool) also hears about changes to the multisig it is linked to, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`. A Squads v3 authority of 5 or above is not derived, whatever the multisig's authority counter says, and reads "not identified" too; the `/watch` reply of every Squads v3 multisig states this range.
+`/watch <multisig>` derives these addresses once, at most 4 per multisig (`/follow` takes those of every multisig on its list), and links the watched programs whose upgrade authority is one of them; a program, mint or stake pool watched later, or whose authority moves to one of them, is linked too. A mint or stake pool watched before its multisig is not linked until then. A chat that watches a program (or mint, or stake pool) also hears about changes to the multisig it is linked to, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`. A Squads v3 authority of 5 or above is not derived, whatever the multisig's authority counter says, and reads "not identified" too; the `/watch` reply of every Squads v3 multisig states this range.
 
 Watch does not follow nonce accounts, programs of the immutable BPF loaders, builtin programs, token accounts, SPL Token multisigs (it shows their m of n), SPL Governance accounts, validator lists of stake pools or accounts of other programs. It answers what it found and links to Scan instead. An authority that is an SPL Governance native treasury or a stake pool's withdraw authority reads "Controller: not identified": Watch v0.1 does not derive those addresses.
 
@@ -52,18 +52,19 @@ A pool created without a stake deposit authority of its own gets a default one, 
 - its stake pools, with the three authorities named [above](#stake-pools);
 - the multisigs that sign as an upgrade authority of these programs, or as a manager, staker or stake deposit authority of these pools.
 
-Watch reads the programs and the pools before it adds them, and links them to the multisigs by the authorities it reads then. A program that no key can upgrade any more, and an address that holds no stake pool, is left out, and the reply names it. When Watch cannot read all of the accounts, or the chat has no room for all of the addresses, it adds nothing and says so.
+Watch reads the programs and the pools before it adds them, and links them to the multisigs by the authorities it reads then. It reads an account that the reply lacks a second time. A program that no key can upgrade any more, and an address that holds no stake pool, is left out, and the reply names it. When Watch cannot read all of the accounts, or the chat has no room for all of the addresses, it adds nothing and says so.
 
-**An address counts once.** Two protocols can share an address, and a chat can also watch it by itself. Watch then reads it once, counts it once and sends the chat one message when it changes. The multisigs do not count. The replies to `/follow`, `/unfollow` and `/list` give the count, for example "This chat follows 12 of 100 addresses".
+**An address counts once.** Two protocols can share an address, and a chat can also watch it by itself. Watch then reads it once, counts it once and sends the chat one message when it changes. The multisigs behind them do not count. The replies to `/follow`, `/unfollow` and `/list` give the count, for example "This chat follows 12 of 100 addresses".
 
 **It stays while something needs it.** `/unfollow <protocol>` removes the protocol's addresses, except those that another followed protocol or a `/watch` of the chat needs. `/unwatch <address>` removes the chat's own watch; when a followed protocol needs the address, Watch keeps following it and says which one.
 
-**An alert names no protocol.** It says "This address is on the list of a protocol you follow", or on how many lists it is. The names appear in the answers to commands.
+**An alert names no protocol.** It says "This address is on the list of a protocol you follow", or on how many lists it is, unless the chat also watches that address itself. The names appear in the answers to commands.
 
 What a follow does not do:
 
-- The list is dated. It holds the programs and stake pools of the census list of 7 November 2026, not everything a protocol runs. After a new list, a follow keeps the addresses it has; `/list` says that the list differs, and `/follow <protocol>` moves the follow to it. A protocol that left the list stays followed until `/unfollow`. Watch sends no message about a new list.
+- The list is dated. It holds the programs and stake pools of the census list of 7 November 2026, not everything a protocol runs. After a new list, a follow keeps the addresses it has; `/list` says by how many addresses the list differs, and `/follow <protocol>` moves the follow to it and names the addresses it leaves out. `/list` counts those as a difference too, so the line stays while a listed program has no upgrade authority. A protocol that left the list stays followed until `/unfollow`. Watch sends no message about a new list.
 - A multisig is followed when the authority derives from it, in the ranges given above. Watch does not read SPL Governance accounts, and for three authorities of the listed pools (a manager, a staker and a stake deposit authority) the account behind them was not found on 16 December 2026. Watch still reports when such an authority changes.
+- An authority can move to another multisig after the follow. The alert names the new multisig when it is one of this list, or one that a chat watches, but Watch does not start to follow it by itself: send `/follow <protocol>` again, or `/watch <multisig>` as the alert says. The same holds when a new list names a multisig that the one before did not.
 - `/follow` does not read the multisigs. The next read stores their state, and until then `/list` shows them as "not read"; a change before that read is not seen.
 - A single address cannot be left out of a follow.
 
@@ -101,8 +102,8 @@ In D1:
 
 - for each chat: its id and type (private, group, supergroup), whether it redeemed the beta invite, and its command counters;
 - the addresses each chat follows, when it started, the protocols it follows them for, and the links between a watched program, mint or stake pool and its multisig;
-- for each followed address: the account bytes Watch compares (with balances and counters zeroed), the slot of the last change and the authority;
-- the addresses a watched multisig signs as (Squads v4 vaults, Squads v3 authorities, the Coral signer), derived from the multisig;
+- for each followed address: the account bytes Watch compares (with balances and counters zeroed), the slot of the read that found them and the authority;
+- the addresses that a watched multisig, or one behind a listed protocol, signs as (Squads v4 vaults, Squads v3 authorities, the Coral signer), derived from the multisig;
 - messages waiting to be sent, deleted once sent, and after 24 hours or 5 failed attempts in any case;
 - counters and settings (the lease of the minute tick, Helius credits used today, the canary's last reading).
 
@@ -123,7 +124,7 @@ Watch does not store names, usernames or message text other than its own queued 
 | `/follow` | The protocols the chat can follow, and how many addresses it follows already |
 | `/follow <protocol>` | Follows a protocol's programs and stake pools and the multisigs behind them; sent again, it moves the follow to the current list |
 | `/unfollow <protocol>` | Stops following a protocol |
-| `/list` | What the chat follows: one line for each protocol, then the addresses it watches by themselves, with key facts and the slot of the last change. A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
+| `/list` | What the chat follows: one line for each protocol, then the addresses it watches by themselves, with key facts and the slot since which Watch has seen no change (that of the read that stored the address, or of the one that found the latest change). A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
 | `/list <protocol>` | The addresses followed for one protocol, with the same facts; `/list <protocol> 2` gives the second part |
 | `/canary` | The canary's current status |
 | `/stop` | Deletes the chat's watches and data |
@@ -178,7 +179,7 @@ Every canary message to the channel or to `/watch canary` chats says "devnet" an
 
 Each minute's tick has at most 45 of the 50 subrequests Cloudflare allows per invocation, counting D1, RPC and Bot API calls alike. In order of priority: the lease and the reads from D1 (1), the canary (1, up to 6 with its history and a second provider's confirmation), the polled addresses (up to `MAX_POLL_CALLS`, 8 by default, plus 2 retries on the public RPC), the chats to tell and the commit (2), the messages (up to 12) and their acknowledgement (1), then retention, the daily webhook check and the self-registration with what is left. An idle tick writes one D1 row and spends one D1 call, one RPC call for the canary, and one per 100 programs, mints or wallets and per 50 multisigs or stake pools it reads.
 
-A command is an invocation of its own. A `/follow` spends 5 subrequests, 6 in a group, and 10 at most (when it also upgrades the database schema and its read falls back to a public RPC): all accounts of a protocol fit one RPC call, and everything it stores goes to D1 in one batch.
+A command is an invocation of its own. A `/follow` spends 5 subrequests with a Helius key and 4 without one, whose credits it would count, and one more in a group: all accounts of a protocol fit one RPC call, and everything it stores goes to D1 in one batch. A second read of an account that the reply lacks is one more, and 12 is the most (when it also upgrades the database schema and both reads fall back to another RPC).
 
 An address whose kind the running version does not know (a newer version added it, before a rollback or while a deploy replaces one version with the next) is skipped: the tick does not read or change it, and reads the others as usual. The same holds for an alert that a newer version left waiting for more chats: the tick drops its events with a type or a value the running version has no text for, and sends the rest and the alerts behind it. The tick's log line counts both.
 

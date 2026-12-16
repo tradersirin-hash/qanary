@@ -14,7 +14,7 @@ import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { chainOf, createProtocols, listedAccounts, listedMultisig } from './helpers/follow.mjs';
 import { BOT_USERNAME, message, update } from './helpers/updates.mjs';
-import { ADMIN_CHAT, addr, BOT_TOKEN, fakeApi, freshDb, testConfig } from './helpers/world.mjs';
+import { ADMIN_CHAT, addr, addWatch, BOT_TOKEN, fakeApi, freshDb, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -171,6 +171,21 @@ describe('/watch and /unwatch', () => {
     const w = await world({ open: true, found: { [p]: () => Promise.reject(new Error('RPC budget spent')) } });
     assert.equal(w.textOf(await w.send(`/watch ${p}`)), REPLIES.readFailed());
     assert.equal(w.db.peek('SELECT add_count FROM chats WHERE chat_id = 4242')[0].add_count, 1);
+  });
+
+  it('a /watch that a /stop of the chat overtakes adds nothing and answers nothing', async () => {
+    const p = addr('p1');
+    const w = await world({
+      open: true,
+      found: {
+        [p]: async (a) => {
+          assert.equal(w.textOf(await w.send('/stop')), REPLIES.stopped());
+          return programFound(a);
+        },
+      },
+    });
+    assert.equal(await w.send(`/watch ${p}`), null);
+    assert.deepEqual([w.watches(4242), w.db.peek('SELECT chat_id FROM chats')], [[], []]);
   });
 
   it('/stop and /unwatch all delete the chat and everything it had', async () => {
@@ -345,7 +360,7 @@ describe('deep links and other commands', () => {
     await w.send(`/watch ${addr('p1')}`);
     await w.send('/watch canary');
     const text = w.textOf(await w.send('/list'));
-    assert.match(text, new RegExp(`^Program <code>${addr('p1')}</code>: last deployed at slot 99; upgrade authority <code>${KEY}</code>; last change seen at slot 100 \\(verified on-chain\\)$`, 'm'));
+    assert.match(text, new RegExp(`^Program <code>${addr('p1')}</code>: last deployed at slot 99; upgrade authority <code>${KEY}</code>; no change seen since slot 100 \\(verified on-chain\\)$`, 'm'));
     assert.match(text, /^Canary \(devnet\): \/canary shows its status$/m);
     const bare = await handleCommand(parseUpdate(message('/list'), BOT_USERNAME), { ...w.deps(), decodeFingerprint: undefined });
     assert.match(bare.text, /: not read$/m);
@@ -369,7 +384,7 @@ describe('deep links and other commands', () => {
     const w = await world({ open: true, found });
     for (const [i, ms] of multisigs.entries()) {
       const account = squadsV4({ createKey: addr('list-create-key'), threshold: 1, configAuthority: addr(`list-config-${i}`), members: [{ key: KEY, mask: 7 }] });
-      await store.addWatch(w.db, 99, ms, { now: NOW, row: { kind: 'squads_v4', poll_address: ms, slice: 'full', fp: fingerprint('squads_v4', account), slot: 400000000, authority: null } });
+      await addWatch(w.db, 99, ms, { now: NOW, row: { kind: 'squads_v4', poll_address: ms, slice: 'full', fp: fingerprint('squads_v4', account), slot: 400000000, authority: null } });
     }
     for (const [i, pool] of pools.entries()) assert.match(w.textOf(await w.send(`/watch ${pool}`, { at: spread(i) })), /Now watching/);
     await w.send('/watch canary');
@@ -391,7 +406,7 @@ describe('deep links and other commands', () => {
     assert.equal(lines[0], `<b>This chat follows ${n} of ${n} addresses</b> and the canary`);
     assert.deepEqual(lines.filter((l) => l.startsWith('Stake pool ')).map((l) => l.slice(17, l.indexOf('</code>'))), pools, 'every pool once, in the order they were added');
     assert.deepEqual(lines.filter((l) => l.startsWith('Squads v4 multisig ')).map((l) => l.slice(25, l.indexOf('</code>'))).sort(), [...multisigs].sort(), 'every multisig once');
-    for (const l of lines.filter((x) => /^(Stake pool|Squads)/.test(x))) assert.match(l, /; last change seen at slot 400000000 \(verified on-chain\)$/, 'no line is cut');
+    for (const l of lines.filter((x) => /^(Stake pool|Squads)/.test(x))) assert.match(l, /; no change seen since slot 400000000 \(verified on-chain\)$/, 'no line is cut');
     assert.equal(lines.length, 2 * n + 3, 'the two headings and the canary line besides');
 
     assert.equal(await list('/list 99'), parts.at(-1), 'past the end: the last part');
@@ -452,7 +467,8 @@ describe('/follow and /unfollow', () => {
       '<b>Now following Proto A</b>',
       '3 programs and 1 stake pool (verified on-chain)',
       '2 multisigs behind them (verified on-chain). They do not count to the limit.',
-      'For 1 of these addresses Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.',
+      'For 1 of the 3 programs Watch names no multisig: the upgrade authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.',
+      'A stake pool has three authorities: a manager, a staker and a stake deposit authority. For 2 of the 3 here Watch names no multisig. A change of them is still reported, and <code>/list proto-a</code> shows each one.',
       'This chat follows 4 of 100 addresses.',
       'Watch reads finalized state about once a minute and reports changes after they execute.',
       'Read at slot 1000 (finalized).',
@@ -462,7 +478,7 @@ describe('/follow and /unfollow', () => {
     assert.deepEqual(w.identified, []);
     for (const [chatId, sent] of [[5, '/follow PROTO-A'], [6, '/start p_proto-a']]) assert.equal(await w.say(sent, { chatId }), text, sent);
     assert.equal(w.reads.length, 3);
-    assert.match(await w.say('/follow proto-b'), /\n1 of these addresses was followed already, so it is not counted again\.\nThis chat follows 5 of 100 addresses\./);
+    assert.match(await w.say('/follow proto-b'), /\n1 of these addresses is also followed for another protocol or by a \/watch of this chat, so it counts once\.\nThis chat follows 5 of 100 addresses\./);
   });
 
   it('answers an update that Telegram delivers twice in the same words, with nothing added', async () => {
@@ -544,6 +560,40 @@ describe('/follow and /unfollow', () => {
     };
     assert.equal(await w.say('/follow proto-a'), FOLLOW_TEXT.noRoom(A, { missing: 4, total: 1, limit: 4 }));
     assert.deepEqual(w.watches(4242), [addr('p1')]);
+  });
+
+  it('a /follow that a /stop of the chat overtakes adds nothing and answers nothing', async () => {
+    const w = await following();
+    const { mainnet } = w.p.chain;
+    const { getMultiple } = mainnet;
+    mainnet.getMultiple = async (...args) => {
+      assert.equal(await w.say('/stop'), REPLIES.stopped());
+      return getMultiple(...args);
+    };
+    assert.equal(await w.send('/follow proto-a'), null);
+    assert.deepEqual([w.watches(4242), w.db.peek('SELECT chat_id FROM chats')], [[], []]);
+  });
+
+  it('reads again what the reply lacks before it leaves an address out, and says when the follow covers less than before', async () => {
+    const w = await following();
+    await w.say('/follow proto-a');
+    const { getMultiple } = w.p.chain.mainnet;
+    const lacking = w.p.list.programData[w.p.at('keyed')];
+    let short = true;
+    w.p.chain.mainnet.getMultiple = async (addresses, options) => {
+      const reply = await getMultiple(addresses, options);
+      const accounts = reply.accounts.map((a, i) => (short && addresses[i] === lacking ? null : a));
+      short = false;
+      return { ...reply, accounts };
+    };
+    assert.match(await w.say('/follow proto-a'), /\nThis chat follows 4 of 100 addresses\./);
+    assert.deepEqual(w.reads.map((r) => r.length), [7, 7, 2]);
+    assert.deepEqual(w.watches(4242), w.p.addresses('proto-a').sort());
+
+    w.p.accounts.set(lacking, null);
+    const left = await w.say('/follow proto-a');
+    assert.match(left, new RegExp(`\\nNot followed, as no key can change it now: <code>${w.p.at('keyed')}</code> \\(verified on-chain\\)\\nThis follow no longer covers 1 address it had before\\.\\nThis chat follows 3 of 100 addresses\\.`));
+    assert.doesNotMatch(await w.say('/follow proto-a'), /no longer covers/);
   });
 
   it('adds nothing when the chain cannot be read, or when no listed address can be followed, and counts the read', async () => {
@@ -656,15 +706,24 @@ describe('/follow and /unfollow', () => {
 
     const one = await w.say('/list PROTO-B');
     assert.match(one, /^<b>Proto B: 2 addresses<\/b>\n/);
-    assert.match(one, new RegExp(`^Program <code>${w.p.at('onlyB')}</code>: last deployed at slot 100; upgrade authority <code>${CORAL.signers[0]}</code>; last change seen at slot 1000 \\(verified on-chain\\)$`, 'm'));
+    assert.match(one, new RegExp(`^Program <code>${w.p.at('onlyB')}</code>: last deployed at slot 100; upgrade authority <code>${CORAL.signers[0]}</code>; no change seen since slot 1000 \\(verified on-chain\\)$`, 'm'));
     assert.match(one, new RegExp(`^Coral multisig <code>${CORAL.address}</code> through <code>${w.p.at('onlyB')}</code>: not read$`, 'm'));
     assert.doesNotMatch(one, new RegExp(w.p.at('own1')));
     for (const other of ['/list proto-c', '/list 2']) assert.equal((await w.say(other)).split('\n')[0], whole[0], other);
 
     w.p.list.protocols['proto-b'].programs.pop();
-    assert.match(await w.say('/list'), /^Proto B: 2 addresses; the list now has 1, and <code>\/follow proto-b<\/code> reads it again$/m);
+    const differs = /^Proto B: \d address(?:es)?; its list differs by (\d) address(?:es)?\. <code>\/follow proto-b<\/code> reads the list again and names what it leaves out$/m;
+    assert.equal(differs.exec(await w.say('/list'))[1], '1');
+    w.p.list.protocols['proto-b'].programs.push(w.p.at('own1'));
+    assert.equal(differs.exec(await w.say('/list'))[1], '2', 'one left and one came: as many as before, but not the same');
     await w.say('/follow proto-b');
-    assert.match(await w.say('/list'), /^Proto B: 1 address, <code>\/list proto-b<\/code> shows them$/m);
+    assert.match(await w.say('/list'), /^Proto B: 2 addresses, <code>\/list proto-b<\/code> shows them$/m);
+    // A program that no key can change is left out each time: what /list says about it stays true.
+    w.p.setAuthority('own1', null);
+    for (let i = 0; i < 2; i++) {
+      assert.match(await w.say('/follow proto-b'), /\nNot followed, as no key can change it now: /);
+      assert.match(await w.say('/list'), /^Proto B: 1 address; its list differs by 1 address\. /m);
+    }
     await w.say('/unfollow proto-b');
     assert.equal(await w.say('/list proto-b'), FOLLOW_TEXT.notFollowing(B));
   });
@@ -687,7 +746,7 @@ describe('/follow and /unfollow', () => {
       INSERT INTO watches (chat_id, subject, created_at) VALUES (4242, '${p.at('shared')}', ${NOW})`);
     w.db.sqlite.prepare("INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, authority, created_at) VALUES (?, 'program', ?, 'head', 3, 'fp-old', 7, ?, 0)").run(p.at('shared'), p.list.programData[p.at('shared')], KEY);
     const text = w.textOf(await w.send('/follow proto-b'));
-    assert.match(text, /\n1 of these addresses was followed already, so it is not counted again\.\nThis chat follows 2 of 100 addresses\./);
+    assert.match(text, /\n1 of these addresses is also followed for another protocol or by a \/watch of this chat, so it counts once\.\nThis chat follows 2 of 100 addresses\./);
     assert.match(w.textOf(await w.send('/unfollow proto-b')), /\n1 address removed\. 1 stays, /);
     assert.deepEqual(w.watches(4242), [p.at('shared')]);
     assert.deepEqual(w.db.peek('SELECT fp, slot FROM subjects WHERE address = ?1', p.at('shared')), [{ fp: 'fp-old', slot: 7 }]);
@@ -706,7 +765,7 @@ describe('/follow and /unfollow', () => {
       const again = before + addresses.length - distinct.size;
       const text = await w.say(`/follow ${slug}`);
       assert.match(text, new RegExp(`\\nThis chat follows ${distinct.size} of 100 addresses\\.`), slug);
-      assert.equal(/were followed already|was followed already/.test(text), again > 0, slug);
+      assert.equal(/ also followed for another protocol /.test(text), again > 0, slug);
     }
     const listed = await w.say('/list');
     assert.ok(listed.startsWith(`<b>This chat follows ${distinct.size} of 100 addresses</b>\n`));

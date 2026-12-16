@@ -989,19 +989,19 @@ This chat follows 0 of 100 addresses. Send /watch &lt;address&gt; or /follow to 
 
 === list.mixed
 <b>This chat follows 8 of 100 addresses</b> and the canary
-Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; last change seen at slot 379999999 (verified on-chain)
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; no change seen since slot 379999999 (verified on-chain)
 Mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>: mint authority none; freeze authority <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
-Account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>: owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes; last change seen at slot 5 (verified on-chain)
+Account <code>57XJzcovaDVWGWR7VvA5rgirSGi7CosdD2subux4qcsC</code>: owner <code>D4CLSSm3oFCvoXpazXZd1wYySwbegitWaCdECEXPVKSf</code>, 0 bytes; no change seen since slot 5 (verified on-chain)
 Program (loader v4) <code>84TFrDWD4rVJcvYxHfPzLejym3fqwjYocv9DBJRrgKYm</code>: not read
 Mint <code>2ZeUFdzrJSmuAAxfDSm9LZ6cemHN3abfdLeQjC7vAo48</code>: not read
-Account <code>3ZWSMrR9Mh3v1e4BWLAgyKGjWvk6Cud5cmJBZqhcPEwp</code>: no account at this address; last change seen at slot 11 (verified on-chain)
-Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members; multisig change index 5; last change seen at slot 12 (verified on-chain)
-Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: manager <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>; staker <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; stake deposit authority <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>; last change seen at slot 13 (verified on-chain)
+Account <code>3ZWSMrR9Mh3v1e4BWLAgyKGjWvk6Cud5cmJBZqhcPEwp</code>: no account at this address; no change seen since slot 11 (verified on-chain)
+Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members; multisig change index 5; no change seen since slot 12 (verified on-chain)
+Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: manager <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>; staker <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; stake deposit authority <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>; no change seen since slot 13 (verified on-chain)
 Canary (devnet): /canary shows its status
 
 <b>Followed through a watched program, mint or stake pool</b>
-Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; last change seen at slot 7 (verified on-chain)
-Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 6 of 13 owners; owner set sequence number 1; last change seen at slot 8 (verified on-chain)
+Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; no change seen since slot 7 (verified on-chain)
+Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 6 of 13 owners; owner set sequence number 1; no change seen since slot 8 (verified on-chain)
 
 Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;address&gt;
 
@@ -1009,7 +1009,8 @@ Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;addres
 <b>This chat follows 8 of 100 addresses</b>
 <b>Protocols</b>
 Proto A: 3 addresses, <code>/list proto-a</code> shows them
-Proto B: 1 address; the list now has 2, and <code>/follow proto-b</code> reads it again
+Proto B: 1 address; its list differs by 1 address. <code>/follow proto-b</code> reads the list again and names what it leaves out
+Proto C: 5 addresses; its list differs by 2 addresses. <code>/follow proto-c</code> reads the list again and names what it leaves out
 proto-old: 4 addresses; no longer on the list of protocols, <code>/unfollow proto-old</code> stops it
 An address counts once, also when several protocols share it.
 
@@ -1029,11 +1030,11 @@ Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;addres
 
 === list.ofProtocol
 <b>Proto A: 2 addresses</b>
-Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; last change seen at slot 379999999 (verified on-chain)
-Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: manager <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>; staker <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; stake deposit authority <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>; last change seen at slot 13 (verified on-chain)
+Program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: last deployed at slot 379999999; upgrade authority <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; no change seen since slot 379999999 (verified on-chain)
+Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: manager <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>; staker <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>; stake deposit authority <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>; no change seen since slot 13 (verified on-chain)
 
 <b>Followed through a watched program, mint or stake pool</b>
-Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; last change seen at slot 7 (verified on-chain)
+Squads v4 multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> through <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: 5 of 10 members, time lock 86400 s; no config authority; no change seen since slot 7 (verified on-chain)
 
 Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;address&gt;
 
@@ -1045,7 +1046,7 @@ Watch reads public Solana accounts and tells this chat when the authority over a
 Stake pools: Watch follows the manager, the staker and the stake deposit authority. Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.
 /watch canary: follow the devnet canary
 /unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following
-/follow: the protocols this chat can follow, and how many addresses it has left
+/follow: the protocols this chat can follow, and how many addresses it follows and may follow
 /follow &lt;protocol&gt;: follow the programs and stake pools on a protocol's list, and the multisigs behind them
 /unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays
 /list: what this chat follows
@@ -1162,12 +1163,12 @@ Stopped watching the canary.
 
 === follow.guide
 <b>Protocols this chat can follow</b>
-Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. List of 7 November 2026.
+Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. A stake pool is an account through which many holders stake their SOL together. List of 7 November 2026.
 
 <code>/follow proto-a</code>  Proto A &amp; Co: 12 addresses, followed
 <code>/follow proto-b</code>  Proto B: 1 address
 
-Each address counts once, also when several protocols share it. The multisigs do not count.
+Each address counts once, also when several protocols share it. The multisigs behind them do not count.
 This chat follows 12 of 100 addresses.
 
 === follow.one
@@ -1182,8 +1183,9 @@ Read at slot 380000123 (finalized).
 === follow.oneKey
 <b>Now following Proto A &amp; Co</b>
 1 program (verified on-chain)
-For this address Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.
-This address was followed already, so it is not counted again.
+For the program Watch names no multisig: the upgrade authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.
+This follow no longer covers 1 address it had before.
+This address is also followed for another protocol or by a /watch of this chat, so it counts once.
 This chat follows 1 of 100 addresses.
 Watch reads finalized state about once a minute and reports changes after they execute.
 Read at slot 380000123 (finalized).
@@ -1193,10 +1195,11 @@ Read at slot 380000123 (finalized).
 <b>Now following Proto B</b>
 9 programs and 2 stake pools (verified on-chain)
 4 multisigs behind them (verified on-chain). They do not count to the limit.
-For 3 of these addresses Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.
+For 2 of the 9 programs Watch names no multisig: the upgrade authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.
+A stake pool has three authorities: a manager, a staker and a stake deposit authority. For 1 of the 6 here Watch names no multisig. A change of it is still reported, and <code>/list proto-b</code> shows each one.
 Not followed, as no key can change it now: <code>GwqvY6gs4jpjKuwSTaGjFXBFxXKF267tg7rBP2Dib7HX</code> (verified on-chain)
 Not followed, as it holds no stake pool now: <code>E9cpj3jSpHN6uFQKPvwSop3RvJjGgdAhLjhzWrcSpAf</code> (verified on-chain)
-1 of these addresses was followed already, so it is not counted again.
+1 of these addresses is also followed for another protocol or by a /watch of this chat, so it counts once.
 This chat follows 20 of 100 addresses.
 Watch reads finalized state about once a minute and reports changes after they execute.
 Read at slot 380000123 (finalized).
@@ -1205,10 +1208,11 @@ Read at slot 380000123 (finalized).
 === follow.pools
 <b>Now following Proto B</b>
 2 stake pools (verified on-chain)
-For 2 of these addresses Watch names no multisig: the authority is one key, a governance program or an address it could not identify. A change of that authority is still reported.
+A stake pool has three authorities: a manager, a staker and a stake deposit authority. For 6 of the 6 here Watch names no multisig. A change of them is still reported, and <code>/list proto-b</code> shows each one.
 Not followed, as no key can change them now: <code>GNrWQGjuybUf61KWAmdMQgeArF5Nu5FGLhqYJ21qYhby</code>, <code>Gme4aQVKBJ6P6dxD4u3SUAUrMrgxiMgs9T3uHq6qdXGq</code> (verified on-chain)
 Not followed, as they hold no stake pool now: <code>9UAA9tcSqVSPsT6v7nuRegYJCCnNBoDesSXNhc5zYHtc</code>, <code>ARFhsTCdNgDpnPaZJ6dD3WDnMA3nN6Fn5fnTsWYhdm6n</code> (verified on-chain)
-2 of these addresses were followed already, so they are not counted again.
+This follow no longer covers 2 addresses it had before.
+2 of these addresses are also followed for another protocol or by a /watch of this chat, so they count once.
 This chat follows 20 of 100 addresses.
 Watch reads finalized state about once a minute and reports changes after they execute.
 Read at slot 380000123 (finalized).

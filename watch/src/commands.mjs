@@ -201,15 +201,15 @@ async function watch(env, arg) {
   const watching = sources.includes('');
   if (arg === 'canary') {
     if (watching) return reply(REPLIES.canaryAlready());
-    await store.addWatch(db, cmd.chatId, 'canary', { now, type: cmd.chatType, countAttempt: false });
-    return reply(canaryStatusReply(parseJson(ctx.meta.canary ?? 'null'), { watching: true }, deps.links));
+    const { gone } = await store.addWatch(db, cmd.chatId, 'canary', { now, countAttempt: false });
+    return gone ? null : reply(canaryStatusReply(parseJson(ctx.meta.canary ?? 'null'), { watching: true }, deps.links));
   }
   if (!followable(arg)) return reply(REPLIES.nothing());
   if (watching) return reply(REPLIES.alreadyWatching(arg));
   if (sources.length) {
     // The chat follows it as part of a protocol: a watch of its own takes no place and needs no read. It is not added when
     // an /unfollow took the address away since the context was read; /watch then goes on as for a new address.
-    const { added } = await store.addWatch(db, cmd.chatId, arg, { now, type: cmd.chatType, countAttempt: false });
+    const { added } = await store.addWatch(db, cmd.chatId, arg, { now, countAttempt: false });
     if (added) return reply(FOLLOW_TEXT.watchedToo(arg, named(list, sources)));
   }
   if (ctx.watchCount >= limits.maxWatchesPerChat) return reply(REPLIES.limitWatches(ctx.watchCount, limits.maxWatchesPerChat));
@@ -243,14 +243,13 @@ async function watch(env, arg) {
       return reply(REPLIES.capacityTotal());
     }
   }
-  await store.addWatch(db, cmd.chatId, arg, {
+  const { gone } = await store.addWatch(db, cmd.chatId, arg, {
     now,
-    type: cmd.chatType,
     row: { kind: subject.kind, poll_address: subject.poll_address ?? arg, slice: subject.slice, fp: subject.fp ?? null, slot: subject.slot ?? null, authority: subject.authority ?? null },
     controllers: subject.controllers ?? [],
     follows: subject.follows ?? [],
   });
-  return reply(baselineReply({ address: arg, kind: subject.kind }, baselineFacts, deps.links));
+  return gone ? null : reply(baselineReply({ address: arg, kind: subject.kind }, baselineFacts, deps.links));
 }
 
 /**
@@ -293,10 +292,11 @@ async function follow(env, arg) {
     await store.countAttempt(db, cmd.chatId, now);
     return reply(FOLLOW_TEXT.nothing(protocol));
   }
-  const stored = await store.followProtocol(db, { chatId: cmd.chatId, type: cmd.chatType, slug: protocol.slug, read, limit, now });
+  const stored = await store.followProtocol(db, { chatId: cmd.chatId, slug: protocol.slug, read, limit, now });
+  if (stored.gone) return null;
   // Another command of the chat took the room since the context was read.
   if (!stored.added) return reply(FOLLOW_TEXT.noRoom(protocol, { ...stored, limit }));
-  return reply(FOLLOW_TEXT.following(protocol, { read, stored, already: read.subjects.filter((a) => others.has(a)).length, limit }));
+  return reply(FOLLOW_TEXT.following(protocol, { read, stored, shared: read.subjects.filter((a) => others.has(a)).length, limit }));
 }
 
 /** /unfollow <protocol>: works while Watch is paused and in the closed beta, as /unwatch does. */
@@ -331,7 +331,8 @@ function followedProtocols(rows, slugs, list) {
   return named(list, slugs)
     .map(({ slug, name, addresses = null }) => {
       const has = new Set(rows.filter((r) => r.source === slug).map((r) => r.subject));
-      return { slug, name, addresses: has.size, listed: addresses?.length ?? null, changed: addresses?.length !== has.size || !addresses.every((a) => has.has(a)) };
+      const both = addresses?.filter((a) => has.has(a)).length;
+      return { slug, name, addresses: has.size, differ: addresses && has.size + addresses.length - 2 * both };
     })
     .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
 }

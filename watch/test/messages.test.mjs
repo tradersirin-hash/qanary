@@ -23,7 +23,7 @@ function namedTexts(protocol) {
   const t = m.FOLLOW_TEXT;
   return [
     t.guide({ date: '7 November 2026', protocols: [{ ...protocol, addresses: 1, followed: false }] }, { total: 0, limit: 100 }),
-    t.following(protocol, { read: { subjects: [A.program], rows: [], left: [], slot: 1 }, stored: { multisigs: 0, linked: 0, total: 1 }, already: 0, limit: 100 }),
+    t.following(protocol, { read: { subjects: [A.program], rows: [], edges: [{}], left: [], slot: 1 }, stored: { multisigs: 0, programs: 0, roles: 0, dropped: 0, total: 1 }, shared: 0, limit: 100 }),
     t.noRoom(protocol, { missing: 1, total: 100, limit: 100 }),
     t.readFailed(protocol),
     t.nothing(protocol),
@@ -32,7 +32,7 @@ function namedTexts(protocol) {
     t.watchedToo(A.program, [protocol]),
     t.stillFollowed(A.program, [protocol], false),
     t.stillFollowed(A.program, [protocol], true),
-    m.listReply({ watches: [], followed: [], protocols: [{ ...protocol, addresses: 1, listed: 1, changed: false }], total: 1, limit: 100 }),
+    m.listReply({ watches: [], followed: [], protocols: [{ ...protocol, addresses: 1, differ: 0 }], total: 1, limit: 100 }),
     m.listReply({ watches: [], followed: [], protocol }),
   ];
 }

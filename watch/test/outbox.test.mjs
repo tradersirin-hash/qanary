@@ -6,7 +6,7 @@ import * as store from '../src/store.mjs';
 import { createApi } from '../src/telegram.mjs';
 import { blockNetwork, createFakeFetch, telegramErrors, telegramRoute } from './helpers/fake-fetch.mjs';
 import { A, EVENTS } from './helpers/samples.mjs';
-import { addr, fakeApi, freshDb, testBudget, testConfig } from './helpers/world.mjs';
+import { addr, addWatch, fakeApi, freshDb, testBudget, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -153,7 +153,7 @@ describe('outbox through D1 and the Bot API', () => {
   it('sends due rows, deletes sent ones, keeps a 429 row for later and deletes a blocked chat', async () => {
     const db = await freshDb();
     const config = testConfig(db);
-    await store.addWatch(db, 30, A.program, { now: NOW, row: { kind: 'program', poll_address: A.programData, slice: 'head', fp: 'x', slot: 1, authority: null } });
+    await addWatch(db, 30, A.program, { now: NOW, row: { kind: 'program', poll_address: A.programData, slice: 'head', fp: 'x', slot: 1, authority: null } });
     await store.enqueue(
       db,
       [
@@ -193,7 +193,7 @@ describe('outbox through D1 and the Bot API', () => {
     const db = await freshDb();
     const config = testConfig(db);
     const GROUP = -1001234567;
-    await store.addWatch(db, GROUP, A.program, { now: NOW, type: 'supergroup', row: { kind: 'program', poll_address: A.programData, slice: 'head', fp: 'x', slot: 1, authority: null } });
+    await addWatch(db, GROUP, A.program, { now: NOW, type: 'supergroup', row: { kind: 'program', poll_address: A.programData, slice: 'head', fp: 'x', slot: 1, authority: null } });
     await store.enqueue(db, [{ chatId: GROUP, text: 'to the group' }], NOW - 5000);
     const fetch = createFakeFetch([telegramRoute({ sendMessage: () => telegramErrors.badRequest('have no rights to send a message') })]);
     const { outboxDue } = await store.beginTick(db, { now: NOW, buckets: [] });

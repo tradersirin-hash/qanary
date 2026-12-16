@@ -19,8 +19,8 @@
 //   deposit authority; another account of them, such as a validator list → a hint;
 // - anything else (SPL Governance accounts included) → not followed in v0.1.
 //
-// /follow <protocol>: the programs and stake pools on a protocol's list, all in 1 RPC call, with no derivation and no curve
-// check (readProtocol): the list holds the derived addresses.
+// /follow <protocol>: the programs and stake pools on a protocol's list, all in 1 RPC call (2 when the reply lacks one of
+// them), with no derivation and no curve check (readProtocol): the list holds the derived addresses.
 
 import { BPF_LOADER_1, BPF_LOADER_2, CORAL_MULTISIG, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { coralSignerFromNonce, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
@@ -298,51 +298,67 @@ export async function identifyAddress(address, chain, db, { keep = 0, kinds = ki
 /** A Map from each address that a multisig of followList.mjs signs with to that multisig. */
 export const multisigBySigner = (multisigs) => new Map(Object.entries(multisigs).flatMap(([multisig, { signers }]) => signers.map((s) => [s, multisig])));
 
+/** The controller rows of every multisig on the list, also of those this follow does not need: when an authority moves to
+ *  one of them later, the alert names the multisig. */
+const listedControllers = (multisigs) =>
+  Object.entries(multisigs).flatMap(([multisig, { kind, signers }]) => signers.map((address, i) => ({ address, multisig, multisig_kind: kind, vault_index: kind === 'coral_multisig' ? null : i })));
+
 /**
- * Reads what /follow adds for one protocol, in one RPC call: `entry` is its entry in `list` (followList.mjs).
+ * Reads what /follow adds for one protocol: `entry` is its entry in `list` (followList.mjs). One RPC call, and a second one
+ * for the accounts the first did not find: a node can lack one account of a reply, and /follow sent again would then drop an
+ * address that is still there. The tick takes two reads too before it calls an account closed.
  * Returns { subjects, rows, edges, controllers, left, slot }, which store.followProtocol takes:
  * - subjects: the addresses to follow, programs before stake pools; rows: their subjects rows, and one for each multisig
  *   of the list that signs with an authority read here. A multisig is not read: its row has no fingerprint, and the next
  *   tick that reads it stores the one it finds without an alert;
- * - edges: [{ from, role, authority }], every authority read; controllers: the addresses those multisigs sign with;
+ * - edges: [{ from, role, authority, slot }], every authority read; controllers: the addresses that the multisigs of the
+ *   list sign with;
  * - left: [{ address, why }] for what is not followed: 'fixed', a program that no key can change (final or closed), or
- *   'no_pool', an address that holds no stake pool.
+ *   'no_pool', an address that holds no stake pool;
+ * - slot: the slot of the first call.
  * The authority read now decides, not the one the list was built from. Throws as identifyAddress does, also when one
  * account alone does not decode: a follow is added whole or not at all.
  */
 export async function readProtocol(entry, list, chain) {
-  const addresses = [...entry.programs, ...entry.programs.map((p) => list.programData[p]), ...entry.pools];
-  const { accounts, slot } = await chain.mainnet.getMultiple(addresses, { dataSlice: PROTOCOL_SLICE });
-  const at = new Map(addresses.map((a, i) => [a, accounts[i]]));
+  const at = new Map();
+  const readAll = async (addresses) => {
+    const { accounts, slot } = await chain.mainnet.getMultiple(addresses, { dataSlice: PROTOCOL_SLICE });
+    addresses.forEach((a, i) => at.set(a, { account: accounts[i], slot }));
+    return slot;
+  };
+  const isV4 = (program) => at.get(program).account?.owner === LOADER_V4;
+  const slot = await readAll([...entry.programs, ...entry.programs.map((p) => list.programData[p]), ...entry.pools]);
+  const missing = [
+    ...entry.programs.filter((p) => !isV4(p) && !at.get(list.programData[p]).account).flatMap((p) => [p, list.programData[p]]),
+    ...entry.pools.filter((p) => !at.get(p).account),
+  ];
+  if (missing.length) await readAll(missing);
   const rows = [];
   const edges = [];
   const left = [];
   for (const address of entry.programs) {
-    const programData = list.programData[address];
-    const found = at.get(address)?.owner === LOADER_V4 ? programV4Subject(address, at.get(address), slot) : programSubject(address, programData, at.get(programData), slot);
+    const holder = at.get(isV4(address) ? address : list.programData[address]);
+    const found = isV4(address) ? programV4Subject(address, holder.account, holder.slot) : programSubject(address, list.programData[address], holder.account, holder.slot);
     if (!found?.decoded.authority) left.push({ address, why: 'fixed' });
     else {
       rows.push(found.subject);
-      edges.push({ from: address, role: 'upgrade', authority: found.decoded.authority });
+      edges.push({ from: address, role: 'upgrade', authority: found.decoded.authority, slot: holder.slot });
     }
   }
   for (const address of entry.pools) {
-    const found = stakePoolSubject(address, at.get(address), slot);
+    const { account, slot: readAt } = at.get(address);
+    const found = stakePoolSubject(address, account, readAt);
     if (!found) left.push({ address, why: 'no_pool' });
     else {
       rows.push(found.subject);
-      edges.push(...POOL_ROLES.map(([role, field]) => ({ from: address, role, authority: found.decoded[field] })));
+      edges.push(...POOL_ROLES.map(([role, field]) => ({ from: address, role, authority: found.decoded[field], slot: readAt })));
     }
   }
   const subjects = rows.map((r) => r.address);
   const behind = multisigBySigner(list.multisigs);
-  const controllers = [];
-  for (const address of new Set(edges.map((e) => behind.get(e.authority)).filter(Boolean))) {
-    const { kind, signers } = list.multisigs[address];
-    rows.push({ address, kind, poll_address: address, slice: 'full', fp: null, slot: null, authority: null });
-    controllers.push(...signers.map((s, i) => ({ address: s, multisig: address, multisig_kind: kind, vault_index: kind === 'coral_multisig' ? null : i })));
-  }
-  return { subjects, rows, edges, controllers, left, slot };
+  for (const address of new Set(edges.map((e) => behind.get(e.authority)).filter(Boolean)))
+    rows.push({ address, kind: list.multisigs[address].kind, poll_address: address, slice: 'full', fp: null, slot: null, authority: null });
+  return { subjects, rows, edges, controllers: listedControllers(list.multisigs), left, slot };
 }
 
 /** Runs `read(chain, budget)` for one webhook update: it reads the RPC meta (one D1 call) so a command follows the tick's

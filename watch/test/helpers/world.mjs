@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { base58Encode, keyKind } from '../../../app/src/lib/authority/keys.mjs';
 import { loadConfig } from '../../src/config.mjs';
-import { migrate } from '../../src/store.mjs';
+import * as store from '../../src/store.mjs';
 import { createD1 } from './d1-sqlite.mjs';
 
 /** A test token in the bot-token format; it is not a real token. */
@@ -30,8 +30,17 @@ export function addr(label, kind = 'single_key') {
 /** A migrated D1 shim. */
 export async function freshDb(options) {
   const db = createD1(options);
-  await migrate(db);
+  await store.migrate(db);
   return db;
+}
+
+/** The chat row that commandContext creates before a command adds anything. */
+export const createChat = (db, chatId, { type = 'private', now = 0 } = {}) => db.sqlite.prepare('INSERT OR IGNORE INTO chats (chat_id, type, created_at) VALUES (?, ?, ?)').run(chatId, type, now);
+
+/** store.addWatch for a chat that sent a command, which is every chat that can add a watch. */
+export function addWatch(db, chatId, subject, extras = {}) {
+  createChat(db, chatId, extras);
+  return store.addWatch(db, chatId, subject, extras);
 }
 
 export function testConfig(db, env = {}) {

@@ -181,16 +181,17 @@ function followSamples() {
   const read = (programs, pools, left = []) => ({
     subjects: Array.from({ length: programs + pools }, (_, i) => addr(`listed-${i}`)),
     rows: Array.from({ length: pools }, () => ({ kind: 'stake_pool' })),
+    edges: Array.from({ length: programs + 3 * pools }),
     left,
     slot: SLOT,
   });
   const left = ['fixed', 'no_pool'].flatMap((why) => [1, 2, 3].map((i) => ({ address: addr(`left-${why}-${i}`), why })));
   return {
     'follow.guide': t.guide({ date: '7 November 2026', protocols: [{ ...a, addresses: 12, followed: true }, { ...b, addresses: 1, followed: false }] }, { total: 12, limit: 100 }),
-    'follow.one': t.following(a, { read: read(1, 0), stored: { multisigs: 1, linked: 1, total: 1 }, already: 0, limit: 100 }),
-    'follow.oneKey': t.following(a, { read: read(1, 0), stored: { multisigs: 0, linked: 0, total: 1 }, already: 1, limit: 100 }),
-    'follow.several': t.following(b, { read: read(9, 2, [left[0], left[3]]), stored: { multisigs: 4, linked: 8, total: 20 }, already: 1, limit: 100 }),
-    'follow.pools': t.following(b, { read: read(0, 2, [left[1], left[2], left[4], left[5]]), stored: { multisigs: 0, linked: 0, total: 20 }, already: 2, limit: 100 }),
+    'follow.one': t.following(a, { read: read(1, 0), stored: { multisigs: 1, programs: 1, roles: 0, dropped: 0, total: 1 }, shared: 0, limit: 100 }),
+    'follow.oneKey': t.following(a, { read: read(1, 0), stored: { multisigs: 0, programs: 0, roles: 0, dropped: 1, total: 1 }, shared: 1, limit: 100 }),
+    'follow.several': t.following(b, { read: read(9, 2, [left[0], left[3]]), stored: { multisigs: 4, programs: 7, roles: 5, dropped: 0, total: 20 }, shared: 1, limit: 100 }),
+    'follow.pools': t.following(b, { read: read(0, 2, [left[1], left[2], left[4], left[5]]), stored: { multisigs: 0, programs: 0, roles: 0, dropped: 2, total: 20 }, shared: 2, limit: 100 }),
     'follow.noRoom': t.noRoom(a, { missing: 12, total: 95, limit: 100 }),
     'follow.noRoomOverLimit': t.noRoom(a, { missing: 1, total: 100, limit: 60 }),
     'follow.readFailed': t.readFailed(a),
@@ -323,9 +324,10 @@ export function renderAll() {
     factsOf,
   );
   const protocols = [
-    { slug: 'proto-a', name: 'Proto A', addresses: 3, listed: 3, changed: false },
-    { slug: 'proto-b', name: 'Proto B', addresses: 1, listed: 2, changed: true },
-    { slug: 'proto-old', name: 'proto-old', addresses: 4, listed: null, changed: true },
+    { slug: 'proto-a', name: 'Proto A', addresses: 3, differ: 0 },
+    { slug: 'proto-b', name: 'Proto B', addresses: 1, differ: 1 },
+    { slug: 'proto-c', name: 'Proto C', addresses: 5, differ: 2 },
+    { slug: 'proto-old', name: 'proto-old', addresses: 4, differ: null },
   ];
   out['list.protocols'] = m.listReply({ watches: [], followed: [], protocols, ...capacity });
   out['list.protocolsAndWatches'] = m.listReply({ watches: [{ subject: A.mint, kind: 'mint', fp: 'x', slot: null }, { subject: 'canary', kind: null, fp: null, slot: null }], followed: [], protocols: protocols.slice(0, 1), ...capacity }, factsOf);
