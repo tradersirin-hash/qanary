@@ -116,6 +116,24 @@ describe('who can upgrade a program', () => {
       });
     }
   });
+
+  it("says whose program that is when another protocol runs it and the program's name does not tell", () => {
+    let named = 0;
+    for (const g of ATLAS.groups) {
+      const own = runnerOf(programBehind(g).id);
+      const lines = sharedKeyLines(g);
+      g.shared_keys.forEach((s, i) => {
+        const program = programBehind(GROUPS.get(s.group)!);
+        const runner = runnerOf(program.id);
+        const tells = !runner || runner === own || program.label.includes(runner.name);
+        expect(lines[i].endsWith(` the multisig behind ${tells ? 'the' : `${runner.name}'s`} ${program.label}.`), lines[i]).toBe(true);
+        if (!tells) named++;
+      });
+    }
+    expect(named).toBeGreaterThan(0);
+    const jupiter = ATLAS.groups.find((g) => runnerOf(g.programs[0])?.slug === 'jupiter' && sharedKeyLines(g).some((l) => l.includes('Alpha Vault')))!;
+    expect(sharedKeyLines(jupiter).join(' ')).toContain("the multisig behind Meteora's Alpha Vault program.");
+  });
 });
 
 describe('a protocol', () => {

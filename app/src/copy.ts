@@ -199,8 +199,11 @@ const copy = {
   atlasConfigPda:
     'A program-derived address, its config authority, can change the members, threshold and time lock without a vote of its members. Who controls that address was not determined.',
   atlasConfigBurned: 'No key can sign for its config authority, so its members, threshold and time lock cannot change.',
-  atlasKeysShared: '{k} of its {n} signer keys also sit on the multisig behind the {program}.',
-  atlasKeyShared: '1 of its {n} signer keys also sits on the multisig behind the {program}.',
+  // {program}: atlasSharedProgram, or atlasSharedProgramOf when another protocol runs it and its name does not tell.
+  atlasKeysShared: '{k} of its {n} signer keys also sit on the multisig behind {program}.',
+  atlasKeyShared: '1 of its {n} signer keys also sits on the multisig behind {program}.',
+  atlasSharedProgram: 'the {program}',
+  atlasSharedProgramOf: "{protocol}'s {program}",
   atlasAlsoControls: 'It can also upgrade {n} more of the listed programs.',
   atlasDeployed: 'Last deployed {date}',
   atlasDeployedSlot: 'Last deployed at slot {slot}',

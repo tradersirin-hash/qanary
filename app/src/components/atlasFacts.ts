@@ -90,10 +90,18 @@ export function approvalNotes(c: Control): string[] {
 /** The account to open for a controller: the multisig or governance account, the inferred program, or the key. */
 export const controllerAddress = (p: Program): string | null => p.control.group ?? p.control.controller_program ?? (p.control.kind === 'key' ? p.authority : null);
 
+/** A program another multisig is named by, as a line on `group` names it: with the protocol that runs it when that is not
+ *  the one behind `group` and the program's name does not tell ("Meteora's Alpha Vault program"). */
+function otherProgram(program: Program, group: Group): string {
+  const runner = runnerOf(program.id);
+  const tells = !runner || runner === runnerOf(programBehind(group).id) || program.label.includes(runner.name);
+  return tells ? t('atlasSharedProgram', { program: program.label }) : t('atlasSharedProgramOf', { protocol: runner.name, program: program.label });
+}
+
 /** "5 of its 10 signer keys also sit on the multisig behind …", one line per other multisig, most keys first. */
 export const sharedKeyLines = (group: Group): string[] =>
   group.shared_keys.map((s) =>
-    t(s.keys === 1 ? 'atlasKeyShared' : 'atlasKeysShared', { k: s.keys, n: group.members ?? 0, program: programBehind(GROUPS.get(s.group)!).label }),
+    t(s.keys === 1 ? 'atlasKeyShared' : 'atlasKeysShared', { k: s.keys, n: group.members ?? 0, program: otherProgram(programBehind(GROUPS.get(s.group)!), group) }),
   );
 
 /** Whether the signers changed since the earlier read; null for a controller without listed signers. */
