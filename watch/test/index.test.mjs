@@ -256,6 +256,21 @@ describe('ticks end to end', () => {
     assert.equal(w.meter.total - before, 4);
   });
 
+  it('counts the addresses of a kind it does not know in its summary and its log line, and reads the others', async () => {
+    const w = await watching();
+    const t1 = await w.tick(T0);
+    assert.equal(t1.unknown, 0);
+    // A row of a newer version, whose schema admits the kind; every bucket is due with a stride of 1.
+    w.db.sqlite.exec('PRAGMA ignore_check_constraints = ON');
+    w.db.sqlite.prepare("INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, created_at) VALUES (?1, 'kind_of_a_newer_version', ?1, 'full', 0, 'x', 1, 0)").run(addr('row-of-a-newer-version'));
+    w.db.sqlite.exec('PRAGMA ignore_check_constraints = OFF');
+    changeThreshold(w);
+    const t2 = await w.tick(T0 + MIN);
+    assert.deepEqual([t2.status, t2.unknown, t2.events, t2.sent], ['ok', 1, 1, 2]);
+    assert.equal(w.logs.at(-1).code, 'tick');
+    assert.equal(w.logs.at(-1).unknown, 1);
+  });
+
   it('an overlapping tick loses the lease and reads nothing', async () => {
     const w = await watching();
     const [a, b] = await Promise.all([w.tick(T0), w.tick(T0)]);
@@ -349,6 +364,27 @@ describe('ticks end to end', () => {
     const texts501 = [...w.db.peek('SELECT text FROM outbox WHERE chat_id = 501').map((r) => r.text), ...w.sent.filter((s) => s.chat_id === 501).map((s) => s.text)];
     assert.equal(texts501.length, 2);
     for (const text of texts501) assert.ok(text.includes(`You follow this multisig through program <code>${PROGRAM}</code>.`));
+  });
+
+  it('drops the events of a waiting alert that it has no text for, and still sends the others and the alerts behind it', async () => {
+    const w = await watching();
+    await w.tick(T0);
+    // What a newer version can leave behind when it is rolled back: an alert with chats still to reach.
+    const strange = ['stake_pool_painted', 'canary_painted'].map((type) => ({ type, subject: PROGRAM, slot: 1 }));
+    const closed = { type: 'program_closed', subject: PROGRAM, slot: 7, programData: null };
+    await store.commitTick(w.db, { fanouts: [strange, [...strange, closed]].map((events) => ({ events: JSON.stringify(events), afterChat: null, createdAt: T0 })), now: T0 });
+    changeThreshold(w);
+    const before = w.meter.total;
+    const t1 = await w.tick(T0 + MIN);
+    assert.deepEqual([t1.status, t1.events, t1.unknownEvents, t1.queued, t1.sent], ['ok', 1, 2, 0, 0]);
+    assert.equal(w.meter.total - before, total(t1.spent), 'no D1 call for an alert with nothing left to send');
+    assert.equal(w.count('fanout'), 2, 'that alert is done; the change of this tick waits behind the second one');
+    const t2 = await w.tick(T0 + 2 * MIN);
+    assert.deepEqual([t2.status, t2.unknownEvents, w.sent.map((s) => [s.chat_id, s.text.split('\n')[0]])], ['ok', 2, [[501, '<b>Program closed</b>']]]);
+    const t3 = await w.tick(T0 + 3 * MIN);
+    assert.equal(t3.unknownEvents, 0);
+    assert.deepEqual(w.sent.slice(1).map((s) => [s.chat_id, s.text.split('\n')[0]]).sort(), [[501, '<b>Squads multisig changed</b>'], [502, '<b>Squads multisig changed</b>']]);
+    assert.equal(w.count('fanout'), 0);
   });
 
   it('a chat with a message waiting gets the new one after it, in order', async () => {

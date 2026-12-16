@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { textProblems } from '../scripts/check-text.mjs';
 import * as m from '../src/messages.mjs';
+import { PROTOCOL_USE } from '../src/protocolUse.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { A, EVENTS, renderAll } from './helpers/samples.mjs';
 
@@ -53,7 +54,7 @@ describe('templates', () => {
   });
 
   it('end every fact line of an alert with its evidence level', () => {
-    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Account: |You follow |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |Controller of .*: not identified\. If you know)/;
+    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Stake pool: |Account: |You follow |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |An alert does not check |Controller of .*: not identified\. If you know)/;
     let recreated = 0;
     for (const [name, [event]] of Object.entries(EVENTS)) {
       if (event.type.startsWith('canary_')) continue;
@@ -64,6 +65,28 @@ describe('templates', () => {
       if (event.type.endsWith('_recreated')) recreated++;
     }
     assert.equal(recreated, 6, 'the re-created mint and program samples are checked too');
+  });
+
+  it('count the protocols of the dated census list in a program alert about a listed program, and nowhere else', () => {
+    const listed = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
+    const line = "6 of the 25 protocols in Qanary's census list of 7 November 2026 use this program (a fixed list, not on-chain data).";
+    assert.equal(m.protocolUseLine(listed), line);
+    let programs = 0;
+    for (const [name, [event, recipient]] of Object.entries(EVENTS)) {
+      if (event.type.startsWith('canary_')) continue;
+      assert.doesNotMatch(rendered[`event.${name}`], /census/, `${name}: a program the list does not name gets no line, not a zero`);
+      const lines = m.renderEvent({ ...event, subject: listed }, recipient).split('\n');
+      if (!lines[1].startsWith('Program: ')) {
+        assert.equal(lines.some((l) => /census/.test(l)), false, name);
+        continue;
+      }
+      programs++;
+      assert.deepEqual(lines.filter((l) => /census/.test(l)), [line], name);
+      assert.equal(lines.indexOf(line), lines.length - (recipient?.via ? 4 : 3), `${name}: after the facts read on-chain`);
+    }
+    assert.ok(programs >= 10, 'every kind of program alert is checked');
+    for (const none of ['toString', '', A.program]) assert.equal(m.protocolUseLine(none), null, none);
+    for (const [id, n] of Object.entries(PROTOCOL_USE.programs)) assert.match(m.protocolUseLine(id), new RegExp(`^${n} of the 25 protocols in .* ${n === 1 ? 'uses' : 'use'} this program \\(`));
   });
 
   it('say "not read" only to the admin and in /list or /canary, never in an alert', () => {
@@ -90,6 +113,15 @@ describe('templates', () => {
 
   it('say through which program a chat follows a multisig', () => {
     assert.match(rendered['event.squadsViaProgram'], new RegExp(`^You follow this multisig through program <code>${A.program}</code>\\.$`, 'm'));
+    assert.match(rendered['event.squadsViaStakePool'], new RegExp(`^You follow this multisig through stake pool <code>${A.pool}</code>\\.$`, 'm'));
+  });
+
+  it('write "stake deposit authority" in full wherever a deposit authority is named, and say what is not followed in a pool', () => {
+    for (const [name, text] of Object.entries(rendered)) {
+      assert.deepEqual(text.match(/(?<!stake )(?<!SOL )deposit authority/gi), null, name);
+      assert.doesNotMatch(text, /no (?:manager|staker|stake deposit authority)/i, name);
+    }
+    for (const name of ['baseline.stakePoolDefault', 'baseline.stakePoolVault', 'help']) assert.match(rendered[name], /Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool\./, name);
   });
 
   it('escape every dynamic value', () => {
@@ -108,8 +140,15 @@ describe('templates', () => {
     }
   });
 
+  it('exist for every event type Watch makes, and hasTemplate names those and no others', () => {
+    const sampled = new Set(Object.values(EVENTS).map(([event]) => event.type));
+    for (const type of [...Object.keys(m.TITLES), ...sampled]) assert.equal(m.hasTemplate(type), true, type);
+    assert.deepEqual(Object.keys(m.TITLES).filter((type) => !sampled.has(type)), [], 'every title is rendered in a sample');
+    for (const type of ['program_painted', 'canary_painted', 'toString', '', undefined]) assert.equal(m.hasTemplate(type), false, String(type));
+  });
+
   it('refuse an event type without a template', () => {
-    assert.throws(() => m.renderEvent({ type: 'program_painted', subject: A.program, slot: 1 }), /no template/);
+    for (const type of ['program_painted', 'canary_painted']) assert.throws(() => m.renderEvent({ type, subject: A.program, slot: 1 }), /no template/);
     assert.throws(() => m.baselineReply({ address: A.program, kind: 'stake' }, {}), /no baseline template/);
   });
 

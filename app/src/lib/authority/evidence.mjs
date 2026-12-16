@@ -25,7 +25,8 @@ export function evidenceLevel(r) {
 }
 
 /** The key kind of an address whose curve check the caller's budget did not cover (Watch caps the checks of one
- *  invocation): the text says so instead of guessing. */
+ *  invocation): the text says so instead of guessing. It sends the reader to a scan of that address: a scan of the
+ *  program, mint or pool does not show a former authority, nor every authority of a stake pool. */
 export const KIND_NOT_CHECKED = 'not_checked';
 
 const KIND_TEXT = Object.freeze({
@@ -33,7 +34,7 @@ const KIND_TEXT = Object.freeze({
   pda: 'a program-derived address (off the curve; no private key exists for it)',
   burned: 'a small-order address that no key can sign for',
   none: 'no authority',
-  [KIND_NOT_CHECKED]: 'key kind not checked in this read; Scan shows it',
+  [KIND_NOT_CHECKED]: 'key kind not checked in this read; scan this address to see it',
 });
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

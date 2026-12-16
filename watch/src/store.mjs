@@ -5,12 +5,17 @@
 // Stored: chat ids and types, the addresses chats follow, timestamps and counters. Not stored: names, usernames or
 // message text other than Watch's own queued messages, which the outbox deletes once sent (or after 24 h).
 
-/** Version 2 added the subject kinds 'squads_v3' and 'coral_multisig' and controllers.multisig_kind. */
-export const SCHEMA_VERSION = 2;
+/** Version 2 added the subject kinds 'squads_v3' and 'coral_multisig' and controllers.multisig_kind; version 3 added the
+ *  subject kind 'stake_pool'. */
+export const SCHEMA_VERSION = 3;
 
 /** The subject kinds that are multisigs. The addresses they sign as (Squads v4 vaults, Squads v3 authorities, the
  *  Coral signer) are verified controllers, and controllers.multisig_kind names the kind of multisig they belong to. */
 export const MULTISIG_KINDS = Object.freeze(['squads_v4', 'squads_v3', 'coral_multisig']);
+
+/** Follows role → the kind of subject the edge starts at, which an alert names when a chat follows a multisig through
+ *  it ("You follow this multisig through mint M"). */
+const VIA_KIND = Object.freeze({ upgrade: 'program', mint: 'mint', freeze: 'mint', manager: 'stake_pool', staker: 'stake_pool', stake_deposit: 'stake_pool' });
 
 /** The tick lease: a tick takes it with a conditional UPDATE and lets it expire; it is never released, so an idle
  *  tick writes one row. meta.lease − LEASE_MS is the start of the latest tick. A tick ends its work inside the lease
@@ -101,6 +106,30 @@ const SCHEMA_V2 = [
   "UPDATE controllers SET multisig_kind = 'squads_v4' WHERE multisig IS NOT NULL",
 ];
 
+// Version 3: subjects.kind admits 'stake_pool'. The same copy as in version 2; slice, controllers and follows (whose
+// role has no CHECK) stay as they are.
+const SCHEMA_V3 = [
+  `CREATE TABLE subjects_v3 (
+    address TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('program','program_v4','mint','squads_v4','squads_v3','coral_multisig','stake_pool','wallet')),
+    poll_address TEXT NOT NULL,
+    slice TEXT NOT NULL CHECK (slice IN ('head','full')),
+    bucket INTEGER NOT NULL,
+    fp TEXT,
+    slot INTEGER,
+    misses INTEGER NOT NULL DEFAULT 0,
+    authority TEXT,
+    act_cursor TEXT, act_checked_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL) WITHOUT ROWID`,
+  `INSERT INTO subjects_v3 (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at)
+    SELECT address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at FROM subjects`,
+  'DROP TABLE subjects',
+  'ALTER TABLE subjects_v3 RENAME TO subjects',
+  'CREATE INDEX IF NOT EXISTS subjects_bucket ON subjects(bucket)',
+  'CREATE INDEX IF NOT EXISTS subjects_authority ON subjects(authority)',
+  'CREATE INDEX IF NOT EXISTS subjects_wallet_due ON subjects(kind, act_checked_at)',
+];
+
 /** The kind of multisig a controller row `c` belongs to, as SQL. A row with a multisig and no multisig_kind is a
  *  Squads v4 vault: migration 2 marks the rows version 1 wrote, but a Worker still on version 1 code during a deploy
  *  goes on inserting rows without the column after the migration. Rows without a multisig never reach the joins
@@ -108,7 +137,7 @@ const SCHEMA_V2 = [
 const CONTROLLER_KIND = "COALESCE(c.multisig_kind, 'squads_v4')";
 
 /** Statements that take the schema from version n − 1 to n. */
-const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1, 2: SCHEMA_V2 });
+const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1, 2: SCHEMA_V2, 3: SCHEMA_V3 });
 
 /** meta rows every later query relies on. */
 const META_DEFAULTS = Object.freeze({ lease: '0', open: '0', paused: '0', count_head: '0', count_full: '0', count_wallets: '0', onboard_day: '0', onboard_count: '0' });
@@ -245,9 +274,9 @@ export async function beginTick(db, { now, buckets, minute, outboxLimit = 12 }) 
 
 /**
  * The chats to tell about events on `subjects`: [{ chatId, subject, via?, viaKind? }]. A chat that watches a subject
- * directly gets it without `via`; a chat that watches a program or mint with a follows edge to the subject gets it
- * with `via` set to that program or mint and `viaKind` 'program' (an upgrade edge) or 'mint' (a mint or freeze
- * edge), one row per chat and subject; a direct watch wins.
+ * directly gets it without `via`; a chat that watches a program, mint or stake pool with a follows edge to the subject
+ * gets it with `via` set to that address and `viaKind` 'program' (an upgrade edge), 'mint' (a mint or freeze edge) or
+ * 'stake_pool' (a manager, staker or stake_deposit edge), one row per chat and subject; a direct watch wins.
  */
 export async function watchersOf(db, subjects) {
   return (await watchersPage(db, subjects)).watchers;
@@ -280,7 +309,7 @@ export async function watchersPage(db, subjects, { afterChat = null, limit = nul
     const key = `${r.chat_id}|${r.subject}`;
     const prev = out.get(key);
     if (!prev || (prev.via && !r.via)) {
-      out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via, viaKind: r.role === 'upgrade' ? 'program' : 'mint' } : { chatId: r.chat_id, subject: r.subject });
+      out.set(key, r.via ? { chatId: r.chat_id, subject: r.subject, via: r.via, viaKind: VIA_KIND[r.role] ?? 'program' } : { chatId: r.chat_id, subject: r.subject });
     }
   }
   const watchers = [...out.values()];
@@ -666,7 +695,8 @@ export async function removeWatch(db, chatId, subject) {
 /**
  * What the chat follows, for /list (no RPC): { watches, followed }.
  * - watches: [{ subject, created_at, kind, fp, slot, misses }] in the order they were added ('canary' has no kind);
- * - followed: subjects the chat follows through a watched program [{ subject, via, kind, fp, slot, misses }].
+ * - followed: subjects the chat follows through a watched program, mint or stake pool [{ subject, via, kind, fp, slot,
+ *   misses }].
  */
 export async function listWatches(db, chatId) {
   const [watches, followed] = await db.batch([

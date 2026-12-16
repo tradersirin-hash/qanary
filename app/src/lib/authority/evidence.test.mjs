@@ -103,7 +103,7 @@ describe('keyFacts', () => {
   });
 
   it('says so when a caller did not check a key kind, instead of guessing one', () => {
-    expect(keyFacts(KIND_NOT_CHECKED)).toBe('key kind not checked in this read; Scan shows it');
+    expect(keyFacts(KIND_NOT_CHECKED)).toBe('key kind not checked in this read; scan this address to see it');
     expect(squadsFacts({ ...squadsSummary, members: 121, voters: 121, member_kinds: { single_key: 39, pda: 0, burned: 0, [KIND_NOT_CHECKED]: 82 }, config_authority: { address: KEYS.singleKey, kind: 'single_key' } })).toMatch(
       /^5 of 121 members \(121 can vote; 39 are Ed25519 keys, 82 not checked\), time lock 86400 s, config authority /,
     );

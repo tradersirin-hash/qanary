@@ -1,7 +1,7 @@
 // /watch <address>: what is at the address, and what Watch follows there. At most 3 RPC calls, at most 4 PDA
-// derivations (the vaults 0 to 3 of a Squads v4 multisig, the authorities 1 to 4 of a Squads v3 multisig, or the
-// signer of a Coral multisig) and at most 40 curve checks, as in a tick (a key past them reads "not checked");
-// everything else decodes bytes already read.
+// derivations (the vaults 0 to 3 of a Squads v4 multisig, the authorities 1 to 4 of a Squads v3 multisig, the signer
+// of a Coral multisig, or the default stake deposit authority of a stake pool) and at most 40 curve checks, as in a
+// tick (a key past them reads "not checked"); everything else decodes bytes already read.
 //
 // Dispatch on the first read ({0, 170} bytes, finalized):
 // - no account, or a System account without data → wallet; a System account of 80 bytes → a nonce account;
@@ -15,7 +15,9 @@
 // - Squads v3: the same, with its authorities: the multisig's own address as authority 0 (squads-mpl signs as the
 //   multisig for index 0) and authorities 1 to 4 derived; Coral: the same, with its signer, derived from the nonce
 //   the account stores;
-// - anything else (SPL Governance and stake pool accounts included) → not followed in v0.1.
+// - the stake pool programs of detectors.POOL_PROGRAMS: a stake pool in full (read 2) → its manager, staker and stake
+//   deposit authority; another account of them, such as a validator list → a hint;
+// - anything else (SPL Governance accounts included) → not followed in v0.1.
 
 import { BPF_LOADER_1, BPF_LOADER_2, CORAL_MULTISIG, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { coralSignerFromNonce, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
@@ -23,9 +25,10 @@ import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { addrAt, isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKind } from '../../app/src/lib/authority/program.mjs';
 import { decodeSquadsV3, decodeSquadsV4, v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
+import { decodeStakePool, depositAuthorityPda } from '../../app/src/lib/authority/stakePool.mjs';
 import { decodeMintBase, decodeSplMultisig, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { createBudget, DATA_SLICES } from './budget.mjs';
-import { coralSummary, fingerprint, holdsNoProgramData, kindMemo, multisigController, MULTISIG_CONTROLLERS, MULTISIG_SLICE, splSummary, squadsSummary, squadsV3Summary } from './detectors.mjs';
+import { coralSummary, fingerprint, holdsNoProgramData, kindMemo, multisigController, MULTISIG_CONTROLLERS, MULTISIG_SLICE, POOL_PROGRAMS, POOL_ROLES, splSummary, squadsSummary, squadsV3Summary } from './detectors.mjs';
 import { createChain, RPC_META_KEYS } from './rpc.mjs';
 import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from './store.mjs';
 
@@ -41,10 +44,11 @@ const NONCE_SIZE = 80;
 
 const LOADER_NAMES = Object.freeze({ [BPF_LOADER_2]: 'BPF loader 2', [BPF_LOADER_1]: 'BPF loader 1' });
 
-/** A read that came back but did not decode with the layout its owner implies; /watch answers "try again". */
+/** A read that came back but did not decode with the layout its owner implies, or a second read that found no account
+ *  where the first one had found it (an RPC node can lag behind the one before); /watch answers "try again". */
 export class UnreadableError extends Error {
-  constructor(what) {
-    super(`${what} did not decode`);
+  constructor(what, why = 'did not decode') {
+    super(`${what} ${why}`);
     this.name = 'UnreadableError';
   }
 }
@@ -70,6 +74,13 @@ async function describe(address, db, { account, tokenProgram, kinds }) {
   // A verified controller is derived from its multisig (or is a Squads v3 multisig itself), so it is off the curve.
   return { address, kind: 'pda', controller: multisigController(vault, kinds) };
 }
+
+/** The follows edges of a mint or a stake pool to the multisigs among its authorities that Watch reads, one per role;
+ *  `pairs`: [[role, the authority as describe() gives it]]. */
+const edgesTo = (from, pairs) =>
+  pairs
+    .filter(([, a]) => MULTISIG_CONTROLLERS.includes(a?.controller?.type) && a.controller.followed !== false)
+    .map(([role, a]) => ({ from, to: a.controller.multisig, role }));
 
 function wallet(address, account, slot) {
   return {
@@ -128,12 +139,10 @@ async function token(address, account, slot, chain, db, keep, kinds) {
   }
   const mintAuthority = await describe(mint.mintAuthority, db, { account: accounts.get(mint.mintAuthority), tokenProgram: account.owner, kinds });
   const freezeAuthority = await describe(mint.freezeAuthority, db, { account: accounts.get(mint.freezeAuthority), tokenProgram: account.owner, kinds });
-  const follows = [
+  const follows = edgesTo(address, [
     ['mint', mintAuthority],
     ['freeze', freezeAuthority],
-  ]
-    .filter(([, a]) => MULTISIG_CONTROLLERS.includes(a?.controller?.type) && a.controller.followed !== false)
-    .map(([role, a]) => ({ from: address, to: a.controller.multisig, role }));
+  ]);
   return {
     subject: { address, kind: 'mint', poll_address: address, slice: 'head', fp: fingerprint('mint', account), slot, authority: null, ...(follows.length ? { follows } : {}) },
     baselineFacts: { tokenProgram: account.owner === TOKEN_2022_PROGRAM ? 'token_2022' : 'token', mintAuthority, freezeAuthority, slot },
@@ -211,6 +220,31 @@ async function coral(address, chain, db, keep, kinds) {
 }
 
 /**
+ * A stake pool: its manager, staker and stake deposit authority. A stake deposit authority that is not a known
+ * multisig's is compared with the default the pool program derives from the pool (one derivation), and named when it is
+ * that. Only /watch checks this: the poll path derives nothing. The SOL deposit and SOL withdraw authorities, the
+ * manager fee account and the fees are not read.
+ */
+async function stakePool(address, owner, chain, db, keep, kinds) {
+  const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
+  const full = read.accounts[0];
+  if (!full) throw new UnreadableError('stake pool', 'was not found by the second read');
+  const d = decodeStakePool(full, POOL_PROGRAMS);
+  if (!d) return refuse('stake_pool_account', { owner });
+  const authorities = {};
+  for (const [, field] of POOL_ROLES) authorities[field] = await describe(d[field], db, { kinds });
+  const deposit = authorities.stakeDepositAuthority;
+  if ((deposit.controller?.type === 'not_identified' || deposit.kind === KIND_NOT_CHECKED) && deposit.address === (await depositAuthorityPda(d.program, address))) {
+    authorities.stakeDepositAuthority = { address: deposit.address, kind: 'pda', controller: { type: 'stake_pool_default', pool: address } };
+  }
+  const follows = edgesTo(address, POOL_ROLES.map(([role, field]) => [role, authorities[field]]));
+  return {
+    subject: { address, kind: 'stake_pool', poll_address: address, slice: 'full', fp: fingerprint('stake_pool', full), slot: read.slot, authority: null, ...(follows.length ? { follows } : {}) },
+    baselineFacts: { program: d.program, poolMint: d.poolMint, ...authorities, slot: read.slot },
+  };
+}
+
+/**
  * Identifies `address` for /watch: { subject, baselineFacts } (see commands.mjs and messages.baselineReply) or
  * { refusal } (see messages.refusalReply). Throws on a failed read (RpcError, BudgetError) or one that does not
  * decode (UnreadableError); /watch then answers "try again". `chain` is rpc.createChain's; `db` serves the vault
@@ -232,6 +266,7 @@ export async function identifyAddress(address, chain, db, { keep = 0, kinds = ki
   if (owner === SQUADS_V4) return squads(address, chain, db, keep, kinds);
   if (owner === SQUADS_V3) return squadsV3(address, chain, db, keep, kinds);
   if (owner === CORAL_MULTISIG) return coral(address, chain, db, keep, kinds);
+  if (POOL_PROGRAMS.has(owner)) return stakePool(address, owner, chain, db, keep, kinds);
   return refuse('not_followed', { owner });
 }
 

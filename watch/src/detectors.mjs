@@ -14,7 +14,7 @@
 // checks (at most 40 a tick; past them a key is shown as "not checked", so no alert waits for the budget), an RPC
 // call per 100 addresses to read and one D1 call per tick.
 
-import { DISC, LOADER_UPGRADEABLE, LOADER_V4, MAX_MULTIPLE_ACCOUNTS, SQUADS_V3, SQUADS_V4, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
+import { DISC, frozenSet, LOADER_UPGRADEABLE, LOADER_V4, MAX_MULTIPLE_ACCOUNTS, SQUADS_V3, SQUADS_V4, STAKE_POOL_PROGRAMS, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { base64ToBytes, hexToBytes, maskBytes } from '../../app/src/lib/authority/bytes.mjs';
 import { CORAL_KEEP, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
@@ -22,15 +22,25 @@ import { keyKind, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP } from '../../app/src/lib/authority/program.mjs';
 import { RpcError } from '../../app/src/lib/authority/rpc.mjs';
 import { decodeSquadsV3Kept, decodeSquadsV4Kept, SQUADS_PERMISSIONS, SQUADS_V3_KEEP, SQUADS_V4_KEEP } from '../../app/src/lib/authority/squads.mjs';
+import { decodeStakePool, STAKE_POOL_KEEP } from '../../app/src/lib/authority/stakePool.mjs';
 import { decodeMintBase, decodeSplMultisig, MINT_KEEP, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { BudgetError, takeCurves } from './budget.mjs';
 import { vaultControllers } from './store.mjs';
 
-export const KINDS = Object.freeze(['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'wallet']);
+export const KINDS = Object.freeze(['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'stake_pool', 'wallet']);
 /** Byte ranges each kind compares ([start, end), end may be Infinity). The Squads ranges zero the transaction
  *  indices, which move with every proposal; a Coral multisig keeps every byte, since proposals are separate
- *  accounts (see the engine's SQUADS_V4_KEEP, SQUADS_V3_KEEP and CORAL_KEEP). */
-export const KEEP = Object.freeze({ program: PROGRAMDATA_KEEP, program_v4: LOADER_V4_KEEP, mint: MINT_KEEP, squads_v4: SQUADS_V4_KEEP, squads_v3: SQUADS_V3_KEEP, coral_multisig: CORAL_KEEP });
+ *  accounts; a stake pool ends before its fees and totals, which move with deposits and every epoch (see the
+ *  engine's SQUADS_V4_KEEP, SQUADS_V3_KEEP, CORAL_KEEP and STAKE_POOL_KEEP). */
+export const KEEP = Object.freeze({ program: PROGRAMDATA_KEEP, program_v4: LOADER_V4_KEEP, mint: MINT_KEEP, squads_v4: SQUADS_V4_KEEP, squads_v3: SQUADS_V3_KEEP, coral_multisig: CORAL_KEEP, stake_pool: STAKE_POOL_KEEP });
+/** The stake pool programs whose pools Watch follows: the SPL stake pool program, and the two programs Sanctum runs
+ *  with the same account layout (SanctumSpl and SanctumSplMulti), each checked against a recorded pool
+ *  (test/fixtures/rpc/stake-pools.json). Scan recognises a scanned pool by the engine's STAKE_POOL_PROGRAMS, the SPL
+ *  program alone, which stays as it is. */
+export const POOL_PROGRAMS = frozenSet([...STAKE_POOL_PROGRAMS, 'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY', 'SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn']);
+/** The authorities of a stake pool that Watch follows: the follows role of each, and its field in the decoded pool and
+ *  in a stake_pool_changed event. The SOL deposit and SOL withdraw authorities are not among them. */
+export const POOL_ROLES = Object.freeze([Object.freeze(['manager', 'manager']), Object.freeze(['staker', 'staker']), Object.freeze(['stake_deposit', 'stakeDepositAuthority'])]);
 export const NO_ACCOUNT = '-';
 export const NOT_READ = '!';
 /** Consecutive reads without an account before Watch reports the account closed. */
@@ -94,6 +104,8 @@ export function fingerprint(kind, account) {
  * - squads_v4: { owner, space, configAuthority, threshold, timeLockSeconds, rentCollector, bump, members }
  * - squads_v3: { owner, space, threshold, authorityIndex, msChangeIndex, bump, createKey, allowExternalExecute, keys }
  * - coral_multisig: { owner, space, owners, threshold, nonce, ownerSetSeqno }
+ * - stake_pool: { owner, space, manager, staker, stakeDepositAuthority, stakeWithdrawBumpSeed, validatorList,
+ *   reserveStake, poolMint, accountType, program } (program is the owner)
  * - wallet: { exists: false } for '-', else { exists: true, owner, space, executable }
  * space is null when the RPC did not report it.
  */
@@ -138,6 +150,11 @@ export function decodeFingerprint(kind, fp) {
       const d = decodeCoral({ owner, bytes });
       return d && { owner, space, ...d };
     }
+    case 'stake_pool': {
+      // STAKE_POOL_KEEP keeps the account type, and decodeStakePool checks it and the owner.
+      const d = decodeStakePool({ owner, bytes }, POOL_PROGRAMS);
+      return d && { owner, space, ...d };
+    }
     default:
       return null;
   }
@@ -168,11 +185,11 @@ export function holdsNoProgramData(account) {
   return ((b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0) < PROGRAM_DATA_TAG;
 }
 
-const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', squads_v3: 'squads_v3_closed', coral_multisig: 'coral_closed', wallet: 'wallet_closed' });
+const CLOSED_EVENT = Object.freeze({ program_v4: 'program_closed', mint: 'mint_closed', squads_v4: 'squads_closed', squads_v3: 'squads_v3_closed', coral_multisig: 'coral_closed', stake_pool: 'stake_pool_closed', wallet: 'wallet_closed' });
 /** Follows edges that go when a subject has no authority any more (closed, or a finalized loader-v4 program): no
  *  multisig controls it then, so its watchers stop hearing about one through it. */
 const noEdges = (...roles) => roles.map((role) => ({ role, to: null }));
-const EDGES_OF = Object.freeze({ program: ['upgrade'], program_v4: ['upgrade'], mint: ['mint', 'freeze'] });
+const EDGES_OF = Object.freeze({ program: ['upgrade'], program_v4: ['upgrade'], mint: ['mint', 'freeze'], stake_pool: POOL_ROLES.map(([role]) => role) });
 const spaceChanged = (b, a) => b.space !== null && a.space !== null && b.space !== a.space;
 const isProgram = (kind) => kind === 'program' || kind === 'program_v4';
 
@@ -311,6 +328,13 @@ function compare(kind, subject, before, after, slot) {
       if (before.ownerSetSeqno !== after.ownerSetSeqno) e.ownerSetSeqno = [before.ownerSetSeqno, after.ownerSetSeqno];
       return Object.keys(e).length > 3 ? [e] : [];
     }
+    case 'stake_pool': {
+      // The other fields of the range (bump, validator list, reserve stake, pool mint) are set when the pool is created,
+      // like the bump and create_key of a Squads v3 multisig, so no event names them.
+      const e = { ...base, type: 'stake_pool_changed' };
+      for (const [, field] of POOL_ROLES) if (before[field] !== after[field]) e[field] = { before: { address: before[field], slot: beforeSlot }, after: { address: after[field] } };
+      return Object.keys(e).length > 3 ? [e] : [];
+    }
     case 'wallet': {
       const events = [];
       if (before.owner !== after.owner) events.push({ ...base, type: 'wallet_owner_changed', owner: [before.owner, after.owner] });
@@ -403,8 +427,19 @@ function newAuthorities(e) {
   if (role && e.type.endsWith('_authority_removed')) return [{ role, auth: null }];
   if (e.type === 'program_moved_to_loader_v4' || e.type === 'program_recreated') return [{ role: 'upgrade', auth: e.authority ?? null }];
   if (e.type === 'mint_recreated') return [{ role: 'mint', auth: e.mintAuthority }, { role: 'freeze', auth: e.freezeAuthority }];
+  if (e.type === 'stake_pool_changed') return POOL_ROLES.filter(([, field]) => e[field]).map(([role, field]) => ({ role, auth: e[field].after }));
   return [];
 }
+
+/** The authorities an event names as they were before it, which alerts show with their key kinds (a re-created mint's
+ *  former authorities are shown as addresses alone). */
+function formerAuthorities(e) {
+  if (e.type === 'stake_pool_changed') return POOL_ROLES.flatMap(([, field]) => (e[field] ? [e[field].before] : []));
+  return e.before?.address ? [e.before] : [];
+}
+
+/** The roles whose authority can be an SPL Token multisig, which token programs alone honor. */
+const TOKEN_ROLES = new Set(['mint', 'freeze']);
 
 /**
  * Key kinds for one invocation, from its budget of curve checks (budget.curve), each address checked once.
@@ -575,7 +610,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
   const live = rotated(results.filter((r) => r.events.length && !r.deferred), rotate);
   const named = (e) => [...newAuthorities(e).map((s) => s.auth), e.type === 'program_redeployed' ? e.authority : null].filter((a) => a?.address);
   for (const r of live) for (const e of r.events) for (const a of named(e)) a.kind = kinds.of(a.address);
-  for (const r of live) for (const e of r.events) if (e.before?.address) e.before.kind = kinds.of(e.before.address);
+  for (const r of live) for (const e of r.events) for (const a of formerAuthorities(e)) a.kind = kinds.of(a.address);
   for (const r of live) for (const e of r.events) for (const m of e.added ?? []) m.kind = kinds.of(m.key);
 
   // 3. New authorities that need a read (token roles) or a vault lookup (program-derived addresses).
@@ -591,7 +626,7 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
       }
     }
   }
-  const tokenReads = [...new Set(changes.filter((c) => c.role !== 'upgrade' && c.auth.kind !== 'burned').map((c) => c.auth.address))];
+  const tokenReads = [...new Set(changes.filter((c) => TOKEN_ROLES.has(c.role) && c.auth.kind !== 'burned').map((c) => c.auth.address))];
   const tokenAccounts = new Map();
   for (const part of chunks(tokenReads, MAX_MULTIPLE_ACCOUNTS)) {
     try {

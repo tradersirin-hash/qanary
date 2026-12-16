@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { coralSignerFromNonce, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
+import { addressBytes } from '../../app/src/lib/authority/keys.mjs';
 import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
 import { v3AuthorityPda } from '../../app/src/lib/authority/squads.mjs';
 import { createBudget } from '../src/budget.mjs';
@@ -11,7 +12,7 @@ import { createChain } from '../src/rpc.mjs';
 import * as store from '../src/store.mjs';
 import { programData, systemAccount, token2022Mint } from './helpers/accounts.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
-import { addressOf, createCluster, recordedAccounts, RPC_ERRORS, rpcRoute, selftestAccounts } from './helpers/fake-rpc.mjs';
+import { addressOf, createCluster, recordedAccounts, recordedStakePools, RPC_ERRORS, rpcRoute, selftestAccounts } from './helpers/fake-rpc.mjs';
 import { addr, freshDb, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
@@ -312,6 +313,83 @@ describe('pollTick on Squads v3 and Coral multisigs', () => {
     assert.match(text, new RegExp(`\\nYou follow this multisig through program <code>${MARINADE}</code>\\.\\n`));
     assert.match(renderEvent(byType.squads_v3_changed), /\nThreshold: 4 of 6 → 3 of 6; it went down, from 4 approvals to 3 \(verified on-chain\)\n/);
     assert.deepEqual((await run(NOW + 180000)).events, [], 'committed once');
+  });
+});
+
+describe('pollTick on stake pools', () => {
+  it('reads them in the full call of the multisigs, is quiet about deposits and an epoch update, and reports a new manager once', async () => {
+    const accounts = recordedStakePools();
+    const ms = role('squads_v4_multisig');
+    accounts.set(ms, recordedAccounts(FILE).get(ms));
+    const cluster = createCluster({ accounts, slot: 490000000 });
+    const fetch = createFakeFetch([rpcRoute('https://', cluster)]);
+    const db = await freshDb();
+    for (const [address, account] of accounts) {
+      const kind = address === ms ? 'squads_v4' : 'stake_pool';
+      await store.addWatch(db, 1, address, { now: NOW, row: { bucket: 0, kind, poll_address: address, slice: 'full', fp: fingerprint(kind, account), slot: 1 } });
+    }
+    const run = async (at) => {
+      const budget = createBudget();
+      const begun = await store.beginTick(db, { now: at, minute: Math.floor(at / 60000) });
+      const chain = createChain(testConfig(db), budget, begun.meta, { now: at, fetch });
+      const out = await pollTick({ subjects: begun.subjects, chain, budget, db, rotate: 0 });
+      await store.commitTick(db, { subjectUpdates: out.subjectUpdates, now: at });
+      return { ...out, budget };
+    };
+    const idle = await run(NOW);
+    assert.deepEqual([idle.events, idle.subjectUpdates, idle.stats.calls, idle.stats.unknown], [[], [], 1, 0], 'one call for the three pools and the multisig');
+
+    // What deposits and the per-epoch update move: the totals, the last update epoch and the last epoch's totals.
+    const pools = [...accounts].filter(([a]) => a !== ms);
+    for (const [address, account] of pools) {
+      const bytes = account.bytes.slice();
+      for (const offset of [258, 266, 274]) bytes[offset] ^= 0x55;
+      accounts.set(address, { ...account, bytes, lamports: account.lamports + 1 });
+    }
+    cluster.slot += 400000;
+    const epoch = await run(NOW + 60000);
+    assert.deepEqual([epoch.events, epoch.subjectUpdates], [[], []], 'no alert and no write');
+
+    const [address] = pools.at(-1);
+    const moved = accounts.get(address).bytes.slice();
+    const before = decodeFingerprint('stake_pool', fingerprint('stake_pool', accounts.get(address)));
+    moved.set(addressBytes(addr('new-manager')), 1);
+    accounts.set(address, { ...accounts.get(address), bytes: moved });
+    cluster.slot += 50;
+    const changed = await run(NOW + 120000);
+    assert.deepEqual(changed.events.map((e) => [e.type, e.subject, e.manager.before.address, e.manager.after.address, e.staker]), [['stake_pool_changed', address, before.manager, addr('new-manager'), undefined]]);
+    assert.deepEqual(changed.budget.spent(), { rpc: 1 }, 'a key needs no lookup');
+    assert.deepEqual((await run(NOW + 180000)).events, [], 'committed once');
+  });
+});
+
+describe('pollTick and a kind it does not know', () => {
+  it('leaves the row alone, unread and unchanged, and still reads, compares and reports the other subjects', async () => {
+    const w = await watchedWorld();
+    const strange = addr('row-of-a-newer-version');
+    const row = { address: strange, kind: 'kind_of_a_newer_version', poll_address: strange, slice: 'full', bucket: 0, fp: 'x', slot: 1, misses: 0, authority: null };
+    const usdc = role('mint_spl_multisig_authorities');
+    const account = w.m.accounts.get(usdc);
+    const bytes = account.bytes.slice();
+    bytes.fill(0, 46, 82); // the freeze authority is removed
+    w.m.accounts.set(usdc, { ...account, bytes });
+    w.m.helius.slot += 100;
+    const begun = await store.beginTick(w.db, { now: NOW, minute: 0 });
+    const run = async (subjects) => {
+      const budget = createBudget();
+      const chain = createChain(config(w.db), budget, begun.meta, { now: NOW, fetch: w.m.fetch });
+      return pollTick({ subjects, chain, budget, db: w.db });
+    };
+    assert.throws(() => fingerprint(row.kind, { owner: 'x', bytes: new Uint8Array(1) }), TypeError, 'comparing it would throw');
+    const mixed = await run([row, ...begun.subjects]);
+    const alone = await run(begun.subjects);
+    assert.deepEqual(mixed.events.map((e) => [e.type, e.subject]), [['freeze_authority_removed', usdc]]);
+    assert.equal(mixed.subjectUpdates.some((u) => u.address === strange), false);
+    assert.deepEqual(mixed.notices, []);
+    assert.equal(mixed.stats.unknown, 1);
+    assert.deepEqual({ ...mixed.stats, unknown: 0 }, alone.stats, 'otherwise the tick is the same');
+    assert.equal(w.m.helius.calls.some(([, p]) => p[0].includes(strange)), false, 'never read');
+    assert.deepEqual((await run([row])).stats, { subjects: 0, unknown: 1, calls: 0, skipped: 0, errors: 0, stale: 0, changed: 0, events: 0, deferred: 0, notRead: 0 });
   });
 });
 

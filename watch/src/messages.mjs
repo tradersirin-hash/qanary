@@ -1,7 +1,8 @@
 // Every text Watch sends, in Telegram's HTML parse mode. Rules:
 // - dynamic text is escaped and addresses go in <code>; tags open and close on the same line, so a digest can be
 //   split at any line break;
-// - every fact line ends with its evidence level; nothing rates what it describes (scripts/check-text.mjs);
+// - every fact line ends with its evidence level; nothing rates what it describes (scripts/check-text.mjs). The line
+//   of a program alert that counts protocols of the census list comes from a dated file and has no level; it says so;
 // - every alert ends with the slot it was read at and the Scan link; canary messages end with the bounty page and
 //   the devnet explorer instead (Scan reads mainnet only).
 // Renderers take plain data (the shapes are documented at each one) and do no RPC and no curve checks of their
@@ -10,6 +11,7 @@
 import { coralFacts, EVIDENCE_TEXT, KIND_NOT_CHECKED, keyFacts, squadsFacts, squadsV3Facts } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind } from '../../app/src/lib/authority/keys.mjs';
 import { permissionNames } from '../../app/src/lib/authority/squads.mjs';
+import { PROTOCOL_USE } from './protocolUse.mjs';
 import { escapeHtml } from './telegram.mjs';
 
 /** Telegram's limit for one message's text. */
@@ -61,8 +63,9 @@ const LATENCY = 'Watch reads finalized state about once a minute and reports cha
 //   followed: false when no chat watches the multisig):
 //   { type: 'squads_v4_vault', vault_index, multisig, followed?, ...summarizeSquadsV4(d) },
 //   { type: 'squads_v3_authority', authority_index, multisig, followed?, ...summarizeSquadsV3(d) } (authority 0 is
-//   the multisig's own address), { type: 'coral_signer', multisig, followed?, ...summarizeCoral(d) }, or
-//   { type: 'not_identified' }.
+//   the multisig's own address), { type: 'coral_signer', multisig, followed?, ...summarizeCoral(d) },
+//   { type: 'stake_pool_default', pool } (the default stake deposit authority of that pool; /watch alone checks for
+//   it), or { type: 'not_identified' }.
 
 const authorityKind = (a) => a.kind ?? keyKind(a.address);
 const authorityText = (a) => (a?.address ? `${code(a.address)}, ${factText(keyFacts(authorityKind(a)))}` : 'no authority');
@@ -102,6 +105,7 @@ function controllerLines(a, { of = null } = {}) {
   if (c.type === 'squads_v4_vault') return vaultLines(c, prefix);
   if (c.type === 'squads_v3_authority') return v3AuthorityLines(c, prefix);
   if (c.type === 'coral_signer') return coralSignerLines(c, prefix);
+  if (c.type === 'stake_pool_default') return [`${prefix}the stake pool program, which derives this address from the pool as its default stake deposit authority (${EVIDENCE_TEXT.verified}: derived from ${code(c.pool)})`];
   return [`${prefix}${EVIDENCE_TEXT.not_identified}. ${NOT_IDENTIFIED_HINT}`];
 }
 
@@ -111,6 +115,12 @@ const ROLE = Object.freeze({
   mint: { name: 'Mint authority', none: 'no mint authority', means: 'no more tokens can be minted' },
   freeze: { name: 'Freeze authority', none: 'no freeze authority', means: 'no token account of this mint can be frozen or thawed' },
 });
+
+/** The authorities of a stake pool that Watch follows, as alerts, replies and /list name them, by field
+ *  (detectors.POOL_ROLES). "Stake deposit authority" is always written in full: a pool also has a SOL deposit and a SOL
+ *  withdraw authority, which Watch does not follow. A pool never lacks one of the three, so there is no "none" text. */
+const POOL_AUTHORITY = Object.freeze({ manager: 'Manager', staker: 'Staker', stakeDepositAuthority: 'Stake deposit authority' });
+const POOL_NOT_FOLLOWED = 'Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Alerts
@@ -138,6 +148,8 @@ const ROLE = Object.freeze({
 //   [{ key }], authorityIndex: [b, a], externalExecute: [b, a] (booleans), changeIndex: [b, a] (ms_change_index) }
 // - coral_changed: any of { threshold: [b, a], members: [b, a] (counts), added: [{ key, kind? }], removed:
 //   [{ key }], ownerSetSeqno: [b, a] }
+// - stake_pool_changed: any of manager, staker and stakeDepositAuthority, each { before: Authority & { slot }, after:
+//   Authority }; stake_pool_closed: nothing more
 // - wallet_created: { owner, space, executable }; wallet_owner_changed: { owner: [b, a] };
 //   wallet_changed: { space?: [b, a], executable?: [b, a] }
 // - canary_*: see canaryLines below.
@@ -163,15 +175,18 @@ export const TITLES = Object.freeze({
   squads_v3_closed: 'Squads v3 multisig closed',
   coral_changed: 'Coral multisig changed',
   coral_closed: 'Coral multisig closed',
+  stake_pool_changed: 'Stake pool authorities changed',
+  stake_pool_closed: 'Stake pool closed',
   wallet_created: 'Account created',
   wallet_closed: 'Account closed',
   wallet_owner_changed: 'Account owner changed',
   wallet_changed: 'Account changed',
 });
 
-const SUBJECT_LABEL = Object.freeze({ program: 'Program', mint: 'Mint', squads: 'Multisig', wallet: 'Account' });
-const subjectGroup = (type) =>
-  type.startsWith('mint_') || type.startsWith('freeze_') ? 'mint' : type.startsWith('squads_') || type.startsWith('coral_') ? 'squads' : type.startsWith('wallet_') ? 'wallet' : 'program';
+const SUBJECT_LABEL = Object.freeze({ program: 'Program', mint: 'Mint', squads: 'Multisig', pool: 'Stake pool', wallet: 'Account' });
+/** The first word of an event type → the kind of subject it is about ("upgrade" and "program": a program). */
+const GROUP_OF = Object.freeze({ mint: 'mint', freeze: 'mint', squads: 'squads', coral: 'squads', stake: 'pool', wallet: 'wallet' });
+const subjectGroup = (type) => GROUP_OF[type.split('_')[0]] ?? 'program';
 const roleOf = (type) => (type.startsWith('mint_') ? 'mint' : type.startsWith('freeze_') ? 'freeze' : 'upgrade');
 const TWO_READS = `(${EVIDENCE_TEXT.verified}: 2 consecutive reads)`;
 const TOKEN_PROGRAM_NAME = Object.freeze({ token: 'Token', token_2022: 'Token-2022' });
@@ -267,6 +282,21 @@ function coralLines(e) {
   return lines;
 }
 
+const atSlot = (slot) => (slot !== undefined && slot !== null ? `(${EVIDENCE_TEXT.verified}, slot ${num(slot)})` : VERIFIED);
+
+/** Before, after and controller lines for each stake pool authority that changed. The poll path derives no address, so
+ *  a program-derived stake deposit authority that is no known multisig's may be the pool's default: the line says that
+ *  this was not checked. */
+function stakePoolLines(e) {
+  return Object.entries(POOL_AUTHORITY).flatMap(([field, name]) => {
+    const change = e[field];
+    if (!change) return [];
+    const lines = [`${name} before: ${authorityText(change.before)} ${atSlot(change.before.slot)}`, `${name} after: ${authorityText(change.after)} ${VERIFIED}`, ...controllerLines(change.after, { of: change.after.address })];
+    if (field === 'stakeDepositAuthority' && change.after.controller?.type === 'not_identified') lines.push('An alert does not check whether this is the default address that the stake pool program derives for the pool.');
+    return lines;
+  });
+}
+
 /** The lines between the title and the read slot, by event type. */
 function eventBody(e) {
   const label = `${SUBJECT_LABEL[subjectGroup(e.type)]}: ${code(e.subject)}`;
@@ -343,6 +373,10 @@ function eventBody(e) {
     case 'squads_v3_closed':
     case 'coral_closed':
       return [label, `The multisig account no longer exists ${TWO_READS}`];
+    case 'stake_pool_changed':
+      return [label, ...stakePoolLines(e)];
+    case 'stake_pool_closed':
+      return [label, `The stake pool account no longer exists ${TWO_READS}`];
     case 'wallet_created':
       return [label, `Created: owner ${code(e.owner)}, ${num(e.space)} bytes of data${e.executable ? ', executable' : ''} ${VERIFIED}`];
     case 'wallet_closed':
@@ -360,13 +394,24 @@ function eventBody(e) {
   }
 }
 
-/** One recipient's text for an event. recipient: { via?, viaKind?: 'program' | 'mint', admin? }: `via` adds the
- *  line that says through which watched program (or mint) the chat follows the multisig; `admin` adds the admin
- *  extras of canary events. */
+/** How many protocols of the dated census list use a program, or null for one the list does not name (the list covers
+ *  25 protocols, so a missing program is no finding). The count alone, never a name; `table` is protocolUse.mjs. */
+export function protocolUseLine(program, table = PROTOCOL_USE) {
+  const n = Object.hasOwn(table.programs, program) ? table.programs[program] : 0;
+  return n ? `${num(n)} of the ${num(table.protocols)} protocols in Qanary's census list of ${table.date} ${n === 1 ? 'uses' : 'use'} this program (a fixed list, not on-chain data).` : null;
+}
+
+const VIA_LABEL = Object.freeze({ program: 'program', mint: 'mint', stake_pool: 'stake pool' });
+
+/** One recipient's text for an event. recipient: { via?, viaKind?: 'program' | 'mint' | 'stake_pool', admin? }: `via`
+ *  adds the line that says through which watched program, mint or stake pool the chat follows the multisig; `admin`
+ *  adds the admin extras of canary events. */
 export function renderEvent(event, recipient = {}, links) {
   if (event.type.startsWith('canary_')) return canaryAlert(event, recipient, links);
   const lines = [`<b>${TITLES[event.type]}</b>`, ...eventBody(event)];
-  if (recipient.via) lines.push(`You follow this multisig through ${recipient.viaKind === 'mint' ? 'mint' : 'program'} ${code(recipient.via)}.`);
+  const use = subjectGroup(event.type) === 'program' ? protocolUseLine(event.subject) : null;
+  if (use) lines.push(use);
+  if (recipient.via) lines.push(`You follow this multisig through ${VIA_LABEL[recipient.viaKind] ?? 'program'} ${code(recipient.via)}.`);
   lines.push(readLine(event.slot), scanLine(event.subject, links));
   return lines.join('\n');
 }
@@ -382,6 +427,23 @@ export function renderEvent(event, recipient = {}, links) {
 // - canary_missing (admin): { strikes }; canary_unconfirmed (admin): { primary, confirm } (the two statuses)
 // - canary_program_redeployed: { deploySlot: [b, a] }; canary_program_authority_changed: { authority: [b, a] }
 // `confirmed` is true when the public RPC and the second provider agree.
+
+/** What the title line of each canary event says. */
+const CANARY_TITLES = Object.freeze({
+  canary_tripped: 'the tripped flag is set',
+  canary_signed: 'the canary key signed a transaction',
+  canary_drained: 'the honeypot is below its recorded baseline',
+  canary_history_gap: 'not every transaction was read',
+  canary_alive: 'status alive',
+  canary_missing: 'account not read',
+  canary_unconfirmed: 'the two providers disagree',
+  canary_program_redeployed: 'bounty program redeployed',
+  canary_program_authority_changed: 'bounty program upgrade authority changed',
+});
+
+/** Whether renderEvent has a text for an event type. Every type this version makes has one; an alert that still has
+ *  chats to reach can hold a type of a newer version (index.mjs). */
+export const hasTemplate = (type) => Object.hasOwn(TITLES, type) || Object.hasOwn(CANARY_TITLES, type);
 
 const explorerUrl = (kind, id, cluster, links) => `${linksOf(links).explorer}/${kind}/${id}${cluster === 'mainnet' ? '' : `?cluster=${cluster}`}`;
 
@@ -401,12 +463,12 @@ function canaryLines(e, recipient, links) {
 
 function canaryBody(e, recipient, links) {
   const cluster = e.cluster ?? 'devnet';
-  const title = (what) => `<b>Canary (${escapeHtml(cluster)}): ${what}</b>`;
+  const title = `<b>Canary (${escapeHtml(cluster)}): ${CANARY_TITLES[e.type]}</b>`;
   const accountLink = explorerUrl('address', CANARY.account, cluster, links);
   switch (e.type) {
     case 'canary_tripped':
       return [
-        title('the tripped flag is set'),
+        title,
         e.claimer
           ? `Tripped at slot ${num(e.trippedSlot)}; claimer ${code(e.claimer)} (${EVIDENCE_TEXT.verified} at slot ${num(e.slot)}${agree(e)})`
           : `Tripped at slot ${num(e.trippedSlot)}; no claimer, so a honeypot drop tripped it (${EVIDENCE_TEXT.verified} at slot ${num(e.slot)}${agree(e)})`,
@@ -415,13 +477,13 @@ function canaryBody(e, recipient, links) {
       ];
     case 'canary_signed':
       return [
-        title('the canary key signed a transaction'),
+        title,
         `The canary key signed transaction ${code(e.signature)} at slot ${num(e.signatureSlot)} (${EVIDENCE_TEXT.verified}: signer list${agree(e)}). The program does not take a signature as proof yet, so the flag is not set.`,
         ...canaryFooter(cluster, links, explorerUrl('tx', e.signature, cluster, links)),
       ];
     case 'canary_drained': {
       const lines = [
-        title('the honeypot is below its recorded baseline'),
+        title,
         `Honeypot ${formatSol(e.balance)} SOL is below its recorded baseline ${formatSol(e.baseline)} SOL (${EVIDENCE_TEXT.verified}${agree(e)}). The tripped flag is not set yet; check_honeypot, which anyone can send, sets it.`,
       ];
       if (recipient.admin) lines.push(`Send check_honeypot from /bounty now: ${escapeHtml(linksOf(links).bountyPage)}`);
@@ -429,34 +491,34 @@ function canaryBody(e, recipient, links) {
     }
     case 'canary_history_gap':
       return [
-        title('not every transaction was read'),
+        title,
         `More transactions mention the canary key than Watch reads; a signature by the key is not ruled out (${EVIDENCE_TEXT.not_identified}).`,
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.honeypot, cluster, links)),
       ];
     case 'canary_alive':
-      return [title('status alive'), `Tripped flag not set; honeypot at or above its recorded baseline ${VERIFIED}`, readLine(e.slot), ...canaryFooter(cluster, links, accountLink)];
+      return [title, `Tripped flag not set; honeypot at or above its recorded baseline ${VERIFIED}`, readLine(e.slot), ...canaryFooter(cluster, links, accountLink)];
     case 'canary_missing':
       return [
-        title('account not read'),
+        title,
         `The canary account could not be read, or was not owned by the bounty program, on ${num(e.strikes ?? 2)} consecutive reads (${EVIDENCE_TEXT.not_read}). Nothing was sent to subscribers; check the cluster and the program as runbook section 2 describes.`,
         ...canaryFooter(cluster, links, accountLink),
       ];
     case 'canary_unconfirmed':
       return [
-        title('the two providers disagree'),
+        title,
         `The public RPC reads ${escapeHtml(e.primary)} and the second provider reads ${escapeHtml(e.confirm)} after 3 reads (${EVIDENCE_TEXT.not_identified}). Nothing was sent to subscribers or the channel.`,
         ...canaryFooter(cluster, links, accountLink),
       ];
     case 'canary_program_redeployed':
       return [
-        title('bounty program redeployed'),
+        title,
         `Program ${code(CANARY.program)}: last-deployed slot ${arrow(e.deploySlot)} ${VERIFIED}`,
         readLine(e.slot),
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.program, cluster, links)),
       ];
     case 'canary_program_authority_changed':
       return [
-        title('bounty program upgrade authority changed'),
+        title,
         `Program ${code(CANARY.program)}: upgrade authority ${orNone(e.authority[0])} → ${orNone(e.authority[1])} ${VERIFIED}`,
         readLine(e.slot),
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.program, cluster, links)),
@@ -589,6 +651,8 @@ export function canaryDraft(event, links) {
  *   address of authority 1, 2, 3, 4], linked: [{ program, authority_index }], slot }
  * - coral_multisig: { summary: summarizeCoral(d) (with ownerSetSeqno and nonce), signer (null when the nonce gives
  *   no address), linked: [{ program }], slot }
+ * - stake_pool: { program, poolMint (addresses), manager: Authority, staker: Authority, stakeDepositAuthority:
+ *   Authority, slot }
  * - wallet: { exists, owner, space, executable, slot }
  */
 export function baselineReply(subject, facts, links) {
@@ -648,6 +712,11 @@ export function baselineReply(subject, facts, links) {
       for (const l of f.linked ?? []) lines.push(`Program ${code(l.program)}: its upgrade authority is the signer of this multisig, so its watchers now follow this multisig too ${VERIFIED}`);
       break;
     }
+    case 'stake_pool':
+      lines.push(`<b>Now watching</b> stake pool ${code(a)}`, `Stake pool program ${code(f.program)}; pool mint ${code(f.poolMint)} ${VERIFIED}`);
+      for (const [field, name] of Object.entries(POOL_AUTHORITY)) lines.push(`${name}: ${authorityText(f[field])} ${VERIFIED}`, ...controllerLines(f[field], { of: f[field].address }));
+      lines.push(POOL_NOT_FOLLOWED);
+      break;
     case 'wallet':
       lines.push(`<b>Now watching</b> account ${code(a)}`);
       lines.push(
@@ -670,7 +739,7 @@ export function baselineReply(subject, facts, links) {
  * Why /watch follows nothing at an address. `refusal` is a code with details, as resolve.mjs returns it:
  * { code, ... } with code one of: nothing, nonce, immutable_program ({ loader }), builtin, finalized_v4,
  * closed_program ({ programData }), program_data, buffer, token_account ({ mint? }), spl_multisig ({ summary }),
- * not_followed ({ owner }).
+ * stake_pool_account ({ owner }), not_followed ({ owner }).
  * A plain string is shown escaped.
  */
 export function refusalReply(refusal, address, links) {
@@ -696,6 +765,8 @@ export function refusalReply(refusal, address, links) {
       return `${a} is a token account; Watch follows mints.${refusal.mint ? ` Its mint is ${code(refusal.mint)}: send /watch ${code(refusal.mint)}.` : ''}`;
     case 'spl_multisig':
       return `${a} is an ${factText(keyFacts(refusal.summary))} ${VERIFIED}. Watch follows the mints it controls: send /watch &lt;mint&gt;.\n${scan}`;
+    case 'stake_pool_account':
+      return `${a} belongs to stake pool program ${code(refusal.owner)} but is not a stake pool ${VERIFIED}. Send the address of the pool: /watch &lt;stake pool&gt;.\n${scan}`;
     case 'not_followed':
       return `Watch v0.1 does not follow accounts owned by ${code(refusal.owner)}. Scan shows what it can read.\n${scan}`;
     default:
@@ -706,27 +777,36 @@ export function refusalReply(refusal, address, links) {
 // ---------------------------------------------------------------------------------------------------------------
 // /list
 
+/** Characters kept free in each part of a long list for its "Part 1 of 2. ..." line and the line breaks around it. */
+const PART_LINE_ROOM = 80;
+
 /**
  * The reply to /list. `list` is store.listWatches() ({ watches, followed }); `factsOf(row)` returns the decoded
  * fingerprint of a subjects row (detectors.decodeFingerprint) or null when it cannot be decoded:
  * - program: { deploySlot, authority }; program_v4: { deploySlot, authority, status }
  * - mint: { mintAuthority, freezeAuthority }; squads_v4: { threshold, timeLockSeconds, members, configAuthority }
  * - squads_v3: { threshold, keys, msChangeIndex }; coral_multisig: { threshold, owners, ownerSetSeqno }
+ * - stake_pool: { manager, staker, stakeDepositAuthority }
  * - wallet: { exists, owner, space, executable }
  * Lines name key facts without curve checks, so a long list costs no CPU; Scan has the rest.
+ * A list longer than one Telegram message comes in parts of whole lines: `part` (from 1; a number past the last part
+ * gives the last one) picks one, and its closing lines say how to get the next. The chat asks for each part, so nothing
+ * is queued: a queued part would hold back the chat's alerts, and an update that Telegram delivers twice would send it
+ * twice.
  */
-export function listReply(list, factsOf = () => null, links) {
+export function listReply(list, factsOf = () => null, links, part = 1) {
   const { watches = [], followed = [] } = list ?? {};
   const count = watches.filter((w) => w.subject !== 'canary').length;
   if (!watches.length) return 'This chat follows nothing yet. Send /watch &lt;address&gt; to start, or /help.';
   const lines = [`<b>This chat follows ${count} ${count === 1 ? 'address' : 'addresses'}</b>${watches.some((w) => w.subject === 'canary') ? ' and the canary' : ''}`];
   for (const w of watches) lines.push(w.subject === 'canary' ? 'Canary (devnet): /canary shows its status' : listLine(w, factsOf));
-  if (followed.length) {
-    lines.push('', '<b>Followed through a watched program</b>');
-    for (const f of followed) lines.push(listLine(f, factsOf, ` through ${code(f.via)}`));
-  }
-  lines.push('', `Facts are from the latest finalized read. Scan: ${escapeHtml(linksOf(links).scanBase)}&lt;address&gt;`);
-  return lines.join('\n');
+  const blocks = [lines.join('\n')];
+  if (followed.length) blocks.push(['<b>Followed through a watched program, mint or stake pool</b>', ...followed.map((f) => listLine(f, factsOf, ` through ${code(f.via)}`))].join('\n'));
+  const footer = `Facts are from the latest finalized read. Scan: ${escapeHtml(linksOf(links).scanBase)}&lt;address&gt;`;
+  const parts = digest(blocks, MAX_MESSAGE - footer.length - PART_LINE_ROOM);
+  const n = Math.min(Math.max(1, part), parts.length);
+  const next = n < parts.length ? ` Send /list ${n + 1} for the next part.` : '';
+  return [parts[n - 1], '', ...(parts.length > 1 ? [`Part ${n} of ${parts.length}.${next}`] : []), footer].join('\n');
 }
 
 const KIND_LABEL = Object.freeze({
@@ -736,6 +816,7 @@ const KIND_LABEL = Object.freeze({
   squads_v4: 'Squads v4 multisig',
   squads_v3: 'Squads v3 multisig',
   coral_multisig: 'Coral multisig',
+  stake_pool: 'Stake pool',
   wallet: 'Account',
 });
 const countOf = (list, n) => (Array.isArray(list) ? list.length : n);
@@ -775,6 +856,9 @@ function listLine(row, factsOf, through = '') {
     case 'coral_multisig':
       text = `${f.threshold} of ${countOf(f.owners, f.members)} owners; owner set sequence number ${num(f.ownerSetSeqno)}`;
       break;
+    case 'stake_pool':
+      text = `${auth('manager', f.manager)}; ${auth('staker', f.staker)}; ${auth('stake deposit authority', f.stakeDepositAuthority)}`;
+      break;
     case 'wallet':
       text = f.exists ? `owner ${code(f.owner)}, ${num(f.space)} bytes${f.executable ? ', executable' : ''}` : 'no account at this address';
       break;
@@ -789,7 +873,7 @@ function listLine(row, factsOf, through = '') {
 
 /** setMyCommands. */
 export const BOT_COMMANDS = Object.freeze([
-  { command: 'watch', description: 'Follow a program, mint, multisig (Squads v4 or v3, Coral) or wallet' },
+  { command: 'watch', description: 'Follow a program, mint, multisig (Squads v4 or v3, Coral), stake pool or wallet' },
   { command: 'list', description: 'Show what this chat follows' },
   { command: 'unwatch', description: 'Stop following an address, the canary, or all' },
   { command: 'canary', description: 'Show the devnet canary status' },
@@ -800,16 +884,17 @@ export const BOT_COMMANDS = Object.freeze([
 
 /** setMyDescription (up to 512 characters) and setMyShortDescription (up to 120). */
 export const BOT_DESCRIPTION =
-  'Qanary Watch reads public Solana accounts and reports when the authority over a program, mint or multisig (Squads v4, Squads v3, Coral) changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.';
-export const BOT_SHORT_DESCRIPTION = 'Reports authority changes of Solana programs, mints and multisigs, with evidence levels.';
+  'Qanary Watch reads public Solana accounts and reports when the authority over a program, mint, multisig (Squads v4, Squads v3, Coral) or stake pool changes, with the evidence level of every fact: verified on-chain, inferred from history, or not identified. Free while in beta.';
+export const BOT_SHORT_DESCRIPTION = 'Reports authority changes of Solana programs, mints, multisigs and stake pools, with evidence levels.';
 
 /** /help. limits: config.limits. */
 export function helpReply(limits) {
   return [
     '<b>Qanary Watch</b>',
-    'Watch reads public Solana accounts and tells this chat when the authority over a program, mint or multisig (Squads v4, Squads v3 or Coral) changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.',
+    'Watch reads public Solana accounts and tells this chat when the authority over a program, mint, multisig (Squads v4, Squads v3 or Coral) or stake pool changes, and when a watched account is created, closed or changes owner. It reports changes after they execute.',
     '',
-    '/watch &lt;address&gt;: follow a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet',
+    '/watch &lt;address&gt;: follow a program id, a mint, a Squads v4, Squads v3 or Coral multisig, a stake pool, or a wallet',
+    `Stake pools: Watch follows the manager, the staker and the stake deposit authority. ${POOL_NOT_FOLLOWED}`,
     '/watch canary: follow the devnet canary',
     '/unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following',
     '/list: what this chat follows',
@@ -834,7 +919,7 @@ export const REPLIES = Object.freeze({
   welcome: (open) =>
     [
       '<b>Qanary Watch</b>',
-      'Watch tells this chat when the authority over a Solana program, mint or multisig changes, with the evidence level of every fact.',
+      'Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.',
       'Send /watch &lt;address&gt; to follow one, or /help for what Watch reads and keeps.',
       ...(open ? [] : ['Watch is in a closed beta: /watch needs the invite link.']),
     ].join('\n'),
@@ -842,7 +927,7 @@ export const REPLIES = Object.freeze({
   inviteAccepted: () => 'Invite accepted. This chat can now use /watch.',
   inviteInvalid: () => 'This invite code is not valid.',
   inviteNotNeeded: () => 'Watch is open to every chat; no invite is needed.',
-  usageWatch: () => 'Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, or a wallet address, or /watch canary.',
+  usageWatch: () => 'Send /watch &lt;address&gt; with a program id, a mint, a Squads v4, Squads v3 or Coral multisig, a stake pool, or a wallet address, or /watch canary.',
   usageUnwatch: () => 'Send /unwatch &lt;address&gt;, /unwatch canary or /unwatch all.',
   nothing: () => 'Nothing for Watch to follow at this address.',
   alreadyWatching: (a) => `This chat already watches ${code(a)}. /list shows what it follows.`,
@@ -870,7 +955,7 @@ export const REPLIES = Object.freeze({
 /** /stats for the admin. snapshot: store.statsSnapshot(); extras: { inviteLink, limits }. */
 export function statsReply(snapshot, { inviteLink = null, limits = {} } = {}) {
   const m = snapshot.meta ?? {};
-  const kinds = ['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'wallet'].map((k) => `${k} ${snapshot.subjects?.[k] ?? 0}`).join(', ');
+  const kinds = ['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'stake_pool', 'wallet'].map((k) => `${k} ${snapshot.subjects?.[k] ?? 0}`).join(', ');
   const total = Object.values(snapshot.subjects ?? {}).reduce((s, n) => s + n, 0);
   const lines = [
     '<b>Watch stats</b>',
@@ -903,6 +988,7 @@ const NOTICE_KIND = Object.freeze({
   squads_v4: 'Squads v4 multisig',
   squads_v3: 'Squads v3 multisig',
   coral_multisig: 'Coral multisig',
+  stake_pool: 'Stake pool',
   wallet: 'Account',
 });
 const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', authority_appeared: 'A read showed a change no instruction can make' });
