@@ -388,6 +388,20 @@ describe('ticks end to end', () => {
     assert.equal(w.count('fanout'), 0);
   });
 
+  it('drops the events of a waiting alert that hold a value it has no text for, and still sends the others and the alerts behind it', async () => {
+    const w = await watching();
+    await w.tick(T0);
+    const strange = { type: 'upgrade_authority_changed', subject: PROGRAM, slot: 7, before: { address: addr('k1'), slot: 1 }, after: { address: addr('k2'), kind: 'a_kind_of_a_newer_version' } };
+    const closed = { type: 'program_closed', subject: PROGRAM, slot: 7, programData: null };
+    await store.commitTick(w.db, { fanouts: [[strange], [strange, closed]].map((events) => ({ events: JSON.stringify(events), afterChat: null, createdAt: T0 })), now: T0 });
+    const t1 = await w.tick(T0 + MIN);
+    assert.deepEqual([t1.status, t1.unknownEvents, t1.sent, w.count('fanout')], ['ok', 1, 0, 1]);
+    const t2 = await w.tick(T0 + 2 * MIN);
+    assert.deepEqual([t2.status, t2.unknownEvents, w.count('fanout')], ['ok', 1, 0]);
+    assert.deepEqual(w.sent.map((s) => [s.chat_id, s.text.split('\n')[0]]), [[501, '<b>Program closed</b>']]);
+    assert.ok(!w.sent[0].text.includes('Upgrade authority changed'));
+  });
+
   it('a chat with a message waiting gets the new one after it, in order', async () => {
     const w = await watching();
     await w.tick(T0);

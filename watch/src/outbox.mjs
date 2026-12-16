@@ -19,9 +19,10 @@ export const eventsJson = (events) => JSON.stringify(events, (k, v) => (typeof v
  * Outbox rows for a tick's events: [{ chatId, text, silent: false }], one digest per chat (more than one row only
  * when the digest is longer than a Telegram message). `watchers` is store.watchersOf(): a chat that follows a
  * multisig through a program gets the "You follow this multisig through program P" line. Each event is rendered
- * once per distinct `via`, not once per chat.
+ * once per distinct `via`, not once per chat. An event no text can be made for is left out and added to `unknown`
+ * (a Set); without that option it throws.
  */
-export function fanOut(events, watchers, { links } = {}) {
+export function fanOut(events, watchers, { links, unknown = null } = {}) {
   const bySubject = new Map();
   for (const w of watchers) {
     if (!bySubject.has(w.subject)) bySubject.set(w.subject, []);
@@ -32,7 +33,15 @@ export function fanOut(events, watchers, { links } = {}) {
   events.forEach((event, i) => {
     for (const w of bySubject.get(event.subject) ?? []) {
       const key = `${i}|${w.via ?? ''}`;
-      if (!rendered.has(key)) rendered.set(key, renderEvent(event, { via: w.via, viaKind: w.viaKind }, links));
+      if (!rendered.has(key)) {
+        try {
+          rendered.set(key, renderEvent(event, { via: w.via, viaKind: w.viaKind }, links));
+        } catch (e) {
+          if (!unknown) throw e;
+          unknown.add(event);
+          return;
+        }
+      }
       if (!perChat.has(w.chatId)) perChat.set(w.chatId, []);
       const blocks = perChat.get(w.chatId);
       const text = rendered.get(key);

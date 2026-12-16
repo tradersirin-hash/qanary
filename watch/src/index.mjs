@@ -197,25 +197,25 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   //    more chats than that keeps its events in the fanout table, and later ticks reach the next chats, oldest alert
   //    first; while one waits there, this tick's events queue behind it. An alert that a newer version left waiting
   //    (before a rollback, or while a deploy replaces one version with the next) can hold events this version has no
-  //    text for: those are dropped and counted, so the alert ends as usual and the ones behind it go out.
+  //    text for, of a type or with a value it does not know: those are dropped and counted, so the alert ends as usual
+  //    and the ones behind it go out.
   const events = [...polled.events, ...canary.events];
   const pending = begun.fanoutDue;
   const fanouts = [];
   let fanoutUpdate = null;
   let fanned = [];
-  let unknownEvents = 0;
-  const page = async (list, afterChat, createdBefore) => {
+  const unknown = new Set();
+  const page = async (list, afterChat, createdBefore, options = {}) => {
     if (list.length) d1();
     const p = await store.watchersPage(db, [...new Set(list.map((e) => e.subject))], { afterChat, limit: FANOUT_CHATS, createdBefore });
-    fanned = fanOut(list, p.watchers, { links });
+    fanned = fanOut(list, p.watchers, { links, ...options });
     return p;
   };
   if (pending) {
     if (events.length) fanouts.push({ events: eventsJson(events), afterChat: null, createdAt: now });
     const stored = JSON.parse(pending.events);
-    const known = stored.filter((e) => hasTemplate(e.type));
-    unknownEvents = stored.length - known.length;
-    const p = await page(known, pending.after_chat, pending.created_at);
+    for (const e of stored) if (!hasTemplate(e.type)) unknown.add(e);
+    const p = await page(stored.filter((e) => !unknown.has(e)), pending.after_chat, pending.created_at, { unknown });
     fanoutUpdate = p.more ? { id: pending.id, afterChat: p.lastChat } : { id: pending.id, done: true };
   } else if (events.length) {
     const p = await page(events, null, null);
@@ -306,7 +306,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
     unknown: polled.stats.unknown,
     deferred: polled.stats.deferred,
     events: events.length,
-    unknownEvents,
+    unknownEvents: unknown.size,
     queued: outboxRows.length + lateRows.length,
     fanout: fanouts.length + (fanoutUpdate && !fanoutUpdate.done ? 1 : 0),
     sent: delivery.sent.length,

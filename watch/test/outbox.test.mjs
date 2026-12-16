@@ -48,6 +48,16 @@ describe('fanOut', () => {
     for (const s of subjects) assert.equal(rows.filter((r) => r.text.includes(`Scan: https://qanary.xyz/#a=${s}`)).length, 1);
   });
 
+  it('leaves out an event it has no text for when the caller collects those, and throws otherwise', () => {
+    const strange = { ...EVENTS.upgradeToVault[0], after: { address: A.program, kind: 'a_kind_of_a_newer_version' } };
+    const watchers = [{ chatId: 1, subject: strange.subject }, { chatId: 2, subject: strange.subject }, { chatId: 2, subject: A.multisig }];
+    const unknown = new Set();
+    const rows = fanOut([strange, squads], watchers, { unknown });
+    assert.deepEqual(rows.map((r) => [r.chatId, r.text.split('\n')[0]]), [[2, '<b>Squads multisig changed</b>']]);
+    assert.deepEqual([...unknown], [strange]);
+    assert.throws(() => fanOut([strange, squads], watchers), TypeError);
+  });
+
   it('sends nothing for events nobody watches', () => {
     assert.deepEqual(fanOut([redeploy], [{ chatId: 1, subject: A.mint }]), []);
   });
