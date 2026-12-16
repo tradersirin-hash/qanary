@@ -83,7 +83,7 @@ So far Qanary has been funded by small prizes. It is applying for grants. The ce
 
 Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.
 
-The plan, with no dates promised: a readiness census every quarter; Scan v2, which leads each result with who can change the address; Qanary Watch as a closed pilot beta, not open to the public; the canary on devnet, moving to mainnet only if a grant pays for it; and the Vault as a devnet demo, with research paused until an audit is funded. The site's Roadmap page shows the same plan.
+The plan, with no dates promised: a readiness census every quarter; Scan v2, which leads each result with who can change the address; the Atlas, which names DeFi protocols and shows who can upgrade their programs, and the migration page, which covers the same programs; Qanary Watch as a closed pilot beta, not open to the public; the canary on devnet, moving to mainnet only if a grant pays for it; and the Vault as a devnet demo, with research paused until an audit is funded. The site's Roadmap page shows the same plan.
 
 ## Honest claims
 

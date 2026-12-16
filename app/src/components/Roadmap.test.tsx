@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t, type Key } from '../copy';
+import { ATLAS } from '../data/atlas';
+import { longDate } from '../lib/format';
 import { textOf } from '../testText';
 import { Roadmap } from './Roadmap';
 
@@ -8,11 +10,24 @@ const html = renderToStaticMarkup(<Roadmap />);
 const text = textOf(html);
 
 describe('Roadmap page', () => {
-  it('shows the plan: Scan, the census, Watch, the canary and the vault, with their default phases', () => {
+  it('shows the plan: Scan, the Atlas, the census, Watch, the canary and the vault, with their default phases', () => {
     for (const k of [
       'roadScanTitle', 'roadScanBody', 'roadCensusTitle', 'roadCensusBody', 'roadWatchTitle', 'roadWatchBody', 'roadCanaryTitle', 'roadCanaryBody',
       'roadVaultTitle', 'roadVaultBody', 'phaseLive', 'phaseBuilt', 'phaseDevnet', 'phasePaused',
     ] as Key[]) expect(text, k).toContain(t(k));
+    const phases = [...html.matchAll(/<li class="flex">(.*?)<\/li>/g)].map(([, card]) => textOf(card.replace(/<h2.*/, '')));
+    expect(phases).toEqual(['01Live', '02Live', '03Live', '04Built, not running', '05Devnet', '06Paused']);
+  });
+
+  it('has an entry for the Atlas, with its count and day from the data, that names the migration page as the header does', () => {
+    const card = textOf(html.match(/<h2[^>]*>Qanary Atlas<\/h2><p[^>]*>(.*?)<\/p>/)![1]);
+    expect(card).toBe(t('roadAtlasBody', { protocols: ATLAS.totals.protocols, date: longDate(ATLAS.read_at) }));
+    expect(card).toContain(`Names ${ATLAS.totals.protocols} large DeFi protocols`);
+    expect(card).toContain('and rates none of them.');
+    expect(card).toContain(`read from the chain on ${longDate(ATLAS.read_at)}.`);
+    expect(card).toContain(`the ${t('navQday')} page`);
+    expect(t('roadAtlasBody')).not.toMatch(/\d/);
+    expect(text).not.toMatch(/\{\w+\}/);
   });
 
   it('shows Funding and independence with the token note', () => {

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { t, type Key } from '../copy';
+import { ATLAS } from '../data/atlas';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from '../lib/constants';
-import { Bell, FileText, Lock, Radar } from './icons';
+import { longDate } from '../lib/format';
+import { Bell, Branch, FileText, Lock, Radar } from './icons';
 import { Callout, Card, cn, DotList, Section } from './ui';
 
 type Phase = 'live' | 'built' | 'devnet' | 'paused';
@@ -13,11 +15,18 @@ const PHASE: Record<Phase, { label: Key; className: string }> = {
   paused: { label: 'phasePaused', className: 'bg-caution/10 text-orange-200 ring-caution/30' },
 };
 
-type Item = { phase: Phase; icon: ReactNode; title: Key; body: Key };
+type Item = { phase: Phase; icon: ReactNode; title: Key; body: Key; vars?: Record<string, string | number> };
 
 // What runs today, what is built but not running yet (Watch, until its closed pilot starts) and what is paused. No launch dates.
 const ITEMS: Item[] = [
   { phase: 'live', icon: <Radar className="h-5 w-5" />, title: 'roadScanTitle', body: 'roadScanBody' },
+  {
+    phase: 'live',
+    icon: <Branch className="h-5 w-5" />,
+    title: 'roadAtlasTitle',
+    body: 'roadAtlasBody',
+    vars: { protocols: ATLAS.totals.protocols, date: longDate(ATLAS.read_at) },
+  },
   { phase: 'live', icon: <FileText className="h-5 w-5" />, title: 'roadCensusTitle', body: 'roadCensusBody' },
   { phase: 'built', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
   {
@@ -74,7 +83,7 @@ export function Roadmap() {
                   {item.icon}
                 </div>
                 <h2 className="mt-4 text-base font-semibold tracking-tight">{t(item.title)}</h2>
-                <p className="mt-2 text-sm leading-6 text-fg-muted">{t(item.body)}</p>
+                <p className="mt-2 text-sm leading-6 text-fg-muted">{t(item.body, item.vars)}</p>
               </Card>
             </li>
           );

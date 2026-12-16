@@ -991,6 +991,9 @@ const copy = {
   roadScanTitle: 'Qanary Scan',
   roadScanBody:
     'Paste any Solana program, token or wallet. Since version 2, each result leads with who can change it and how strong that control is, then which of those keys are Ed25519 keys and how each fact was read. Admin keys a program keeps in its own state are not read. Free, with no wallet and no sign-up.',
+  roadAtlasTitle: 'Qanary Atlas',
+  roadAtlasBody:
+    'Names {protocols} large DeFi protocols and the programs they run or share, and rates none of them. Who can upgrade each program was read from the chain on {date}. For the same programs, the PQ migration page counts which kinds of keys can approve an upgrade. That page names no protocol.',
   roadCensusTitle: 'Readiness census',
   roadCensusBody:
     "Who can change the programs behind Solana's largest DeFi protocols, and who can mint or freeze large tokens, in aggregates only, from an open script anyone can re-run. The first edition is from November 2026; the plan is a new edition every quarter.",
