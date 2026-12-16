@@ -1,15 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import indexHtml from '../../index.html?raw';
 import appSource from '../App.tsx?raw';
-import { t } from '../copy';
+import { KEYS, t } from '../copy';
 import { ATLAS, PROGRAMS } from '../data/atlas';
+import { FOLLOW } from '../data/follow';
+import { WATCH_BOT } from '../lib/links';
 import { PATHS } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
+import { cardHtml, PAGE_CARDS } from '../pageCards';
 import { PAGE_META } from '../pages';
 import { riskWordingHits } from '../riskWording';
 import { escapeRe, textOf, wordsOf } from '../testText';
-import { Atlas, CheckResult, ProtocolEntry } from './Atlas';
-import { approvalNotes, sharedPrograms, SINCE, type Check } from './atlasFacts';
+import { Atlas, CheckResult, FollowBlock, ProtocolEntry } from './Atlas';
+import { approvalNotes, followText, sharedPrograms, SINCE, type Check } from './atlasFacts';
 import atlasSource from './Atlas.tsx?raw';
 
 const HTML = renderToStaticMarkup(<Atlas />);
@@ -266,6 +270,75 @@ describe('protocol entries', () => {
   it('mark every inferred controller, and no other', () => {
     const inferred = (slug: string) => ATLAS.protocols.find((p) => p.slug === slug)!.programs.some((x) => ATLAS.programs.find((y) => y.id === x.id)!.control.evidence === 'inferred');
     ATLAS.protocols.forEach((p, i) => expect(textOf(ENTRIES[i]).includes(t('atlasInferred')), p.name).toBe(inferred(p.slug)));
+  });
+});
+
+describe('the Follow button', () => {
+  const block = (slug: string, bot: string | null = 'example_bot') => renderToStaticMarkup(<FollowBlock protocol={ATLAS.protocols.find((p) => p.slug === slug)!} bot={bot} />);
+
+  it('is not on the page while WATCH_BOT names no bot, and neither the page nor its HTML file says a word about it', () => {
+    expect(WATCH_BOT).toBeNull(); // Remove this line when WATCH_BOT gets the bot's username.
+    for (const p of ATLAS.protocols) expect(block(p.slug, null), p.name).toBe('');
+    expect(HTML.split('?start=p_').length - 1).toBe(WATCH_BOT ? ATLAS.protocols.length : 0);
+    // What each text says besides its counts and names. The name a screen reader adds is nothing but such a name.
+    const texts = KEYS.filter((k) => k.startsWith('atlasFollow') && k !== 'atlasFollowName').flatMap((k) => t(k).split(/\{\w+\}/)).filter((s) => s.trim());
+    expect(texts.length).toBeGreaterThan(10);
+    const says = (html: string) => [...texts, 'Qanary Watch', 'Telegram', 't.me/'].filter((text) => html.includes(text) || textOf(html).includes(text));
+    if (!WATCH_BOT) expect(says(HTML)).toEqual([]);
+    expect(says(cardHtml(indexHtml, PAGE_CARDS.find((c) => c.page === 'atlas')!))).toEqual([]);
+  });
+
+  it('stands inside each entry, between the note and the programs', () => {
+    expect(fn('ProtocolEntry')).toMatch(/\n {8}\)\}\n {8}<FollowBlock protocol=\{protocol\} \/>\n {8}\{controlBlocks\(protocol\)/);
+    expect(fn('FollowBlock')).toMatch(/^\nexport function FollowBlock\(\{ protocol, bot = WATCH_BOT \}/);
+  });
+
+  it('opens the bot in Telegram on the protocol, in a new tab', () => {
+    for (const { slug } of ATLAS.protocols) {
+      const link = block(slug).match(/<a [^>]*>/g)!;
+      expect(link, slug).toHaveLength(1);
+      expect(link[0], slug).toMatch(/^<a href="https:\/\/t\.me\/example_bot\?start=p_[a-z0-9-]+" target="_blank" rel="noreferrer" /);
+      expect(link[0], slug).toContain(`?start=p_${slug}"`);
+      // Telegram takes up to 64 characters after start=, and Watch up to 46.
+      expect(`p_${slug}`.length, slug).toBeLessThanOrEqual(46);
+    }
+  });
+
+  it('has a name of its own in each entry: the text it shows, the protocol, and that it opens a new tab', () => {
+    const names = ATLAS.protocols.map((p) => textOf(block(p.slug).match(/<a [^>]*>(.*?)<\/a>/)![1]));
+    expect(names).toEqual(ATLAS.protocols.map((p) => `Follow in Telegram: ${p.name} (opens in a new tab)`));
+    expect(new Set(names).size).toBe(ATLAS.protocols.length);
+    for (const p of ATLAS.protocols) for (const [svg] of block(p.slug).matchAll(/<svg [^>]*>/g)) expect(svg).toContain('aria-hidden="true"');
+  });
+
+  it('says what one follow covers, in the counts of follow.json', () => {
+    const what = (slug: string) => textOf(block(slug)).match(/^.*?a Telegram bot, follows (.*?) for this entry\./)![1];
+    for (const { slug } of ATLAS.protocols) expect(what(slug), slug).toBe(followText(FOLLOW.protocols[slug]!));
+    // With a stake pool, without one, without a known multisig, and with one program.
+    expect(what('jupiter')).toMatch(/^\d+ programs, 1 stake pool and \d+ controlling multisigs$/);
+    expect(what('meteora')).toMatch(/^\d+ programs and 1 controlling multisig$/);
+    expect(what('chainlink')).toMatch(/^\d+ programs$/);
+    expect(what('loopscale')).toBe('1 program and 1 controlling multisig');
+  });
+
+  it('explains stake pools where there are some, says when a program is left out, and always states the limit of a chat', () => {
+    const pools = ATLAS.protocols.filter((p) => FOLLOW.protocols[p.slug]!.pools > 0).map((p) => p.slug);
+    const leftOut = ATLAS.protocols.filter((p) => p.programs.some((x) => PROGRAMS.get(x.id)!.authority === null)).map((p) => p.slug);
+    expect(pools).toContain('jupiter');
+    expect(leftOut).toContain('orca');
+    const limit = t('atlasFollowLimit', { limit: FOLLOW.addresses_per_chat });
+    expect(limit).toMatch(/^One chat can follow \d+ addresses\./);
+    for (const { slug } of ATLAS.protocols) {
+      const lines = [...(pools.includes(slug) ? [t('atlasFollowPoolNote')] : []), ...(leftOut.includes(slug) ? [t('atlasFollowLeftOut')] : []), t('atlasFollowUnknown'), limit];
+      expect(textOf(block(slug).match(/<p [^>]*>(.*?)<\/p>/g)![1]), slug).toBe(lines.join(' '));
+    }
+  });
+
+  it('keeps the rules of the page: no warning color, no risk word, no empty line', () => {
+    for (const p of ATLAS.protocols) {
+      expect(block(p.slug), p.name).not.toMatch(/(red|rose|orange|amber|yellow)-\d|-(danger|caution|beak)\b|<p[^>]*><\/p>/);
+      expect(riskWordingHits(wordsOf(block(p.slug))), p.name).toEqual([]);
+    }
   });
 });
 

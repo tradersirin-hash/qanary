@@ -7,6 +7,11 @@ export const REPO_URL = 'https://github.com/tradersirin-hash/qanary';
 export const X_URL = 'https://x.com/Qanaryxyz';
 export const explorer = (cluster: Cluster, path: string) => `https://explorer.solana.com/${path}${cluster === 'devnet' ? '?cluster=devnet' : ''}`;
 export const TELEGRAM_URL = 'https://t.me/qanaryxyz';
+/** The username of the Qanary Watch bot, without @. Null hides every Follow button of the Atlas and every word about it: fill
+ *  it in once the bot runs and answers every chat. */
+export const WATCH_BOT: string | null = null;
+/** Opens the bot in Telegram, where Start makes it follow the protocol with this slug. */
+export const followUrl = (bot: string, slug: string) => `https://t.me/${bot}?start=p_${slug}`;
 /** The PQ Key Registry: its README gives its status, and no program address yet. */
 export const REGISTRY_URL = 'https://github.com/solana-program/pq-key-registry';
 /** Solana's web faucet for devnet SOL, for when the RPC airdrop is rate-limited. */

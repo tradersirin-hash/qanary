@@ -86,6 +86,12 @@ The types are in `app/src/data/atlas.ts`.
 
 The button on a card runs Scan's read of that program in your browser, against the RPC the site uses, and compares the upgrade authority, the slot of the last deploy, the approvals, the number of members, the time lock and the kind of config authority with the snapshot. It shows the slot and time of the read. It does not compare which keys sign, because the file names none: a multisig that replaced one signer with another still matches, and the result says so. A read that takes longer than 20 seconds ends as "could not read".
 
+## "Follow in Telegram"
+
+Each protocol's entry can show a button that opens Telegram, where the Qanary Watch bot then follows what the entry lists. It is off while `WATCH_BOT` in `app/src/lib/links.ts` is null: the page then shows neither the button nor a word about it. To turn it on once the bot runs and answers every chat, set `WATCH_BOT` to the bot's username and remove the line of `app/src/components/Atlas.test.tsx` that expects null.
+
+The text under the button says how many programs, stake pools and controlling multisigs a follow covers, each address counted once, and how many addresses one chat can follow. These counts come from `app/src/data/follow.json` and not from `atlas.json`. The stake pools are in the census list, but the page has no row for them, and a program that no key can upgrade is not counted. [watch/README.md](../watch/README.md#protocols) says what a follow covers and what it does not.
+
 ## How to rerun it
 
 From `app/`, with Node 22.18 or newer and the dependencies installed:

@@ -2,9 +2,10 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type ToggleEvent
 import { flushSync } from 'react-dom';
 import { t } from '../copy';
 import { ATLAS, GROUPS, type Control, type Program, type Protocol } from '../data/atlas';
+import { FOLLOW } from '../data/follow';
 import { CHECKED } from '../data/qday';
 import { longDate, short, utcMinute } from '../lib/format';
-import { REGISTRY_URL, REPO_URL, solscan } from '../lib/links';
+import { followUrl, REGISTRY_URL, REPO_URL, solscan, WATCH_BOT } from '../lib/links';
 import { Link, parseRoute, PATHS, sectionId, showSection } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import type { scanSolana } from '../lib/solana';
@@ -17,6 +18,7 @@ import {
   controlBlocks,
   deployText,
   entryHash,
+  followText,
   isMultisig,
   matchProtocols,
   sharedKeyLines,
@@ -30,9 +32,9 @@ import {
   type ControlBlock,
   type Shared,
 } from './atlasFacts';
-import { Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
+import { ArrowUpRight, Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
 import {
-  AddressChip, Badge, Button, Callout, Card, cn, DotList, ExternalLink, FIELD, FIELD_LABEL, INLINE_LINK, NOTE, Part, PROSE, rich, Section, Spinner, Stat, StatGrid, StatusRow,
+  AddressChip, Badge, Button, buttonClass, Callout, Card, cn, DotList, ExternalLink, FIELD, FIELD_LABEL, INLINE_LINK, NOTE, Part, PROSE, rich, Section, Spinner, Stat, StatGrid, StatusRow,
 } from './ui';
 
 const EYEBROW = 'font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
@@ -342,6 +344,32 @@ function Block({ block: { control, address, group, programs }, entry }: { block:
   );
 }
 
+/** A link that opens the Watch bot in Telegram to follow what the entry lists, with what that covers. `bot`: its username.
+ *  Renders nothing while the site names no bot. */
+export function FollowBlock({ protocol, bot = WATCH_BOT }: { protocol: Protocol; bot?: string | null }) {
+  const counts = FOLLOW.protocols[protocol.slug];
+  if (!bot || !counts) return null;
+  const notes = [
+    ...(counts.pools > 0 ? [t('atlasFollowPoolNote')] : []),
+    ...(counts.programs < protocol.programs.length ? [t('atlasFollowLeftOut')] : []),
+    t('atlasFollowUnknown'),
+    t('atlasFollowLimit', { limit: FOLLOW.addresses_per_chat }),
+  ];
+  return (
+    <div className="border-t border-line px-4 py-4 sm:px-5">
+      <a href={followUrl(bot, protocol.slug)} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>
+        {t('atlasFollow')}
+        <span className="sr-only">
+          {t('atlasFollowName', { protocol: protocol.name })} {t('opensNewTab')}
+        </span>
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+      </a>
+      <p className={cn('mt-3', PROSE)}>{t('atlasFollowWhat', { what: followText(counts) })}</p>
+      <p className={cn('mt-2 max-w-3xl', NOTE)}>{notes.join(' ')}</p>
+    </div>
+  );
+}
+
 /** Keeps the URL on the entry opened last, so that its link can be copied. */
 const onEntryToggle = ({ currentTarget: entry }: ToggleEvent<HTMLDetailsElement>) => markPlace(entryHash(window.location.hash, entry.id, entry.open));
 
@@ -379,6 +407,7 @@ export function ProtocolEntry({ protocol, hidden }: { protocol: Protocol; hidden
             )}
           </div>
         )}
+        <FollowBlock protocol={protocol} />
         {controlBlocks(protocol).map((block) => (
           <Block key={block.programs[0].program.id} block={block} entry={protocol.slug} />
         ))}

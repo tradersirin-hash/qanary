@@ -14,6 +14,7 @@ import {
   controlBlocks,
   deployText,
   entryHash,
+  followText,
   isMultisig,
   matchProtocols,
   programBehind,
@@ -179,6 +180,15 @@ describe('a protocol', () => {
     expect(deployText({ ...p, last_deploy_date: '2026-12-07', last_deploy_slot: 1 })).toBe('Last deployed 7 December 2026');
     expect(deployText({ ...p, last_deploy_date: null, last_deploy_slot: 1234567 })).toBe('Last deployed at slot 1,234,567');
     expect(deployText({ ...p, last_deploy_date: null, last_deploy_slot: null })).toBeNull();
+  });
+});
+
+describe('what a chat follows with an entry', () => {
+  it('names the programs, the stake pools and the multisigs, and leaves out what is 0', () => {
+    expect(followText({ programs: 12, pools: 1, multisigs: 6 })).toBe('12 programs, 1 stake pool and 6 controlling multisigs');
+    expect(followText({ programs: 1, pools: 2, multisigs: 1 })).toBe('1 program, 2 stake pools and 1 controlling multisig');
+    expect(followText({ programs: 10, pools: 0, multisigs: 1 })).toBe('10 programs and 1 controlling multisig');
+    expect(followText({ programs: 5, pools: 0, multisigs: 0 })).toBe('5 programs');
   });
 });
 
