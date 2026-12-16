@@ -1,0 +1,160 @@
+# Post-quantum migration read from the chain: method, fields and how to rerun it
+
+The [migration page](https://qanary.xyz/qday) opens with counts read from the chain: for the programs of the [Atlas](atlas.md), which kinds of keys can approve an upgrade today, and whether a post-quantum key is among them. This document says what each step means, what makes each answer, and what the read does not show. It holds no figures: those are on the page, and they change with every read.
+
+That part shows counts and names no protocol, program or multisig. It gives no score and adds no steps together. Ed25519 is what Solana signs with today, so an Ed25519 key behind a program is the normal case and not a flaw.
+
+## The steps
+
+Five steps describe an upgrade authority, and one row describes the network. They are not a ladder: a team can add a post-quantum signer without a backup key on record, and no step follows from another.
+
+| Step | What it asks | Where the answer comes from |
+|---|---|---|
+| Keys known | Are the keys that can approve an upgrade known, down to each key? | Read from the chain |
+| Plan published | Has the team published a dated plan for moving these keys? | Stated by the source |
+| Backup key on record | Is a post-quantum key registered next to the Ed25519 key? | Read from the chain, once the registry has a program address |
+| Post-quantum signer added | Can a post-quantum key approve an upgrade? | Read from the chain |
+| Ed25519 keys removed | Is there no Ed25519 key, or group of them, that can approve an upgrade alone? | Read from the chain |
+| Network stops accepting Ed25519 | Do validators refuse Ed25519 signatures? | Stated by the source |
+
+**What makes each answer**
+
+| Step | Yes | No | Not determined | Not available yet | Does not apply |
+|---|---|---|---|---|---|
+| Keys known | One key, or a multisig whose voting members are all keys of a known kind | Never: a key we cannot name is not determined | A DAO or another program signs, or a voting member is an address of unknown kind | | Nobody can upgrade the program |
+| Plan published | A dated public page that names the program or its authority | Never: no page found is not proof that there is none | No page found, with the date of the search | | Nobody can upgrade the program |
+| Backup key on record | The registry holds an account for the key, by the rules below | It holds none | The account at that address is not what the rules ask for | The registry has no program address. This is the answer for every key today | A program-derived address, which cannot register |
+| Post-quantum signer added | A voting member is an account of a reviewed post-quantum account program | All voting members are Ed25519 keys | As for "Keys known" | | Nobody can upgrade the program |
+| Ed25519 keys removed | Not given by these reads, see below | One Ed25519 key is the authority or the config authority, or the Ed25519 members reach the threshold with nobody else's vote | Everything else | | Nobody can upgrade the program |
+| Network stops accepting Ed25519 | Validators run a release that refuses them | | | The developers have given no date. This is the answer today, and the page says "No date" | |
+
+A plan for wallets or for the network is not a plan for a protocol's upgrade authority. Qanary has not looked through the plans of these protocols yet, so the page says "Not counted yet" and the data has no field for it.
+
+A multisig can have a post-quantum member and still answer "No" to "Ed25519 keys removed": that is the case while its Ed25519 members reach the threshold on their own. The answer never becomes "Yes" from a list of members, because other ways can remain:
+
+- a transaction the former members approved can still be executed in Squads v4 (`vault_transaction_execute.rs`),
+- a spending limit in Squads v4 has its own list of members (`spending_limit.rs`),
+- whoever can upgrade the account program, or the program that checks its signatures, can change what counts as a signature.
+
+## Evidence
+
+- **Read from the chain**: an account was read. The page gives the slot and the date.
+- **Stated by the source**: someone wrote it, and the page links to it with its date. A statement never becomes a read without an account or a transaction.
+- **Not available yet**: there is nothing to read. It is written as null in the data and never as 0.
+
+## Method
+
+`app/scripts/pq-migration.mjs` writes `app/src/data/pq.json`. Its one input is `app/src/data/atlas.json`, so the page and the Atlas describe the same programs.
+
+1. **Programs.** Each program, its upgrade authority and the kind of control come from the Atlas read, at `atlas_slot`. They are not read again.
+2. **Multisigs.** Each multisig and governance account is read again and decoded, and the authority has to derive from it. The script stops without writing anything when one no longer does, when a threshold, a member count, a time lock or a config authority differs from the Atlas, or when the number of distinct signer keys does.
+3. **Members.** The account at the address of every member and config authority is read. A member is one of three kinds:
+   - `ed25519_key`: its address is on the Ed25519 curve, so a private key signs for it.
+   - `pq_account`: its address is off the curve and is an account of a reviewed post-quantum account program. The list of reviewed programs is empty today, so nothing counts as this kind.
+   - `other_address`: anything else, such as the vault of another multisig or an address without an account. It never counts as post-quantum.
+4. **Threshold.** The members that are Ed25519 keys and may vote are counted against the threshold. Members without the permission to vote do not count.
+5. **Programs again.** Each program gets one of four states, and the states add up to all of them.
+
+| State | When |
+|---|---|
+| `ed25519_keys` | One Ed25519 key is the upgrade authority, or the Ed25519 members of its multisig reach the threshold alone, or an Ed25519 key is the config authority, which can change the members without a vote |
+| `post_quantum_signer_needed` | The Ed25519 members cannot reach the threshold without a post-quantum member, and no other address can change the members |
+| `not_determined` | A DAO or another program signs, or an address of unknown kind could decide |
+| `no_key` | Nobody can upgrade the program. There is no key to move, and the program cannot be updated later either |
+
+All reads are read-only requests to a public Solana RPC endpoint, at finalized commitment. No transaction is built or sent. The file names no program, multisig or key, and the script refuses to write one that holds the address of a member.
+
+## Fields of `pq.json`
+
+The types are in `app/src/data/pq.ts`.
+
+| Field | Meaning |
+|---|---|
+| `schema` | The version of these fields and rules |
+| `read_at`, `slot` | When the read began, and the lowest slot at which the multisigs and the accounts of their members were read |
+| `atlas_slot` | The slot of the Atlas read |
+| `keys` | The distinct members of the multisigs, with or without the permission to vote: `total`, then how many are `ed25519_key`, `pq_account` and `other_address` |
+| `multisigs` | `total`; how many are `with_a_post_quantum_member`; `ed25519_voters_reach_threshold` as `yes`, `no` or `not_determined`; and the kind of `config_authority`, or `none` |
+| `programs` | `total` and the four states above |
+| `steps` | For `keys_known`, `post_quantum_signer_added` and `ed25519_keys_removed`: how many programs answer `yes`, `no`, `not_determined` and `does_not_apply` |
+| `registry` | The `program_id` of the PQ Key Registry, and how many keys are registered (`keys_registered`), not registered (`keys_not_registered`) or not determined (`keys_not_determined`). All null while it has no program address |
+| `history` | The same fields for every read so far, the last one included. A read before this file existed is not in it: it would need the member addresses of that day |
+
+## The PQ Key Registry
+
+The [PQ Key Registry](https://github.com/solana-program/pq-key-registry) is a program in which the owner of an Ed25519 key can record a hash of post-quantum keys. Its README calls it a demo and says that nothing has been audited and that it has no fixed program address yet. The rules here are those of commit [`359cd0b`](https://github.com/solana-program/pq-key-registry/tree/359cd0b287ec8c6407c0c5d64109d40a0a21b041) (`359cd0b287ec8c6407c0c5d64109d40a0a21b041`), read on 16 December 2026. They have to be checked again when the registry is deployed.
+
+A registration is one account of 114 bytes at the program-derived address of the seeds `"registry"` and the key:
+
+| Offset | Bytes | Field | Meaning |
+|---|---|---|---|
+| 0 | 1 | `account_version` | 1 when initialized |
+| 1 | 1 | `bump` | Of the program-derived address |
+| 2 | 32 | `wallet` | The Ed25519 key that registered |
+| 34 | 32 | `root` | A hash over this key, the list of signature schemes and the post-quantum public keys |
+| 66 | 16 | `lock_nonce` | Public part of the lock on later changes |
+| 82 | 32 | `lock` | Hash of the secret that a later change has to show |
+
+The account holds no date, no signature scheme, no public key and no number of keys. `app/scripts/pq-registry.mjs` decodes it and looks a key up by these rules, and the tests run them on made-up bytes:
+
+- No account at the address, or one that the System Program owns: not registered. Anyone can send SOL to an address.
+- An account of the registry with this length and version and the same key inside: registered.
+- Anything else: not determined.
+
+Nothing calls this code while the registry has no program address. The source holds 32 zero bytes in that place, which is the address of the System Program. An address derived from it looks valid and means nothing, so the code refuses it. An account under someone else's copy of the registry is no registration either: the address has to be the one the project itself publishes.
+
+### Why a registration is not protection
+
+- Solana does not check the registered keys today. The Ed25519 key still signs alone.
+- The program accepts any 32 bytes that are not all zero. A registration shows that the Ed25519 key signed it, not that post-quantum keys stand behind it.
+- The specification describes the use of these keys after a halt of the network, a new validator version and a restart, and leaves that part out of its scope. It has no feature gate and no cutoff on the chain.
+- A program-derived address cannot register, and the vault of a multisig is one. Its members can, each for their own key.
+
+The reverse is not true either: a key without a registration is not a key without a way back. The Solana Foundation's [post of 3 December 2026](https://solana.com/news/solana-is-going-post-quantum) says that owners whose keys come from a seed phrase could still prove ownership after Ed25519 is broken, and that keys without one get a separate path.
+
+## How a post-quantum signer would be recognised
+
+No Solana transaction is signed with a post-quantum key itself today. A post-quantum key acts through a program: an account program keeps the public key or a hash of it, a checker program verifies the signature, and the account program then signs for an address of its own. That address can be a member of a multisig. One such upgrade exists on devnet: in transaction `5pXBQhk4c8ZsUvhKvmGb2B6DNx9jvTVk5zL1FxLYgW512VGAZEBYMBvAnTuQaNoT57SUvHf9tbmwjhFBqFU2coMe` (9 December 2026), two addresses of an account program approved a Squads v4 proposal that upgraded a program. Read again on 16 December 2026, that multisig has one member, an Ed25519 key.
+
+A program goes on the reviewed list in `app/scripts/pq-migration.mjs` when all of these are settled, with a source for each:
+
+1. **The account program.** Its source is published and the deployed program was built from it.
+2. **The account.** The member's address is off the curve and the program owns its account. The owner alone is not enough. The account must have a known length and a nonce that is not zero, because the same program can own accounts of another type, or an account nobody has finished.
+3. **The checker.** The account names the program that checks its signatures, or the scheme. The same account program can also hold Ed25519 keys, so the scheme has to be read. A checker that returns without checking anything does not count, and neither does one whose source is not known.
+4. **Who can upgrade both programs.** If one Ed25519 key can replace the account program or the checker, that is part of the answer.
+5. **A signature since the last upgrade.** An upgrade can change the layout and leave older accounts unable to sign. A member counts as able to sign when it has signed after the last upgrade of both programs, and as "not seen" otherwise.
+
+**The system address.** An account program can sign for a second address that derives from the account and holds no data. When that address is the member, reading it shows nothing, and it looks like any other empty program-derived address. The link can only be shown from the other side, by deriving the address from a known account. Until that is built, such a member is `other_address` and the answer is "not determined".
+
+The key behind an account can also change while the address stays, so a kind has to be read again with every read.
+
+## What the read proves
+
+- The members, the thresholds and the config authorities of these multisigs at `slot`, and the upgrade authorities at `atlas_slot`.
+- That a member's address is a point on the Ed25519 curve, so a private key can sign for it.
+- That no member is an account of a reviewed post-quantum account program. The list is empty today, so this says no more than the kinds do: when every member is an Ed25519 key, none of them is post-quantum.
+
+It does not prove who holds a key, how it is kept, whether it is still in use, or what a team plans.
+
+## How to rerun it
+
+From `app/`, with Node 22 and the dependencies installed:
+
+```bash
+# Read the multisigs and their members again. Uses a public RPC endpoint and pauses between requests.
+node scripts/pq-migration.mjs
+
+# Check that the counts add up and agree with the Atlas.
+npm test
+```
+
+Each run adds one entry to `history`. When the script stops because a multisig changed, build the Atlas again as [docs/atlas.md](atlas.md) describes.
+
+## Limits
+
+- It is a snapshot. A member, a threshold or an authority can change with one transaction.
+- It covers the programs of the Atlas and their upgrade authorities, not token authorities, admin keys inside a program's state, or wallets.
+- Behind a DAO or another program, no key is read. An upgrade authority that is itself an address of a post-quantum account program would show as "not determined".
+- An address off the curve without an account cannot be told apart from any other. It is never called post-quantum, and never called an Ed25519 key.
+- A config authority that is a program-derived address can change the members of a multisig too. The page counts the members that can approve today.
+- A post-quantum member does not change who pays the network fee. The fee payer signs with Ed25519.

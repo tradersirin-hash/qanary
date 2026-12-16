@@ -1,0 +1,121 @@
+{
+ "schema": 1,
+ "read_at": "2026-12-16T09:49:05.365Z",
+ "slot": 482161097,
+ "atlas_slot": 481966839,
+ "keys": {
+  "total": 143,
+  "ed25519_key": 143,
+  "pq_account": 0,
+  "other_address": 0
+ },
+ "multisigs": {
+  "total": 21,
+  "with_a_post_quantum_member": 0,
+  "ed25519_voters_reach_threshold": {
+   "yes": 21,
+   "no": 0,
+   "not_determined": 0
+  },
+  "config_authority": {
+   "none": 19,
+   "ed25519_key": 0,
+   "pq_account": 0,
+   "other_address": 2
+  }
+ },
+ "programs": {
+  "total": 62,
+  "ed25519_keys": 54,
+  "post_quantum_signer_needed": 0,
+  "not_determined": 7,
+  "no_key": 1
+ },
+ "steps": {
+  "keys_known": {
+   "yes": 54,
+   "no": 0,
+   "not_determined": 7,
+   "does_not_apply": 1
+  },
+  "post_quantum_signer_added": {
+   "yes": 0,
+   "no": 54,
+   "not_determined": 7,
+   "does_not_apply": 1
+  },
+  "ed25519_keys_removed": {
+   "yes": 0,
+   "no": 54,
+   "not_determined": 7,
+   "does_not_apply": 1
+  }
+ },
+ "registry": {
+  "program_id": null,
+  "keys_registered": null,
+  "keys_not_registered": null,
+  "keys_not_determined": null
+ },
+ "history": [
+  {
+   "read_at": "2026-12-16T09:49:05.365Z",
+   "slot": 482161097,
+   "atlas_slot": 481966839,
+   "keys": {
+    "total": 143,
+    "ed25519_key": 143,
+    "pq_account": 0,
+    "other_address": 0
+   },
+   "multisigs": {
+    "total": 21,
+    "with_a_post_quantum_member": 0,
+    "ed25519_voters_reach_threshold": {
+     "yes": 21,
+     "no": 0,
+     "not_determined": 0
+    },
+    "config_authority": {
+     "none": 19,
+     "ed25519_key": 0,
+     "pq_account": 0,
+     "other_address": 2
+    }
+   },
+   "programs": {
+    "total": 62,
+    "ed25519_keys": 54,
+    "post_quantum_signer_needed": 0,
+    "not_determined": 7,
+    "no_key": 1
+   },
+   "steps": {
+    "keys_known": {
+     "yes": 54,
+     "no": 0,
+     "not_determined": 7,
+     "does_not_apply": 1
+    },
+    "post_quantum_signer_added": {
+     "yes": 0,
+     "no": 54,
+     "not_determined": 7,
+     "does_not_apply": 1
+    },
+    "ed25519_keys_removed": {
+     "yes": 0,
+     "no": 54,
+     "not_determined": 7,
+     "does_not_apply": 1
+    }
+   },
+   "registry": {
+    "program_id": null,
+    "keys_registered": null,
+    "keys_not_registered": null,
+    "keys_not_determined": null
+   }
+  }
+ ]
+}
