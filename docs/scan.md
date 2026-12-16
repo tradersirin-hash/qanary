@@ -83,7 +83,7 @@ The second line of the list. It states whether the keys behind the header are Ed
 | A program-owned account whose owner program has no upgrade key, is built in or is closed. | `qOwnerNone` |
 | A program-owned account whose owner program's upgrade authority was not read. | `qOwnerNotRead` |
 
-**No result says an authority is controlled by post-quantum keys.** Nothing Scan reads can show that a key is post-quantum, and a named list of such keys was considered and rejected. A multisig of Ed25519 keys is not post-quantum either: each signer or member key stays quantum-exposed.
+**No result says an authority is controlled by post-quantum keys.** Some programs check a post-quantum signature before they sign for an address, and an account of such a program can name its signature scheme or the program that checks it. Scan does not decode these accounts: it reports them like any other program-owned account or program-derived address. A named list of post-quantum keys was considered and rejected. A multisig of Ed25519 keys is not post-quantum either: each signer or member key stays quantum-exposed.
 
 Whoever can upgrade a program can also replace every check it makes, post-quantum signature checks included. Results that show an upgrade authority, or a program-derived address, say so under "Not covered by this result" (`codeCheckBound`).
 

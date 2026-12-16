@@ -21,6 +21,8 @@
 // derives the authority, or when a multisig's threshold, members, time lock or config authority differ from the
 // results: readiness.mjs then has to run again. The date of each program's last deploy slot comes from getBlockTime.
 //
+// Run pq-migration.mjs after it: src/data/pq.json, the data of /qday, describes the same list and is tied to this read.
+//
 // Limits:
 //   - Programs and authorities are compared between the two reads. The earlier results hold no signer keys, so whether the
 //     signers of a multisig changed is read from its transactions since then: atlas-signers.mjs says how. That can take a
@@ -43,7 +45,7 @@ const CONTROLLERS_OUT = new URL('../src/data/controllers.json', import.meta.url)
 
 const PUBLICNODE = 'https://solana-rpc.publicnode.com';
 /** Keeps transactions and block times back to the start of the chain; publicnode keeps about two days. */
-const MAINNET_BETA = 'https://api.mainnet-beta.solana.com';
+export const MAINNET_BETA = 'https://api.mainnet-beta.solana.com';
 /** Accounts per getMultipleAccounts call. */
 const BATCH = 10;
 /** JSON-RPC errors that say the node has no block at a slot: not available, skipped or cleaned up. */
@@ -408,7 +410,7 @@ export function refuseSignerKeys(text, facts, authorities) {
 // Reads
 
 /** The accounts at `addresses`, in full: { accounts: Map(address → account or null), slot: the lowest slot read at }. */
-async function readAccounts(readers, addresses) {
+export async function readAccounts(readers, addresses) {
   const accounts = new Map();
   let lowest = Infinity;
   for (let i = 0; i < addresses.length; i += BATCH) {

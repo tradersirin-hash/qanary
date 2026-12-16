@@ -1,6 +1,8 @@
 import { t } from '../copy';
-import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS, type Entry } from '../data/qday';
-import { Callout, Card, Section, SourceLink } from './ui';
+import { CHECKED, HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS, type Entry } from '../data/qday';
+import { longDate } from '../lib/format';
+import { PqChain } from './PqChain';
+import { Callout, Card, Part, Section, SourceLink } from './ui';
 
 const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value };
 
@@ -9,7 +11,7 @@ function Timeline({ entries }: { entries: Entry[] }) {
   return (
     <ol className="relative ml-1 border-l border-line-strong pl-5">
       {entries.map((e) => (
-        <li key={e.url + e.date} className="relative mb-5 last:mb-0">
+        <li key={e.text} className="relative mb-5 last:mb-0">
           {/* Centered on the 1px rule, 21px to its left. */}
           <span aria-hidden className="absolute -left-[25.5px] top-1.5 h-2.5 w-2.5 rounded-full bg-fg-subtle" />
           <p className="font-mono text-[11px] tabular-nums text-fg-subtle">{e.date}</p>
@@ -22,12 +24,12 @@ function Timeline({ entries }: { entries: Entry[] }) {
   );
 }
 
-/** Where the move to post-quantum signatures stands: dated, sourced facts only, with no prediction. */
+/** What others state about the move to post-quantum signatures: dated, sourced facts only, with no prediction. */
 export function PqStatus() {
   return (
-    <div className="space-y-6">
+    <div className="mt-6 space-y-6">
       <Card>
-        <h2 className="mb-4 text-base font-semibold tracking-tight">{t('pqSolanaTitle')}</h2>
+        <h3 className="mb-4 text-base font-semibold tracking-tight">{t('pqSolanaTitle')}</h3>
         <Timeline entries={SOLANA_STATUS} />
         <Callout tone="info" title={t('pqGapTitle')} className="mt-5">
           {t('pqGap')}
@@ -35,11 +37,11 @@ export function PqStatus() {
       </Card>
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="mb-4 text-base font-semibold tracking-tight">{t('pqOtherTitle')}</h2>
+          <h3 className="mb-4 text-base font-semibold tracking-tight">{t('pqOtherTitle')}</h3>
           <Timeline entries={OTHER_CHAINS} />
         </Card>
         <Card>
-          <h2 className="mb-4 text-base font-semibold tracking-tight">{t('pqHardwareTitle')}</h2>
+          <h3 className="mb-4 text-base font-semibold tracking-tight">{t('pqHardwareTitle')}</h3>
           <Timeline entries={HARDWARE} />
           <p className="mt-4 text-xs leading-5 text-fg-subtle">{t('pqNoDate')}</p>
         </Card>
@@ -48,11 +50,14 @@ export function PqStatus() {
   );
 }
 
-/** The /qday page: the migration status under its title. */
+/** The /qday page: what Qanary reads from the chain, then what the sources state. */
 export function QdayPage() {
   return (
-    <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
-      <PqStatus />
+    <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub', { date: longDate(CHECKED) })}>
+      <PqChain />
+      <Part id="qday-sources" title={t('migSourcesTitle')} sub={t('migSourcesSub')}>
+        <PqStatus />
+      </Part>
     </Section>
   );
 }

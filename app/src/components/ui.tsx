@@ -187,6 +187,24 @@ export function Section({
   );
 }
 
+/** Running text, a note under a figure, and a link inside a sentence, on the Atlas and the migration page. */
+export const PROSE = 'max-w-3xl text-sm leading-6 text-fg-muted';
+export const NOTE = 'text-xs leading-5 text-fg-muted';
+export const INLINE_LINK = 'font-medium text-canary hover:underline';
+
+/** One part of a page, under its own h2. A link to its id (/atlas#atlas-lookup) moves focus to that heading. */
+export function Part({ id, title, sub, className = 'mt-16', children }: { id: string; title: string; sub?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-heading`} className={className}>
+      <h2 id={`${id}-heading`} tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-hidden">
+        {title}
+      </h2>
+      {sub && <p className={cn('mt-3', PROSE)}>{sub}</p>}
+      {children}
+    </section>
+  );
+}
+
 export function StatGrid({ className, children }: { className?: string; children: ReactNode }) {
   return <dl className={cn('grid gap-px overflow-hidden rounded-xl border border-line bg-line', className)}>{children}</dl>;
 }
@@ -211,6 +229,22 @@ export function Stat({
       <dt className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle">{label}</dt>
       <dd className={cn('mt-1.5 min-w-0 tabular-nums', valueClass ?? 'font-mono text-2xl font-medium text-fg')}>{value}</dd>
       {foot && <dd className="mt-1 text-xs leading-5 text-fg-subtle">{foot}</dd>}
+    </div>
+  );
+}
+
+/** One row of a status list: what is asked, with one line on what that means, the answer, and a note under it. */
+export function StatusRow({ label, about, value, children }: { label: string; about?: string; value: string; children: ReactNode }) {
+  return (
+    <div className="px-4 py-4 sm:grid sm:grid-cols-[16rem_minmax(0,1fr)] sm:gap-6 sm:px-5">
+      <dt className="text-sm leading-6 text-fg-muted">
+        {about ? <span className="font-medium text-fg">{label}</span> : label}
+        {about && <span className={cn('block', NOTE)}>{about}</span>}
+      </dt>
+      <dd className={about ? 'mt-2 sm:mt-0' : 'mt-1 sm:mt-0'}>
+        <span className="block font-mono text-lg font-medium leading-6 tabular-nums text-fg">{value}</span>
+        <span className={cn('mt-1 block max-w-2xl', NOTE)}>{children}</span>
+      </dd>
     </div>
   );
 }
@@ -258,6 +292,17 @@ export function AddressChip({ value, href, full = false }: { value: string; href
         {copied ? <Check className="h-3.5 w-3.5 text-safe" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
     </span>
+  );
+}
+
+/** A link in running text to a page of another site. */
+export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={cn('inline-flex items-center gap-1', INLINE_LINK)}>
+      {children}
+      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+      <span className="sr-only"> {t('opensNewTab')}</span>
+    </a>
   );
 }
 
