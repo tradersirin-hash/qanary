@@ -4,10 +4,22 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 
 ## [Unreleased]
 
+### Added
+
+- The Atlas page at `/atlas` shows the programs that several of the listed protocols rely on. Each has a card that names who can upgrade it, how many must approve, the time lock, the protocols that rely on it and the signer keys its multisig has in common with others. A button checks the card against the chain in the browser and says what differs. The page also has an entry per protocol, which `/atlas#<slug>` opens, what changed since the earlier read, the post-quantum status of the signer keys, and the limits. It names protocols and rates none of them. (fde6f54)
+- `app/scripts/atlas.mjs` builds the page's data from two runs of `readiness.mjs`. It reads every controller account again, counts the signer keys that sit on more than one multisig and names none of them, and `app/scripts/atlas-signers.mjs` reads from a multisig's transactions whether its signers changed. `docs/atlas.md` gives the method, the fields, the limits and how to rerun it. (9fa747b, 0de041a, 7970a45, f9443e3)
+- Scan uses a list of known controllers, `app/src/data/controllers.json`, as a hint on where to look for the controller of a program-derived address. It names one only after it has read that account and derived the address from it, so a program whose authority has no recent transactions can still be identified, with fewer requests. (c02f116, 6b03255, 85ff6fa)
+
 ### Changed
 
+- The header lists the pages in a new order: Scan, Atlas, Readiness, PQ migration, How it works, Vault, Bounty, Roadmap. (fde6f54)
+- The wallet bar shows on the Vault and Bounty pages only, the two that use a wallet. (f32fa2b)
 - A Scan result with a controller it did not identify no longer says that nothing needs fixing today. It says that it cannot tell, and that it shows which addresses can change the account but not who controls every one of them. Without such a gap, the line now speaks only of what the scan read. (d018bd3)
 - The Readiness page says under its token table how the 5 tokens one key can mint split: 2 with a single key as mint authority, 3 through an SPL Token multisig with a threshold of 1. (51ac813)
+
+### Fixed
+
+- A link on another page that opens the scanner with an address starts the scan. Before, it only opened the scanner. (1840844)
 
 ## [1.1.0] - 2026-12-12
 
