@@ -51,6 +51,8 @@ describe('loadConfig', () => {
     const c = loadConfig({ ...base, ...wranglerVars() });
     assert.deepEqual(c.limits, DEFAULT_LIMITS);
     assert.equal(c.channel, '@qanaryxyz');
+    assert.equal(topicOf(c, '@qanaryxyz'), 144);
+    assert.equal(topicOf(c, -1003824150971), 143);
     assert.equal(loadConfig({ ...base, CANARY_CHANNEL: '@<handle>' }).channel, null);
     assert.deepEqual(c.canaryClusters, ['devnet']);
     assert.equal(c.scanBase, 'https://qanary.xyz/#a=');
