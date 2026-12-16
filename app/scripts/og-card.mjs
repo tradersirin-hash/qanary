@@ -45,8 +45,8 @@ export function atlasCardHtml({ name, figure, line, url }, markSvg) {
   header { position: absolute; left: 72px; right: 80px; top: 48px; display: flex; align-items: center; gap: 18px; font-size: 48px; font-weight: 600; letter-spacing: -0.03em; }
   header svg { width: 76px; height: 76px; }
   .url { margin-left: auto; font: 500 30px "Geist Mono"; letter-spacing: 0; color: #a1a9b5; }
-  h1 { position: absolute; left: 68px; top: 134px; font-size: 250px; font-weight: 700; line-height: 1; letter-spacing: -0.055em; white-space: nowrap; }
-  p { position: absolute; left: 80px; width: 1040px; top: 388px; font-size: 58px; line-height: 1.14; letter-spacing: -0.028em; color: #c6cbd3; text-wrap: balance; }
+  h1 { position: absolute; left: 70px; top: 158px; font-size: 224px; font-weight: 700; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
+  p { position: absolute; left: 80px; width: 1040px; top: 395px; font-size: 58px; line-height: 1.14; letter-spacing: -0.028em; color: #c6cbd3; text-wrap: balance; }
 </style>
 <div class="glow"></div>
 <div class="grid"></div>
@@ -58,7 +58,7 @@ export function atlasCardHtml({ name, figure, line, url }, markSvg) {
 }
 
 /** Draws `html` in a headless Chromium browser at CARD_SIZE and returns the PNG's bytes. */
-export async function renderPng(html, browser = EDGE) {
+async function renderPng(html, browser = EDGE) {
   const dir = mkdtempSync(join(tmpdir(), 'qanary-card-'));
   const page = join(dir, 'card.html');
   writeFileSync(page, html);
