@@ -15,11 +15,14 @@ const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value }
 describe('Solana post-quantum migration status (/qday)', () => {
   it('cites only the dated sources the page is built on', () =>
     expect(ALL.map((e) => e.url)).toEqual([
+      'https://github.com/solana-program/pq-key-registry',
+      'https://solana.com/news/post-quantum-update-december-14',
+      'https://solana.com/news/announcing-solanas-post-quantum-working-group',
       'https://github.com/solana-foundation/solana-improvement-documents/pull/759',
       'https://altitude.xyz/blog/asset-defense-framework',
       'https://solana.com/news/solana-is-going-post-quantum',
+      'https://solana.com/news/solana-is-going-post-quantum',
       'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era',
-      'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day',
       'https://github.com/solana-foundation/solana-improvement-documents/pull/461',
       'https://www.coindesk.com/tech/2026/04/27/solana-developers-outline-plan-to-protect-network-from-quantum-threats',
       'https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary',
@@ -56,6 +59,11 @@ describe('Solana post-quantum migration status (/qday)', () => {
       expect(s, key).not.toMatch(/exploit|hack|drain|stolen|theft/i);
       if (!key.startsWith('mig')) expect(s, key).not.toMatch(/\{\w+\}/);
     }
+  });
+
+  it('gives a key without a registration its path, and never hints that Qanary is in the working group', () => {
+    expect(t('pqNoRecord')).toMatch(/could still prove ownership .* Keys imported without a seed get a separate path/);
+    for (const key of PQ_KEYS.filter((k) => /working group/i.test(t(k)))) expect(t(key), key).not.toMatch(/Qanary|\bwe\b|\bour\b/i);
   });
 
   it('claims no more than its sources: BIP-360 is a proposal, not the only one, and 28–49% is the estimate of one survey', () => {

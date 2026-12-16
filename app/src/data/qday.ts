@@ -1,6 +1,7 @@
 import type { Key } from '../copy';
+import { REGISTRY_URL } from '../lib/links';
 
-// Every entry carries its date and the page it came from; each was checked against its source on 2026-12-12.
+// Every entry carries its date and the page it came from; each was checked against its source on 2026-12-16.
 // PqStatus.test.tsx pins the list of sources: add an entry only with a dated, linked source.
 export type Entry = { date: string; text: Key; url: string };
 
@@ -25,13 +26,16 @@ export const REGISTRY_SPEC = {
   url: 'https://github.com/solana-program/pq-key-registry/blob/359cd0b287ec8c6407c0c5d64109d40a0a21b041/docs/PROTOCOL.md',
 };
 
-/** Newest first in each group. */
+/** Newest first in each group. A page that is kept up to date has the date of its last change that was read. */
 export const SOLANA_STATUS: Entry[] = [
+  { date: '2026-12-15', text: 'pqRegistryCode', url: REGISTRY_URL },
+  { date: '2026-12-14', text: 'pqUpdateDecember', url: 'https://solana.com/news/post-quantum-update-december-14' },
+  { date: '2026-12-09', text: 'pqWorkingGroup', url: 'https://solana.com/news/announcing-solanas-post-quantum-working-group' },
   { date: '2026-12-08', text: 'pqSimd759', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/759' },
   { date: '2026-12-07', text: 'pqSquads', url: 'https://altitude.xyz/blog/asset-defense-framework' },
   { date: '2026-12-03', text: 'pqRecoveryKeys', url: 'https://solana.com/news/solana-is-going-post-quantum' },
+  { date: '2026-12-03', text: 'pqNoRecord', url: 'https://solana.com/news/solana-is-going-post-quantum' },
   { date: '2026-12-03', text: 'pqAnzaRegistry', url: 'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era' },
-  { date: '2026-11-13', text: 'pqSimdNone', url: 'https://katemgrey.substack.com/p/how-is-solana-preparing-for-q-day' },
   { date: '2026-06-17', text: 'pqSimd461', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/461' },
   { date: '2026-04-27', text: 'pqPlan', url: 'https://www.coindesk.com/tech/2026/04/27/solana-developers-outline-plan-to-protect-network-from-quantum-threats' },
   { date: '2026-04-27', text: 'pqAnza', url: 'https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary' },

@@ -112,7 +112,8 @@ const copy = {
   knowInferred: "Watch's word for a controller found in transaction history and not confirmed. Scan does not use it.",
   knowCensus:
     "The census follows the same rule: a controller counts as confirmed only when its address is re-derived from the controller's account. Any other controller is marked as inferred.",
-  knowNoPq: 'No result says a key is post-quantum: nothing Scan reads can show that. A multisig of Ed25519 keys is not post-quantum either.',
+  knowNoPq:
+    'No result says a key is post-quantum. Some programs check post-quantum signatures, and Scan does not decode their accounts. A multisig of Ed25519 keys is not post-quantum either.',
   knowDocLink: 'Every label and line of a Scan result, explained',
 
   // Readiness census (docs/readiness/2026-11.md, aggregates only; readinessDoc.test.ts keeps the numbers equal)
@@ -696,7 +697,7 @@ const copy = {
   // Solana post-quantum migration status (/qday). Every entry's date and source are in data/qday.ts.
   qdayTitle: 'Solana post-quantum migration status',
   qdaySub:
-    'Where the move to post-quantum signatures stands on Solana and other chains. Every entry has its date and a link to its source. Last checked 12 December 2026.',
+    'Where the move to post-quantum signatures stands on Solana and other chains: what Qanary reads from the chain, then dated entries with links to their sources. Last checked 16 December 2026.',
   bits: 'bits',
   // The part read from the chain. Its figures are in data/pq.json, its rules in docs/pq-migration.md.
   migTitle: 'Read from the chain',
@@ -749,12 +750,20 @@ const copy = {
   migSourcesTitle: 'Stated by the source',
   migSourcesSub: 'Dated entries, each with a link to the page it comes from.',
   pqSolanaTitle: 'Solana',
+  pqRegistryCode:
+    'The code of the PQ Key Registry is public. Its README calls it a demo: nothing has been audited, and it has no fixed program address yet. A program-derived address, a multisig vault included, cannot register there.',
+  pqUpdateDecember:
+    'Solana Foundation update: post-quantum signing is used for swaps, transfers and app upgrades on devnet, and Squads has a working Falcon-512 implementation on mainnet. The target for accounts stays 31 March 2027.',
+  pqWorkingGroup:
+    'The Solana Foundation announced a Post-Quantum Working Group of developers, cryptographers, wallet teams, infrastructure providers and institutions, to test implementations and coordinate the migration.',
   pqSimd759:
-    'SIMD-0759, opened on 8 December 2026 at the Idea stage, proposes letting transaction signers, including the fee payer, sign with ML-DSA-44, a post-quantum signature scheme. It does not migrate existing Ed25519 accounts: holders would move funds to new addresses. It does not name upgrade authorities.',
+    'SIMD-0759 (a Solana Improvement Document), still at the Idea stage, proposes letting transaction signers, including the fee payer, sign with ML-DSA-44, a post-quantum signature scheme. It does not migrate existing Ed25519 accounts: holders would move funds to new addresses. It does not name upgrade authorities. Last activity: 15 December 2026.',
   pqSquads:
     'Squads, the largest Solana multisig provider, says Falcon-512 signing works on Solana mainnet and plans a broader production rollout of post-quantum signing in the first quarter of 2027.',
   pqRecoveryKeys:
     'Solana Foundation plan: core developers target 31 March 2027 for holders to register post-quantum recovery keys for their accounts on mainnet, under one or more of Falcon-512, ML-DSA-44 and SLH-DSA-128s, and the end of 2027 for hash-based signatures in consensus (Quantumglow).',
+  pqNoRecord:
+    'Keys that never register: the Foundation says that owners whose keys come from a seed phrase could still prove ownership after a break of Ed25519, with a proof named Ed25519-PoKoS. Keys imported without a seed get a separate path, with the details to follow.',
   pqPlan:
     "Solana Foundation plan at the time: no immediate change to Solana's cryptography, with Falcon, a post-quantum signature scheme, under evaluation. If the threat became real, new wallets would move first, then existing ones.",
   pqAnza:
@@ -762,11 +771,9 @@ const copy = {
   pqAnzaRegistry:
     'Anza: a planned native program, the PQ Key Registry, would let a wallet link its Ed25519 key to post-quantum keys derived from its existing seed phrase, so the network could switch schemes without funds moving.',
   pqSimd461: 'SIMD-0461, which proposed letting programs verify Falcon signatures, was closed without being merged. Its author paused the work until there is more demand.',
-  pqSimdNone:
-    'As of 6 November 2026, no open SIMD (Solana Improvement Document) proposed a post-quantum signature scheme, and there was no protocol-level post-quantum option for upgrade authorities.',
   pqGapTitle: 'What these plans cover',
   pqGap:
-    "As of these dates, the plans cover wallets, the accounts holders control and, in Squads' case, multisig signing. None names upgrade authorities, the keys that can replace a program's code. Qanary's census and Scan show which kinds of keys hold them today.",
+    "As of these dates, the plans cover wallets, the accounts holders control and, in Squads' case, multisig signing. None names upgrade authorities, the keys that can replace a program's code. The update of 14 December reports app upgrades signed with post-quantum keys on devnet, and does not say how upgrade authorities on mainnet would move. The top of this page shows which kinds of keys can approve upgrades today.",
   pqOtherTitle: 'Other chains',
   pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.13.0.',
   pqEthereum:

@@ -10,7 +10,7 @@ function Timeline({ entries }: { entries: Entry[] }) {
   return (
     <ol className="relative ml-1 border-l border-line-strong pl-5">
       {entries.map((e) => (
-        <li key={e.url + e.date} className="relative mb-5 last:mb-0">
+        <li key={e.text} className="relative mb-5 last:mb-0">
           {/* Centered on the 1px rule, 21px to its left. */}
           <span aria-hidden className="absolute -left-[25.5px] top-1.5 h-2.5 w-2.5 rounded-full bg-fg-subtle" />
           <p className="font-mono text-[11px] tabular-nums text-fg-subtle">{e.date}</p>
