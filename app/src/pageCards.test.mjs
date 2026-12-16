@@ -33,7 +33,7 @@ describe.each(PAGE_CARDS)('the link card of $page', (card) => {
     expect(card.description.length).toBeLessThanOrEqual(150);
     for (const text of [card.title, card.description, card.alt]) {
       expect(riskWordingHits(text)).toEqual([]);
-      expect(text).not.toMatch(/—|undefined|NaN/);
+      expect(text).not.toMatch(/\u2014|undefined|NaN/);
     }
   });
 
@@ -145,5 +145,5 @@ describe('the PNG text of og-card.mjs', () => {
     expect(out.subarray(33 + added).equals(png.subarray(33))).toBe(true);
   });
 
-  it('refuses a character that a tEXt chunk cannot hold', () => expect(() => withText(png, 'Description', 'an em dash —')).toThrow('cannot hold'));
+  it('refuses a character that a tEXt chunk cannot hold', () => expect(() => withText(png, 'Description', 'an em dash \u2014')).toThrow('cannot hold'));
 });
