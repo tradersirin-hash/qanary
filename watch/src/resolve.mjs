@@ -44,10 +44,11 @@ const NONCE_SIZE = 80;
 
 const LOADER_NAMES = Object.freeze({ [BPF_LOADER_2]: 'BPF loader 2', [BPF_LOADER_1]: 'BPF loader 1' });
 
-/** A read that came back but did not decode with the layout its owner implies; /watch answers "try again". */
+/** A read that came back but did not decode with the layout its owner implies, or a second read that found no account
+ *  where the first one had found it (an RPC node can lag behind the one before); /watch answers "try again". */
 export class UnreadableError extends Error {
-  constructor(what) {
-    super(`${what} did not decode`);
+  constructor(what, why = 'did not decode') {
+    super(`${what} ${why}`);
     this.name = 'UnreadableError';
   }
 }
@@ -227,6 +228,7 @@ async function coral(address, chain, db, keep, kinds) {
 async function stakePool(address, owner, chain, db, keep, kinds) {
   const read = await chain.mainnet.getMultiple([address], { dataSlice: DATA_SLICES.full, keep });
   const full = read.accounts[0];
+  if (!full) throw new UnreadableError('stake pool', 'was not found by the second read');
   const d = decodeStakePool(full, POOL_PROGRAMS);
   if (!d) return refuse('stake_pool_account', { owner });
   const authorities = {};

@@ -8,7 +8,7 @@ import { decodeStakePoolHead, depositAuthorityPda } from '../../app/src/lib/auth
 import { createBudget } from '../src/budget.mjs';
 import { handleCommand } from '../src/commands.mjs';
 import { decodeFingerprint, fingerprint, POOL_PROGRAMS } from '../src/detectors.mjs';
-import { baselineReply, refusalReply } from '../src/messages.mjs';
+import { baselineReply, refusalReply, REPLIES } from '../src/messages.mjs';
 import { kindMemo } from '../src/detectors.mjs';
 import { identifyAddress, makeIdentify, UnreadableError } from '../src/resolve.mjs';
 import { createChain } from '../src/rpc.mjs';
@@ -376,6 +376,23 @@ describe('/watch dispatch on recorded accounts', () => {
       assert.deepEqual(refusal, { code: 'stake_pool_account', owner: SPL_STAKE_POOL });
       assert.match(refusalReply(refusal, a), new RegExp(`^<code>${a}</code> belongs to stake pool program <code>${SPL_STAKE_POOL}</code> but is not a stake pool \\(verified on-chain\\)\\. Send the address of the pool: /watch &lt;stake pool&gt;\\.\\n`));
     }
+  });
+
+  it('a stake pool that the second read does not find: "try again", not a statement that it is no stake pool', async () => {
+    const w = await setup();
+    const [address] = [...STAKE_POOLS].at(-1);
+    const read = w.cluster.answer;
+    // Each second read comes from a node that has not seen the account yet.
+    w.cluster.answer = (method, params) => {
+      if (params[1].dataSlice.length !== 170) w.cluster.accounts.set(address, null);
+      return read(method, params);
+    };
+    await assert.rejects(w.identify(address), (e) => e instanceof UnreadableError && e.message === 'stake pool was not found by the second read');
+    w.cluster.accounts.set(address, STAKE_POOLS.get(address));
+    const deps = { db: w.db, config: w.config, now: NOW, api: async () => ({ ok: true }), identify: makeIdentify({ db: w.db, config: w.config, now: NOW, fetch: w.fetch }) };
+    const reply = await handleCommand({ kind: 'command', chatId: ADMIN_CHAT, chatType: 'private', fromId: ADMIN_CHAT, senderChat: null, messageId: 1, command: 'watch', args: [address], addressed: false, target: null }, deps);
+    assert.equal(reply.text, REPLIES.readFailed());
+    assert.equal(w.db.peek('SELECT COUNT(*) AS n FROM subjects')[0].n, 0);
   });
 
   it('a mint whose authorities are SPL Token multisigs: both read in one call', async () => {
