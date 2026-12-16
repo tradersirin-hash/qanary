@@ -2,8 +2,8 @@ name: Watch deploy
 
 # Deploys Qanary Watch (watch/) to Cloudflare Workers when a push to main touches Watch or the code it loads
 # (the authority engine and the watchdog logic). The engine's vitest suite and Watch's own checks and tests run
-# first. Until the Cloudflare secrets are set and watch/wrangler.toml holds the D1 database_id instead of
-# D1_DATABASE_ID_PLACEHOLDER, the deploy job skips its deploy steps and the run stays green.
+# first. Until the Cloudflare secrets are set and watch/wrangler.toml holds the id of a D1 database, the deploy job
+# skips its deploy steps and the run stays green.
 on:
   push:
     branches: [main]
@@ -83,7 +83,7 @@ jobs:
           missing=""
           [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
-          if grep -q 'D1_DATABASE_ID_PLACEHOLDER' wrangler.toml; then missing="$missing database_id"; fi
+          if ! grep -qE '^database_id = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"' wrangler.toml; then missing="$missing database_id"; fi
           if [ -n "$missing" ]; then
             echo "::notice title=Watch deploy skipped::Not set yet:$missing"
             echo "ready=false" >> "$GITHUB_OUTPUT"

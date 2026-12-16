@@ -12,9 +12,8 @@ crons = ["* * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "qanary-watch"
-# The D1 database id is not a secret. Until it replaces the placeholder below, the deploy job skips the deploy
-# (it looks for the exact string D1_DATABASE_ID_PLACEHOLDER).
-database_id = "D1_DATABASE_ID_PLACEHOLDER"
+# The D1 database id is not a secret. A copy of this project puts the id of its own database here.
+database_id = "f936700a-5fc1-46c9-a300-35741cc76afc"
 
 # Secrets are set in the dashboard and survive a deploy: TELEGRAM_BOT_TOKEN, WEBHOOK_URL, HELIUS_API_KEY (optional:
 # without it Watch reads the public RPCs), ADMIN_CHAT_ID (optional until /id gives it) and TELEGRAM_WEBHOOK_SECRET
@@ -26,8 +25,8 @@ BOUNTY_PAGE = "https://qanary.xyz/bounty"
 MAINNET_PUBLIC_RPC = "https://api.mainnet-beta.solana.com"
 MAINNET_PUBLIC_RPC_2 = "https://solana-rpc.publicnode.com"
 DEVNET_PUBLIC_RPC = "https://api.devnet.solana.com"
-# The public channel's @handle. While it is the placeholder, Watch posts nothing to a channel.
-CANARY_CHANNEL = "@<handle>"
+# The @handle of the public channel or group that gets the daily canary line. With "@<handle>" here, Watch posts none.
+CANARY_CHANNEL = "@qanaryxyz"
 CANARY_CLUSTERS = "devnet"
 MAX_POLL_CALLS = "8"
 DAILY_CREDIT_CAP = "15000"

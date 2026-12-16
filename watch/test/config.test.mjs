@@ -47,15 +47,15 @@ describe('loadConfig', () => {
     assert.deepEqual(c.mainnetPublic, ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com']);
   });
 
-  it('takes the wrangler.toml vars as the defaults say, and treats the channel placeholder as no channel', () => {
+  it('takes the wrangler.toml vars as the defaults say, and treats a channel placeholder as no channel', () => {
     const c = loadConfig({ ...base, ...wranglerVars() });
     assert.deepEqual(c.limits, DEFAULT_LIMITS);
-    assert.equal(c.channel, null);
+    assert.equal(c.channel, '@qanaryxyz');
+    assert.equal(loadConfig({ ...base, CANARY_CHANNEL: '@<handle>' }).channel, null);
     assert.deepEqual(c.canaryClusters, ['devnet']);
     assert.equal(c.scanBase, 'https://qanary.xyz/#a=');
     assert.equal(c.bountyPage, 'https://qanary.xyz/bounty');
     assert.equal(c.adminChatId, null);
-    assert.equal(loadConfig({ ...base, CANARY_CHANNEL: '@qanary_canary' }).channel, '@qanary_canary');
   });
 
   it('parses ADMIN_CHAT_ID, the secret override and the limits, falling back on bad values', () => {
@@ -69,9 +69,11 @@ describe('loadConfig', () => {
     assert.equal(loadConfig({ ...base, ADMIN_CHAT_ID: '12ab' }).adminChatId, null);
   });
 
-  it('wrangler.toml keeps the D1 placeholder that the deploy job looks for, a 1-minute cron and no nodejs_compat', () => {
+  it('wrangler.toml holds a D1 database id in the form the deploy job looks for, a 1-minute cron and no nodejs_compat', () => {
     const toml = readWrangler();
-    assert.match(toml, /^database_id = "D1_DATABASE_ID_PLACEHOLDER"$/m);
+    const id = /^database_id = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"/m;
+    assert.match(toml, id);
+    assert.ok(readFileSync(new URL('../../.github/workflows/watch-deploy.yml', import.meta.url), 'utf8').includes(id.source), 'the deploy job looks for the same form');
     assert.match(toml, /^database_name = "qanary-watch"$/m);
     assert.match(toml, /^crons = \["\* \* \* \* \*"\]$/m);
     assert.match(toml, /^compatibility_date = "2026-10-20"$/m);
