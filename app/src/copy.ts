@@ -267,7 +267,7 @@ const copy = {
   atlasFollowMultisig: '1 controlling multisig',
   atlasFollowMultisigs: '{n} controlling multisigs',
   atlasFollowPoolNote:
-    'A stake pool is an account through which many holders stake their SOL together. This page lists programs, not pools: after you follow, /list\u00a0{slug} in the bot shows each pool, the addresses that can manage it and the multisigs behind them.',
+    'A stake pool is an account through which many holders stake their SOL together. This page lists programs, not pools: after you follow, /list\u00a0{slug} in the bot shows each pool, the addresses that can manage it and any multisig known behind them.',
   atlasFollowLeftOut: 'A program that no key can upgrade is left out.',
   atlasFollowNote:
     'The entry of a protocol has a button that opens Qanary Watch, a Telegram bot, to follow it. One chat can follow {limit} addresses. An address that several protocols share counts once, and the multisigs behind the addresses do not count. Where no multisig is known behind an address, the bot still reports when its authority changes.',
