@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { PQ } from '../data/pq';
-import { REGISTRY_SPEC } from '../data/qday';
+import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL, REPO_URL } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
-import { Badge, cn, DotList, ExternalLink, INLINE_LINK, Part, PROSE, rich, SourceLink, Stat, StatGrid, StatusRow } from './ui';
+import { Badge, cn, DotList, ExternalLink, INLINE_LINK, NOTE, Part, PROSE, rich, SourceLink, Stat, StatGrid, StatusRow } from './ui';
 
 const H3 = 'mt-8 text-sm font-semibold tracking-tight text-fg';
 const ROWS = 'mt-3 divide-y divide-line/60 rounded-card border border-line bg-panel';
@@ -26,10 +26,13 @@ function Evidence({ children, label }: { label: 'migRead' | 'migStated'; childre
 }
 
 const Read = () => <Evidence label="migRead">{t('migReadAt', { date: longDate(PQ.read_at), slot: slotText(PQ.slot) })}</Evidence>;
-const Stated = ({ url }: { url: string }) => (
+const Stated = ({ urls }: { urls: string[] }) => (
   <Evidence label="migStated">
     <span>
-      {t('migCheckedAt', { date: longDate(REGISTRY_SPEC.date) })} <SourceLink url={url} />
+      {t('migCheckedAt', { date: longDate(CHECKED) })}{' '}
+      {urls.map((url) => (
+        <SourceLink key={url} url={url} />
+      ))}
     </span>
   </Evidence>
 );
@@ -38,14 +41,14 @@ const Stated = ({ url }: { url: string }) => (
  *  data/pq.json: it names no protocol, program or multisig, adds no steps together and rates nothing. PqChain.test.tsx
  *  fails when a new read changes an answer that these sentences state. */
 export function PqChain() {
-  const { programs: n, keys, steps } = PQ;
+  const { programs: n, keys, multisigs, steps } = PQ;
   const of = (part: number) => t('censusOf', { n: part, total: n.total });
   const others = { unknown: n.not_determined, none: n.no_key };
   return (
     <Part
       id="qday-chain"
       className=""
-      title={t('migTitle')}
+      title={t('migTitle', { programs: n.total })}
       sub={rich('migSub', {
         programs: n.total,
         protocols: ATLAS.totals.protocols,
@@ -54,10 +57,6 @@ export function PqChain() {
             {t('navAtlas')}
           </Link>
         ),
-        date: longDate(PQ.read_at),
-        slot: slotText(PQ.slot),
-        atlasDate: longDate(ATLAS.read_at),
-        atlasSlot: slotText(PQ.atlas_slot),
       })}
     >
       <h3 className={H3}>{t('migWho')}</h3>
@@ -67,6 +66,9 @@ export function PqChain() {
         <Stat label={t('migNoKey')} value={of(n.no_key)} foot={t('migNoKeyFoot')} />
         <Stat label={t('atlasKeysPq')} value={t('atlasKeysPqNone')} foot={t('migPqFoot', { n: keys.pq_account, total: keys.total })} />
       </StatGrid>
+      <p className={NOTE}>
+        <Read />
+      </p>
 
       <h3 className={H3}>{t('migSteps')}</h3>
       <p className={cn('mt-1', PROSE)}>{t('migStepsNote')}</p>
@@ -80,10 +82,10 @@ export function PqChain() {
         </StatusRow>
         <StatusRow label={t('migBackup')} about={t('migBackupAbout')} value={t('migBackupValue')}>
           {t('migBackupNote')}
-          <Stated url={REGISTRY_URL} />
+          <Stated urls={[REGISTRY_URL]} />
         </StatusRow>
         <StatusRow label={t('migAdded')} about={t('migAddedAbout')} value={t('migNo', { n: steps.post_quantum_signer_added.no, total: n.total })}>
-          {t('migAddedNote', others)}
+          {t('atlasKeysPqNoneNote')} {t('migAddedNote', others)}
           <Read />
         </StatusRow>
         <StatusRow label={t('migRemoved')} about={t('migRemovedAbout')} value={t('migNo', { n: steps.ed25519_keys_removed.no, total: n.total })}>
@@ -96,7 +98,7 @@ export function PqChain() {
       <dl className={ROWS}>
         <StatusRow label={t('migStop')} about={t('migStopAbout')} value={t('migStopValue')}>
           {t('migStopNote')}
-          <Stated url={REGISTRY_SPEC.url} />
+          <Stated urls={[REGISTRY_SPEC_URL, ANZA_REGISTRY_URL]} />
         </StatusRow>
       </dl>
 
@@ -104,10 +106,13 @@ export function PqChain() {
       <DotList
         className={cn('mt-2', PROSE)}
         items={[
-          t('migLimitBehind'),
+          t('migLimitBehind', { n: multisigs.config_authority.other_address, total: multisigs.total }),
           t('migLimitHolder'),
-          t('migLimitSnapshot'),
-          rich('migRelated', Object.fromEntries(Object.entries(RELATED).map(([name, url]) => [name, <ExternalLink href={url}>{new URL(url).host}</ExternalLink>]))),
+          t('migLimitSnapshot', { date: longDate(PQ.read_at), slot: slotText(PQ.slot), atlasDate: longDate(ATLAS.read_at), atlasSlot: slotText(PQ.atlas_slot) }),
+          rich('migRelated', {
+            date: longDate(CHECKED),
+            ...Object.fromEntries(Object.entries(RELATED).map(([name, url]) => [name, <ExternalLink href={url}>{new URL(url).host}</ExternalLink>])),
+          }),
         ]}
       />
       {REPO_URL && (

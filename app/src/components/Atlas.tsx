@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type ToggleEvent
 import { flushSync } from 'react-dom';
 import { t } from '../copy';
 import { ATLAS, GROUPS, type Control, type Program, type Protocol } from '../data/atlas';
+import { CHECKED } from '../data/qday';
 import { longDate, short, utcMinute } from '../lib/format';
 import { REGISTRY_URL, REPO_URL, solscan } from '../lib/links';
 import { Link, parseRoute, PATHS, sectionId, showSection } from '../lib/router';
@@ -550,7 +551,7 @@ export function Atlas() {
             {t(allEd25519 ? 'atlasKeysPqNoneNote' : 'atlasKeysPqUnknownNote')}
           </StatusRow>
           <StatusRow label={t('atlasRegistry')} value={t('atlasRegistryStatus')}>
-            {t('atlasRegistryNote')} <ExternalLink href={REGISTRY_URL}>{t('atlasRegistryLink')}</ExternalLink>
+            {t('atlasRegistryNote', { date: longDate(CHECKED) })} <ExternalLink href={REGISTRY_URL}>{t('atlasRegistryLink')}</ExternalLink>
           </StatusRow>
         </dl>
         <p className={cn('mt-5', PROSE)}>{t('atlasRegistryVsProtection')}</p>

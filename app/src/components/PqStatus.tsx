@@ -1,5 +1,6 @@
 import { t } from '../copy';
-import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS, type Entry } from '../data/qday';
+import { CHECKED, HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS, type Entry } from '../data/qday';
+import { longDate } from '../lib/format';
 import { PqChain } from './PqChain';
 import { Callout, Card, Part, Section, SourceLink } from './ui';
 
@@ -52,7 +53,7 @@ export function PqStatus() {
 /** The /qday page: what Qanary reads from the chain, then what the sources state. */
 export function QdayPage() {
   return (
-    <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub')}>
+    <Section id="qday" index="04" eyebrow={t('qdayEyebrow')} title={t('qdayTitle')} sub={t('qdaySub', { date: longDate(CHECKED) })}>
       <PqChain />
       <Part id="qday-sources" title={t('migSourcesTitle')} sub={t('migSourcesSub')}>
         <PqStatus />

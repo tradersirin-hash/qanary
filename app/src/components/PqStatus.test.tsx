@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { KEYS, t } from '../copy';
-import { HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS } from '../data/qday';
+import { CHECKED, HARDWARE, ODDS, OTHER_CHAINS, RECORD, SOLANA_STATUS } from '../data/qday';
+import { longDate } from '../lib/format';
 import { textOf } from '../testText';
 import { PqStatus, QdayPage } from './PqStatus';
 
@@ -10,7 +11,7 @@ const html = renderToStaticMarkup(<PqStatus />);
 // The page's own keys. pqHint is the vault's signing hint ("post-quantum signature"), not part of this page. The mig keys
 // take their figures from data/pq.json, so their slots are filled in PqChain.test.tsx.
 const PQ_KEYS = KEYS.filter((k) => (/^(pq|qday|mig)[A-Z]/.test(k) && k !== 'pqHint') || k === 'pageTitleQday' || k === 'navQday');
-const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value };
+const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value, date: longDate(CHECKED) };
 
 describe('Solana post-quantum migration status (/qday)', () => {
   it('cites only the dated sources the page is built on', () =>
@@ -28,7 +29,7 @@ describe('Solana post-quantum migration status (/qday)', () => {
       'https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary',
       'https://ethereum.org/roadmap/security/quantum-resistance/',
       'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki',
-      'https://algorand.co/learn/post-quantum-security-frequently-asked-questions',
+      'https://algorand.co/blog/post-quantum-security-frequently-asked-questions',
       'https://thequantuminsider.com/2026/04/24/project-eleven-q-day-prize-quantum-ecc-attack/',
       'https://globalriskinstitute.org/publication/quantum-threat-timeline-report-2025b/',
     ]));
@@ -61,8 +62,16 @@ describe('Solana post-quantum migration status (/qday)', () => {
     }
   });
 
-  it('gives a key without a registration its path, and never hints that Qanary is in the working group', () => {
-    expect(t('pqNoRecord')).toMatch(/could still prove ownership .* Keys imported without a seed get a separate path/);
+  it('says the day of the last check, and dates SIMD-0759 by its opening', () => {
+    expect(textOf(renderToStaticMarkup(<QdayPage />))).toContain(`Last checked ${longDate(CHECKED)}.`);
+    for (const e of ALL) expect(e.date <= CHECKED, e.text).toBe(true);
+    expect(SOLANA_STATUS.find((e) => e.text === 'pqSimd759')!.date).toBe('2026-12-08');
+    expect(t('pqSimd759')).toContain('opened on this date');
+  });
+
+  it('gives both cases of the ownership proof and what its source leaves open, and never hints that Qanary is in the working group', () => {
+    expect(t('pqSeedProof')).toMatch(/whose keys come from a seed could still prove ownership .* Keys imported without a seed get a separate path.* does not say how the network would use such a proof\./);
+    expect(t('pqSeedProof')).not.toMatch(/seed phrase|regist/i);
     for (const key of PQ_KEYS.filter((k) => /working group/i.test(t(k)))) expect(t(key), key).not.toMatch(/Qanary|\bwe\b|\bour\b/i);
   });
 
