@@ -2,11 +2,11 @@
 
 Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint, a multisig (Squads v4, Squads v3 or Coral) or a stake pool changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free to use.
 
-Status: version 0.1, built for a closed pilot beta and not deployed yet. `/watch` works for the admin chat and for chats that open the invite link; no public opening is planned.
+Status: version 0.1, built for a closed pilot beta and not deployed yet. `/watch` and `/follow` work for the admin chat and for chats that open the invite link; no public opening is planned.
 
 ## What Watch follows
 
-Send `/watch <address>` with one of these:
+Send `/follow <protocol>` for [every listed address of a protocol](#protocols), or `/watch <address>` with one of these:
 
 | You send | Watch reads | It reports |
 |---|---|---|
@@ -26,7 +26,7 @@ When a new authority is a program-derived address, Watch names its controller wh
 - authority 1, 2, 3 or 4 of a Squads v3 multisig, or the Squads v3 multisig's own address, which squads-mpl signs as for authority 0;
 - the signer of a Coral multisig, derived from the multisig and the nonce its account stores.
 
-`/watch <multisig>` derives these addresses once, at most 4 per multisig, and links the watched programs whose upgrade authority is one of them; a program, mint or stake pool watched later, or whose authority moves to one of them, is linked too. A mint or stake pool watched before its multisig is not linked until then. A chat that watches a program (or mint, or stake pool) also hears about changes to the multisig it is linked to, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`. A Squads v3 authority of 5 or above is not derived, whatever the multisig's authority counter says, and reads "not identified" too; the `/watch` reply of every Squads v3 multisig states this range.
+`/watch <multisig>` derives these addresses once, at most 4 per multisig (`/follow` takes them from its list), and links the watched programs whose upgrade authority is one of them; a program, mint or stake pool watched later, or whose authority moves to one of them, is linked too. A mint or stake pool watched before its multisig is not linked until then. A chat that watches a program (or mint, or stake pool) also hears about changes to the multisig it is linked to, with the line "You follow this multisig through program P". Any other program-derived authority reads "Controller: not identified", with the hint to send `/watch <multisig>`. A Squads v3 authority of 5 or above is not derived, whatever the multisig's authority counter says, and reads "not identified" too; the `/watch` reply of every Squads v3 multisig states this range.
 
 Watch does not follow nonce accounts, programs of the immutable BPF loaders, builtin programs, token accounts, SPL Token multisigs (it shows their m of n), SPL Governance accounts, validator lists of stake pools or accounts of other programs. It answers what it found and links to Scan instead. An authority that is an SPL Governance native treasury or a stake pool's withdraw authority reads "Controller: not identified": Watch v0.1 does not derive those addresses.
 
@@ -43,6 +43,29 @@ Watch follows three authorities of a pool: the manager, the staker and the stake
 Not followed, and never in an alert: the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances, the lockup and the validators. A `SetManager` instruction that keeps the manager and changes the fee account gives no alert. The upgrade authority of the stake pool program is a separate watch: send `/watch` with the program id.
 
 A pool created without a stake deposit authority of its own gets a default one, an address the pool program derives from the pool. `/watch` derives it once and says when the pool uses it. An alert derives nothing: a new stake deposit authority that is a program-derived address and no known multisig's reads "not identified", with a line saying that this was not checked.
+
+### Protocols
+
+`/follow <protocol>` follows the addresses that Watch lists for one of the 25 protocols of the [Atlas](../docs/atlas.md). `/follow` alone shows the list: the name to send for each protocol, how many addresses it has, and how many addresses the chat follows already. A follow covers:
+
+- the programs of the protocol's Atlas entry that a key can upgrade, its own and those of other teams it uses;
+- its stake pools, with the three authorities named [above](#stake-pools);
+- the multisigs that sign as an upgrade authority of these programs, or as a manager, staker or stake deposit authority of these pools.
+
+Watch reads the programs and the pools before it adds them, and links them to the multisigs by the authorities it reads then. A program that no key can upgrade any more, and an address that holds no stake pool, is left out, and the reply names it. When Watch cannot read all of the accounts, or the chat has no room for all of the addresses, it adds nothing and says so.
+
+**An address counts once.** Two protocols can share an address, and a chat can also watch it by itself. Watch then reads it once, counts it once and sends the chat one message when it changes. The multisigs do not count. The replies to `/follow`, `/unfollow` and `/list` give the count, for example "This chat follows 12 of 100 addresses".
+
+**It stays while something needs it.** `/unfollow <protocol>` removes the protocol's addresses, except those that another followed protocol or a `/watch` of the chat needs. `/unwatch <address>` removes the chat's own watch; when a followed protocol needs the address, Watch keeps following it and says which one.
+
+**An alert names no protocol.** It says "This address is on the list of a protocol you follow", or on how many lists it is. The names appear in the answers to commands.
+
+What a follow does not do:
+
+- The list is dated. It holds the programs and stake pools of the census list of 7 November 2026, not everything a protocol runs. After a new list, a follow keeps the addresses it has; `/list` says that the list differs, and `/follow <protocol>` moves the follow to it. A protocol that left the list stays followed until `/unfollow`. Watch sends no message about a new list.
+- A multisig is followed when the authority derives from it, in the ranges given above. Watch does not read SPL Governance accounts, and for three authorities of the listed pools (a manager, a staker and a stake deposit authority) the account behind them was not found on 16 December 2026. Watch still reports when such an authority changes.
+- `/follow` does not read the multisigs. The next read stores their state, and until then `/list` shows them as "not read"; a change before that read is not seen.
+- A single address cannot be left out of a follow.
 
 ## Evidence levels
 
@@ -61,7 +84,7 @@ One line of a program alert has no level, because it is not read from the chain:
 
 Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority", "Squads v3 authority 1 of M" with "4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock", "the signer of Coral multisig M" with "6 of 13 owners (13 are Ed25519 keys); Coral has no time lock".
 
-Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added multisig members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; scan this address to see it"; the alert itself is never held back for it.
+Telling a key from a program-derived address costs CPU, so one tick, or one `/watch`, checks at most 40 addresses, in this order: the authorities an alert names now, the ones before, then added multisig members; subjects take turns from minute to minute. An address past that reads "key kind not checked in this read; scan this address to see it"; the alert itself is never held back for it. A `/follow` checks none.
 
 ## What Watch reads
 
@@ -77,7 +100,7 @@ Watch never writes to the chain and holds no Solana key.
 In D1:
 
 - for each chat: its id and type (private, group, supergroup), whether it redeemed the beta invite, and its command counters;
-- the addresses each chat follows, when it started, and the links between a watched program, mint or stake pool and its multisig;
+- the addresses each chat follows, when it started, the protocols it follows them for, and the links between a watched program, mint or stake pool and its multisig;
 - for each followed address: the account bytes Watch compares (with balances and counters zeroed), the slot of the last change and the authority;
 - the addresses a watched multisig signs as (Squads v4 vaults, Squads v3 authorities, the Coral signer), derived from the multisig;
 - messages waiting to be sent, deleted once sent, and after 24 hours or 5 failed attempts in any case;
@@ -87,7 +110,7 @@ Watch does not store names, usernames or message text other than its own queued 
 
 ## Deleting your data
 
-- `/unwatch <address>` stops one watch; `/unwatch all` and `/stop` delete everything Watch keeps about the chat.
+- `/unwatch <address>` stops one watch and `/unfollow <protocol>` one protocol; `/unwatch all` and `/stop` delete everything Watch keeps about the chat.
 - Removing the bot from a group, or blocking it in a private chat, deletes the chat's data the same way.
 - Once a day (00:05 UTC) Watch deletes addresses nobody follows, messages older than 24 hours, and chat rows with no watches, no redeemed invite and no command for a day.
 
@@ -97,14 +120,18 @@ Watch does not store names, usernames or message text other than its own queued 
 |---|---|
 | `/watch <address>` or `/watch canary` | Follows an address, or the devnet canary |
 | `/unwatch <address>`, `/unwatch canary`, `/unwatch all` | Stops following |
-| `/list` | What the chat follows, with key facts and the slot of the last change. A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
+| `/follow` | The protocols the chat can follow, and how many addresses it follows already |
+| `/follow <protocol>` | Follows a protocol's programs and stake pools and the multisigs behind them; sent again, it moves the follow to the current list |
+| `/unfollow <protocol>` | Stops following a protocol |
+| `/list` | What the chat follows: one line for each protocol, then the addresses it watches by themselves, with key facts and the slot of the last change. A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
+| `/list <protocol>` | The addresses followed for one protocol, with the same facts; `/list <protocol> 2` gives the second part |
 | `/canary` | The canary's current status |
 | `/stop` | Deletes the chat's watches and data |
 | `/id` | The chat's id |
 | `/help` | What Watch reads, the evidence levels, limits, latency and what it stores |
-| `/start w_<address>`, `/start canary`, `/start beta_<code>` | Deep links: watch an address, watch the canary, or redeem the beta invite |
+| `/start w_<address>`, `/start p_<protocol>`, `/start canary`, `/start beta_<code>` | Deep links (`https://t.me/<bot>?start=p_<protocol>`): watch an address, follow a protocol, watch the canary, or redeem the beta invite |
 
-In a group, `/watch`, `/unwatch` and `/stop` need a chat admin (an anonymous admin counts), and `/command@otherbot` is ignored.
+In a group, `/watch`, `/unwatch`, `/follow`, `/unfollow` and `/stop` need a chat admin (an anonymous admin counts), and `/command@otherbot` is ignored.
 
 Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and credits, chats, outbox, the invite link), `/open` and `/close` (the beta gate), `/pause` and `/resume` (ticks read and send nothing while paused).
 
@@ -112,11 +139,11 @@ Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and c
 
 | Limit | Default | Setting |
 |---|---|---|
-| Addresses per chat | 100, of them at most 5 wallets; multisigs followed through a program, mint or stake pool do not count | `MAX_WATCHES_PER_CHAT`, `MAX_WALLETS_PER_CHAT` |
-| `/watch` per chat | 30 per UTC day | `ADDS_PER_CHAT_PER_DAY` |
+| Addresses per chat | 100, of them at most 5 wallets. An address counts once, however many protocols and watches need it; multisigs followed through a program, mint or stake pool do not count | `MAX_WATCHES_PER_CHAT`, `MAX_WALLETS_PER_CHAT` |
+| `/watch` and `/follow` per chat | 30 per UTC day | `ADDS_PER_CHAT_PER_DAY` |
 | Commands per chat | 10 per minute | `COMMANDS_PER_CHAT_PER_MIN` |
 | Addresses in all | 2,000, of them at most 300 wallets | `MAX_SUBJECTS`, `MAX_WALLETS` |
-| New `/watch` reads in all | 300 per UTC day, then "Watch is at capacity today" | `ONBOARDING_PER_DAY` |
+| New `/watch` and `/follow` reads in all | 300 per UTC day, then "Watch is at capacity today" | `ONBOARDING_PER_DAY` |
 | Messages sent per minute | 12, and one per chat | `OUTBOX_PER_TICK` |
 | Webhook request body | 64 KB | `WEBHOOK_MAX_BYTES` |
 
@@ -151,6 +178,8 @@ Every canary message to the channel or to `/watch canary` chats says "devnet" an
 
 Each minute's tick has at most 45 of the 50 subrequests Cloudflare allows per invocation, counting D1, RPC and Bot API calls alike. In order of priority: the lease and the reads from D1 (1), the canary (1, up to 6 with its history and a second provider's confirmation), the polled addresses (up to `MAX_POLL_CALLS`, 8 by default, plus 2 retries on the public RPC), the chats to tell and the commit (2), the messages (up to 12) and their acknowledgement (1), then retention, the daily webhook check and the self-registration with what is left. An idle tick writes one D1 row and spends one D1 call, one RPC call for the canary, and one per 100 programs, mints or wallets and per 50 multisigs or stake pools it reads.
 
+A command is an invocation of its own. A `/follow` spends 5 subrequests, 6 in a group, and 10 at most (when it also upgrades the database schema and its read falls back to a public RPC): all accounts of a protocol fit one RPC call, and everything it stores goes to D1 in one batch.
+
 An address whose kind the running version does not know (a newer version added it, before a rollback or while a deploy replaces one version with the next) is skipped: the tick does not read or change it, and reads the others as usual. The same holds for an alert that a newer version left waiting for more chats: the tick drops its events with a type or a value the running version has no text for, and sends the rest and the alerts behind it. The tick's log line counts both.
 
 A tick holds a 55-second lease. It starts no RPC request, message or late job after 40 seconds, and skips its commit after 50, so it ends inside the lease even when the network is slow; the messages it is about to send are claimed, so a tick that overlaps a slow one never sends them a second time.
@@ -179,7 +208,7 @@ If the bot token ever leaks, revoke it in BotFather and set the new one as `TELE
 
 Secrets (Cloudflare dashboard): `TELEGRAM_BOT_TOKEN` and `WEBHOOK_URL` (both required), `HELIUS_API_KEY` (optional), `ADMIN_CHAT_ID` (optional until `/id` gives it), `TELEGRAM_WEBHOOK_SECRET` (optional; replaces the secret derived from the token).
 
-Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
+Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. `app/src/data/follow.json` gives the site the default of `MAX_WATCHES_PER_CHAT` in `src/config.mjs`; another value set here changes the bot and not the site. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
 
 ## Development
 
@@ -190,6 +219,8 @@ node --test "watch/test/**/*.test.mjs"   # from the repository root; Node 22, no
 node watch/scripts/check-imports.mjs     # everything the Worker loads: relative .mjs imports, no node:*, Buffer or process
 node watch/scripts/check-text.mjs        # message templates and this README state facts without rating them
 node watch/scripts/build-protocol-use.mjs   # rewrites src/protocolUse.mjs from the census list (local files alone)
+node watch/scripts/read-pools.mjs        # rewrites data/pools.json: who manages the listed stake pools, and the multisigs behind them (read-only RPC)
+node watch/scripts/build-follow-list.mjs   # rewrites src/followList.mjs and app/src/data/follow.json from the Atlas and data/pools.json (local files alone)
 node watch/scripts/record-fixtures.mjs   # re-records the public accounts the tests replay (read-only RPC); a name records one set: mainnet, stake-pools or devnet
 ```
 
@@ -204,8 +235,10 @@ The tests run the Worker against a D1 shim on `node:sqlite`, recorded public RPC
 | `src/store.mjs` | The D1 schema, the lease, queries and retention |
 | `src/telegram.mjs` | The webhook, its secret and the Bot API |
 | `src/commands.mjs` | Commands, limits and the beta gate |
-| `src/resolve.mjs` | What `/watch` finds at an address |
+| `src/resolve.mjs` | What `/watch` finds at an address, and `/follow` at those of a protocol |
 | `src/poll.mjs`, `src/detectors.mjs` | Reading followed addresses and comparing them |
 | `src/canary.mjs` | The devnet canary |
 | `src/messages.mjs`, `src/outbox.mjs` | Message texts, digests and sending |
 | `src/protocolUse.mjs` | How many protocols of the dated census list use each program (generated) |
+| `src/followList.mjs` | The programs, stake pools and multisigs of each protocol for `/follow` (generated) |
+| `data/pools.json` | Who manages the listed stake pools, with the slot of the read (generated) |

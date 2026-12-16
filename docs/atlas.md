@@ -103,8 +103,14 @@ node scripts/og-card.mjs
 # 4. Read the multisigs again for the migration page (/qday), which describes the same list: docs/pq-migration.md.
 node scripts/pq-migration.mjs
 
-# 5. Check that the rows, the counts and the totals agree, and that the image was drawn from the current figure.
+# 5. Read who manages the listed stake pools (a public RPC endpoint again), then write the list behind /follow in Watch
+#    and its counts for the site: watch/README.md#protocols.
+node ../watch/scripts/read-pools.mjs
+node ../watch/scripts/build-follow-list.mjs
+
+# 6. Check that the rows, the counts and the totals agree, and that the image was drawn from the current figure.
 npm test
+node --test "../watch/test/**/*.test.mjs"
 ```
 
 Keep the outputs of `readiness.mjs` outside the repository: you need the latest one as `--before` for the next read. If `atlas.mjs` stops because a multisig differs from the results, it changed between the two steps; run `readiness.mjs` again.
