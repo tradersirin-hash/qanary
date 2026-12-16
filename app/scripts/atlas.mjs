@@ -9,7 +9,7 @@
 // It writes two files:
 //   src/data/atlas.json        protocols, programs, the multisigs and governance accounts ("groups") that control the
 //                              programs, and totals. Signer keys are counted and never listed: the file holds no
-//                              address of a multisig member.
+//                              address of a multisig member, but a fingerprint of each multisig's set of signers.
 //   src/data/controllers.json  program-derived authority → the controller account it derives from, for every derived
 //                              authority in the results (programs, mints and stake pools), and for those that only the
 //                              earlier results or the file itself still had, while the account derives them as read now:
@@ -38,6 +38,7 @@ import { controllerOfAccount, signsAs } from '../src/lib/authority/classify.mjs'
 import { GOVERNANCE_PROGRAMS, STAKE_POOL_PROGRAMS } from '../src/lib/authority/constants.mjs';
 import { derivedIndexFinder, isAddress } from '../src/lib/authority/keys.mjs';
 import { createReaders, createRpc, RpcError } from '../src/lib/authority/rpc.mjs';
+import { signerFingerprint } from '../src/lib/signerFingerprint.ts';
 import { signerChanges } from './atlas-signers.mjs';
 
 const ATLAS_OUT = new URL('../src/data/atlas.json', import.meta.url);
@@ -294,9 +295,9 @@ export function signerOverlap(groups, teams = new Map()) {
 /**
  * The content of atlas.json. `facts`: Map(controller account → controllerOfAccount of the account read now);
  * `membersSlot`: the lowest slot of those reads; `deployDates`: Map(slot → 'YYYY-MM-DD' or null); `signers`: Map(group →
- * signerChanges since the earlier read). Throws when the inputs, the results and the accounts disagree.
+ * signerChanges since the earlier read). Rejects when the inputs, the results and the accounts disagree.
  */
-export function buildAtlas({ inputs, results, before, facts, membersSlot, deployDates, signers }) {
+export async function buildAtlas({ inputs, results, before, facts, membersSlot, deployDates, signers }) {
   if (!(before.slot < results.slot)) fail('the earlier results are not older than the results');
   const protocols = protocolsOf(inputs);
   const labels = labelsOf(inputs);
@@ -341,7 +342,7 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
   const runners = (list) => protocols.filter((p) => p.programs.some((x) => x.relation === 'own' && list.some(({ id }) => id === x.id))).map((p) => p.slug);
   const teams = new Map([...controlled].map(([group, list]) => [group, runners(list)]).filter(([, slugs]) => slugs.length > 0));
   const overlap = signerOverlap(new Map([...controlled.keys()].map((group) => [group, facts.get(group).members ?? []])), teams);
-  const groups = [...controlled.keys()].sort(byText).map((address) => {
+  const groups = await Promise.all([...controlled.keys()].sort(byText).map(async (address) => {
     const [{ control }] = controlled.get(address);
     const old = earlier.get(address) ?? null;
     const { changed, added, removed } = (old && signers.get(address)) ?? { changed: null, added: null, removed: null };
@@ -351,6 +352,8 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
       type: control.kind,
       ...pick(control, COUNTS),
       ed25519_keys: control.members === null ? null : overlap.ed25519.get(address),
+      // Over the members as read now, the read that `members` was checked against above.
+      signer_fingerprint: control.members === null ? null : await signerFingerprint(facts.get(address).members.map((m) => m.address)),
       programs: controlled.get(address).map((p) => p.id),
       shared_keys: overlap.shared.get(address),
       // The same counts in the earlier results; null when it controlled no listed program then, and for a governance.
@@ -360,7 +363,7 @@ export function buildAtlas({ inputs, results, before, facts, membersSlot, deploy
       signers_added: added,
       signers_removed: removed,
     };
-  });
+  }));
 
   const usedBy = new Map();
   for (const p of protocols) for (const { id } of p.programs) usedBy.set(id, (usedBy.get(id) ?? 0) + 1);
@@ -474,7 +477,7 @@ async function main(argv) {
   log(`Reading the time of ${slots.length} deploy slots`);
   const deployDates = await readDates(history, slots);
 
-  const atlas = buildAtlas({ inputs, results, before, facts, membersSlot, deployDates, signers });
+  const atlas = await buildAtlas({ inputs, results, before, facts, membersSlot, deployDates, signers });
   const files = [[ATLAS_OUT, atlas], [CONTROLLERS_OUT, controllersOf(listed)]].map(([url, content]) => [url, `${JSON.stringify(content, null, 1)}\n`]);
   const authorities = new Set(atlas.programs.map((p) => p.authority));
   const listedFacts = await confirmControllers(listed, accounts);

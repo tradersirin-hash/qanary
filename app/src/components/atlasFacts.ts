@@ -1,6 +1,7 @@
 import { t, type Key } from '../copy';
 import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Atlas, type ConfigKind, type Control, type Counts, type Group, type Program, type Protocol } from '../data/atlas';
 import { durationText, longDate, short } from '../lib/format';
+import { signerFingerprint } from '../lib/signerFingerprint';
 import type { Authority, MemberKind, ScanOptions, SolanaReport } from '../lib/solana';
 import { controllerCounts, thresholdOf } from './verdict';
 
@@ -201,8 +202,9 @@ export function changeLines({ group: g, before: b }: Extract<Change, { kind: 'si
 // ---------------------------------------------------------------------------------------------------------------
 // "Check on chain now"
 
-export type Fact = { label: Key; state: 'same' | 'differs' | 'not_read'; before: string; now: string };
-/** same: every fact agrees. differs: at least one does not. partial: none differs and at least one was not read.
+/** not_compared: the card has nothing to compare with, and `now` says why. */
+export type Fact = { label: Key; state: 'same' | 'differs' | 'not_read' | 'not_compared'; before: string; now: string };
+/** same: every fact compared agrees. differs: at least one does not. partial: none differs and at least one was not read.
  *  not_read: the program itself was not read. */
 export type Check = { result: 'same' | 'differs' | 'partial' | 'not_read'; facts: Fact[]; slot: bigint; at: number };
 
@@ -220,10 +222,22 @@ function deployFact(p: Program, now: number | undefined): Fact[] {
   return [{ label: 'atlasCheckDeploy', state, before, now: now === undefined ? t('authNotRead') : state === 'same' ? before : t('atlasCheckSlot', { slot: slotText(now) }) }];
 }
 
+/** Whether the signers are still the ones on the card. `members`: those read now, null when they were not. The snapshot names
+ *  no signer, so the fingerprints of the two sets are compared. They differ when one signer replaced another, which changes
+ *  no count, and they do not when only the order or a permission changed. */
+async function signersFact(group: Group, members: readonly { address: string }[] | null): Promise<Fact> {
+  const fact = { label: 'atlasStatKeys', before: t('atlasCheckKeysOther', { n: group.members! }) } as const;
+  if (!members) return { ...fact, state: 'not_read', now: t('authNotRead') };
+  const keys = members.map((m) => m.address);
+  const n = new Set(keys).size;
+  if ((await signerFingerprint(keys)) !== group.signer_fingerprint) return { ...fact, state: 'differs', now: String(n) };
+  return { ...fact, state: 'same', now: n === 1 ? t('atlasCheckKeySame') : t('atlasCheckKeysSame', { n }) };
+}
+
 /** Compares a Scan read of a program with its snapshot: the upgrade authority, the slot of the last deploy and, behind a
- *  multisig, the approvals, the number of members, the time lock and the kind of config authority. Which keys sign is not
- *  compared, since the snapshot lists none. */
-export function compareWithSnapshot(p: Program, report: SolanaReport): Check {
+ *  multisig, the approvals, the number of members, the set of signer keys, the time lock and the kind of config authority.
+ *  `group`: the multisig or governance account on the card. */
+export async function compareWithSnapshot(p: Program, group: Group | null, report: SolanaReport): Promise<Check> {
   const read = { slot: report.read.slots.max, at: report.read.at };
   const control = report.kind === 'program' ? report.control : undefined;
   if (control === undefined || control === 'builtin') return { result: 'not_read', facts: [], ...read };
@@ -248,10 +262,13 @@ export function compareWithSnapshot(p: Program, report: SolanaReport): Check {
     facts.push(
       fact('atlasApprovals', of(p.control.threshold, p.control.voters), counts && of(counts.m, counts.n)),
       fact('rowMembers', String(p.control.members), c && String(c.members.length)),
+      await signersFact(group!, c && c.members),
       fact('axisTimeLock', lockValue(p.control.time_lock_seconds), c && lockValue(c.timeLockSeconds)),
       fact('atlasCheckConfig', configValue(p.control.config_authority_kind), c && configValue(c.configAuthority && configKind(c.configAuthority.kind))),
     );
   }
+  // A DAO, another program, a lone key or nobody: the card has no members whose keys could be compared.
+  if (!isMultisig(p.control)) facts.push({ label: 'atlasStatKeys', state: 'not_compared', before: t('atlasNoValue'), now: t('atlasCheckKeysNone') });
   const has = (state: Fact['state']) => facts.some((f) => f.state === state);
   return { result: has('differs') ? 'differs' : has('not_read') ? 'partial' : 'same', facts, ...read };
 }
@@ -261,12 +278,17 @@ export const CHECK_MS = 20_000;
 
 /** Reads a program with Scan's read and compares it with its snapshot. 'failed' when the read fails, when `abort` aborts,
  *  or when the read takes longer than CHECK_MS, which cancels it. */
-export async function checkProgram(program: Program, scan: (address: string, options: ScanOptions) => Promise<SolanaReport>, abort: AbortController): Promise<Check | 'failed'> {
+export async function checkProgram(
+  program: Program,
+  group: Group | null,
+  scan: (address: string, options: ScanOptions) => Promise<SolanaReport>,
+  abort: AbortController,
+): Promise<Check | 'failed'> {
   const timer = setTimeout(() => abort.abort(), CHECK_MS);
   try {
     // Loading the chain SDK is part of the read and heeds no signal, so the abort ends the wait itself.
     const stopped = new Promise<never>((_, reject) => abort.signal.addEventListener('abort', () => reject(abort.signal.reason)));
-    return compareWithSnapshot(program, await Promise.race([scan(program.id, { signal: abort.signal }), stopped]));
+    return await compareWithSnapshot(program, group, await Promise.race([scan(program.id, { signal: abort.signal }), stopped]));
   } catch {
     return 'failed';
   } finally {

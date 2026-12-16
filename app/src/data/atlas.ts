@@ -2,7 +2,8 @@ import raw from './atlas.json';
 
 // The Atlas page's data: who can upgrade the programs of the listed protocols. scripts/atlas.mjs writes atlas.json from
 // two runs of the readiness census and says how each field is read; nothing in it is typed by hand but a few labels and notes.
-// It counts signer keys and names none. atlas.test.mjs checks that the rows, the counts and the totals agree.
+// It counts signer keys and names none; a fingerprint stands for each multisig's set of them. atlas.test.mjs checks that the
+// rows, the counts and the totals agree.
 
 export type ControlKind = 'squads_v4' | 'squads_v3' | 'coral' | 'governance' | 'program' | 'key' | 'none';
 
@@ -51,6 +52,10 @@ export type Group = Counts & {
   address: string;
   type: 'squads_v4' | 'squads_v3' | 'coral' | 'governance';
   ed25519_keys: number | null;
+  /** Stands for the set of its signers, with or without a vote, as read at or after `members_slot`: SHA-256, in hex, over their
+   *  sorted addresses, each one once and with a line feed after it (lib/signerFingerprint.ts). It names no signer, and two
+   *  reads of the same set give the same value. Null for a governance, which has no member list. */
+  signer_fingerprint: string | null;
   /** The listed programs it can upgrade. */
   programs: string[];
   /** The other groups it has signer keys in common with, most keys first. */

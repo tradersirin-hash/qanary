@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type ToggleEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../copy';
-import { ATLAS, GROUPS, type Control, type Program, type Protocol } from '../data/atlas';
+import { ATLAS, GROUPS, type Control, type Group, type Program, type Protocol } from '../data/atlas';
 import { CHECKED } from '../data/qday';
 import { longDate, short, utcMinute } from '../lib/format';
 import { REGISTRY_URL, REPO_URL, solscan } from '../lib/links';
@@ -181,7 +181,7 @@ function SharedCard({ shared: { program, protocols }, onOpen }: { shared: Shared
               {!protocols.some((p) => p.runs) && <p className={cn('mt-2', NOTE)}>{t('atlasNoRunner')}</p>}
             </div>
           </div>
-          <LiveCheck program={program} title={title} />
+          <LiveCheck program={program} group={group} title={title} />
         </div>
       </article>
     </Card>
@@ -193,7 +193,7 @@ const readProgram: typeof scanSolana = async (address, options) => (await import
 
 /** Runs Scan's read of the program in this browser and says whether it still agrees with the card. `title`: the id of the
  *  card's heading, which tells the buttons of two cards apart for a screen reader. */
-function LiveCheck({ program, title }: { program: Program; title: string }) {
+function LiveCheck({ program, group, title }: { program: Program; group: Group | null; title: string }) {
   const [state, setState] = useState<'idle' | 'reading' | 'failed' | Check>('idle');
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
@@ -204,7 +204,7 @@ function LiveCheck({ program, title }: { program: Program; title: string }) {
     const abort = new AbortController();
     running.current = abort;
     setState('reading');
-    const result = await checkProgram(program, readProgram, abort);
+    const result = await checkProgram(program, group, readProgram, abort);
     running.current = null;
     setState(result);
   };
@@ -258,7 +258,6 @@ export function CheckResult({ check }: { check: Check | 'failed' }) {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs leading-5 text-fg-muted">{t('atlasCheckKeys')}</p>
           <p className="mt-2 text-xs leading-5 text-fg-subtle">
             {t('atlasCheckAt', { slot: check.slot.toLocaleString('en-US'), time: utcMinute(check.at) ?? '' })}
           </p>

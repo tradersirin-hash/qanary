@@ -10,8 +10,8 @@
 //
 // It writes nothing when an account no longer decodes or no longer derives the upgrade authority, when a threshold, the
 // number of members or voters, a time lock or the kind of config authority differs from atlas.json, or when the number of
-// distinct signer keys does: the Atlas then has to be built again. A signer replaced by another one can pass, because
-// atlas.json holds no signer keys: the counts then describe the new signer.
+// distinct signer keys does: the Atlas then has to be built again. A signer replaced by another one can pass, because only
+// counts are compared: they then describe the new signer.
 //
 // docs/pq-migration.md gives the rule behind each count and what it does not prove.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';

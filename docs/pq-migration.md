@@ -183,7 +183,7 @@ It does not prove who holds a key, how it is kept, whether it is still in use, o
 
 ## How to rerun it
 
-From `app/`, with Node 22 and the dependencies installed:
+From `app/`, with Node 22.18 or newer and the dependencies installed:
 
 ```bash
 # Read the multisigs and their members again. Uses a public RPC endpoint and pauses between requests.
