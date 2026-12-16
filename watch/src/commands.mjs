@@ -74,9 +74,9 @@ export async function handleCommand(cmd, deps) {
   if (!known && isGroup && !cmd.addressed) return null;
   const reply = (text) => replyInBody(cmd.chatId, text, isGroup ? cmd.messageId : undefined);
 
-  const target = targetOf(cmd);
-  const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, subject: target }));
-  // After a deploy, a command can arrive before the tick has upgraded the schema; nothing it read depends on it.
+  const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: cmd.chatId, type: cmd.chatType, now, addresses: addressesOf(cmd) }));
+  // After a deploy, a command can arrive before the tick has upgraded the schema. withSchema upgrades it when the read
+  // above needs the new one; this covers a version that changes only what a command writes.
   if (Number(ctx.meta.schema_version ?? 0) < store.SCHEMA_VERSION) await store.migrate(db);
   // /cmd@bot when parseUpdate did not know Watch's username: compare it with the one getMe stored.
   const own = String(deps.botUsername ?? ctx.meta.bot_username ?? '').toLowerCase();
@@ -111,12 +111,12 @@ export async function handleCommand(cmd, deps) {
   }
 }
 
-/** The address a command is about, for the context read (null when there is none). */
-function targetOf(cmd) {
+/** The addresses a command is about, for the context read. */
+function addressesOf(cmd) {
   const arg = cmd.args[0];
-  if (cmd.command === 'start' && arg) return WATCH_PAYLOAD.exec(arg)?.[1] ?? (arg === 'canary' ? 'canary' : null);
-  if ((cmd.command === 'watch' || cmd.command === 'unwatch') && arg) return arg === 'all' ? null : arg;
-  return null;
+  if (!arg) return [];
+  if (cmd.command === 'start') return WATCH_PAYLOAD.exec(arg)?.slice(1) ?? [];
+  return cmd.command === 'watch' ? [arg] : [];
 }
 
 async function start(env) {
@@ -156,13 +156,14 @@ async function watch(env, arg) {
   if (ctx.meta.open !== '1' && !isAdmin && ctx.chat?.beta !== 1) return reply(REPLIES.closedBeta());
   if (!(await canChange(env))) return reply(REPLIES.groupAdmin());
 
+  const watching = ctx.rows.some((r) => r.subject === arg && r.source === '');
   if (arg === 'canary') {
-    if (ctx.watching) return reply(REPLIES.canaryAlready());
+    if (watching) return reply(REPLIES.canaryAlready());
     await store.addWatch(db, cmd.chatId, 'canary', { now, type: cmd.chatType, countAttempt: false });
     return reply(canaryStatusReply(parseJson(ctx.meta.canary ?? 'null'), { watching: true }, deps.links));
   }
   if (!followable(arg)) return reply(REPLIES.nothing());
-  if (ctx.watching) return reply(REPLIES.alreadyWatching(arg));
+  if (watching) return reply(REPLIES.alreadyWatching(arg));
   if (ctx.watchCount >= limits.maxWatchesPerChat) return reply(REPLIES.limitWatches(ctx.watchCount));
   const today = store.dayOf(now);
   const chatAdds = ctx.chat && ctx.chat.add_day === today ? ctx.chat.add_count : 0;
@@ -171,9 +172,9 @@ async function watch(env, arg) {
   if (onboarded >= limits.onboardingPerDay) return reply(REPLIES.capacityToday());
   const subjects = Number(ctx.meta.count_head ?? 0) + Number(ctx.meta.count_full ?? 0);
   const wallets = Number(ctx.meta.count_wallets ?? 0);
-  const isNew = ctx.subjectKind === null;
+  const isNew = !ctx.known.has(arg);
   if (isNew && subjects >= limits.maxSubjects) return reply(REPLIES.capacityTotal());
-  if (ctx.subjectKind === 'wallet' && ctx.walletCount >= limits.maxWalletsPerChat) return reply(REPLIES.limitWallets(ctx.walletCount));
+  if (ctx.known.get(arg) === 'wallet' && ctx.walletCount >= limits.maxWalletsPerChat) return reply(REPLIES.limitWallets(ctx.walletCount));
 
   let found;
   try {

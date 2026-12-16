@@ -169,7 +169,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   try {
     begun = await load();
   } catch (e) {
-    if (!store.isMissingTable(e)) throw e;
+    if (!store.isSchemaBehind(e)) throw e;
     d1();
     d1();
     await store.migrate(db);
@@ -326,7 +326,7 @@ async function health(request, config) {
   try {
     lease = (await store.getMeta(config.db, ['lease'])).lease ?? null;
   } catch (e) {
-    if (!store.isMissingTable(e)) throw e;
+    if (!store.isSchemaBehind(e)) throw e;
   }
   const last = store.lastTickFrom({ lease });
   return Response.json({ ok: true, lastTick: last ? new Date(last).toISOString() : null }, { headers: NO_STORE });

@@ -31,7 +31,7 @@ const indexes = (db) => db.peek("SELECT name FROM sqlite_master WHERE type = 'in
 const exec = (db, ...rows) => db.batch(rows.map(([sql, ...params]) => db.prepare(sql).bind(...params)));
 
 describe('migrations', () => {
-  it('create every table on an empty database and record schema_version 3', async () => {
+  it('create every table on an empty database and record schema_version 4', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db), true);
     const tables = db.peek("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name);
@@ -39,14 +39,14 @@ describe('migrations', () => {
     assert.deepEqual(indexes(db), INDEXES);
     assert.ok(db.peek('PRAGMA table_info(controllers)').some((c) => c.name === 'multisig_kind'));
     const m = meta(db);
-    assert.equal(m.schema_version, '3');
-    assert.equal(store.SCHEMA_VERSION, 3);
+    assert.equal(m.schema_version, '4');
+    assert.equal(store.SCHEMA_VERSION, 4);
     assert.equal(m.lease, '0');
     assert.equal(m.open, '0');
     assert.equal(m.count_head, '0');
   });
 
-  it('take a version 1 database to version 3 and keep every row, with its vaults marked as Squads v4', async () => {
+  it('take a version 1 database to version 4 and keep every row, with its vaults marked as Squads v4', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db, { to: 1 }), true);
     assert.equal(meta(db).schema_version, '1');
@@ -68,7 +68,7 @@ describe('migrations', () => {
     const before = db.peek('SELECT * FROM subjects ORDER BY address');
 
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '3');
+    assert.equal(meta(db).schema_version, '4');
     assert.deepEqual(db.peek('SELECT * FROM subjects ORDER BY address'), before, 'every subject row, column for column');
     assert.deepEqual(indexes(db), INDEXES);
     assert.deepEqual(db.peek('SELECT address, multisig_kind FROM controllers ORDER BY vault_index'), [
@@ -88,7 +88,7 @@ describe('migrations', () => {
     assert.equal(await store.migrate(db), false, 'nothing to do the second time');
   });
 
-  it('take a version 2 database to version 3 and keep every row; only then does it admit a stake pool', async () => {
+  it('take a version 2 database to version 4 and keep every row; only then does it admit a stake pool', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db, { to: 2 }), true);
     const subject = (address, kind, slice, authority = null) => ['INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at) VALUES (?1, ?2, ?1, ?3, 9, ?4, 91, 1, ?5, NULL, 4, ?6)', address, kind, slice, `fp-${kind}`, authority, NOW];
@@ -104,17 +104,45 @@ describe('migrations', () => {
       ['INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3)', 1, PROGRAM, NOW],
     );
     await assert.rejects(exec(db, subject(addr('stake-pool'), 'stake_pool', 'full')), /CHECK constraint failed/, 'version 2 has no stake pool kind');
-    const tables = () => ['subjects', 'controllers', 'follows', 'watches'].map((t) => db.peek(`SELECT * FROM ${t} ORDER BY 1`));
+    const tables = () => ['subjects', 'controllers', 'follows'].map((t) => db.peek(`SELECT * FROM ${t} ORDER BY 1`));
     const before = tables();
 
     assert.equal((await store.beginTick(db, { now: NOW, buckets: [9] })).stale, true);
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '3');
+    assert.equal(meta(db).schema_version, '4');
     assert.deepEqual(tables(), before, 'every row, column for column');
+    assert.deepEqual(db.peek('SELECT * FROM watches'), [{ chat_id: 1, subject: PROGRAM, source: '', created_at: NOW }]);
     assert.deepEqual(indexes(db), INDEXES);
     assert.deepEqual(db.peek("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'subjects%'").map((r) => r.name), ['subjects'], 'no copy is left behind');
     await exec(db, subject(addr('stake-pool'), 'stake_pool', 'full'));
     assert.equal((await store.beginTick(db, { now: NOW + 60000, buckets: [9] })).subjects.length, 6);
+    assert.equal(await store.migrate(db), false);
+  });
+
+  it('take a version 3 database to version 4 and keep every row as a watch of the chat itself', async () => {
+    const db = createD1();
+    assert.equal(await store.migrate(db, { to: 3 }), true);
+    const rows = [
+      [1, PROGRAM, NOW],
+      [1, 'canary', NOW + 1],
+      [2, PROGRAM, NOW + 2],
+      [-1001, WALLET, NOW + 3],
+    ];
+    const subject = (address, kind) => ["INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, created_at) VALUES (?1, ?2, ?1, 'head', 3, 'fp', ?3)", address, kind, NOW];
+    await exec(db, subject(PROGRAM, 'program'), subject(WALLET, 'wallet'), ...rows.map((r) => ['INSERT INTO watches (chat_id, subject, created_at) VALUES (?1, ?2, ?3)', ...r]));
+    await assert.rejects(store.commandContext(db, { chatId: 1, type: 'private', now: NOW }), (e) => store.isSchemaBehind(e), 'a command that comes before the tick finds no source column');
+
+    const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: 1, type: 'private', now: NOW }));
+    assert.deepEqual([ctx.count, ctx.watchCount, ctx.meta.schema_version], [1, 1, '4'], 'the failed batch left nothing, so the command counts once');
+    assert.deepEqual(
+      db.peek('SELECT chat_id, subject, source, created_at FROM watches ORDER BY created_at'),
+      rows.map(([chat_id, s, created_at]) => ({ chat_id, subject: s, source: '', created_at })),
+    );
+    assert.deepEqual(indexes(db), INDEXES);
+    assert.deepEqual(db.peek("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'watches%'").map((r) => r.name), ['watches'], 'no copy is left behind');
+    // One address can now have a row of its own for each reason; the old key would refuse the second one.
+    await exec(db, ["INSERT INTO watches (chat_id, subject, source, created_at) VALUES (1, ?1, 'proto-a', ?2)", PROGRAM, NOW]);
+    assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: true, sources: ['proto-a'] });
     assert.equal(await store.migrate(db), false);
   });
 
@@ -128,7 +156,7 @@ describe('migrations', () => {
         throw new Error(failWith.message);
       },
     });
-    assert.equal(await store.migrate(racing({ version: '3', message: 'D1_ERROR: duplicate column name: multisig_kind' })), false);
+    assert.equal(await store.migrate(racing({ version: String(store.SCHEMA_VERSION), message: 'D1_ERROR: duplicate column name: multisig_kind' })), false);
     version = '1';
     await assert.rejects(store.migrate(racing({ version: '1', message: 'D1_ERROR: disk I/O error' })), /disk I\/O error/);
   });
@@ -154,7 +182,7 @@ describe('migrations', () => {
     const r = await store.beginTick(db, { now: NOW, buckets: [] });
     assert.deepEqual([r.leased, r.stale, r.outboxDue], [true, true, []], 'it claims no message: the tick migrates and sends nothing');
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '3');
+    assert.equal(meta(db).schema_version, '4');
     const next = await store.beginTick(db, { now: NOW + 60000, buckets: [] });
     assert.deepEqual([next.stale, next.outboxDue.map((m) => m.text)], [false, ['waiting']]);
   });
@@ -275,16 +303,16 @@ describe('watches', () => {
 
   it('unwatch is idempotent and drops a subject nobody watches', async () => {
     await store.addWatch(db, 1, PROGRAM, { now: NOW, row: programRow() });
-    assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: true });
-    assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: false });
+    assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: true, sources: [] });
+    assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: false, sources: [] });
     assert.equal(count(db, 'subjects'), 0);
   });
 
   it('the canary is a watch without a subjects row', async () => {
     await store.addWatch(db, 1, 'canary', { now: NOW, countAttempt: false });
     assert.equal(count(db, 'subjects'), 0);
-    const ctx = await store.commandContext(db, { chatId: 1, type: 'private', now: NOW, subject: 'canary' });
-    assert.equal(ctx.watching, true);
+    const ctx = await store.commandContext(db, { chatId: 1, type: 'private', now: NOW });
+    assert.deepEqual(ctx.rows, [{ subject: 'canary', source: '', kind: null }]);
     assert.equal(ctx.watchCount, 0, 'the canary does not count against the per-chat limit');
     assert.deepEqual(await store.watchersOf(db, ['canary']), [{ chatId: 1, subject: 'canary' }]);
   });
@@ -582,13 +610,13 @@ describe('command limits', () => {
     await store.addWatch(db, 7, WALLET, { now: NOW, row: walletRow() });
     await store.addWatch(db, 7, PROGRAM, { now: NOW, row: programRow() });
     const calls = db.calls;
-    const ctx = await store.commandContext(db, { chatId: 7, type: 'private', now: NOW, subject: WALLET });
+    const ctx = await store.commandContext(db, { chatId: 7, type: 'private', now: NOW, addresses: [WALLET, MINT] });
     assert.equal(db.calls - calls, 1);
     assert.equal(ctx.count, 1);
     assert.equal(ctx.watchCount, 2);
     assert.equal(ctx.walletCount, 1);
-    assert.equal(ctx.watching, true);
-    assert.equal(ctx.subjectKind, 'wallet');
+    assert.deepEqual(ctx.rows.map((r) => [r.subject, r.source, r.kind]).sort(), [[PROGRAM, '', 'program'], [WALLET, '', 'wallet']].sort());
+    assert.deepEqual([...ctx.known], [[WALLET, 'wallet']], 'an address nobody follows is not known');
     assert.equal(ctx.chat.add_count, 2);
     assert.equal(ctx.meta.onboard_count, '2');
     assert.equal(ctx.meta.onboard_day, String(store.dayOf(NOW)));
