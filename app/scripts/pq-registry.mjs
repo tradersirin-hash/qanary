@@ -1,8 +1,9 @@
 // Accounts of the PQ Key Registry (github.com/solana-program/pq-key-registry), for pq-migration.mjs: where the account of
 // a key is, what it holds, and when it counts as a registration. The layout and the lookup rules are those of commit
 // 359cd0b287ec8c6407c0c5d64109d40a0a21b041, read on 16 December 2026: interface/src/state.rs, interface/src/lib.rs and
-// clients/registry-cli/src/chain.rs. The project calls itself a demo and has no program address yet, so nothing here runs
-// on chain data until REGISTRY_PROGRAM_ID is set. docs/pq-migration.md says why a registration is not protection.
+// clients/registry-cli/src/chain.rs. One rule is stricter: the project's own tool treats an account with any other owner
+// as not registered. The project calls itself a demo and has no program address yet, so nothing here runs on chain data
+// until REGISTRY_PROGRAM_ID is set. docs/pq-migration.md says why a registration is not protection.
 import { bytesToHex, isBytes } from '../src/lib/authority/bytes.mjs';
 import { SYSTEM_PROGRAM } from '../src/lib/authority/constants.mjs';
 import { addressBytes, addrAt, findProgramAddress, isAddress, keyKind } from '../src/lib/authority/keys.mjs';
@@ -47,7 +48,8 @@ export async function registrationAddress(wallet, programId) {
 /**
  * What the account read at registrationAddress(wallet) says: 'registered', 'not_registered' or 'not_determined'.
  * - No account, or one the System Program owns: not registered. Anyone can send SOL to the address.
- * - Another owner than the registry, another length or version, or another wallet inside: not determined.
+ * - Another owner than the registry, another length or version, or another wallet inside: not determined. Only the registry
+ *   can put an account with data at this address, so another owner should not occur.
  */
 export function registrationOf(wallet, account, programId) {
   checkProgramId(programId);

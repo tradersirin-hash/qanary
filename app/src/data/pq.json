@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "read_at": "2026-12-16T09:49:05.365Z",
- "slot": 482161097,
+ "read_at": "2026-12-16T10:20:24.954Z",
+ "slot": 482169703,
  "atlas_slot": 481966839,
  "keys": {
   "total": 143,
@@ -12,7 +12,7 @@
  "multisigs": {
   "total": 21,
   "with_a_post_quantum_member": 0,
-  "ed25519_voters_reach_threshold": {
+  "ed25519_members_can_act_alone": {
    "yes": 21,
    "no": 0,
    "not_determined": 0
@@ -59,8 +59,9 @@
  },
  "history": [
   {
-   "read_at": "2026-12-16T09:49:05.365Z",
-   "slot": 482161097,
+   "schema": 1,
+   "read_at": "2026-12-16T10:20:24.954Z",
+   "slot": 482169703,
    "atlas_slot": 481966839,
    "keys": {
     "total": 143,
@@ -71,7 +72,7 @@
    "multisigs": {
     "total": 21,
     "with_a_post_quantum_member": 0,
-    "ed25519_voters_reach_threshold": {
+    "ed25519_members_can_act_alone": {
      "yes": 21,
      "no": 0,
      "not_determined": 0

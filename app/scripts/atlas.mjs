@@ -21,6 +21,8 @@
 // derives the authority, or when a multisig's threshold, members, time lock or config authority differ from the
 // results: readiness.mjs then has to run again. The date of each program's last deploy slot comes from getBlockTime.
 //
+// Run pq-migration.mjs after it: src/data/pq.json, the data of /qday, describes the same list and is tied to this read.
+//
 // Limits:
 //   - Programs and authorities are compared between the two reads. The earlier results hold no signer keys, so whether the
 //     signers of a multisig changed is read from its transactions since then: atlas-signers.mjs says how. That can take a

@@ -4,7 +4,7 @@ import { controllerOfAccount } from '../src/lib/authority/classify.mjs';
 import { SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM } from '../src/lib/authority/constants.mjs';
 import { key, KEYS, squadsV3Bytes, squadsV4Bytes } from '../src/lib/authority/fixtures/vectors.mjs';
 import { addressBytes, findProgramAddress, keyKind } from '../src/lib/authority/keys.mjs';
-import { addressKind, countPq, ed25519Reach, PQ_ACCOUNT_PROGRAMS, readRegistry, stepAnswers, upgradeSigners } from './pq-migration.mjs';
+import { addressKind, countPq, ed25519Alone, fileOf, PQ_ACCOUNT_PROGRAMS, readRegistry, SCHEMA, stepAnswers, upgradeSigners } from './pq-migration.mjs';
 
 // Multisigs built from the documented layouts, and an invented post-quantum account program. No network.
 const numbers = Array.from({ length: 255 }, (_, i) => key(i + 1));
@@ -18,6 +18,7 @@ const pqAccount = ({ owner = PROGRAM, nonce = 7, checker = CHECKER, length = 100
   ({ owner, bytes: concatBytes(new Uint8Array(32).fill(nonce), addressBytes(checker), new Uint8Array(length - 64)) });
 
 const VOTE = 2;
+const EXECUTE = 4;
 const ALL = 7;
 const accounts = new Map([...ed.map((a) => [a, null]), [PQ_A, pqAccount()], [PQ_B, pqAccount()], [VAULT, null]]);
 const kindOf = (address) => addressKind(address, accounts.get(address) ?? null, REVIEWED);
@@ -45,26 +46,37 @@ describe('addressKind', () => {
   });
 });
 
-describe('ed25519Reach', () => {
-  const reach = (...args) => ed25519Reach(v4(...args), kindOf);
+describe('ed25519Alone', () => {
+  const alone = (...args) => ed25519Alone(v4(...args), kindOf);
+  const without = (address, permission) => ({ key: address, mask: ALL - permission });
 
-  it('says whether the Ed25519 voters reach the threshold alone', () => {
-    expect(reach(2, [ed[0], ed[1], PQ_A])).toBe('yes');
-    expect(reach(2, [ed[0], PQ_A, PQ_B])).toBe('no');
-    expect(reach(1, [PQ_A])).toBe('no');
+  it('says whether the Ed25519 members can act with nobody else', () => {
+    expect(alone(2, [ed[0], ed[1], PQ_A])).toBe('yes');
+    expect(alone(2, [ed[0], PQ_A, PQ_B])).toBe('no');
+    expect(alone(1, [PQ_A])).toBe('no');
   });
 
-  it('counts only members who may vote, and each address once', () => {
-    expect(reach(2, [ed[0], { key: ed[1], mask: ALL - VOTE }, PQ_A])).toBe('no');
+  it('counts only votes of members who may vote, and each address once', () => {
+    expect(alone(2, [ed[0], without(ed[1], VOTE), PQ_A])).toBe('no');
     const v3 = controllerOfAccount(key(252), { owner: SQUADS_V3, bytes: squadsV3Bytes({ threshold: 2, keys: [ed[0], ed[0], PQ_A] }) });
-    expect(ed25519Reach({ ...v3, members: [...v3.members, v3.members[0]] }, kindOf)).toBe('no');
+    expect(ed25519Alone({ ...v3, members: [...v3.members, v3.members[0]] }, kindOf)).toBe('no');
   });
 
-  it('is not determined when an address that could be anything is the missing vote', () => {
-    expect(reach(2, [ed[0], VAULT, PQ_A])).toBe('not_determined');
-    expect(reach(2, [ed[0], ed[1], VAULT])).toBe('yes');
+  it('asks for someone who may execute too, as Scan does: enough votes alone upgrade nothing', () => {
+    const voters = [without(ed[0], EXECUTE), without(ed[1], EXECUTE)];
+    expect(alone(2, [...voters, PQ_A])).toBe('no');
+    expect(alone(2, [...voters, VAULT, PQ_A])).toBe('not_determined');
+    expect(alone(2, [...voters, { key: ed[2], mask: EXECUTE }, PQ_A])).toBe('yes');
+    expect(upgradeSigners({ kind: 'squads_v4' }, v4(2, [...voters, PQ_A]), kindOf)).toBe('post_quantum_signer_needed');
+  });
+
+  it('is not determined when an address that could be anything is what is missing', () => {
+    expect(alone(2, [ed[0], VAULT, PQ_A])).toBe('not_determined');
+    expect(alone(2, [ed[0], ed[1], VAULT])).toBe('yes');
+    // Whatever stands behind the vault, a post-quantum member has to vote too.
+    expect(alone(3, [ed[0], VAULT, PQ_A])).toBe('no');
     // More approvals than voters: nobody can approve, which no member kind explains.
-    expect(ed25519Reach({ ...v4(1, [ed[0]]), threshold: 2 }, kindOf)).toBe('not_determined');
+    expect(ed25519Alone({ ...v4(1, [ed[0]]), threshold: 2 }, kindOf)).toBe('not_determined');
   });
 });
 
@@ -88,6 +100,10 @@ describe('upgradeSigners and stepAnswers', () => {
   it('never answers that the Ed25519 keys are removed: a member list does not show every way an Ed25519 key can act', () => {
     expect(both(squads, v4(2, [ed[0], PQ_A, PQ_B]))).toEqual(['post_quantum_signer_needed', 'yes,yes,not_determined']);
     expect(both(squads, v4(1, [PQ_A]))).toEqual(['post_quantum_signer_needed', 'yes,yes,not_determined']);
+  });
+
+  it('does not let a config authority without a private key change the answers for members who can act alone', () => {
+    expect(both(squads, v4(2, [ed[0], ed[1]], { configAuthority: VAULT }))).toEqual(['ed25519_keys', 'yes,no,no']);
   });
 
   it('counts a config authority, which can change the members alone', () => {
@@ -127,7 +143,7 @@ describe('countPq', () => {
       multisigs: {
         total: 2,
         with_a_post_quantum_member: 1,
-        ed25519_voters_reach_threshold: { yes: 1, no: 1, not_determined: 0 },
+        ed25519_members_can_act_alone: { yes: 1, no: 1, not_determined: 0 },
         config_authority: { none: 1, ed25519_key: 0, pq_account: 0, other_address: 1 },
       },
       programs: { total: 6, ed25519_keys: 3, post_quantum_signer_needed: 0, not_determined: 2, no_key: 1 },
@@ -154,6 +170,19 @@ describe('countPq', () => {
     // The same counts with one more distinct key: a signer was replaced.
     expect(() => countPq(input({ facts: new Map([['A', v4(2, [ed[3], ed[1], ed[2]])], ['B', b]]) }))).toThrow(changed);
     expect(() => countPq(input({ accounts: new Map() }))).toThrow('was not read');
+  });
+
+  it('cannot see that a signer of one multisig was replaced, and then counts the new one', () => {
+    const swapped = v4(2, [ed[0], ed[1], VAULT]);
+    expect(countPq(input({ facts: new Map([['A', swapped], ['B', b]]) })).keys).toEqual({ total: 5, ed25519_key: 2, pq_account: 2, other_address: 1 });
+  });
+});
+
+describe('fileOf', () => {
+  it('gives a read the lowest slot it was read at and the version of its rules, and puts it at the end of the history', () => {
+    const before = { schema: SCHEMA, read_at: 'earlier' };
+    const read = { schema: SCHEMA, read_at: 'now', slot: 7, atlas_slot: 5, keys: 'counts' };
+    expect(fileOf({ readAt: 'now', slots: [9, 7, 8], atlasSlot: 5, counts: { keys: 'counts' }, history: [before] })).toEqual({ ...read, history: [before, read] });
   });
 });
 

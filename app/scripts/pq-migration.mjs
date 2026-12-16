@@ -8,13 +8,16 @@
 // address of every member, and writes src/data/pq.json. The file holds counts and names no program, multisig or key.
 // Each run adds its counts to `history` in the same file.
 //
-// It writes nothing when an account no longer decodes or no longer derives the upgrade authority, or when a multisig's
-// threshold, members, time lock or config authority differ from atlas.json: the Atlas then has to be built again.
+// It writes nothing when an account no longer decodes or no longer derives the upgrade authority, when a threshold, the
+// number of members or voters, a time lock or the kind of config authority differs from atlas.json, or when the number of
+// distinct signer keys does: the Atlas then has to be built again. A signer replaced by another one can pass, because
+// atlas.json holds no signer keys: the counts then describe the new signer.
 //
 // docs/pq-migration.md gives the rule behind each count and what it does not prove.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isBytes } from '../src/lib/authority/bytes.mjs';
+import { memberKeysToAct } from '../src/lib/authority/classify.mjs';
 import { addrAt, keyKind } from '../src/lib/authority/keys.mjs';
 import { createReaders, createRpc } from '../src/lib/authority/rpc.mjs';
 import { confirmControllers, countsOf, MAINNET_BETA, readAccounts, refuseSignerKeys } from './atlas.mjs';
@@ -23,7 +26,8 @@ import { REGISTRY_PROGRAM_ID, registrationAddress, registrationOf } from './pq-r
 const ATLAS = new URL('../src/data/atlas.json', import.meta.url);
 const OUT = new URL('../src/data/pq.json', import.meta.url);
 
-/** The version of the file's fields and rules. Raise it when a count starts to mean something else. */
+/** The version of the file's fields and rules. Raise it when a count starts to mean something else. Each read in `history`
+ *  keeps the version it was made with. */
 export const SCHEMA = 1;
 
 /**
@@ -35,7 +39,7 @@ export const SCHEMA = 1;
 export const PQ_ACCOUNT_PROGRAMS = Object.freeze([]);
 
 const KINDS = ['ed25519_key', 'pq_account', 'other_address'];
-const REACH = ['yes', 'no', 'not_determined'];
+const ALONE = ['yes', 'no', 'not_determined'];
 const SIGNERS = ['ed25519_keys', 'post_quantum_signer_needed', 'not_determined', 'no_key'];
 // A published plan is stated by a team and a backup key is in `registry`: neither is a count over these reads.
 const STEPS = ['keys_known', 'post_quantum_signer_added', 'ed25519_keys_removed'];
@@ -75,32 +79,34 @@ export function addressKind(address, account, reviewed = PQ_ACCOUNT_PROGRAMS) {
   return kind === 'pda' && isPqAccount(account, reviewed) ? 'pq_account' : 'other_address';
 }
 
-/** Whether the Ed25519 members of a multisig reach its threshold with nobody else's vote. Members without the permission
- *  to vote do not count. 'no' says that a post-quantum member has to vote; when some other address is the one missing, it
- *  is 'not_determined', because an Ed25519 key may stand behind it. */
-export function ed25519Reach({ threshold, members }, kindOf) {
-  const voters = tally(KINDS, [...new Set(members.filter((m) => m.vote).map((m) => m.address))].map(kindOf));
-  if (voters.ed25519_key >= threshold) return 'yes';
-  return voters.other_address === 0 && voters.ed25519_key + voters.pq_account >= threshold ? 'no' : 'not_determined';
+/** Whether the Ed25519 members of a multisig can propose, approve and execute a transaction with nobody else, by the rule
+ *  Scan uses (memberKeysToAct). 'no' says that a post-quantum member has to take part, even if every other address were an
+ *  Ed25519 key; when one of those others is what is missing, it is 'not_determined', because such a key may stand behind it. */
+export function ed25519Alone(facts, kindOf) {
+  const canAct = (...kinds) => memberKeysToAct({ ...facts, members: facts.members.map((m) => ({ ...m, kind: kinds.includes(kindOf(m.address)) ? 'single_key' : null })) }) !== null;
+  if (canAct('ed25519_key')) return 'yes';
+  return canAct(...KINDS) && !canAct('ed25519_key', 'other_address') ? 'no' : 'not_determined';
 }
 
 /** What signs as a multisig's config authority: 'none' without one, or with one no key can sign for. */
 const configKind = ({ configAuthority: config }, kindOf) => (!config || config.kind === 'burned' ? 'none' : kindOf(config.address));
 
 /** Who can approve an upgrade of a program. `facts`: its controller as read now, when the Atlas has one. An Ed25519 config
- *  authority can change the members and the threshold alone, so it counts like enough Ed25519 votes. */
+ *  authority can change the members and the threshold alone, so it counts like Ed25519 members that can act alone. One
+ *  without a private key does not change the answer for members that can: they approve today, whoever could replace them. */
 export function upgradeSigners({ kind }, facts, kindOf) {
   if (kind === 'none') return 'no_key';
   if (kind === 'key') return 'ed25519_keys';
   if (!facts?.members) return 'not_determined';
-  const reach = ed25519Reach(facts, kindOf);
+  const alone = ed25519Alone(facts, kindOf);
   const config = configKind(facts, kindOf);
-  if (reach === 'yes' || config === 'ed25519_key') return 'ed25519_keys';
-  return reach === 'no' && config !== 'other_address' ? 'post_quantum_signer_needed' : 'not_determined';
+  if (alone === 'yes' || config === 'ed25519_key') return 'ed25519_keys';
+  return alone === 'no' && config !== 'other_address' ? 'post_quantum_signer_needed' : 'not_determined';
 }
 
-/** The answers to the three steps that can be read from the chain, for one program. Only accounts that may vote count: a
- *  member that can only create or execute transactions approves nothing. */
+/** The answers to the three steps that can be read from the chain, for one program. Whether the keys are known and whether
+ *  one is post-quantum is asked of the members that may vote: a member that can only create or execute transactions approves
+ *  nothing, and neither does the config authority. countPq counts the config authorities on their own. */
 export function stepAnswers(control, facts, kindOf) {
   const signers = upgradeSigners(control, facts, kindOf);
   if (signers === 'no_key') return { keys_known: 'does_not_apply', post_quantum_signer_added: 'does_not_apply', ed25519_keys_removed: 'does_not_apply' };
@@ -146,13 +152,20 @@ export function countPq({ atlas, facts, accounts, registry, reviewed = PQ_ACCOUN
     multisigs: {
       total: multisigs.length,
       with_a_post_quantum_member: multisigs.filter((f) => f.members.some((m) => kindOf(m.address) === 'pq_account')).length,
-      ed25519_voters_reach_threshold: tally(REACH, multisigs.map((f) => ed25519Reach(f, kindOf))),
+      ed25519_members_can_act_alone: tally(ALONE, multisigs.map((f) => ed25519Alone(f, kindOf))),
       config_authority: tally(['none', ...KINDS], multisigs.map((f) => configKind(f, kindOf))),
     },
     programs: { total: rows.length, ...tally(SIGNERS, rows.map((row) => upgradeSigners(...row))) },
     steps: Object.fromEntries(STEPS.map((step) => [step, tally(ANSWERS, answers.map((a) => a[step]))])),
     registry,
   };
+}
+
+/** The whole file: this read, then every read so far with this one at the end. `slots`: those its accounts were read at;
+ *  the read gets the lowest, because nothing in it is older than that. */
+export function fileOf({ readAt, slots, atlasSlot, counts, history }) {
+  const read = { schema: SCHEMA, read_at: readAt, slot: Math.min(...slots), atlas_slot: atlasSlot, ...counts };
+  return { ...read, history: [...history, read] };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -187,12 +200,12 @@ async function main() {
   const signers = await readAccounts(readers, [...new Set([...members, ...configs])]);
 
   const counts = countPq({ atlas, facts, accounts: signers.accounts, registry: await readRegistry(readers, members) });
-  const read = { read_at: readAt, slot: Math.min(groups.slot, signers.slot), atlas_slot: atlas.slot, ...counts };
-  const text = `${JSON.stringify({ schema: SCHEMA, ...read, history: [...history, read] }, null, 1)}\n`;
+  const file = fileOf({ readAt, slots: [groups.slot, signers.slot], atlasSlot: atlas.slot, counts, history });
+  const text = `${JSON.stringify(file, null, 1)}\n`;
   refuseSignerKeys(text, facts, new Set());
   writeFileSync(OUT, text);
   console.log(`Wrote ${fileURLToPath(OUT)}`);
-  console.log(JSON.stringify(read, null, 1));
+  console.log(JSON.stringify(file.history.at(-1), null, 1));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
