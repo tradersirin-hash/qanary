@@ -36,6 +36,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - Qanary Weekly at `/weekly`: what changed between two reads of the listed programs, which of those changes reach more than one protocol, and the dated news on the move to post-quantum signatures, each with its source. The first issue covers 7 November to 17 December 2026. `app/scripts/weekly-post.mjs` prints the texts for X and Telegram from the same data, and `docs/weekly.md` says how an issue is made. (19d2958, 6cec2b2)
 - The Atlas covers 50 protocols and 110 programs instead of 25 and 62, read on 17 December 2026. `docs/readiness/inputs-2026-12.json` holds the new list with a source for every program, and says which protocols were passed over and why. Programs that are new on the list have no earlier read, and every count of what changed leaves them out. `/follow` in Watch and the migration page cover the same list. The census of November 2026 stays as it was published. (fc69073)
 - The search for published plans counts proposals that a team still discusses on their own, and not as plans. The search of 17 December 2026 covers the protocols that are new on the Atlas and keeps the answers of the day before for the others. It found no plan and one open proposal. (fc69073)
+- The Watch, migration and Readiness pages have a title, description and image of their own when their link is shared. The site has a `robots.txt` and a `sitemap.xml` that lists every page; both addresses gave the home page before. (372b66c)
 
 ### Changed
 
