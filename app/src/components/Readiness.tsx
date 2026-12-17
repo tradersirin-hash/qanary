@@ -5,8 +5,9 @@ import { Link, PATHS } from '../lib/router';
 import { HOW_WE_KNOW } from './HowWeKnow';
 import { ArrowUpRight } from './icons';
 import { Callout, Card, cn, DotList, rich, Section, Stat, StatGrid } from './ui';
+import { WhatChanged } from './WhatChanged';
 
-const H2 = 'text-xl font-semibold tracking-tight';
+const H2 = 'text-2xl font-semibold tracking-[-0.037em]';
 const PROSE = 'max-w-3xl text-sm leading-6 text-fg-muted';
 const EXTERNAL = 'inline-flex items-center gap-1 font-medium text-canary hover:underline';
 
@@ -82,6 +83,8 @@ export function Readiness() {
       title={t('censusTitle')}
       sub={t('censusSub', { programs: c.programs, protocols: c.protocols, tokens: c.tokens, readAt: c.readAt, slot: c.slot })}
     >
+      <WhatChanged />
+
       <h2 className={H2}>{t('censusSummaryTitle')}</h2>
       {/* Five cells: in two columns the last one spans the row, so the grid's divider color never shows as an empty cell. */}
       <StatGrid className="mt-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">

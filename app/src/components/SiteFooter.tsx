@@ -3,7 +3,7 @@ import { RECORD } from '../data/qday';
 import type { Cluster } from '../lib/cluster';
 import { BOUNTY_PROGRAM_ID, CANARY_CLUSTER, CANARY_KEY_ID, VAULT_CLUSTER, VAULT_PROGRAM_ID } from '../lib/constants';
 import { explorer, REPO_URL, STANDARDS, TELEGRAM_URL, X_URL } from '../lib/links';
-import { ArrowUpRight } from './icons';
+import { ArrowUpRight, Mark } from './icons';
 import { AddressChip } from './ui';
 
 const PROGRAMS: { label: Key; id: string; cluster: Cluster }[] = [
@@ -19,11 +19,11 @@ const LINK = 'inline-flex items-center gap-1 text-fg-muted hover:text-canary';
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-ink-2">
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="q-wrap py-14">
+        <div className="grid gap-10 lg:grid-cols-[1.2fr_1.1fr_0.9fr]">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <img src="/qanary.svg" alt="" width={28} height={28} className="h-7 w-7" />
+              <Mark className="h-8 w-8 text-canary" />
               <span className="text-[17px] font-semibold tracking-[-0.02em]">Qanary</span>
             </div>
             <p className="mt-2 text-sm text-fg-muted">{t('tagline')}</p>

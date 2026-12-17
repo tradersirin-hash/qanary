@@ -13,10 +13,10 @@ describe('Roadmap page', () => {
   it('shows the plan: Scan, the Atlas, the census, Watch, the canary and the vault, with their default phases', () => {
     for (const k of [
       'roadScanTitle', 'roadScanBody', 'roadCensusTitle', 'roadCensusBody', 'roadWatchTitle', 'roadWatchBody', 'roadCanaryTitle', 'roadCanaryBody',
-      'roadVaultTitle', 'roadVaultBody', 'phaseLive', 'phaseBuilt', 'phaseDevnet', 'phasePaused',
+      'roadVaultTitle', 'roadVaultBody', 'phaseLive', 'phaseBeta', 'phaseDevnet', 'phasePaused',
     ] as Key[]) expect(text, k).toContain(t(k));
     const phases = [...html.matchAll(/<li class="flex">(.*?)<\/li>/g)].map(([, card]) => textOf(card.replace(/<h2.*/, '')));
-    expect(phases).toEqual(['01Live', '02Live', '03Live', '04Built, not running', '05Devnet', '06Paused']);
+    expect(phases).toEqual(['01Live', '02Live', '03Live', '04Closed beta', '05Devnet', '06Paused']);
   });
 
   it('has an entry for the Atlas, with its count and day from the data, that names the migration page as the header does', () => {

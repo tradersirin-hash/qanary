@@ -59,8 +59,8 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 const BTN_VARIANT = {
-  primary: 'bg-canary text-ink shadow-glow hover:bg-canary-hover',
-  secondary: 'border border-line-strong bg-panel-2 text-fg hover:border-fg-subtle hover:bg-white/[0.05]',
+  primary: 'bg-canary text-ink hover:bg-canary-hover',
+  secondary: 'border border-line-strong bg-panel-2 text-fg hover:border-[#8c7933]',
   ghost: 'text-fg-muted hover:bg-white/[0.04] hover:text-fg',
   danger: 'bg-danger/15 text-red-200 ring-1 ring-inset ring-danger/30 hover:bg-danger/25',
 };
@@ -100,7 +100,7 @@ export function Card({ children, accent = false, className }: { children: ReactN
   return (
     <div
       className={cn(
-        'relative rounded-card border border-line bg-panel p-5 shadow-card sm:p-6',
+        'q-panel',
         accent &&
           'before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-canary/50 before:to-transparent',
         className,
@@ -144,7 +144,6 @@ export function Callout({
 
 export function Section({
   id,
-  index,
   eyebrow,
   title,
   sub,
@@ -152,7 +151,6 @@ export function Section({
   children,
 }: {
   id: string;
-  index?: string;
   eyebrow: string;
   title: string;
   sub?: string;
@@ -162,22 +160,14 @@ export function Section({
   // Each Section is a whole page, so its title is the page's h1 (focused by App after client-side navigation).
   return (
     <section id={id} aria-labelledby={`${id}-title`}>
-      <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-14 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
-        <div className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-2xl">
-            <p className="flex items-center gap-3 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-canary">
-              {index && <span className="text-fg-subtle">{index}</span>}
-              <span aria-hidden className="h-px w-8 bg-canary/40" />
-              {eyebrow}
-            </p>
-            <h1
-              id={`${id}-title`}
-              tabIndex={-1}
-              className="mt-4 text-3xl font-semibold tracking-[-0.025em] text-balance focus:outline-hidden sm:text-4xl"
-            >
+      <div className="q-wrap q-stage">
+        <div className="q-intro">
+          <div>
+            <p className="q-eyebrow">{eyebrow}</p>
+            <h1 id={`${id}-title`} tabIndex={-1} className="q-title focus:outline-hidden">
               {title}
             </h1>
-            {sub && <p className="mt-4 text-[15px] leading-7 text-fg-muted text-pretty">{sub}</p>}
+            {sub && <p className="q-sub text-pretty">{sub}</p>}
           </div>
           {aside}
         </div>
@@ -196,7 +186,7 @@ export const INLINE_LINK = 'font-medium text-canary hover:underline';
 export function Part({ id, title, sub, className = 'mt-16', children }: { id: string; title: string; sub?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className={className}>
-      <h2 id={`${id}-heading`} tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-hidden">
+      <h2 id={`${id}-heading`} tabIndex={-1} className="text-2xl font-semibold tracking-[-0.037em] focus:outline-hidden">
         {title}
       </h2>
       {sub && <p className={cn('mt-3', PROSE)}>{sub}</p>}
@@ -227,7 +217,7 @@ export function Stat({
   return (
     <div className={cn('min-w-0 bg-ink-2 p-4', className)}>
       <dt className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle">{label}</dt>
-      <dd className={cn('mt-1.5 min-w-0 tabular-nums', valueClass ?? 'font-mono text-2xl font-medium text-fg')}>{value}</dd>
+      <dd className={cn('mt-1.5 min-w-0 tabular-nums', valueClass ?? 'text-3xl font-medium tracking-[-0.035em] text-canary')}>{value}</dd>
       {foot && <dd className="mt-1 text-xs leading-5 text-fg-subtle">{foot}</dd>}
     </div>
   );
@@ -328,59 +318,6 @@ export function LiveTag({ label }: { label: string }) {
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-safe" />
       {label}
     </span>
-  );
-}
-
-const WASH: Record<Tone, string> = {
-  bad: 'from-danger/[0.08]',
-  warn: 'from-caution/[0.07]',
-  good: 'from-safe/[0.06]',
-  info: 'from-info/[0.06]',
-  muted: 'from-white/[0.03]',
-};
-const TILE: Record<Tone, string> = {
-  bad: 'bg-danger/10 text-danger ring-danger/30',
-  warn: 'bg-caution/10 text-caution ring-caution/30',
-  good: 'bg-safe/10 text-safe ring-safe/25',
-  info: 'bg-info/10 text-info ring-info/25',
-  muted: 'bg-white/5 text-fg-muted ring-white/10',
-};
-
-export function ResultHeader({
-  title,
-  address,
-  href,
-  tone,
-  verdict,
-  vars,
-}: {
-  title: Key;
-  address: string;
-  href: string;
-  tone: Tone;
-  verdict: Key;
-  /** Fills the verdict's slots, such as {m} and {n} in a multisig label. */
-  vars?: Record<string, string | number>;
-}) {
-  const Icon = toneIcon[tone];
-  return (
-    <div
-      className={cn(
-        '-mx-5 -mt-5 mb-5 flex flex-wrap items-center justify-between gap-4 rounded-t-card border-b border-line bg-linear-to-r to-transparent px-5 py-4 sm:-mx-6 sm:-mt-6 sm:px-6',
-        WASH[tone],
-      )}
-    >
-      <div className="flex min-w-0 items-center gap-3">
-        <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset', TILE[tone])}>
-          <Icon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle">{t(title)}</h2>
-          <AddressChip value={address} href={href} />
-        </div>
-      </div>
-      <Badge tone={tone} label={verdict} vars={vars} size="lg" />
-    </div>
   );
 }
 

@@ -1,24 +1,24 @@
 @import "tailwindcss";
+@import "./studio.css";
 
 @theme {
   /* surfaces */
-  --color-ink: #0b0d10;
-  --color-ink-2: #0e1115;
-  --color-panel: #12161c;
-  --color-panel-2: #181d25;
-  --color-line: #232a33;          /* decorative borders, dividers only */
-  --color-line-strong: #323b47;   /* secondary-button borders, timeline rules, meter ticks */
-  --color-field: #5a6473;         /* form-field edges: 3.25:1 ink, 3.03:1 panel */
+  --color-ink: #090a0c;
+  --color-ink-2: #0e0f12;
+  --color-panel: #131418;
+  --color-panel-2: #181a1f;
+  --color-line: #2c2e34;          /* decorative borders, dividers only */
+  --color-line-strong: #3d3f47;   /* secondary-button borders, timeline rules, meter ticks */
+  --color-field: #66686f;         /* form-field edges: 3.56:1 ink, 3.34:1 panel */
 
   /* text */
-  --color-fg: #eceef2;            /* 15.6:1 on panel */
-  --color-fg-muted: #a1a9b5;      /* body copy, 7.65:1 on panel */
-  --color-fg-subtle: #8a93a1;     /* small labels, footnotes, placeholders: 5.85:1 panel, 5.45:1 panel-2 */
+  --color-fg: #f6f6f5;            /* 17.2:1 on panel */
+  --color-fg-muted: #aeb0b7;      /* body copy, 8.57:1 on panel */
+  --color-fg-subtle: #95979f;     /* small labels, footnotes, placeholders: 6.37:1 panel, 5.97:1 panel-2 */
 
   /* brand (never used for warnings) */
-  --color-canary: #ffd23f;
-  --color-canary-hover: #ffdc66;
-  --color-beak: #ff8a00;
+  --color-canary: #ffda43;
+  --color-canary-hover: #ffe577;
 
   /* semantic */
   --color-danger: #ff6b6b;
@@ -32,15 +32,11 @@
 
   /* shape + depth */
   --radius-card: 1.125rem;
-  --shadow-card: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.6);
-  --shadow-glow: 0 0 0 1px rgb(255 210 63 / 0.35), 0 8px 28px -8px rgb(255 210 63 / 0.45);
 
   /* motion (always used behind motion-safe:) */
-  --animate-sweep: sweep 6s linear infinite;
   --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-chain: chain 3.2s ease-in infinite; /* P1 vault art */
 
-  @keyframes sweep { to { transform: rotate(360deg); } }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   @keyframes chain {
     0% { transform: translateY(-100%); opacity: 0; }
@@ -51,19 +47,19 @@
 
 @layer base {
   /* No smooth scrolling: each page opens at its top instead of gliding there from the previous page.
-     Below xl the sticky header has a second row (page links), so focused elements need more clearance. */
+     The padding keeps a section a link opens, and a focused element, clear of the sticky header. */
   html {
     color-scheme: dark;
-    scroll-padding-top: 9rem;
-    @variant xl {
-      scroll-padding-top: 5rem;
-    }
+    scroll-padding-top: 6.5rem;
   }
   body {
     @apply bg-ink font-sans text-fg antialiased;
+    background-image: radial-gradient(ellipse at 72% 45%, rgb(24 22 15 / 0.47), transparent 49%);
+    background-size: 100% 675px;
+    background-repeat: no-repeat;
   }
   ::selection {
-    background: rgb(255 210 63 / 0.28);
+    background: rgb(255 218 67 / 0.28);
     color: #fff;
   }
   :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {

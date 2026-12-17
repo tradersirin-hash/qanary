@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import appSource from '../App.tsx?raw';
+import headerSource from './SiteHeader.tsx?raw';
 import { CANARY_KEY_ID } from '../lib/constants';
 import type { WalletState } from '../lib/useWallet';
 import { WalletBar } from './WalletBar';
@@ -31,9 +32,8 @@ describe('header wallet bar', () => {
     expect([...appSource.matchAll(/<(\w+) w=\{wallet\}/g)].map((m) => m[1])).toEqual(['WalletBar', 'VaultPanel', 'CanaryPanel']);
   });
 
-  it('keeps the page links in their own row until xl, where the header has room for them and a connected wallet', () => {
-    const src = appSource.replace(/\r\n/g, '\n');
-    expect(src).toContain('<nav aria-label={t(\'navLabel\')} className="hidden xl:block">');
-    expect(src).toMatch(/<nav aria-label=\{t\('navLabel'\)\} className="border-t border-line\/60 xl:hidden">/);
+  it('stays outside the page links, which a phone folds into a menu', () => {
+    expect(headerSource.replace(/\r\n/g, '\n')).toMatch(/<\/nav>\n\s+\{children\}\n\s+<button\s+ref=\{menuButton\}/);
+    expect(appSource).toMatch(/<SiteHeader route=\{route\} onHome=[^\n]+>\s+\{walletCluster && \(/);
   });
 });

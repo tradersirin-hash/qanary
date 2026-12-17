@@ -10,6 +10,7 @@ export const PATHS = {
   vault: '/vault',
   bounty: '/bounty',
   qday: '/qday',
+  watch: '/watch',
   roadmap: '/roadmap',
 } as const;
 export type Page = keyof typeof PATHS;
@@ -69,6 +70,18 @@ const currentPath = () => window.location.pathname;
 export function useRoute(): Route {
   return parseRoute(useSyncExternalStore(subscribe, currentPath));
 }
+
+function subscribeHash(onChange: () => void) {
+  const stop = subscribe(onChange);
+  window.addEventListener('hashchange', onChange);
+  return () => {
+    stop();
+    window.removeEventListener('hashchange', onChange);
+  };
+}
+
+/** The URL's fragment, for a page that keeps a place in it (the Atlas map). */
+export const useHash = (): string => useSyncExternalStore(subscribeHash, () => window.location.hash, () => '');
 
 /** The id of the page section a fragment names (#how-we-know); null for none and for a scan link's #a=. */
 export function sectionId(hash: string): string | null {

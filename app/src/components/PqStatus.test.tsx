@@ -88,7 +88,9 @@ describe('Solana post-quantum migration status (/qday)', () => {
     expect(chain).toBeGreaterThan(0);
     expect(sources).toBeGreaterThan(chain);
     expect(page.indexOf(html)).toBeGreaterThan(sources);
-    expect(page.match(/<h2 /g)).toHaveLength(2);
+    // The dashboard above them repeats the read in four panels.
+    expect(page.slice(0, chain).match(/<h2 /g)).toHaveLength(4);
+    expect(page.slice(chain).match(/<h2 /g)).toHaveLength(2);
   });
 
   it('keeps the record and the odds that the home strip shows', () => {

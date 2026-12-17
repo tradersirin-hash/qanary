@@ -1,0 +1,94 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { t } from '../copy';
+import { ATLAS, GROUPS, PROGRAMS, protocolsOn } from '../data/atlas';
+import { textOf } from '../testText';
+import { sharedPrograms } from './atlasFacts';
+import { changeKinds, changeText, firstProgram, mapHash, placeOf, programName, shortName, startPlace, wirePath } from './atlasMap';
+import { ProgramHistory } from './ProgramHistory';
+import { ProtocolMap } from './ProtocolMap';
+
+describe('names for the map', () => {
+  it('leave out the word program and give a staked SOL its token, and stay unique within a protocol', () => {
+    for (const p of ATLAS.programs) expect(programName(p)).not.toMatch(/ program\b/);
+    expect(shortName({ name: 'Helius Staked SOL (hSOL)' })).toBe('hSOL');
+    expect(shortName({ name: 'Kamino' })).toBe('Kamino');
+    expect(new Set(ATLAS.protocols.map(shortName)).size).toBe(ATLAS.protocols.length);
+    for (const p of ATLAS.protocols) expect(new Set(p.programs.map((x) => programName(PROGRAMS.get(x.id)!))).size, p.name).toBe(p.programs.length);
+  });
+});
+
+describe('a place on the map', () => {
+  it('survives the trip through the URL, for every program of every protocol', () => {
+    for (const protocol of ATLAS.protocols)
+      for (const { id } of protocol.programs) expect(placeOf(mapHash(protocol.slug, id))).toEqual({ protocol, program: PROGRAMS.get(id) });
+  });
+
+  it('opens a protocol at its own first program when the fragment names another one or none', () => {
+    const [a, b] = ATLAS.protocols;
+    const foreign = b.programs.find((x) => !a.programs.some((y) => y.id === x.id))!;
+    for (const hash of [`#map=${a.slug}`, mapHash(a.slug, foreign.id)]) expect(placeOf(hash)).toEqual({ protocol: a, program: firstProgram(a) });
+  });
+
+  it('is not named by any other fragment', () => {
+    for (const hash of ['', '#', `#${ATLAS.protocols[0].slug}`, '#atlas-lookup', '#map=', '#map=nobody', `#a=${ATLAS.programs[0].id}`, '#map=<b>']) expect(placeOf(hash), hash).toBeNull();
+  });
+
+  it('starts at the program most protocols rely on, at the protocol that runs it', () => {
+    const { program, protocol } = startPlace();
+    expect(program).toBe(sharedPrograms()[0].program);
+    expect(protocol.programs.find((x) => x.id === program.id)?.relation).toBe('own');
+  });
+});
+
+describe('the map', () => {
+  const place = startPlace();
+  const html = renderToStaticMarkup(<ProtocolMap place={place} go={() => {}} />);
+  const text = textOf(html);
+
+  it('shows every program of the protocol, and every other protocol on the chosen one', () => {
+    for (const { id } of place.protocol.programs) expect(text).toContain(programName(PROGRAMS.get(id)!));
+    const peers = protocolsOn(place.program.id).filter((p) => p !== place.protocol);
+    expect(html.match(/q-peer"/g)).toHaveLength(peers.length);
+    for (const p of peers) expect(html).toContain(`title="${p.name}"`);
+    expect(text).toContain(t('mapLinked', { n: peers.length + 1 }));
+  });
+
+  it('marks one program as chosen and says what a link does not mean', () => {
+    expect(html.match(/aria-pressed="true" class="q-choice"/g)).toHaveLength(1);
+    expect(text).toContain(t('mapFoot'));
+  });
+
+  it('draws a line from the right edge to the left one, and on a phone down a rail beside the boxes', () => {
+    const from = { left: 0, top: 0, width: 100, height: 40 };
+    expect(wirePath(from, { left: 200, top: 100, width: 100, height: 40 }, false, true)).toBe('M100 20 C150 20 150 120 200 120');
+    expect(wirePath(from, { left: 0, top: 90, width: 100, height: 40 }, true, false)).toBe('M50 40 C50 65 50 65 50 90');
+    expect(wirePath(from, { left: 45, top: 140, width: 50, height: 40 }, true, true)).toMatch(/^M50 40 v10 .* V148 Q20 160 32 160 H45$/);
+  });
+});
+
+describe('what changed on a program', () => {
+  it('adds up to the totals of the data', () => {
+    const of = (kind: string) => ATLAS.programs.filter((p) => (changeKinds(p) as string[]).includes(kind));
+    expect(of('redeployed')).toHaveLength(ATLAS.totals.programs_redeployed);
+    expect(of('authority')).toHaveLength(ATLAS.totals.programs_with_a_new_authority);
+    expect(new Set(of('signers').map((p) => p.control.group)).size).toBe(ATLAS.totals.groups_with_changed_signers);
+  });
+
+  it('never calls an undetermined change no change', () => {
+    for (const p of ATLAS.programs) {
+      const text = changeText(p);
+      const group = p.control.group ? GROUPS.get(p.control.group) : undefined;
+      if (group?.before && group.signers_changed === null) expect(text).toContain(t('histUnknownSigners'));
+      expect(text === t('histNothing')).toBe(p.changes !== null && changeKinds(p).length === 0 && !(group?.before && group.signers_changed === null));
+    }
+    expect(changeText({ ...ATLAS.programs[0], changes: null })).toBe(t('histNew'));
+  });
+
+  it('is listed with the changed programs first', () => {
+    const html = renderToStaticMarkup(<ProgramHistory />);
+    expect(html.match(/<li class="q-record">/g)).toHaveLength(8);
+    expect(textOf(html)).toContain(t('histMore', { n: ATLAS.programs.length }));
+    expect(textOf(html)).not.toContain(t('histNothing'));
+  });
+});

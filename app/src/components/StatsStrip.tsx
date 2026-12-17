@@ -22,9 +22,9 @@ function ClusterFoot() {
 
 function Cell({ label, value, foot }: { label: string; value: ReactNode; foot: ReactNode }) {
   return (
-    <div className="min-w-0 bg-ink-2 px-5 py-6 sm:px-6">
+    <div className="min-w-0 bg-ink-2 px-4 py-5 sm:px-6 sm:py-6">
       <dt className="text-xs leading-5 text-fg-subtle">{label}</dt>
-      <dd className="mt-2 font-mono text-2xl font-medium tabular-nums text-fg">{value}</dd>
+      <dd className="mt-2 font-mono text-lg font-medium tabular-nums text-fg sm:text-2xl">{value}</dd>
       <dd className="mt-2">{foot}</dd>
     </div>
   );
@@ -60,8 +60,8 @@ export function StatsStrip({ view }: { view: CanaryView }) {
   const poolValue = view.kind === 'loading' ? <Skeleton className="h-8 w-28" /> : live ? `${amount(Number(live.pool) / 1e9)} SOL` : '–';
 
   return (
-    <section aria-label={t('statusStripLabel')} className="border-y border-line bg-ink-2/80">
-      <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-px bg-line md:grid-cols-4">
+    <section aria-label={t('statusStripLabel')} className="q-wrap pb-14">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
         <Cell label={t('statCanary')} value={canaryValue} foot={foot} />
         <Cell label={t('statPool')} value={poolValue} foot={foot} />
         <Cell

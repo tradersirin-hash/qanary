@@ -123,7 +123,8 @@ describe('SolanaResult', () => {
       });
 
       it('lists what it does not cover exactly when there is something', () => {
-        expect(count(html, '<h3')).toBe(coverageNotes(report).length > 0 ? 2 : 1);
+        // Under the axes: what was read, what to do, and what is not covered, each in a panel with an h2.
+        expect(count(html, '<h2')).toBe(coverageNotes(report).length > 0 ? 3 : 2);
         expect(text.includes(t('covTitle'))).toBe(coverageNotes(report).length > 0);
         expect(text).toContain(t('actTitle'));
       });
@@ -158,8 +159,8 @@ describe('SolanaResult', () => {
 
   it('heads a program-derived wallet program-controlled, with its controller not identified', () => {
     const text = textOf(render(CARDS[2][1]));
-    // The header badge follows the title and the address chip; it was "No private key" before.
-    expect(text).toMatch(/^Solana wallet\S+Program-controlledWho controls it/);
+    // The head: the title, the address chip, the time of the read and the verdict; it was "No private key" before.
+    expect(text).toMatch(/^Scan report · Solana mainnetSolana wallet\S+Read 2026-11-23 14:05 UTCProgram-controlledWho controls it/);
     expect(text).toContain('verified on-chain · controller not identified');
     expect(text).toContain(t('covPdaNotIdentified'));
     expect(text).toContain(t('codeCheckBound'));

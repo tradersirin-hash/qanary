@@ -107,14 +107,15 @@ describe('scan copy', () => {
     for (const key of KEYS) expect(t(key), key).not.toMatch(/picked Falcon|Falcon (was|has been) (picked|chosen|selected)/i);
   });
 
-  it('calls the monitoring pilot Qanary Watch, built for a closed pilot beta that is not running yet', () => {
+  it('calls the monitor Qanary Watch, a closed beta that answers invited chats only', () => {
     expect(t('roadWatchTitle')).toBe('Qanary Watch');
-    expect(t('roadWatchBody')).toMatch(/Built for a closed pilot beta, not open to the public; the pilot is not running yet\.$/);
-    expect(t('phaseBuilt')).toBe('Built, not running');
-    // Watch v0.1 is not deployed: nothing may say a pilot runs today.
-    for (const key of KEYS.filter((k) => /^(road|model|phase|funding)/.test(k))) {
-      expect(t(key), key).not.toMatch(/in a closed pilot|pilot is running|^closed pilot$/i);
-    }
+    expect(t('roadWatchBody')).toMatch(/It runs as a closed beta and answers invited chats only; it is not open to the public\.$/);
+    expect(t('phaseBeta')).toBe('Closed beta');
+    expect(t('botStatus')).toBe('Closed beta');
+    expect(t('botBody')).toMatch(/It is in a closed beta and answers invited chats only\.$/);
+    // Nothing may say that anyone can use the bot, or that the list on the page sends alerts.
+    for (const key of KEYS.filter((k) => /^(road|phase|funding|list|bot)/.test(k))) expect(t(key), key).not.toMatch(/open beta|public beta|free for everyone|anyone can use|we will alert|get alerts/i);
+    expect(t('listNote')).toContain('It sends no alerts.');
   });
 });
 

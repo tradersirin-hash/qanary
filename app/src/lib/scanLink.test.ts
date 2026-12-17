@@ -97,13 +97,20 @@ describe('opening the scanner page', () => {
     expect(src).not.toContain('writeQuery(lastScanned.current)');
   });
 
-  it('App opens the scanner page at the result when a link on another page brings an address, and at its top otherwise', () => {
+  it('App shows a report in place of the form: at its top, with the focus on its title, also when the page is opened again', () => {
     const src = appSource.replace(/\r\n/g, '\n');
-    const effect = src.match(/if \(showSection\(window\.location\.hash\) \|\| firstLoad\) return;\n([\s\S]*?)\n {2}\}, \[route\]\);/)?.[1];
-    expect(effect).toMatch(
-      /if \(route === 'home' && readQuery\(\)\) resultBox\.current\?\.scrollIntoView\(\{ block: 'start', behavior: 'instant' \}\);\n\s+else window\.scrollTo\(\{ top: 0, left: 0, behavior: 'instant' \}\);/,
-    );
-    expect(src).toMatch(/<div ref=\{resultBox\} [^>]*aria-busy=\{loading\}>\n\s+\{loading && !result && <ResultSkeleton/);
+    const opened = src.match(/if \(showSection\(window\.location\.hash\) \|\| firstLoad\) return;\n([\s\S]*?)\n {2}\}, \[route\]\);/)?.[1];
+    expect(opened).toMatch(/toTop\(\);\n\s+const heading = \(route === 'home' && document\.getElementById\(REPORT_TITLE\)\) \|\| document\.getElementById\(meta\.heading\);/);
+    const done = src.match(/useLayoutEffect\(\(\) => \{\n {4}if \(!result [^\n]+\n([\s\S]*?)\n {2}\}, \[result\]\);/)?.[1];
+    expect(done).toContain('toTop();');
+    expect(done).toContain('document.getElementById(REPORT_TITLE)?.focus({ preventScroll: true });');
+    expect(src).toContain('<div hidden={result !== null}>');
+  });
+
+  it('App makes a scan a step in the history and closes the report when Back takes its address away', () => {
+    const src = appSource.replace(/\r\n/g, '\n');
+    expect(src.match(/writeQuery\([^)\n]*, true\)/g)).toEqual(['writeQuery(detected.value, true)', "writeQuery('', true)"]);
+    expect(src).toMatch(/if \(next\) void scan\(next\);\n\s+else if \(!window\.location\.hash\) reset\(\);/);
   });
 });
 

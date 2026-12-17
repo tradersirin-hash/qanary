@@ -1,15 +1,19 @@
-import { Fragment, useId, type ReactNode } from 'react';
+import { Fragment, useId } from 'react';
 import { t, type Key } from '../copy';
 import { RECORD } from '../data/qday';
 import { bigintText, decimalText, usd, utcMinute } from '../lib/format';
 import type { Lockup, ReadInfo, TokenValue } from '../lib/solana';
-import { Check, Info } from './icons';
-import { Callout, DotList } from './ui';
+import { Link, PATHS } from '../lib/router';
+import { ArrowRight, Check, Info } from './icons';
+import type { ControllerFacts } from './report';
+import { Quorum } from './ReportHead';
+import { Callout, cn, DotList } from './ui';
 import {
   CONTROL_LABEL,
   COVERAGE_LINE,
   EVIDENCE_LABEL,
   QUANTUM_LINE,
+  QUANTUM_WORD,
   sourceParts,
   timeLockLine,
   type CardVerdict,
@@ -46,32 +50,58 @@ export function DecidingMark() {
   );
 }
 
-/** Who controls it, its quantum exposure, the controller's time lock and the Today line. Stacked on phones, label
- *  beside value from sm up. */
-export function VerdictAxes({ verdict, rowLabel }: { verdict: CardVerdict; rowLabel?: Key }) {
-  const label = t(CONTROL_LABEL[verdict.control], verdict.counts);
-  const rows: [Key, ReactNode][] = [
-    [
-      'axisControl',
-      <>
-        <span className="font-medium text-fg">{rowLabel ? t('axisControlRow', { row: t(rowLabel), label }) : label}</span>
-        <span className="mt-0.5 block">
-          <EvidenceTag evidence={verdict.evidence} />
-        </span>
-      </>,
-    ],
-    ['axisQuantum', t(QUANTUM_LINE[verdict.quantum], verdict.keys !== undefined ? { k: verdict.keys } : undefined)],
+/** The two axes, each in its own panel: who controls it, with the controller's time lock, and its quantum exposure. The
+ *  Today line has a smaller panel under the second one. */
+export function VerdictAxes({ verdict, rowLabel, controller }: { verdict: CardVerdict; rowLabel?: Key; controller?: ControllerFacts | null }) {
+  const { counts, today } = verdict;
+  const lines: [Key, string | number][] = [
+    ...(controller ? [['repController', controller.name] as [Key, string]] : []),
+    ...(counts ? [['repApprovals', t('censusOf', { n: counts.m, total: counts.n })] as [Key, string]] : []),
+    ...(controller && controller.voters !== null ? [['repVoting', controller.voters] as [Key, number]] : []),
+    ...(controller ? [['repMembers', controller.members] as [Key, number]] : []),
+    ...(verdict.timeLock ? [['axisTimeLock', t(...timeLockLine(verdict.timeLock))] as [Key, string]] : []),
   ];
-  if (verdict.timeLock) rows.push(['axisTimeLock', t(...timeLockLine(verdict.timeLock))]);
-  if (verdict.today) rows.push(['axisToday', t(verdict.today, { bits: RECORD.bits, target: RECORD.targetBits })]);
+  const word = QUANTUM_WORD[verdict.quantum];
   return (
-    <dl className="space-y-3">
-      {rows.map(([term, value]) => (
-        <div key={term} className="sm:grid sm:grid-cols-[9rem_1fr] sm:gap-x-4">
-          <dt className={`${EYEBROW} sm:pt-1`}>{t(term)}</dt>
-          <dd className={`mt-1 min-w-0 sm:mt-0 ${BODY}`}>{value}</dd>
+    <dl className="q-duo">
+      <div className={cn('q-panel', today && 'row-span-2')}>
+        <dt className="q-h2">{t('axisControl')}</dt>
+        <dd>
+          <p className="q-feature">
+            {rowLabel && <span className="block text-sm font-medium tracking-normal text-fg-muted">{t(rowLabel)}: </span>}
+            {t(CONTROL_LABEL[verdict.control], counts)}
+          </p>
+          {counts && <Quorum {...counts} />}
+          <EvidenceTag evidence={verdict.evidence} />
+          {lines.length > 0 && (
+            <ul className="q-lines mt-2">
+              {lines.map(([label, value]) => (
+                <li key={label}>
+                  <span>{t(label)}</span>
+                  <b>{value}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          {counts && <p className="q-note mt-4">{t('repMarks')}</p>}
+        </dd>
+      </div>
+      <div className="q-panel">
+        <dt className="q-h2">{t('axisQuantum')}</dt>
+        <dd>
+          <p className={cn('q-feature', word === 'repEd25519' && 'q-gold')}>{t(word)}</p>
+          <p className="text-[15px] leading-7 text-fg-muted">{t(QUANTUM_LINE[verdict.quantum], verdict.keys !== undefined ? { k: verdict.keys } : undefined)}</p>
+          <Link to={PATHS.qday} className="q-link mt-5">
+            {t('repMigration')} <ArrowRight />
+          </Link>
+        </dd>
+      </div>
+      {today && (
+        <div className="q-panel">
+          <dt className={EYEBROW}>{t('axisToday')}</dt>
+          <dd className={`mt-2 ${BODY}`}>{t(today, { bits: RECORD.bits, target: RECORD.targetBits })}</dd>
         </div>
-      ))}
+      )}
     </dl>
   );
 }
@@ -142,11 +172,11 @@ export function Coverage({ ids }: { ids: CoverageId[] }) {
   const id = useId();
   if (ids.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="mt-5 border-t border-line pt-4">
-      <h3 id={id} className={EYEBROW}>
+    <section aria-labelledby={id} className="q-panel">
+      <h2 id={id} className="q-h2">
         {t('covTitle')}
-      </h3>
-      <DotList dense className="mt-2 text-xs leading-5 text-fg-muted" items={ids.map((c) => t(COVERAGE_LINE[c]))} />
+      </h2>
+      <DotList dense className="mt-4 text-[13px] leading-5 text-fg-muted" items={ids.map((c) => t(COVERAGE_LINE[c]))} />
     </section>
   );
 }

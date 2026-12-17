@@ -31,6 +31,8 @@ import {
   type Shared,
 } from './atlasFacts';
 import { Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
+import { ProgramHistory } from './ProgramHistory';
+import { ProtocolMap, ProtocolSelect, usePlace } from './ProtocolMap';
 import {
   AddressChip, Badge, Button, Callout, Card, cn, DotList, ExternalLink, FIELD, FIELD_LABEL, INLINE_LINK, NOTE, Part, PROSE, rich, Section, Spinner, Stat, StatGrid, StatusRow,
 } from './ui';
@@ -193,7 +195,7 @@ const readProgram: typeof scanSolana = async (address, options) => (await import
 
 /** Runs Scan's read of the program in this browser and says whether it still agrees with the card. `title`: the id of the
  *  card's heading, which tells the buttons of two cards apart for a screen reader. */
-function LiveCheck({ program, title }: { program: Program; title: string }) {
+export function LiveCheck({ program, title }: { program: Program; title: string }) {
   const [state, setState] = useState<'idle' | 'reading' | 'failed' | Check>('idle');
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
@@ -425,6 +427,7 @@ function ChangeRow({ change, onOpen }: { change: Change; onOpen: () => void }) {
 /** The Atlas: programs that several protocols rely on, who can change them, and the keys behind them. Every figure comes
  *  from data/atlas.json. It shows facts and rates nothing, so no protocol gets a warning color. */
 export function Atlas() {
+  const [place, go] = usePlace();
   const [filter, setFilter] = useState('');
   const n = ATLAS.totals;
   const since = { since: SINCE };
@@ -460,15 +463,17 @@ export function Atlas() {
         slot,
       })}
       aside={
-        <Link
-          to={`${PATHS.atlas}#atlas-lookup`}
-          className="inline-flex min-h-11 shrink-0 items-center self-start whitespace-nowrap rounded-xl border border-line-strong bg-panel-2 px-4 text-sm font-semibold text-fg hover:border-fg-subtle hover:bg-white/[0.05] md:min-h-10 md:self-auto"
-        >
-          {t('atlasLookupTitle')}
-        </Link>
+        <div className="q-actions">
+          <Link to={`${PATHS.atlas}#atlas-lookup`} className="q-action">
+            {t('atlasLookupTitle')}
+          </Link>
+          <ProtocolSelect place={place} go={go} />
+        </div>
       }
     >
-      <StatGrid className="grid-cols-2 lg:grid-cols-4">
+      <ProtocolMap place={place} go={go} />
+
+      <StatGrid className="mt-16 grid-cols-2 lg:grid-cols-4">
         <Stat label={t('censusStatProtocols')} value={of(n.protocols_using_another_teams_program, n.protocols)} foot={t('atlasFootAnother')} />
         <Stat label={t('censusStatPrograms')} value={of(n.programs_used_by_several_protocols, n.programs)} foot={t('atlasFootShared')} />
         <Stat label={t('atlasStatKeys')} value={of(n.signer_keys_on_several_groups, n.signer_keys)} foot={t('atlasFootKeys', { within: n.signer_keys_on_several_groups - n.signer_keys_across_protocols })} />
@@ -537,6 +542,7 @@ export function Atlas() {
             <ChangeRow key={`${c.kind}-${c.program.id}`} change={c} onOpen={clearFilter} />
           ))}
         </ul>
+        <ProgramHistory />
       </Part>
 
       <Part id="atlas-keys" title={t('atlasKeysTitle')}>

@@ -50,14 +50,14 @@ describe('published docs', () => {
     for (const [name, text] of [['README.md', readme], ['docs/scan.md', scanDoc]]) expect(text, name).not.toMatch(/Q-Day (page|clock)/i);
   });
 
-  it('the README does not present Watch as running: it is built for a closed pilot beta that has not started', () => {
-    expect(readme).not.toMatch(/Qanary Watch \(a closed pilot beta\)/);
-    expect(readme).toContain('Qanary Watch (built for a closed pilot beta, not running yet)');
+  it('the README calls Watch a closed beta, not open to the public', () => {
+    expect(readme).toContain('Qanary Watch (a closed beta, not open to the public)');
+    expect(readme).not.toMatch(/not running yet/);
   });
 
-  it('watch/README.md promises no public opening: Watch stays a closed pilot beta', () => {
+  it('watch/README.md promises no public opening: Watch stays a closed beta', () => {
     expect(watchReadme).not.toMatch(/(?<!\bno )public (opening|launch)[^.]*planned|free while in beta/i);
-    expect(watchReadme).toContain('built for a closed pilot beta and not deployed yet');
+    expect(watchReadme).toContain('It runs as a closed beta');
     expect(watchReadme).toContain('no public opening is planned');
   });
 

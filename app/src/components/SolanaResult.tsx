@@ -1,12 +1,17 @@
+import { useId, type ReactNode } from 'react';
 import { t, tOn, type Key } from '../copy';
+import { protocolsOn } from '../data/atlas';
 import { SHOWN_TOKENS, VAULT_CLUSTER } from '../lib/constants';
 import { amount, decimalText, short, usd } from '../lib/format';
 import { solscan } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
 import type { Authority, SignsAs, SolanaReport, TokenValue } from '../lib/solana';
+import { mapHash } from './atlasMap';
 import { ControllerBlock } from './Controller';
 import { Coverage, DecidingMark, EvidenceTag, LockupLine, SourceLine, ValueBlock, VerdictAxes } from './Evidence';
-import { AddressChip, Badge, Button, Callout, Card, ResultHeader, type Tone } from './ui';
+import { axisAuthority, controllerFacts, reportTitle } from './report';
+import { ReportHead } from './ReportHead';
+import { AddressChip, Badge, Button, Callout, type Tone } from './ui';
 import {
   actionPlan,
   authorityBadge,
@@ -152,29 +157,62 @@ function axisRow(report: SolanaReport, basisRow: number | null): Key | undefined
   return undefined;
 }
 
-export function SolanaResult({ report, onScan, busy }: { report: SolanaReport; onScan: (addr: string) => void; busy: boolean }) {
-  const v = verdictOf(report);
-  const plan = actionPlan(report, v);
+/** The protocols of the Atlas that run or use a scanned program, each a link to its place on the map. */
+function AtlasUsers({ program }: { program: string }) {
+  const users = protocolsOn(program);
+  if (users.length === 0) return null;
   return (
-    <Card>
-      <ResultHeader
-        title={report.kind === 'wallet' ? 'walletTitle' : report.kind === 'program' ? 'programTitle' : report.kind === 'account' ? 'accountTitle' : report.title}
-        address={report.address}
-        href={solscan(report.address)}
-        tone={v.tone}
-        verdict={CONTROL_LABEL[v.control]}
-        vars={v.counts}
-      />
-      <VerdictAxes verdict={v} rowLabel={axisRow(report, v.basisRow)} />
-      <SolanaActions plan={plan} />
-      <CardBody report={report} decidingRow={v.decidingRow} onScan={onScan} busy={busy} />
-      <Coverage ids={coverageNotes(report)} />
-      <SourceLine read={report.read} />
-    </Card>
+    <div className="mt-6">
+      <h3 className={EYEBROW}>{t('repAtlas')}</h3>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {users.map((p) => (
+          <li key={p.slug}>
+            <Link to={PATHS.atlas + mapHash(p.slug, program)} className="q-action q-action-small">
+              {p.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-/** What each kind of result reads, below the verdict and the actions. */
+/** A scan report: its head, the two axes, then what was read beside what to do. `actions`: the buttons of its head. */
+export function SolanaResult({ report, onScan, busy, actions }: { report: SolanaReport; onScan: (addr: string) => void; busy: boolean; actions?: ReactNode }) {
+  const id = useId();
+  const v = verdictOf(report);
+  return (
+    <>
+      <ReportHead
+        eyebrow="repSolana"
+        title={reportTitle(report)}
+        address={report.address}
+        href={solscan(report.address)}
+        at={report.read.at}
+        tone={v.tone}
+        verdict={CONTROL_LABEL[v.control]}
+        vars={v.counts}
+        actions={actions}
+      />
+      <VerdictAxes verdict={v} rowLabel={axisRow(report, v.basisRow)} controller={controllerFacts(axisAuthority(report, v.basisRow))} />
+      <div className="q-duo mt-[18px] items-start">
+        <section aria-labelledby={id} className="q-panel">
+          <h2 id={id} className="q-h2">
+            {t('repEvidence')}
+          </h2>
+          <CardBody report={report} decidingRow={v.decidingRow} onScan={onScan} busy={busy} />
+          <SourceLine read={report.read} />
+        </section>
+        <div className="grid min-w-0 gap-[18px]">
+          <SolanaActions plan={actionPlan(report, v)}>{report.kind === 'program' && <AtlasUsers program={report.address} />}</SolanaActions>
+          <Coverage ids={coverageNotes(report)} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** What each kind of result reads. */
 function CardBody({
   report,
   decidingRow,

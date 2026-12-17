@@ -7,6 +7,8 @@ export const REPO_URL = 'https://github.com/tradersirin-hash/qanary';
 export const X_URL = 'https://x.com/Qanaryxyz';
 export const explorer = (cluster: Cluster, path: string) => `https://explorer.solana.com/${path}${cluster === 'devnet' ? '?cluster=devnet' : ''}`;
 export const TELEGRAM_URL = 'https://t.me/qanaryxyz';
+/** The Qanary Watch bot. It answers invited chats only. */
+export const WATCH_BOT_URL = 'https://t.me/QanaryWatchBot';
 /** The PQ Key Registry: its README gives its status, and no program address yet. */
 export const REGISTRY_URL = 'https://github.com/solana-program/pq-key-registry';
 /** Solana's web faucet for devnet SOL, for when the RPC airdrop is rate-limited. */

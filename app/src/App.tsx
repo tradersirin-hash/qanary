@@ -1,30 +1,38 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { CanaryArt } from './canary/CanaryArt';
 import { Atlas } from './components/Atlas';
 import { EvmResult } from './components/EvmResult';
-import { HeroRadar } from './components/HeroRadar';
 import { HowItWorks } from './components/HowItWorks';
-import { AlertTriangle, Copy, Lock, Radar } from './components/icons';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Lock, Search, ShieldCheck } from './components/icons';
 import { NotFound } from './components/NotFound';
+import { Overview } from './components/Overview';
 import { QdayPage } from './components/PqStatus';
 import { Readiness } from './components/Readiness';
+import { REPORT_TITLE } from './components/ReportHead';
 import { Roadmap } from './components/Roadmap';
+import { ShareButton } from './components/ShareCard';
 import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
 import { SolanaResult } from './components/SolanaResult';
 import { StatsStrip } from './components/StatsStrip';
-import { Button, Card, cn, LiveTag, Section, Skeleton } from './components/ui';
+import { Toaster } from './components/Toast';
+import { Button, LiveTag, Section } from './components/ui';
 import { WalletBar } from './components/WalletBar';
+import { Watch } from './components/Watch';
+import { WatchButton } from './components/WatchButton';
 import { DEPLOYMENT, t, tOn, type Key } from './copy';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
 import { detectAddress } from './lib/detect';
 import type { EvmReport } from './lib/evm';
 import { SITE_URL } from './lib/links';
-import { Link, parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
+import { parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
 import { countScan } from './lib/scanCount';
 import { addressFromUrl, addressOnHashChange, onScannerOpen, urlWithAddress } from './lib/scanLink';
 import type { ScanStage, SolanaReport } from './lib/solana';
 import { knownCanary, useCanary } from './lib/useCanary';
 import { useWallet } from './lib/useWallet';
-import { NAV, PAGE_META } from './pages';
+import { PAGE_META } from './pages';
 
 // The Vault and Bounty panels pull in @solana/kit, bip39 and LM-OTS; they load as their own chunks.
 const VaultPanel = lazy(() => import('./components/VaultPanel').then((m) => ({ default: m.VaultPanel })));
@@ -36,10 +44,10 @@ type Result = { chain: 'solana'; report: SolanaReport } | { chain: 'evm'; report
 // Neutral examples, one of each kind: a program upgraded through a program-derived address, the wrapped SOL mint
 // (no mint or freeze authority) and the Associated Token Account program, owned by BPFLoader2, an older loader with
 // no upgrade instruction. (The SPL Token program moved to the upgradeable loader through a feature gate.)
-const EXAMPLES: { label: Key; value: string; chain: 'SOL' | 'EVM' }[] = [
-  { label: 'exJupiter', value: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4', chain: 'SOL' },
-  { label: 'exWsolMint', value: 'So11111111111111111111111111111111111111112', chain: 'SOL' },
-  { label: 'exAtaProgram', value: 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL', chain: 'SOL' },
+const EXAMPLES: { label: Key; value: string }[] = [
+  { label: 'exJupiter', value: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4' },
+  { label: 'exWsolMint', value: 'So11111111111111111111111111111111111111112' },
+  { label: 'exAtaProgram', value: 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL' },
 ];
 
 /** The scanned address in the page's URL (#a=, or an older link's ?a=). */
@@ -47,11 +55,16 @@ function readQuery(): string {
   return addressFromUrl(window.location.search, window.location.hash);
 }
 
-/** Puts `value` into the URL's fragment (#a=), which the browser never sends to a server; '' removes it. */
-function writeQuery(value: string) {
+/** Puts `value` into the URL's fragment (#a=), which the browser never sends to a server; '' removes it. With `push` a
+ *  change is a new step in the browser's history, so Back leaves a report the way it leaves a page. */
+function writeQuery(value: string, push = false) {
   const { pathname, search } = window.location;
-  window.history.replaceState(null, '', urlWithAddress(pathname, search, value));
+  const url = urlWithAddress(pathname, search, value);
+  if (push && value !== readQuery()) window.history.pushState(null, '', url);
+  else window.history.replaceState(null, '', url);
 }
+
+const toTop = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
 /** Sets (creating if needed) a <link> or <meta> in <head>. index.html carries none of these per-page tags; the file of a page
  *  with its own link card (pageCards.ts) has its canonical link and og:url, which are then updated in place. */
@@ -75,69 +88,6 @@ const SAME_CLUSTER = CANARY_CLUSTER === VAULT_CLUSTER;
 // The vault program checks the canary on its own cluster, so the vault page reads that one. On one cluster it is
 // the same canary the home and bounty pages show.
 const CANARY_PAGES: ReadonlySet<Route> = new Set(SAME_CLUSTER ? ['home', 'vault', 'bounty'] : ['home', 'bounty']);
-
-/** The placeholder while a scan runs. Its caption says when the scan has moved on to the controller lookup. */
-function ResultSkeleton({ stage }: { stage: ScanStage | null }) {
-  return (
-    <Card>
-      <div className="flex items-center gap-3">
-        <Skeleton className="h-10 w-10 rounded-xl" />
-        <div>
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="mt-2 h-4 w-40" />
-        </div>
-      </div>
-      <Skeleton className="mt-6 h-9 w-48" />
-      <Skeleton className="mt-3 h-4 w-full" />
-      <Skeleton className="mt-3 h-4 w-full" />
-      <Skeleton className="mt-3 h-4 w-full" />
-      <p className="mt-4 text-xs text-fg-subtle">{t(stage === 'controllers' ? 'scanningControllers' : 'scanningCaption')}</p>
-    </Card>
-  );
-}
-
-// The phone row fades its last 2.5rem, so links count as visible only left of the fade.
-const FADE_PX = 40;
-
-function NavLinks({ route, className, phone = false }: { route: Route; className: string; phone?: boolean }) {
-  const list = useRef<HTMLUListElement>(null);
-  // In the scrollable phone row, bring the current page's link into view, clear of the fade.
-  useEffect(() => {
-    const ul = list.current;
-    const active = ul?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!ul || !active || ul.scrollWidth <= ul.clientWidth) return;
-    const u = ul.getBoundingClientRect();
-    const a = active.getBoundingClientRect();
-    if (a.left < u.left || a.right > u.right - FADE_PX) ul.scrollLeft += a.left - u.left - 16;
-  }, [route]);
-  return (
-    <ul
-      ref={list}
-      className={className}
-      // Keyboard focus on a half-faded link scrolls it fully into view (scroll padding keeps it out of the fade).
-      onFocus={phone ? (e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
-    >
-      {NAV.map((n) => {
-        const active = route === n.page;
-        return (
-          <li key={n.page} className="shrink-0">
-            <Link
-              to={PATHS[n.page]}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'whitespace-nowrap rounded-lg px-3 text-sm hover:bg-white/[0.04] hover:text-fg',
-                phone ? 'flex min-h-11 items-center' : 'block py-1.5',
-                active ? 'bg-white/[0.06] text-fg' : 'text-fg-muted',
-              )}
-            >
-              {t(n.label)}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 export default function App() {
   const route = useRoute();
@@ -171,7 +121,6 @@ export default function App() {
 
   // null until the first layout effect has run.
   const prevRoute = useRef<Route | null>(null);
-  const resultBox = useRef<HTMLDivElement>(null);
   // Layout effect: the jump to the top happens before the new page is painted.
   useLayoutEffect(() => {
     const meta = PAGE_META[route];
@@ -186,11 +135,11 @@ export default function App() {
     // A link to a section of a page (/how#how-we-know), followed in the app or opened directly, opens at that section
     // and moves focus to its heading.
     if (showSection(window.location.hash) || firstLoad) return;
-    // Client-side page change: open at the top and move focus to the new page's title for screen readers. A link that
-    // brings an address opens the scanner at the result instead, which starts below the first screen.
-    if (route === 'home' && readQuery()) resultBox.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    else window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    document.getElementById(meta.heading)?.focus({ preventScroll: true });
+    // Client-side page change: open at the top and move focus to the new page's title for screen readers. On the scanner
+    // page that is the title of the report it still shows.
+    toTop();
+    const heading = (route === 'home' && document.getElementById(REPORT_TITLE)) || document.getElementById(meta.heading);
+    heading?.focus({ preventScroll: true });
   }, [route]);
 
   // Fetch the Vault and Bounty panel chunks once the first page is idle, so opening either later is instant.
@@ -221,7 +170,7 @@ export default function App() {
     setInput(detected.value);
     lastScanned.current = detected.value;
     holdsLast.current = true;
-    writeQuery(detected.value);
+    writeQuery(detected.value, true);
     setLoading(true);
     try {
       // Chain SDKs load on first scan, so the landing page stays light.
@@ -251,6 +200,51 @@ export default function App() {
     }
   }, []);
 
+  /** Back to the empty scanner: stops a running scan and drops the report. */
+  const reset = useCallback(() => {
+    latestScan.current++;
+    scanAbort.current?.abort();
+    lastScanned.current = '';
+    holdsLast.current = false;
+    setResult(null);
+    setError(null);
+    setLoading(false);
+  }, []);
+
+  const cancel = useCallback(() => {
+    reset();
+    writeQuery('');
+    document.getElementById('scan-address')?.focus({ preventScroll: true });
+  }, [reset]);
+
+  const newScan = () => {
+    // The form is hidden behind the report; it has to be back before it can take the focus.
+    flushSync(() => {
+      reset();
+      setInput('');
+    });
+    writeQuery('', true);
+    toTop();
+    document.getElementById('scan-address')?.focus({ preventScroll: true });
+  };
+
+  // Escape stops a running scan.
+  useEffect(() => {
+    if (!loading) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && parseRoute(window.location.pathname) === 'home') cancel();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [loading, cancel]);
+
+  // A finished report takes the place of the form: it opens at its top, with the focus on its title.
+  useLayoutEffect(() => {
+    if (!result || parseRoute(window.location.pathname) !== 'home') return;
+    toTop();
+    document.getElementById(REPORT_TITLE)?.focus({ preventScroll: true });
+  }, [result]);
+
   // The scanner page opens by a page load, a link on another page (/#a=ADDRESS) or the browser's history: a new address
   // in the URL is scanned, and so is the last one when its scan failed; otherwise the last one scanned goes back into
   // it. A layout effect, so the result for another address is never painted first.
@@ -262,20 +256,30 @@ export default function App() {
   }, [route, scan]);
 
   // A scan link pasted into a tab that already shows the scanner changes only the fragment: no page load, so scan here.
-  // writeQuery uses replaceState, which fires no hashchange, so this cannot loop.
+  // The browser's Back button can also take the address away, which closes the report. writeQuery fires no hashchange,
+  // so this cannot loop.
   useEffect(() => {
     const onHashChange = () => {
       if (parseRoute(window.location.pathname) !== 'home') return;
       const next = addressOnHashChange(window.location.search, window.location.hash, holdsLast.current ? lastScanned.current : '');
       if (next) void scan(next);
+      else if (!window.location.hash) reset();
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [scan]);
+  }, [scan, reset]);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    // A second press while the same address is being read would only start the read again.
+    if (loading && input.trim() === lastScanned.current) return;
     void scan(input);
+  };
+
+  /** A scan started from a report: the form with the running scan comes back at the top of the page. */
+  const scanFromReport = (address: string) => {
+    toTop();
+    void scan(address);
   };
 
   const copyLink = async () => {
@@ -290,6 +294,18 @@ export default function App() {
     }
     setTimeout(() => setCopyState(null), 2000);
   };
+
+  const program = result?.chain === 'solana' && result.report.kind === 'program' ? result.report : null;
+  const reportActions = (
+    <>
+      {program && <WatchButton id={program.address} />}
+      <button type="button" onClick={() => void copyLink()} className="q-action">
+        {copyState === 'copied' ? <Check /> : <Copy />}
+        <span aria-live="polite">{t(copyState ?? 'share')}</span>
+      </button>
+      {program && <ShareButton report={program} />}
+    </>
+  );
 
   const page = (r: Route, node: ReactNode) =>
     visited.has(r) || r === route ? (
@@ -312,130 +328,83 @@ export default function App() {
         {t('skipToContent')}
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-line/60 bg-ink/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
-          <Link to={PATHS.home} aria-label={t('homeLabel')} className="group flex shrink-0 items-center gap-2.5">
-            <img
-              src="/qanary.svg"
-              alt=""
-              width={28}
-              height={28}
-              className="h-7 w-7 transition group-hover:drop-shadow-[0_0_12px_rgb(242_243_245/0.3)]"
-            />
-            <span className="text-[17px] font-semibold tracking-[-0.02em]">Qanary</span>
-          </Link>
-          <nav aria-label={t('navLabel')} className="hidden xl:block">
-            <NavLinks route={route} className="flex gap-1" />
-          </nav>
-          {walletCluster && (
-            <div className="ml-auto shrink-0">
-              <WalletBar w={wallet} cluster={walletCluster} />
-            </div>
-          )}
-        </div>
-        {/* Below xl the page links get their own scrollable row, so every page is reachable on phones and the
-            header keeps room for a connected wallet (cluster tag, address and disconnect button) at 1024 px. */}
-        <nav aria-label={t('navLabel')} className="border-t border-line/60 xl:hidden">
-          <NavLinks
-            phone
-            route={route}
-            className="mx-auto flex max-w-6xl gap-1 overflow-x-auto py-1 pl-4 pr-10 scroll-pl-4 scroll-pr-11 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] [scrollbar-width:none] sm:pl-6 sm:scroll-pl-6"
-          />
-        </nav>
-      </header>
+      <SiteHeader route={route} onHome={() => result && newScan()}>
+        {walletCluster && (
+          <div className="ml-auto shrink-0">
+            <WalletBar w={wallet} cluster={walletCluster} />
+          </div>
+        )}
+      </SiteHeader>
 
       <main id="main" tabIndex={-1} className="focus:outline-hidden">
         {page(
           'home',
           <>
-            <section id="scan" aria-labelledby="hero-title" className="relative isolate">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgb(255_210_63/0.12),transparent)]"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_right,rgb(255_255_255/0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.035)_1px,transparent_1px)] bg-size-[48px_48px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]"
-              />
-              <div className="mx-auto grid max-w-6xl items-start gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:pt-24">
-                <div className="min-w-0">
-                  <p className="inline-flex items-center gap-2 rounded-full border border-line bg-panel/60 px-3 py-1 text-xs text-fg-muted">
-                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-safe motion-safe:animate-pulse" />
-                    {DEPLOYMENT.heroLive}
+            <div hidden={result !== null}>
+              <section id="scan" aria-labelledby="hero-title" className="q-wrap q-hero" data-scanning={loading ? '' : undefined} aria-busy={loading}>
+                <div className="q-content">
+                  <p className="q-tag">
+                    <ShieldCheck />
+                    {t('heroTag')}
                   </p>
-                  <h1
-                    id="hero-title"
-                    tabIndex={-1}
-                    className="mt-6 text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-balance focus:outline-hidden sm:text-5xl xl:text-6xl"
-                  >
-                    {t('heroTitleLead')}{' '}
-                    <span className="whitespace-nowrap bg-linear-to-r from-canary to-beak bg-clip-text text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]">
-                      {t('heroTitleEm')}
-                    </span>
+                  <h1 id="hero-title" tabIndex={-1} className="q-h1 focus:outline-hidden">
+                    {t('heroTitleLead')} <em>{t('heroTitleEm')}</em>
                   </h1>
-                  <p className="mt-5 max-w-xl text-[17px] leading-8 text-fg-muted text-pretty">{t('heroSub')}</p>
+                  <p className="q-lead">{t('heroSub')}</p>
 
-                  <form
-                    role="search"
-                    aria-label={t('scan')}
-                    onSubmit={onSubmit}
-                    className="group mt-8 flex flex-col gap-2 rounded-2xl border border-field bg-panel/80 p-1.5 shadow-card transition-colors focus-within:border-canary focus-within:ring-4 focus-within:ring-canary/15 sm:flex-row sm:items-center"
-                  >
+                  <form role="search" aria-label={t('scan')} onSubmit={onSubmit} className="q-field">
                     <label htmlFor="scan-address" className="sr-only">
                       {t('addressLabel')}
                     </label>
-                    <div className="flex min-w-0 flex-1 items-center">
-                      <Radar className="ml-3 h-5 w-5 shrink-0 text-fg-subtle group-focus-within:text-canary" />
-                      <input
-                        id="scan-address"
-                        value={input}
-                        onChange={(e) => setInput(e.target.value)}
-                        placeholder={t('placeholder')}
-                        spellCheck={false}
-                        autoComplete="off"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        enterKeyHint="search"
-                        aria-invalid={error === 'invalid'}
-                        aria-describedby={error ? 'scan-error' : undefined}
-                        className="h-12 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-fg placeholder:text-fg-subtle focus:outline-hidden"
-                      />
-                    </div>
-                    <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full sm:w-auto">
+                    <Search />
+                    <input
+                      id="scan-address"
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder={t('placeholder')}
+                      spellCheck={false}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      enterKeyHint="search"
+                      aria-invalid={error === 'invalid'}
+                      aria-describedby={error ? 'scan-error' : undefined}
+                    />
+                    <button type="submit" aria-disabled={loading} className="q-scan">
                       {t(loading ? 'scanning' : 'scan')}
-                    </Button>
+                      {!loading && <ArrowRight />}
+                    </button>
                   </form>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+                  <div className="q-try">
                     <span>{t('tryLabel')}</span>
                     {EXAMPLES.map((ex) => (
-                      <button
-                        key={ex.value}
-                        type="button"
-                        disabled={loading}
-                        onClick={() => void scan(ex.value)}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-panel/50 px-3 text-fg-muted transition-colors hover:border-canary/50 hover:text-fg disabled:opacity-50 sm:min-h-0 sm:py-1"
-                      >
-                        <span className="font-mono text-[10px] text-fg-subtle">{ex.chain}</span>
+                      <button key={ex.value} type="button" disabled={loading} onClick={() => void scan(ex.value)} className="disabled:opacity-50">
                         {t(ex.label)}
                       </button>
                     ))}
                     <span>{t('evmHint')}</span>
                   </div>
 
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle">
-                    <Lock className="h-3.5 w-3.5 shrink-0" />
-                    {t('scanTrust')}
-                  </p>
-
-                  <p role="status" className="sr-only">
-                    {loading ? t('scanning') : result ? t('scanDone') : ''}
-                  </p>
+                  {loading ? (
+                    <div className="q-trust">
+                      <span aria-hidden className="q-turn" />
+                      <span>{t(stage === 'controllers' ? 'scanningControllers' : 'scanningCaption')}</span>
+                      <button type="button" onClick={cancel} className="q-action q-action-small ml-2">
+                        {t('scanCancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="q-trust">
+                      <Lock />
+                      {t('scanTrust')}
+                    </p>
+                  )}
 
                   {error && (
                     <div id="scan-error" role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-red-300">
                       <AlertTriangle className="h-4 w-4 shrink-0" />
-                      {t(error)}
+                      <span className="min-w-0 flex-1">{t(error)}</span>
                       {error === 'networkError' && (
                         <Button size="sm" onClick={() => void scan(input)}>
                           {t('retry')}
@@ -443,31 +412,29 @@ export default function App() {
                       )}
                     </div>
                   )}
-
-                  <div ref={resultBox} className="mt-8 scroll-mt-4 space-y-3" aria-busy={loading}>
-                    {loading && !result && <ResultSkeleton stage={stage} />}
-                    {result && (
-                      <div className="motion-safe:animate-rise">
-                        {result.chain === 'solana' ? (
-                          <SolanaResult report={result.report} onScan={(a) => void scan(a)} busy={loading} />
-                        ) : (
-                          <EvmResult report={result.report} />
-                        )}
-                      </div>
-                    )}
-                    {result && (
-                      <Button variant="ghost" size="sm" icon={<Copy className="h-3.5 w-3.5" />} onClick={() => void copyLink()}>
-                        <span aria-live="polite">{t(copyState ?? 'share')}</span>
-                      </Button>
-                    )}
-                  </div>
                 </div>
+                <CanaryArt />
+              </section>
+              <Overview />
+              <StatsStrip view={canary.view} />
+            </div>
 
-                <HeroRadar className="hidden lg:sticky lg:top-24 lg:block" />
+            <p role="status" className="sr-only">
+              {loading ? t('scanning') : result ? t('scanDone') : ''}
+            </p>
+
+            {result && (
+              <div className="q-wrap q-stage q-enter">
+                <button type="button" onClick={newScan} className="q-back">
+                  <ArrowLeft /> {t('scanNew')}
+                </button>
+                {result.chain === 'solana' ? (
+                  <SolanaResult report={result.report} onScan={scanFromReport} busy={loading} actions={reportActions} />
+                ) : (
+                  <EvmResult report={result.report} actions={reportActions} />
+                )}
               </div>
-            </section>
-
-            <StatsStrip view={canary.view} />
+            )}
           </>,
         )}
 
@@ -477,13 +444,14 @@ export default function App() {
 
         {page('qday', <QdayPage />)}
 
+        {page('watch', <Watch />)}
+
         {page('how', <HowItWorks />)}
 
         {page(
           'vault',
           <Section
             id="vault"
-            index="02"
             eyebrow={t('vaultEyebrow')}
             title={t('vaultSectionTitle')}
             sub={t('vaultSectionSub')}
@@ -499,7 +467,6 @@ export default function App() {
           'bounty',
           <Section
             id="bounty"
-            index="03"
             eyebrow={t('bountyEyebrow')}
             title={t('canarySectionTitle')}
             sub={DEPLOYMENT.canarySectionSub}
@@ -517,6 +484,7 @@ export default function App() {
       </main>
 
       <SiteFooter />
+      <Toaster />
     </>
   );
 }

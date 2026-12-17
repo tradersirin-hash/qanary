@@ -560,6 +560,31 @@ export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
   owner_not_read: 'qOwnerNotRead',
 };
 
+/** The quantum axis in two or three words, above its line. "Ed25519 sufficient": some set of Ed25519 keys can act with no
+ *  other signer. Where a program's own checks decide, or nothing was read, which signatures suffice is not determined. */
+export const QUANTUM_WORD: Readonly<Record<QuantumClass, Key>> = {
+  key: 'repEd25519',
+  multisig_one: 'repEd25519',
+  multisig: 'repEd25519',
+  multisig_pda: 'repUndetermined',
+  members_one: 'repEd25519',
+  members: 'repEd25519',
+  members_pda: 'repUndetermined',
+  config_key: 'repEd25519',
+  config_pda: 'repUndetermined',
+  dao: 'repUndetermined',
+  pda: 'repUndetermined',
+  none: 'repNoKey',
+  other_rows: 'repNoMainKey',
+  not_read: 'repUndetermined',
+  owner_key: 'repEd25519',
+  owner_members: 'repEd25519',
+  owner_dao: 'repUndetermined',
+  owner_pda: 'repUndetermined',
+  owner_none: 'repNoKey',
+  owner_not_read: 'repUndetermined',
+};
+
 export const EVIDENCE_LABEL: Readonly<Record<Evidence, Key>> = {
   verified: 'evVerified',
   inferred: 'evInferred',

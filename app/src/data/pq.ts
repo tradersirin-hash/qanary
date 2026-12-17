@@ -41,6 +41,5 @@ export type PqRead = {
 /** The last read. */
 export const PQ: PqRead = { schema, read_at, slot, atlas_slot, keys, multisigs, programs, steps, registry };
 
-/** Every read of this list, oldest first, the last one included. Nothing on the site uses it yet, so it is a name of its own
- *  that the build can leave out of the page. */
+/** Every read of this list, oldest first, the last one included. */
 export const PQ_HISTORY: PqRead[] = history;

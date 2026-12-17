@@ -47,16 +47,16 @@ function actionLine(id: ActionId): ReactNode {
 /** "What to do today" on every Solana result (R10, R54, R55, R57): the priority in words, then the action lines. On an
  *  authority card the lines are for whoever controls it, and a line for its holders and users follows. All of it is
  *  in neutral colours: the words alone carry the priority. */
-export function SolanaActions({ plan }: { plan: ActionPlan }) {
+export function SolanaActions({ plan, children }: { plan: ActionPlan; children?: ReactNode }) {
   const id = useId();
   const lines = plan.lines.map(actionLine);
   const forTeam = plan.audience === 'team' && plan.priority !== 'none' && lines.length > 0;
   return (
-    <section aria-labelledby={id} className="mt-4 rounded-xl border border-line bg-ink/40 p-4">
-      <h3 id={id} className="text-sm font-medium text-fg">
+    <section aria-labelledby={id} className="q-panel">
+      <h2 id={id} className="q-h2">
         {t('actTitle')}
-      </h3>
-      <div className="mt-2 space-y-2 text-sm leading-6 text-fg-muted">
+      </h2>
+      <div className="mt-4 space-y-3 text-sm leading-6 text-fg-muted">
         <p>{plan.walletCalm ? t('helpSolCalm') : t(priorityLine(plan))}</p>
         {forTeam ? (
           <>
@@ -70,6 +70,7 @@ export function SolanaActions({ plan }: { plan: ActionPlan }) {
           lines.length > 0 && <DotList items={lines} />
         )}
       </div>
+      {children}
     </section>
   );
 }

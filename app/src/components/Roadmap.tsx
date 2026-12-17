@@ -6,18 +6,18 @@ import { longDate } from '../lib/format';
 import { Bell, Branch, FileText, Lock, Radar } from './icons';
 import { Callout, Card, cn, DotList, Section } from './ui';
 
-type Phase = 'live' | 'built' | 'devnet' | 'paused';
+type Phase = 'live' | 'beta' | 'devnet' | 'paused';
 
 const PHASE: Record<Phase, { label: Key; className: string }> = {
   live: { label: 'phaseLive', className: 'bg-safe/10 text-emerald-300 ring-safe/25' },
-  built: { label: 'phaseBuilt', className: 'bg-white/5 text-fg-muted ring-white/15' },
+  beta: { label: 'phaseBeta', className: 'bg-white/5 text-fg-muted ring-white/15' },
   devnet: { label: 'phaseDevnet', className: 'bg-info/10 text-sky-300 ring-info/25' },
   paused: { label: 'phasePaused', className: 'bg-caution/10 text-orange-200 ring-caution/30' },
 };
 
 type Item = { phase: Phase; icon: ReactNode; title: Key; body: Key; vars?: Record<string, string | number> };
 
-// What runs today, what is built but not running yet (Watch, until its closed pilot starts) and what is paused. No launch dates.
+// What runs today, what runs as a closed beta (Watch) and what is paused. No launch dates.
 const ITEMS: Item[] = [
   { phase: 'live', icon: <Radar className="h-5 w-5" />, title: 'roadScanTitle', body: 'roadScanBody' },
   {
@@ -28,7 +28,7 @@ const ITEMS: Item[] = [
     vars: { protocols: ATLAS.totals.protocols, date: longDate(ATLAS.read_at) },
   },
   { phase: 'live', icon: <FileText className="h-5 w-5" />, title: 'roadCensusTitle', body: 'roadCensusBody' },
-  { phase: 'built', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
+  { phase: 'beta', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
   {
     phase: CANARY_CLUSTER === 'mainnet' ? 'live' : 'devnet',
     icon: <img src="/qanary.svg" alt="" width={24} height={24} className="h-6 w-6 opacity-70" />,
@@ -62,7 +62,7 @@ function PhaseTag({ phase }: { phase: Phase }) {
 
 export function Roadmap() {
   return (
-    <Section id="roadmap" index="05" eyebrow={t('modelEyebrow')} title={t('modelTitle')} sub={t('modelSub')}>
+    <Section id="roadmap" eyebrow={t('modelEyebrow')} title={t('modelTitle')} sub={t('modelSub')}>
       <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {ITEMS.map((item, i) => {
           const live = item.phase === 'live';

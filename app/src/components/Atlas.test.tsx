@@ -170,9 +170,9 @@ describe('links to Scan', () => {
   });
 
   it('are named by the text they show, then the program', () => {
-    const names = [...HTML.matchAll(/<a [^>]*href="\/#a=[^"]+"[^>]*>/g)].map((m) => m[0].match(/aria-label="([^"]+)"/)![1]);
-    expect(names.length).toBeGreaterThan(ATLAS.programs.length);
-    for (const name of names) expect(name.startsWith(`${t('atlasOpenScan')}: `), name).toBe(true);
+    const links = [...HTML.matchAll(/<a [^>]*href="\/#a=([^"]+)"[^>]*>(.*?)<\/a>/g)].map(([tag, id, inner]) => ({ id, name: tag.match(/^[^>]*aria-label="([^"]+)"/)?.[1] ?? textOf(inner) }));
+    expect(links.length).toBeGreaterThan(ATLAS.programs.length);
+    for (const { name } of links) expect(name).toMatch(new RegExp(`^(${t('atlasOpenScan')}|${t('mapReport')}): .`));
   });
 });
 
