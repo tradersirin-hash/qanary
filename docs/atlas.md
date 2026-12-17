@@ -19,7 +19,7 @@ All reads are read-only requests to public Solana RPC endpoints. No transaction 
 1. **Programs and protocols.** A protocol relies on a program when the census list has it under that protocol, as its own or as another team's. A program is shared when more than one protocol of the list has it. Most labels are the start of the role in the list; a few are written by hand and are listed in the script. So are the notes on a protocol, which say what the list does not: a new name, or a program that came after it.
 2. **Who can upgrade a program.** The upgrade authority is read from the program's own account. Most authorities are program-derived addresses, which have no private key. Their controller counts as `derived` when the address derives again from a multisig or governance account that was read. When only past transactions show which program signed for the address, the controller is `inferred`, and the page marks it "inferred, not confirmed".
 3. **Approvals and time lock.** The script reads every multisig and governance account again. It stops without writing anything when an account no longer derives the authority, or when its threshold, members, time lock or config authority differ from the read it was given.
-4. **Signer keys.** The members of those multisigs are compared in memory. The file holds counts and the number of keys two multisigs have in common. It names no signer key. One team often runs several multisigs with the same signers, so the keys that sit on more than one are split: those whose multisigs all act for one protocol, and those whose multisigs act for different ones. A multisig acts for the protocols that run one of its programs; when none of the listed protocols does, it counts for itself.
+4. **Signer keys.** The members of those multisigs are compared in memory. The file holds counts, the number of keys two multisigs have in common and, for each multisig, a [fingerprint](#the-fingerprint-of-a-set-of-signers) of its set of signers. It names no signer key. One team often runs several multisigs with the same signers, so the keys that sit on more than one are split: those whose multisigs all act for one protocol, and those whose multisigs act for different ones. A multisig acts for the protocols that run one of its programs; when none of the listed protocols does, it counts for itself.
 5. **What changed.** A program counts as redeployed when the deploy slot in its ProgramData account moved, and has a new authority when that address differs. Two multisigs can have the same counts and different members, so `app/scripts/atlas-signers.mjs` reads the multisig's change index and its transactions since the earlier read. What they do not settle is "not determined", never "the same".
 6. **Deploy dates.** The date of a program's last deploy slot comes from `getBlockTime`.
 
@@ -77,14 +77,33 @@ The types are in `app/src/data/atlas.ts`.
 |---|---|
 | `address`, `type` | The account and its kind |
 | `ed25519_keys` | How many of its members are Ed25519 keys |
+| `signer_fingerprint` | Stands for the set of its signers, below; null for a governance account, which has no list of members |
 | `programs` | The listed programs it can upgrade |
 | `shared_keys` | The other groups that hold some of the same signer keys, with the number of `keys` |
 | `before` | Its counts in the earlier read; null when it controlled no listed program then, and for a governance account, which has no such counts |
 | `signers_changed`, `signers_added`, `signers_removed` | Whether its signer keys changed since, and by how many; null when not determined |
 
+### The fingerprint of a set of signers
+
+A fingerprint is one value that stands for a whole set. It is the SHA-256, in hex, of the members' addresses in base58: each address once, sorted by character code, with a line feed after each. Every member counts, with or without the permission to vote. The same members give the same value in any order, and one replaced member gives another value. It does not tell which one.
+
+The members of a multisig are public, so anyone can compute the value again. With one address per line in a file:
+
+```bash
+LC_ALL=C sort -u members.txt | sha256sum
+```
+
+`app/src/lib/signerFingerprint.ts` computes it for the script and for the page.
+
 ## "Check on chain now"
 
-The button on a card runs Scan's read of that program in your browser, against the RPC the site uses, and compares the upgrade authority, the slot of the last deploy, the approvals, the number of members, the time lock and the kind of config authority with the snapshot. It shows the slot and time of the read. It does not compare which keys sign, because the file names none: a multisig that replaced one signer with another still matches, and the result says so. A read that takes longer than 20 seconds ends as "could not read".
+The button on a card runs Scan's read of that program in your browser, against the RPC the site uses, and compares the upgrade authority, the slot of the last deploy, the approvals, the number of members, the signer keys, the time lock and the kind of config authority with the snapshot. It shows the slot and time of the read. A read that takes longer than 20 seconds ends as "could not read".
+
+For the signer keys it computes the fingerprint of the members it has read. So a multisig that replaced one signer with another differs from its card, although every count is the same. The result says that the set is another one and not which key changed, because the file names none. When the members were not read, the result says so. Where the card shows no multisig, such as for a DAO, there are no signer keys to compare, and the result says that too.
+
+A Squads v4 multisig gives each member the permission to propose, to vote and to execute, or only some of these. Permissions are not part of the set. The approvals show when the number of members who can vote changed. When one member lost the vote and another gained it, or when only the permission to propose or to execute changed, nothing in the result shows it.
+
+When a program moved from the multisig on its card to a DAO or to a single key, the result shows the new upgrade authority and leaves out the facts about the multisig.
 
 ## "Follow in Telegram"
 

@@ -3,6 +3,7 @@ import pqDoc from '../../docs/pq-migration.md?raw';
 import { ATLAS } from './data/atlas';
 import raw from './data/pq.json';
 import { PLANS } from './data/pq-plans';
+import rawPlans from './data/pq-plans.json';
 import { longDate } from './lib/format';
 import { escapeRe } from './testText';
 
@@ -37,9 +38,10 @@ describe('docs/pq-migration.md', () => {
   });
 
   it('explains every field of pq-plans.json, and gives the day of the search that the page shows', () => {
-    expect(fieldsIn(SEARCH).flatMap((f) => f.names)).toEqual(Object.keys(PLANS));
+    expect(fieldsIn(SEARCH).flatMap((f) => f.names)).toEqual(Object.keys(rawPlans));
     expect(section(SEARCH)).toContain(`The last search was on ${longDate(PLANS.searched_at)}.`);
     expect(section(SEARCH)).toContain('That is not proof that there is none.');
+    expect(section(SEARCH)).toContain('Never edit an earlier entry');
   });
 
   it('names no protocol of the Atlas', () => {

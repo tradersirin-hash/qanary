@@ -5,6 +5,7 @@ import { coralSignerFromNonce } from '../src/lib/authority/coral.mjs';
 import { nativeTreasuryPda } from '../src/lib/authority/governance.mjs';
 import { RpcError } from '../src/lib/authority/rpc.mjs';
 import { v3AuthorityPda, v4VaultPda } from '../src/lib/authority/squads.mjs';
+import { signerFingerprint } from '../src/lib/signerFingerprint.ts';
 import {
   buildAtlas, confirmControllers, controllersOf, controlOf, countsOf, derivedAuthorities, labelsOf, protocolsOf, readDates, refuseSignerKeys, signerOverlap, stillDerived,
 } from './atlas.mjs';
@@ -264,7 +265,7 @@ describe('buildAtlas', () => {
     results: {
       read_at: '2026-12-16T00:00:00.000Z',
       slot: 2000,
-      programs: [row('P1', 1500, v4(M1)), row('P2', 900, v3(M2)), row('P3', 800, v4(M1)), row('P4', null, { class: 'none', address: null })],
+      programs: [row('P1', 1500, v4(M1, { voters: 2 })), row('P2', 900, v3(M2)), row('P3', 800, v4(M1, { voters: 2 })), row('P4', null, { class: 'none', address: null })],
       mints: [],
     },
     before: {
@@ -274,7 +275,7 @@ describe('buildAtlas', () => {
       mints: [],
     },
     facts: new Map([
-      [M1, { type: 'squads_v4', multisig: M1, threshold: 2, timeLockSeconds: 0, configAuthority: null, members: [member(1), member(2), member(3)] }],
+      [M1, { type: 'squads_v4', multisig: M1, threshold: 2, timeLockSeconds: 0, configAuthority: null, members: [member(1), member(2), member(3, { vote: false })] }],
       [M2, { type: 'squads_v3', multisig: M2, threshold: 2, members: [member(3), member(4), member(5, { kind: 'pda' })] }],
     ]),
     membersSlot: 2001,
@@ -282,8 +283,8 @@ describe('buildAtlas', () => {
     signers: new Map([[M1, { changed: true, added: 1, removed: 2 }]]),
   });
 
-  it('joins the list, both reads and the keys read now', () => {
-    const a = buildAtlas(run());
+  it('joins the list, both reads and the keys read now', async () => {
+    const a = await buildAtlas(run());
     expect(a).toMatchObject({ read_at: '2026-12-16T00:00:00.000Z', slot: 2000, before_read_at: '2026-11-07T00:00:00.000Z', before_slot: 1000, members_slot: 2001 });
     expect(a.protocols.map((p) => p.name)).toEqual(['One', 'Three', 'Two']);
     expect(a.programs.map((p) => [p.id, p.label, p.last_deploy_slot, p.last_deploy_date])).toEqual([
@@ -299,13 +300,16 @@ describe('buildAtlas', () => {
       null,
     ]);
     const counts = { threshold: 2, voters: 3, members: 3, time_lock_seconds: 0, config_authority_kind: null };
+    // Key 3 cannot vote on M1, and it is one of its signers all the same.
     expect(a.groups).toEqual([
       {
-        address: M1, type: 'squads_v4', ...counts, ed25519_keys: 3, programs: ['P1', 'P3'], shared_keys: [{ group: M2, keys: 1 }],
+        address: M1, type: 'squads_v4', ...counts, voters: 2, ed25519_keys: 3, signer_fingerprint: await signerFingerprint([1, 2, 3].map(key)), programs: ['P1', 'P3'],
+        shared_keys: [{ group: M2, keys: 1 }],
         before: { ...counts, ...four }, signers_changed: true, signers_added: 1, signers_removed: 2,
       },
       {
-        address: M2, type: 'squads_v3', ...counts, time_lock_seconds: null, ed25519_keys: 2, programs: ['P2'], shared_keys: [{ group: M1, keys: 1 }],
+        address: M2, type: 'squads_v3', ...counts, time_lock_seconds: null, ed25519_keys: 2, signer_fingerprint: await signerFingerprint([3, 4, 5].map(key)), programs: ['P2'],
+        shared_keys: [{ group: M1, keys: 1 }],
         before: null, signers_changed: null, signers_added: null, signers_removed: null,
       },
     ]);
@@ -326,36 +330,36 @@ describe('buildAtlas', () => {
     });
   });
 
-  it('counts a multisig for the protocols that run its programs, not for those that use them', () => {
+  it('counts a multisig for the protocols that run its programs, not for those that use them', async () => {
     const r = run();
-    expect(buildAtlas(r).signer_key_spread).toEqual([{ groups: 1, keys: 4, within_one_protocol: 4 }, { groups: 2, keys: 1, within_one_protocol: 0 }]);
+    expect((await buildAtlas(r)).signer_key_spread).toEqual([{ groups: 1, keys: 4, within_one_protocol: 4 }, { groups: 2, keys: 1, within_one_protocol: 0 }]);
     // Both multisigs now act for One, and Two only uses a program of each.
     Object.assign(r.inputs.programs[0], { program_ids: [], uses_programs: [own('P1'), own('P2')] });
     r.inputs.programs[1].program_ids.push(own('P2'));
-    const a = buildAtlas(r);
+    const a = await buildAtlas(r);
     expect(a.signer_key_spread[1]).toEqual({ groups: 2, keys: 1, within_one_protocol: 1 });
     expect(a.totals).toMatchObject({ signer_keys_on_several_groups: 1, signer_keys_across_protocols: 0 });
   });
 
-  it('calls the signers changed when their number differs, even where their transactions did not settle it', () => {
+  it('calls the signers changed when their number differs, even where their transactions did not settle it', async () => {
     const r = run();
     r.signers.set(M1, { changed: null, added: null, removed: null });
-    expect(buildAtlas(r).groups[0]).toMatchObject({ signers_changed: true, signers_added: null, signers_removed: null });
+    expect((await buildAtlas(r)).groups[0]).toMatchObject({ signers_changed: true, signers_added: null, signers_removed: null });
     for (const p of r.before.programs) if (p.upgrade_authority.class === 'squads_v4') Object.assign(p.upgrade_authority.controller, { members: 3, voters: 3 });
-    expect(buildAtlas(r).groups[0].signers_changed).toBeNull();
+    expect((await buildAtlas(r)).groups[0].signers_changed).toBeNull();
   });
 
-  it('keeps a governance as a group without counts', () => {
+  it('keeps a governance as a group without counts or a fingerprint', async () => {
     const r = run();
     r.results.programs[3] = row('P4', 800, governance);
     r.facts.set(key(91), { type: 'governance', governance: key(91) });
-    expect(buildAtlas(r).groups.find((g) => g.type === 'governance')).toEqual({
+    expect((await buildAtlas(r)).groups.find((g) => g.type === 'governance')).toEqual({
       address: key(91), type: 'governance', threshold: null, voters: null, members: null, time_lock_seconds: null, config_authority_kind: null,
-      ed25519_keys: null, programs: ['P4'], shared_keys: [], before: null, signers_changed: null, signers_added: null, signers_removed: null,
+      ed25519_keys: null, signer_fingerprint: null, programs: ['P4'], shared_keys: [], before: null, signers_changed: null, signers_added: null, signers_removed: null,
     });
   });
 
-  it('refuses inputs, results and accounts that disagree', () => {
+  it('refuses inputs, results and accounts that disagree', async () => {
     const cases = [
       ['changed since the results were read', (r) => r.facts.get(M1).members.pop()],
       ['changed since the results were read', (r) => Object.assign(r.facts.get(M1), { timeLockSeconds: 60 })],
@@ -376,7 +380,7 @@ describe('buildAtlas', () => {
     for (const [message, change] of cases) {
       const r = run();
       change(r);
-      expect(() => buildAtlas(r), message).toThrow(message);
+      await expect(buildAtlas(r), message).rejects.toThrow(message);
     }
   });
 });

@@ -208,7 +208,7 @@ export function LiveCheck({ program, title }: { program: Program; title: string 
     const abort = new AbortController();
     running.current = abort;
     setState('reading');
-    const result = await checkProgram(program, readProgram, abort);
+    const result = await checkProgram(program, program.control.group ? GROUPS.get(program.control.group)! : null, readProgram, abort);
     running.current = null;
     setState(result);
   };
@@ -262,7 +262,6 @@ export function CheckResult({ check }: { check: Check | 'failed' }) {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs leading-5 text-fg-muted">{t('atlasCheckKeys')}</p>
           <p className="mt-2 text-xs leading-5 text-fg-subtle">
             {t('atlasCheckAt', { slot: check.slot.toLocaleString('en-US'), time: utcMinute(check.at) ?? '' })}
           </p>

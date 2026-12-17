@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { PQ } from '../data/pq';
-import { PLANS } from '../data/pq-plans';
+import { PLAN_HISTORY, PLANS, type PlanSearch } from '../data/pq-plans';
 import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL } from '../lib/links';
 import { riskWordingHits } from '../riskWording';
 import { escapeRe, textOf, wordsOf } from '../testText';
-import { PqChain } from './PqChain';
+import { PlanRow, PqChain } from './PqChain';
 
 const HTML = renderToStaticMarkup(<PqChain />);
 const TEXT = textOf(HTML);
@@ -83,18 +83,34 @@ describe('the part of /qday read from the chain', () => {
     }
   });
 
+  /** The answer of the row for one search, word for word. */
+  const planText = (s: PlanSearch) =>
+    'None found' +
+    `Searched: ${s.protocols - s.not_searched} of ${s.protocols} protocols. ` +
+    'This row counts protocols, not programs. A plan may exist that this search did not find. ' +
+    'A plan for wallets, for a whole company or for the network does not count as one.' +
+    `Public pages searched${longDate(s.searched_at)}`;
+
   it('answers "Plan published" from the search, in protocols, with its day, and never with "No" or as read from the chain', () => {
     const { text } = row('migPlan');
-    expect(text).toBe(
-      'None found' +
-        `Searched: ${PLANS.protocols - PLANS.not_searched} of ${PLANS.protocols} protocols. ` +
-        'This row counts protocols, not programs. A plan may exist that this search did not find. ' +
-        'A plan for wallets, for a whole company or for the network does not count as one.' +
-        `Public pages searched${longDate(PLANS.searched_at)}`,
-    );
+    if (PLAN_HISTORY.length === 1) expect(text).toBe(planText(PLANS));
+    else expect(text.startsWith(`${planText(PLANS)}Earlier searches: `)).toBe(true);
     expect(text).not.toMatch(/^No\b/);
     for (const label of ['migRead', 'migStated'] as const) expect(text).not.toContain(t(label));
     for (const key of ['migPlanValue', 'migPlanNote', 'migSearched'] as const) expect(t(key), key).not.toMatch(/\d/);
+  });
+
+  it('adds one line with the earlier searches from the second one on, with the day and the count of each', () => {
+    const made = (searched_at: string, protocols: number, plan_published: number, not_searched: number): PlanSearch =>
+      ({ schema: 9, searched_at, protocols, plan_published, no_page_found: protocols - plan_published - not_searched, not_searched });
+    const [a, b, c, d] = [made('2031-03-04', 12, 0, 0), made('2031-04-05', 12, 0, 2), made('2031-05-06', 14, 3, 1), made('2031-06-07', 14, 3, 0)];
+    const answer = (last: PlanSearch, ...earlier: PlanSearch[]) => textOf(renderToStaticMarkup(<PlanRow last={last} earlier={earlier} />)).replace(`${t('migPlan')}${t('migPlanAbout')}`, '');
+    expect(answer(a)).toBe(planText(a));
+    expect(answer(b, a)).toBe(`${planText(b)}Earlier searches: 4 March 2031, found for none of 12 protocols.`);
+    // A plan shows with the day it was first found, the searches before it keep their answer, and each counts the protocols it read.
+    expect(answer(d, a, b, c)).toContain('Earlier searches: 4 March 2031, found for none of 12 protocols; 5 April 2031, found for none of 10 protocols; 6 May 2031, found for 3 of 13 protocols.');
+    const keys = ['migPlanEarlier', 'migPlanEarlierNone', 'migPlanEarlierFound'] as const;
+    for (const key of keys) expect(t(key), key).not.toMatch(/\d|\b(first|only|protected|secured?|safe|ready)\b/i);
   });
 
   it('never shows a record as a key in use, and never shows a missing count as 0', () => {

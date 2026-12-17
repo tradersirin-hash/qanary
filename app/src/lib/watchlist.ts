@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 // account, no request. When the browser blocks storage it lasts until the page is closed.
 
 /** As many as Qanary Watch follows for one chat (MAX_WATCHES_PER_CHAT in watch/src/config.mjs). */
-export const MAX_WATCHED = 20;
+export const MAX_WATCHED = 100;
 const STORE = 'qanary.watch.v1';
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 

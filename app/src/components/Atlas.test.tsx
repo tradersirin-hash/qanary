@@ -122,7 +122,7 @@ describe('shared program cards', () => {
     expect(fn('SharedCard')).toContain('<LiveCheck program={program} title={title} />');
     const check = fn('LiveCheck');
     expect(check).toContain('onClick={() => void run()}');
-    expect(check).toContain('await checkProgram(program, readProgram, abort)');
+    expect(check).toContain('await checkProgram(program, group, readProgram, abort)');
     expect(check).toContain('setState(result)');
     // A disabled button loses the focus. This one says that it is busy and ignores a second press.
     expect(check).toContain('if (running.current) return;');
@@ -153,11 +153,18 @@ describe('the result of a check', () => {
     expect(text).toContain('Read at slot 481,999,614, 2026-12-16 00:04 UTC');
   });
 
+  it('says in words whether the signer keys are the same set, or why they were not compared', () => {
+    const line = (f: Pick<Check['facts'][number], 'state' | 'now'>) => show(check({ facts: [{ label: 'atlasStatKeys', before: t('atlasCheckKeysOther', { n: 10 }), ...f }] }));
+    expect(line({ state: 'same', now: t('atlasCheckKeysSame', { n: 10 }) })).toContain('Signer keys:the same 10 keys');
+    expect(line({ state: 'differs', now: '10' })).toContain('Signer keys:10 now, a different set of 10 on this card');
+    expect(line({ state: 'not_read', now: t('authNotRead') })).toContain('Signer keys:Not read');
+    expect(line({ state: 'not_compared', now: t('atlasCheckKeysNone') })).toContain('Signer keys:not compared, since this card shows no multisig');
+  });
+
   it('says when everything matches, when part was not read and when nothing was', () => {
     expect(show(check({ result: 'same', facts: [facts[0]] }))).toContain(t('atlasCheckSame'));
-    // It speaks of what it compared, and says what it did not.
+    // It speaks of what it compared.
     expect(t('atlasCheckSame')).toContain('compared');
-    for (const result of ['same', 'differs', 'partial'] as const) expect(show(check({ result }))).toContain(t('atlasCheckKeys'));
     expect(show(check({ result: 'partial' }))).toContain(t('atlasCheckPartial'));
     for (const c of ['failed', check({ result: 'not_read', facts: [] })] as const) {
       expect(show(c)).toContain(t('atlasCheckFailed'));

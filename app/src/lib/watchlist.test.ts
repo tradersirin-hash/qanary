@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ATLAS } from '../data/atlas';
 import watchConfig from '../../../watch/src/config.mjs?raw';
 import { MAX_WATCHED, nextList, parseList } from './watchlist';
 
-const IDS = ATLAS.programs.map((p) => p.id);
+/** More addresses than the list holds: made up, and none of them is on the chain. */
+const IDS = Array.from({ length: MAX_WATCHED + 20 }, (_, i) => `${'1'.repeat(40)}${String(i + 111).replaceAll('0', 'z')}`);
 
 describe('the stored list', () => {
   it('keeps addresses only, each once, and no more than the limit', () => {
@@ -24,8 +24,8 @@ describe('adding and removing', () => {
 
   it('adds all programs of a group or none of them', () => {
     const list = IDS.slice(0, MAX_WATCHED - 1);
-    expect(nextList(list, IDS.slice(30, 32), true)).toBeNull();
-    expect(nextList(list, [IDS[30]], true)).toHaveLength(MAX_WATCHED);
+    expect(nextList(list, IDS.slice(MAX_WATCHED, MAX_WATCHED + 2), true)).toBeNull();
+    expect(nextList(list, [IDS[MAX_WATCHED]], true)).toHaveLength(MAX_WATCHED);
     expect(nextList(IDS.slice(0, MAX_WATCHED), [IDS[0]], true)).toHaveLength(MAX_WATCHED);
   });
 
@@ -56,7 +56,7 @@ describe('in a browser', () => {
     const { setWatched } = await import('./watchlist');
     expect(setWatched([IDS[0]], true)).toBe('ok');
     expect(Object.values(saved)).toEqual([JSON.stringify([IDS[0]])]);
-    expect(setWatched(IDS.slice(1, 40), true)).toBe('full');
+    expect(setWatched(IDS.slice(1, MAX_WATCHED + 1), true)).toBe('full');
     expect(Object.values(saved)).toEqual([JSON.stringify([IDS[0]])]);
     blocked = true;
     expect(setWatched([IDS[1]], true)).toBe('session');

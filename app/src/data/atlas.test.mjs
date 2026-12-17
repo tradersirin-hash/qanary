@@ -93,6 +93,8 @@ describe('atlas.json: control', () => {
       for (const { control } of rows) expect({ type: control.kind, ...pick(control, COUNTS) }, g.address).toEqual(pick(g, ['type', ...COUNTS]));
       expect(g.ed25519_keys === null, g.address).toBe(g.type === 'governance');
       expect(g.ed25519_keys ?? 0, g.address).toBeLessThanOrEqual(g.members ?? 0);
+      if (g.type === 'governance') expect(g.signer_fingerprint, g.address).toBeNull();
+      else expect(g.signer_fingerprint, g.address).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 
@@ -152,6 +154,16 @@ describe('atlas.json: signer keys', () => {
     }
   });
 
+  it('has the same fingerprint on two groups exactly when they have every key in common', () => {
+    for (const [i, a] of groups.entries()) {
+      for (const b of groups.slice(i + 1)) {
+        if (a.members === null || b.members === null) continue;
+        const common = a.shared_keys.find((s) => s.group === b.address)?.keys ?? 0;
+        expect(a.signer_fingerprint === b.signer_fingerprint, `${a.address} and ${b.address}`).toBe(common === a.members && common === b.members);
+      }
+    }
+  });
+
   it('has a spread of keys over groups that adds up to the members and to the pairs', () => {
     expect(sum(spread, (s) => s.groups * s.keys)).toBe(sum(groups, (g) => g.members ?? 0));
     expect(sum(spread, (s) => s.groups * (s.groups - 1) * s.keys)).toBe(sum(groups, (g) => sum(g.shared_keys, (s) => s.keys)));
@@ -184,7 +196,7 @@ describe('atlas.json: signer keys', () => {
       if (p.changes?.authority) expect([fields(p.changes.authority), fields(p.changes.authority.control)]).toEqual(['before,control', control]);
     }
     for (const g of groups) {
-      expect(fields(g)).toBe(`address,type,${counts},ed25519_keys,programs,shared_keys,before,signers_changed,signers_added,signers_removed`);
+      expect(fields(g)).toBe(`address,type,${counts},ed25519_keys,signer_fingerprint,programs,shared_keys,before,signers_changed,signers_added,signers_removed`);
       if (g.before) expect(fields(g.before)).toBe(counts);
       for (const s of g.shared_keys) expect(fields(s)).toBe('group,keys');
     }

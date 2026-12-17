@@ -1997,6 +1997,7 @@
    "time_lock_seconds": 21600,
    "config_authority_kind": null,
    "ed25519_keys": 8,
+   "signer_fingerprint": "ed4636213e3b2c41d78d0dcb062f489c755e1455d1574568376aab59e66519f8",
    "programs": [
     "onreuGhHHgVzMWSkj2oQDLDtvvGvoepBPkqyaubFcwe"
    ],
@@ -2021,6 +2022,7 @@
    "time_lock_seconds": 0,
    "config_authority_kind": null,
    "ed25519_keys": 4,
+   "signer_fingerprint": "81444b88ef72abe14a36ae950b4c02456e6eb6f747cf8d8f7178ab97283e3a45",
    "programs": [
     "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
     "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
@@ -2046,6 +2048,7 @@
    "time_lock_seconds": null,
    "config_authority_kind": null,
    "ed25519_keys": 10,
+   "signer_fingerprint": "dea81b4a523b9375537c5bff7cb20a75e9dd2da20595c6443e6254e29dd7499c",
    "programs": [
     "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy"
    ],
@@ -2079,6 +2082,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 10,
+   "signer_fingerprint": "31337b71a95839ceddcf51e79936ebb9ed7063cfe95159ba46241a279e4dd74e",
    "programs": [
     "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr"
    ],
@@ -2112,6 +2116,7 @@
    "time_lock_seconds": 43200,
    "config_authority_kind": null,
    "ed25519_keys": 10,
+   "signer_fingerprint": "703e4aa6c17d8dce4d66cab74b1436c1526f0a7c7864167f0bbcf95204f9c8db",
    "programs": [
     "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS",
     "jup97Zx1NixM8UJMQFw8TtKzqTiRT3ETAJR7cVx3PfQ",
@@ -2144,6 +2149,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 10,
+   "signer_fingerprint": "31337b71a95839ceddcf51e79936ebb9ed7063cfe95159ba46241a279e4dd74e",
    "programs": [
     "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
     "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd"
@@ -2178,6 +2184,7 @@
    "time_lock_seconds": null,
    "config_authority_kind": null,
    "ed25519_keys": null,
+   "signer_fingerprint": null,
    "programs": [
     "mnspJQyF1KdDEs5c6YJPocYdY1esBgVQFufM2dY9oDk"
    ],
@@ -2196,6 +2203,7 @@
    "time_lock_seconds": 3600,
    "config_authority_kind": null,
    "ed25519_keys": 7,
+   "signer_fingerprint": "2c1f61ac85b4ebb61e0fe0099b90696660cb1672f9f5ec5bf4b229cb63511097",
    "programs": [
     "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH"
    ],
@@ -2220,6 +2228,7 @@
    "time_lock_seconds": null,
    "config_authority_kind": null,
    "ed25519_keys": null,
+   "signer_fingerprint": null,
    "programs": [
     "Vau1t6sLNxnzB7ZDsef8TLbPLfyZMYXH8WTNqUdm9g8"
    ],
@@ -2238,6 +2247,7 @@
    "time_lock_seconds": null,
    "config_authority_kind": null,
    "ed25519_keys": 11,
+   "signer_fingerprint": "2879ea8d11b26785d8f6716b5efc17e4a560e187bdd3d457a5533b9646619a16",
    "programs": [
     "5ocnV1qiCgaQR8Jb8xWnVbApfaygJ8tNoZfgPwsgx9kx",
     "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
@@ -2274,6 +2284,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 7,
+   "signer_fingerprint": "0240e94957536a01c486fec6948cabfc7d3c011262cdf8781dc31f948f2248fe",
    "programs": [
     "USXyiSTsPEWz55pSK7sZoUL79ntoVGQbaTDT57tH6bx",
     "eUSXyKoZ6aGejYVbnp3wtWQ1E8zuokLAJPecPxxtgG3"
@@ -2299,6 +2310,7 @@
    "time_lock_seconds": 0,
    "config_authority_kind": "pda",
    "ed25519_keys": 7,
+   "signer_fingerprint": "1819f685d748d1251be95d5e637f1fdaef1ba22645d0c9dccaa54ec21644de3a",
    "programs": [
     "5TAiuAh3YGDbwjEruC1ZpXTJWdNDS7Ur7VeqNNiHMmGV",
     "Stewardf95sJbmtcZsyagb2dg4Mo8eVQho8gpECvLx8"
@@ -2324,6 +2336,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 8,
+   "signer_fingerprint": "cf3fa7cf9d77751af9815562f6075c552216db236971ca64851947f6739a4457",
    "programs": [
     "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
    ],
@@ -2361,6 +2374,7 @@
    "time_lock_seconds": 0,
    "config_authority_kind": "pda",
    "ed25519_keys": 5,
+   "signer_fingerprint": "2189a2ece0e06b24a1e6d51eee3501c4c6b690ae74742baf9ffc397b7bf1d904",
    "programs": [
     "vAuLTsyrvSfZRuRB3XgvkPwNGgYSs9YRYymVebLKoxR"
    ],
@@ -2385,6 +2399,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 12,
+   "signer_fingerprint": "fff17c5f83e2559aaefa6373466500aad81ae3dae7c8f6203fff235585e7af1e",
    "programs": [
     "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
    ],
@@ -2414,6 +2429,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 9,
+   "signer_fingerprint": "928799ec8d66540faa9b8b117a538bf5447404b12973d019a60177549f27c7ea",
    "programs": [
     "1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78"
    ],
@@ -2443,6 +2459,7 @@
    "time_lock_seconds": null,
    "config_authority_kind": null,
    "ed25519_keys": 7,
+   "signer_fingerprint": "e2e8528d895b884e9fdfcbf8c99ecb83784a408766cb4308d573a22745428729",
    "programs": [
     "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi",
     "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
@@ -2481,6 +2498,7 @@
    "time_lock_seconds": 86400,
    "config_authority_kind": null,
    "ed25519_keys": 7,
+   "signer_fingerprint": "d660fe9ed1080734ca53d589283c58713e32eec5cd29b886ce0129a202e847c4",
    "programs": [
     "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc"
    ],
@@ -2514,6 +2532,7 @@
    "time_lock_seconds": 0,
    "config_authority_kind": null,
    "ed25519_keys": 9,
+   "signer_fingerprint": "c171ce6ec6cf4efa09a7736175630cfe8c162255a8ebe3a048c78acc10053004",
    "programs": [
     "JUPUSDecMzAVgztLe6eGhwUBj1Pn3j9WAXwmtHmfbRr"
    ],
@@ -2538,6 +2557,7 @@
    "time_lock_seconds": 43200,
    "config_authority_kind": null,
    "ed25519_keys": 6,
+   "signer_fingerprint": "060f578a614cd96b7f15c357f2e15100d3db54d9696fa95ff4332f0f3b610c65",
    "programs": [
     "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9",
     "jupZ4m2GqUCJ5iueMfzQf8khFfH31d4XAQt3RzCT9Vd",
@@ -2571,6 +2591,7 @@
    "time_lock_seconds": null,
    "config_authority_kind": null,
    "ed25519_keys": 13,
+   "signer_fingerprint": "49cebd179f45d3d3e4e10b74c54e8feab9c5c1019302c1f975801f63aaf49b44",
    "programs": [
     "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD"
    ],
@@ -2604,6 +2625,7 @@
    "time_lock_seconds": 0,
    "config_authority_kind": null,
    "ed25519_keys": 4,
+   "signer_fingerprint": "6d9371c708e1cc100b1298421410c7536d3f74c30336b80ede46785ac2e83030",
    "programs": [
     "5quBtoiQqxF9Jv6KYKctB59NT3gtJD2Y65kdnB1Uev3h",
     "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",
@@ -2636,6 +2658,7 @@
    "time_lock_seconds": 43200,
    "config_authority_kind": null,
    "ed25519_keys": 9,
+   "signer_fingerprint": "dc61395f2b902e0290e3f9de62635a95b50f98159aaa39e5f8fbf03cfd4c2b73",
    "programs": [
     "EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9",
     "HumaXepHnjaRCpjYTokxY4UtaJcmx41prQ8cxGmFC5fn"

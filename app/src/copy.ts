@@ -353,7 +353,7 @@ const copy = {
   // 1. Programs several protocols rely on
   atlasSharedTitle: 'Programs several protocols rely on',
   atlasSharedSub:
-    'Each card follows one program to the multisig that can upgrade it and to the protocols that run or use it. "Check on chain now" reads the program again in your browser and compares its upgrade authority, last deploy, approvals, number of members, time lock and config authority with the card. Which keys sign is not compared.',
+    'Each card follows one program to the multisig that can upgrade it and to the protocols that run or use it. "Check on chain now" reads the program again in your browser and compares its upgrade authority, last deploy, approvals, number of members, signer keys, time lock and config authority with the card. It can say that the signer keys changed, not which ones.',
   atlasRely: '{n} protocols rely on it',
   atlasRunsIt: 'runs it',
   atlasNoRunner: 'None of these protocols runs the program.',
@@ -368,7 +368,10 @@ const copy = {
   atlasCheckFailed: 'Could not read this program from the chain just now. Public RPCs sometimes rate-limit; trying again usually works.',
   atlasCheckAt: 'Read at slot {slot}, {time}',
   atlasCheckDiff: '{now} now, {before} on this card',
-  atlasCheckKeys: 'Which keys sign is not compared.',
+  atlasCheckKeysSame: 'the same {n} keys',
+  atlasCheckKeySame: 'the same key',
+  atlasCheckKeysOther: 'a different set of {n}', // in atlasCheckDiff: "10 now, a different set of 10 on this card"
+  atlasCheckKeysNone: 'not compared, since this card shows no multisig',
   atlasCheckDeploy: 'Last deployed',
   atlasCheckSlot: 'slot {slot}',
   atlasApprovals: 'Approvals',
@@ -882,6 +885,9 @@ const copy = {
   migPlanValue: 'None found',
   migPlanNote:
     'Searched: {n} of {total} protocols. This row counts protocols, not programs. A plan may exist that this search did not find. A plan for wallets, for a whole company or for the network does not count as one.',
+  migPlanEarlier: 'Earlier searches: {list}.', // from the second search on
+  migPlanEarlierNone: '{date}, found for none of {searched} protocols',
+  migPlanEarlierFound: '{date}, found for {n} of {searched} protocols',
   migBackup: 'Backup key on record',
   migBackupAbout: 'A post-quantum key is registered next to the Ed25519 key.',
   migBackupValue: 'Not available yet',
