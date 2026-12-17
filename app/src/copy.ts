@@ -171,7 +171,7 @@ const copy = {
 
   // "What changed" on the Readiness page: counts only, the names are in the Atlas
   chgTitle: 'What changed?',
-  chgSub: '{before} to {after}: two reads of the same {programs} programs.',
+  chgSub: '{before} to {after}. {programs} programs are in both reads.',
   chgRedeployed: 'Programs redeployed',
   chgAuthorities: 'Authority changes',
   chgSigners: 'Multisigs with signer changes',
@@ -202,10 +202,11 @@ const copy = {
   dashRemoved: 'Ed25519 keys removed',
   dashPlans: 'Published plans',
   dashFound: '{n} found',
-  dashPlansBody: 'Public pages were searched for {n} of {total} protocols on {date}. Only a dated plan of the team for its Solana upgrade keys counts.',
+  dashPlansBody: 'Public pages were searched for {n} of {total} protocols, {date}. Only a dated plan of the team for its Solana upgrade keys counts.',
   dashPlansNote: 'No plan found does not prove that there is none. Social channels were not searched in full.',
   dashHistory: 'Measurement history',
   dashHistoryPq: 'Multisigs with a PQ member',
+  dashHistoryGrew: 'The list of programs grew between these reads, so the totals differ.',
   dashHistoryOne: 'There is one measurement so far. Changes of authorities and signers are counted on the Readiness page.',
 
   // stats strip
@@ -390,9 +391,9 @@ const copy = {
   atlasFootAnother: 'rely on a program that another team runs',
   atlasFootShared: 'are used by more than one of these protocols',
   atlasFootKeys: 'sit on more than one multisig, {within} of them only on multisigs of one protocol',
-  atlasFootRedeployed: 'were redeployed since {since}',
+  atlasFootRedeployed: 'in both reads were redeployed since {since}',
   atlasContext:
-    "Sharing a program or a signer is normal practice and not a flaw. Who can change each program is read from the chain. Which protocol runs or uses which program comes from Qanary's November list, with a source for each entry. This page does not rate any protocol, program or multisig.",
+    "Sharing a program or a signer is normal practice and not a flaw. Who can change each program is read from the chain. Which protocol runs or uses which program comes from Qanary's December list, with a source for each entry. This page does not rate any protocol, program or multisig.",
   // Who can upgrade a program: its kind, who must approve, and the time lock
   atlasWho: 'Who can upgrade it',
   atlasWhoMany: 'Who can upgrade them',
@@ -497,7 +498,7 @@ const copy = {
     'The entry of a protocol has a button that opens Qanary Watch, a Telegram bot, to follow it. One chat can follow {limit} addresses. An address that several protocols share counts once, and the multisigs behind the addresses do not count. Where no multisig is known behind an address, the bot still reports when its authority changes.',
   // 3. What changed
   atlasChangesTitle: 'What changed since {since}',
-  atlasChangesPrograms: 'Programs redeployed: {n} of {total}. Each one is marked under its protocol above.',
+  atlasChangesPrograms: 'Programs redeployed: {n} of the {total} in both reads. Each one is marked under its protocol above.',
   atlasChangesAuthorities: 'Programs with a new upgrade authority: {n}.',
   atlasChangesSigners: 'Multisigs with changed signers: {n}.',
   atlasChangesUnknown: 'Multisigs whose signer changes were not determined: {n}.',
@@ -521,7 +522,7 @@ const copy = {
   atlasKeysPqNone: 'None',
   atlasKeysPqNoneNote: 'Every signer key read is an Ed25519 key.',
   atlasKeysPqUnknown: 'Not determined',
-  atlasKeysPqUnknownNote: 'Some signers are not Ed25519 keys. This read does not tell what stands behind them.',
+  atlasKeysPqUnknownNote: 'Signers that are not Ed25519 keys: {n}. This read does not tell what stands behind an address that has no private key of its own.',
   atlasRegistry: 'PQ Key Registry',
   atlasRegistryStatus: 'A demo',
   atlasRegistryNote:
@@ -533,8 +534,8 @@ const copy = {
   // 5. Limits
   atlasLimitSnapshot:
     'A snapshot: the facts describe the chain at or just after slot {slot}. The signer keys were read again at or after slot {membersSlot}. Authorities, signers and time locks can change at any time.',
-  atlasLimitCoverage: '{protocols} DeFi protocols, the largest by Solana TVL on DefiLlama when the list was made, without centralized exchanges; not all of Solana.',
-  atlasLimitRelies: '"Relies on" means the programs in Qanary\'s November list that hold or move a protocol\'s funds, not every integration or oracle.',
+  atlasLimitCoverage: '{protocols} DeFi protocols: the largest by Solana TVL on DefiLlama for which an official source names the programs, without centralized exchanges. A protocol stays on the list when it gets smaller. Not all of Solana.',
+  atlasLimitRelies: '"Relies on" means the programs in Qanary\'s December list that hold or move a protocol\'s funds, not every integration or oracle.',
   atlasLimitState: 'The admin keys a program keeps in its own state are not read.',
   atlasLimitKeys:
     'The same key on two multisigs shows one key, not who holds it. One person may hold several keys, and one team may run several multisigs.',
@@ -959,12 +960,13 @@ const copy = {
   migNo: 'No for {n} of {total} programs',
   migKnown: 'Keys known',
   migKnownAbout: 'The address of every key that can approve an upgrade is known.',
-  migKnownNote: 'Not determined: {unknown}, where a DAO or another program signs. Does not apply: {none}, which nobody can upgrade.',
+  migKnownNote: 'Not determined: {unknown}, where a DAO, another program or an address of unknown kind signs. Does not apply: {none}, which nobody can upgrade.',
   migPlan: 'Plan published',
   migPlanAbout: 'The team has published a dated plan for moving these keys.',
   migPlanValue: 'None found',
   migPlanNote:
     'Searched: {n} of {total} protocols. This row counts protocols, not programs. A plan may exist that this search did not find. A plan for wallets, for a whole company or for the network does not count as one.',
+  migPlanOpen: 'Proposals by a team that are still open for discussion, and so not counted as a plan: {n}.',
   migPlanEarlier: 'Earlier searches: {list}.', // from the second search on
   migPlanEarlierNone: '{date}, found for none of {searched} protocols',
   migPlanEarlierFound: '{date}, found for {n} of {searched} protocols',
@@ -975,7 +977,8 @@ const copy = {
     'The PQ Key Registry has no program address yet, so there is no record to read. A record is not a key in use: Solana does not check it today, and the Ed25519 key still signs alone.',
   migAdded: 'Post-quantum signer added',
   migAddedAbout: 'A post-quantum key can approve an upgrade.',
-  migAddedNote: 'Not determined: {unknown}. Does not apply: {none}.', // after atlasKeysPqNoneNote
+  migAddedNote: 'Not determined: {unknown}. Does not apply: {none}.', // after atlasKeysPqNoneNote or migAddedOther
+  migAddedOther: 'Of the {total} signer keys read, {ed} are Ed25519 keys and none is a known post-quantum account.', // while some are of unknown kind
   migRemoved: 'Ed25519 keys removed',
   migRemovedAbout: 'Ed25519 keys can no longer upgrade the program on their own.',
   migRemovedNote: 'Ed25519 keys can upgrade these programs with no other signer. Not determined: {unknown}. Does not apply: {none}.',

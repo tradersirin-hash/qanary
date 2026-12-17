@@ -3,8 +3,22 @@
 // the multisigs behind them with the addresses they sign with, in index order.
 
 export const FOLLOW_LIST = Object.freeze({
-  date: '7 November 2026',
+  date: '17 December 2026',
   protocols: Object.freeze({
+    'allez-labs': {
+      name: 'Allez Labs',
+      programs: [
+        'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd',
+      ],
+      pools: [],
+    },
+    'aster': {
+      name: 'Aster',
+      programs: [
+        'EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c',
+      ],
+      pools: [],
+    },
     'binance-staked-sol': {
       name: 'Binance Staked SOL (BNSOL)',
       programs: [
@@ -12,6 +26,24 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [
         'Hr9pzexrBge3vgmBNRR8u42CNQgBXdHm4UkUN2DH4a7r',
+      ],
+    },
+    'bitget-sol': {
+      name: 'Bitget SOL (BGSOL)',
+      programs: [
+        'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy',
+      ],
+      pools: [
+        '9qrFrE5qoZ3QfYZrZoeXFNRWfErpjzZKudCAoBTvgKjb',
+      ],
+    },
+    'blazestake': {
+      name: 'BlazeStake (bSOL)',
+      programs: [
+        'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy',
+      ],
+      pools: [
+        'stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov8HFDuMi',
       ],
     },
     'bybit-staked-sol': {
@@ -34,6 +66,15 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [],
     },
+    'definity-staked-sol': {
+      name: 'Definity Staked SOL (definSOL)',
+      programs: [
+        'SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn',
+      ],
+      pools: [
+        'Bvbu55B991evqqhLtKcyTZjzQ4EQzRUwtf9T4CcpMmPL',
+      ],
+    },
     'dfdv-staked-sol': {
       name: 'DFDV Staked SOL (dfdvSOL)',
       programs: [
@@ -49,10 +90,28 @@ export const FOLLOW_LIST = Object.freeze({
         'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY',
         'dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH',
         'vAuLTsyrvSfZRuRB3XgvkPwNGgYSs9YRYymVebLKoxR',
+        'vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P',
       ],
       pools: [
         '9mhGNSPArRMHpLDMSmxAvuoizBqtBGqYdT8WGuqgxNdn',
       ],
+    },
+    'exponent': {
+      name: 'Exponent',
+      programs: [
+        'ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7',
+        'SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG',
+        'XP1BRLn8eCYSygrd8er5P4GKdzqKbC3DLoSsS5UYVZy',
+        'XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1',
+        'XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC',
+        'XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2',
+        'XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx',
+        'XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7',
+        'XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty',
+        'XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ',
+        'sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD',
+      ],
+      pools: [],
     },
     'forward-industries-sol': {
       name: 'Forward Industries SOL (fwdSOL)',
@@ -62,6 +121,24 @@ export const FOLLOW_LIST = Object.freeze({
       pools: [
         '2iZHumJq19hyCYkD3xFoZ6dbiFbJ5nqbwALMdJBYQsJa',
       ],
+    },
+    'gate': {
+      name: 'Gate (GTSOL)',
+      programs: [
+        'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY',
+      ],
+      pools: [
+        '31Mwyr8Qof3LjB7Nn8fuWk6HcGVJCTYFYU3bAmW9fcL1',
+      ],
+    },
+    'gmtrade': {
+      name: 'GMTrade (GMX on Solana)',
+      programs: [
+        'GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg',
+        'Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo',
+        'LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8',
+      ],
+      pools: [],
     },
     'helius-staked-sol': {
       name: 'Helius Staked SOL (hSOL)',
@@ -79,6 +156,36 @@ export const FOLLOW_LIST = Object.freeze({
         'HumaXepHnjaRCpjYTokxY4UtaJcmx41prQ8cxGmFC5fn',
       ],
       pools: [],
+    },
+    'hylo': {
+      name: 'Hylo',
+      programs: [
+        'HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn',
+        'HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ',
+        'SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn',
+      ],
+      pools: [
+        'hy1o2kiYu9rUDFqHJSqwJH4j5ZkM23tBJsaEmqkP9sT',
+        'hy1oDeVCVRDGkxS26qLVDvRhDpZGfWJ6w9AMvwMegwL',
+      ],
+    },
+    'jagpool-staked-sol': {
+      name: 'JagPool (jagSOL)',
+      programs: [
+        'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy',
+      ],
+      pools: [
+        'jagEdDepWUgexiu4jxojcRWcVKKwFqgZBBuAoGu2BxM',
+      ],
+    },
+    'japan-staked-sol': {
+      name: 'Japan Staked SOL (japanSOL)',
+      programs: [
+        'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY',
+      ],
+      pools: [
+        'jHm8bwgfbaZgUv4mAGh29KthFGLTvoNF63oT5wpu4jk',
+      ],
     },
     'jito': {
       name: 'Jito',
@@ -131,10 +238,29 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [],
     },
+    'layerzero': {
+      name: 'LayerZero',
+      programs: [
+        '4YSoS7X9AEgrVdemuqxrigF943T66VBknxkfh3Zc4MSy',
+        '76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6',
+        'HRPXLCqspQocTjfcX4rvAPaY9q6Gwb1rrD3xXWrfJWdW',
+      ],
+      pools: [],
+    },
     'loopscale': {
       name: 'Loopscale',
       programs: [
         '1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78',
+      ],
+      pools: [],
+    },
+    'lulo': {
+      name: 'Lulo',
+      programs: [
+        'FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q',
+        'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD',
+        'jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9',
+        'jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC',
       ],
       pools: [],
     },
@@ -162,6 +288,21 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [],
     },
+    'neutral-trade': {
+      name: 'Neutral Trade',
+      programs: [
+        '3pnpK9nrs1R65eMV1wqCXkDkhSgN18xb1G5pgYPwoZjJ',
+        'BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU',
+        'BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9',
+        'EBN93eXs5fHGBABuajQqdsKRkCgaqtJa8vEFD6vKXiP',
+        'EW35URAx3LiM13fFK3QxAXfGemHso9HWPixrv7YDY4AM',
+        'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd',
+        'aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz',
+        'to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR',
+        'vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8',
+      ],
+      pools: [],
+    },
     'onre': {
       name: 'OnRe',
       programs: [
@@ -174,6 +315,23 @@ export const FOLLOW_LIST = Object.freeze({
       programs: [
         '9W959DqEETiGZocYWCQPaJ6sBmUzgfxXfqGeTEdp3aQP',
         'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc',
+      ],
+      pools: [],
+    },
+    'pacifica': {
+      name: 'Pacifica',
+      programs: [
+        'PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH',
+        'pCfAcxHSHgntL64c8DTE4uGKWgKDbJdighG1cFNsH4C',
+        'pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx',
+      ],
+      pools: [],
+    },
+    'perena': {
+      name: 'Perena',
+      programs: [
+        'NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P',
+        'save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H',
       ],
       pools: [],
     },
@@ -195,6 +353,35 @@ export const FOLLOW_LIST = Object.freeze({
       pools: [
         'aero2ePURjuEgLKTzcUmF6RypBncBGd7pMUYCoSsVJ6',
         'phasejkG1akKgqkLvfWzWY17evnH6mSWznnUspmpyeG',
+      ],
+    },
+    'phoenix': {
+      name: 'Phoenix',
+      programs: [
+        'EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy',
+        'EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih',
+        'F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W',
+        'FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF',
+        'PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY',
+      ],
+      pools: [],
+    },
+    'portal': {
+      name: 'Portal (Wormhole)',
+      programs: [
+        'worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth',
+        'wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb',
+      ],
+      pools: [],
+    },
+    'project-0': {
+      name: 'Project 0 (formerly marginfi)',
+      programs: [
+        'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA',
+        'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy',
+      ],
+      pools: [
+        'DqhH94PjkZsjAqEze2BEkWhFQJ6EyU6MdtMphMgnXqeK',
       ],
     },
     'pump': {
@@ -220,6 +407,20 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [],
     },
+    're7-labs': {
+      name: 'Re7 Labs',
+      programs: [
+        'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd',
+      ],
+      pools: [],
+    },
+    'rockawayx': {
+      name: 'RockawayX',
+      programs: [
+        'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd',
+      ],
+      pools: [],
+    },
     'sanctum': {
       name: 'Sanctum',
       programs: [
@@ -230,6 +431,17 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [],
     },
+    'save': {
+      name: 'Save (formerly Solend)',
+      programs: [
+        '22WrapbNKwPSy3HcGQTTJpgv43tszbZdTEfBEWmGYX2V',
+        'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy',
+        'So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo',
+      ],
+      pools: [
+        'SAVEY1fVMBeRVo9V9rgEz8ENTvHreftd3QgpAKBDFV4',
+      ],
+    },
     'sentora': {
       name: 'Sentora',
       programs: [
@@ -238,11 +450,34 @@ export const FOLLOW_LIST = Object.freeze({
       ],
       pools: [],
     },
+    'serum': {
+      name: 'Serum',
+      programs: [
+        '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin',
+      ],
+      pools: [],
+    },
+    'sol-strategies': {
+      name: 'SOL Strategies (STKESOL)',
+      programs: [
+        'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy',
+      ],
+      pools: [
+        'StKeDUdSu7jMSnPJ1MPqDnk3RdEwD2QbJaisHMebGhw',
+      ],
+    },
     'solstice': {
       name: 'Solstice (USX)',
       programs: [
         'USXyiSTsPEWz55pSK7sZoUL79ntoVGQbaTDT57tH6bx',
         'eUSXyKoZ6aGejYVbnp3wtWQ1E8zuokLAJPecPxxtgG3',
+      ],
+      pools: [],
+    },
+    'steakhouse-financial': {
+      name: 'Steakhouse Financial',
+      programs: [
+        'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd',
       ],
       pools: [],
     },
@@ -258,44 +493,81 @@ export const FOLLOW_LIST = Object.freeze({
   }),
   programData: Object.freeze({
     '1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78': '8KbXd8ATqDQQTozYv2TsCzHUDoiRyWe4DmzHdmJLgdNj',
+    '22WrapbNKwPSy3HcGQTTJpgv43tszbZdTEfBEWmGYX2V': '4pSNQXeD22qPFLtpBQYjZDRTgfnA7mqBi26LrKZQVQ4S',
     '24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi': '9DaJrXBFQemCwapdEJkTRCe7S9irpvPHG7gk18sRsdR',
+    '3pnpK9nrs1R65eMV1wqCXkDkhSgN18xb1G5pgYPwoZjJ': '5Kxv4s94zSqJjGwowGCHQ7NdDMCNPAkfzxfJqYTismwr',
     '41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB': '4sVSCJqG9ZKEvnpN38qTzb7Kc8QdHakBgB87HN3FYRaz',
+    '4YSoS7X9AEgrVdemuqxrigF943T66VBknxkfh3Zc4MSy': '5dFqjvtpRxTqwtPJy6BzPhQYvB11z9356ZSpEiBugsPH',
     '5TAiuAh3YGDbwjEruC1ZpXTJWdNDS7Ur7VeqNNiHMmGV': 'E5orC7foqSnik773QwSuEbwjMYmgf6RA967zmcv749oH',
     '5ocnV1qiCgaQR8Jb8xWnVbApfaygJ8tNoZfgPwsgx9kx': 'ALmAxhSP7TDWGMHWBLjD9qS71YjqxjN1ba6JLRdzdVy',
     '5quBtoiQqxF9Jv6KYKctB59NT3gtJD2Y65kdnB1Uev3h': 'HvVk1rnRQ1pYRXhmmx1xgSqu948GEfnovREjW5KbELVN',
     '675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8': 'A7ZG7ByDi8DpzT9Ab7CiXhvgYTJQmaDPJkMDoPitaCQV',
     '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P': 'B5MvUwXdiW1NMM6QFFD3ssPKBujD4zMohncbM73Z2BQu',
     '6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc': '8n11WGJCXqRe5pB4gBTo71YxyiZxEYm47r3LfdQiHYAj',
+    '76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6': '9RJbAS28AVA4WamkGMHBA3eymx4AsoPWAbJkN28CqJCz',
     '8eqh8wppT9c5rw4ERqNCffvU6cNFJWff9WmkcYtmGiqC': 'AeMEQshfd7w72oGt5cMn8196zod6gQPWskbf5BY83W1B',
     '9KEPoZmtHUrBbhWN1v1KWLMkkvwY6WLtAVUCPRtRjP4z': 'G4Cf8MQtyueoLFDxV9BtzyrtXRetmA14JiFj6cqfAodr',
     '9W959DqEETiGZocYWCQPaJ6sBmUzgfxXfqGeTEdp3aQP': 'DrrJDyBzyuyYAzkkjd6Vu9ZzaDLsKRf4RPXyRE7Uk2A8',
+    '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin': 'DTxcpNApaMLNfYgwQ99PmpCm8rjS7o1q2YdfzYsrYohB',
+    'BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU': '98ZgA2s8bAECsGff9cBUavGn8PdZ7t8HzsJEb4yY3FHC',
+    'BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9': '3txnNWjSM7qcLKbkwNHwqde7EXA2TGAkLkaBRA4i2TyW',
     'CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK': 'HzD2cCXXT3UQNjMMY6kDv9w6gZ9qquSdfoGXrLL3LXx',
     'CCiTPESGEevd7TBU8EGBKrcxuRq7jx3YtW6tPidnscaZ': '279F2En4nsQvKSCzWZmTmWrLkMFpLAJp2GgUf3Lzk4CH',
     'CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C': 'DMawCQzbgNTmbzaESc7o6pvL1KAeetY8zA7jNpzntHhU',
     'Ccip842gzYHhvdDkSyi2YVCoAWPbYJoApMFzSxQroE9C': '4TiMyw3HEBuKRVQEC5pkCUQknmhEMRTvMFoL5K9urvEB',
+    'EBN93eXs5fHGBABuajQqdsKRkCgaqtJa8vEFD6vKXiP': 'us259iXLduCiAzwrr3o61BmAAndn8DTWQBGknCzbwDm',
+    'EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy': 'FMQDVS8VXVWiDDpLce8XBC7UyUqye4x6nFABARvoKkjS',
     'EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9': 'Du3J6xVp5ied1wkMMNqCNMF6ntmTvXbZYCHKeupvvmvY',
+    'EW35URAx3LiM13fFK3QxAXfGemHso9HWPixrv7YDY4AM': 'Ho9GSicyiFqxmx6vmehCKwVXSdESgjdkqE5i3jsFZizV',
+    'EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c': '26MUMYhXE868jBerqHhSVTXyyFuS4o3hMtjsyCBhk3mf',
     'EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q': '68ZYga21EEhp6wcWfCfxxdTfhyYPwKio3SLwf68iuhhR',
     'Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB': '36CvGf4Db6N8ApGkh1F6PLGXK1SYFFBUiEDkJjPEvDL7',
+    'EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih': 'B5ayDaz9HegiNZqYeBtcFqfZBVSGwjB2CJgHshoSfMQg',
+    'ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7': 'BA7Hr379x6GD59VrFtW7zaYnuY64deZEkngHK93qrK7u',
+    'F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W': 'Do1Vzg6jQ8fGBA32n9NZ4XEjPz4F9H5TLyZUJZyhPk9Y',
     'FEESngU3neckdwib9X3KWqdL7Mjmqk9XNp3uh5JbP4KP': '6gQF2hWghfbUAfBSNVjNxLsULUeEKPAJkjeTkMGJby7o',
+    'FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q': '4J4gnmewDAkpAKhwAXytopGHztWyHKBzpbJFRYht1YxY',
+    'FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF': '25vw7QX4gkDhQGd1hhRfBC14BmUhoUV2cARD89iMumpb',
     'FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG': 'CQkNjbYLFYc5xdbqLaZNC7KZThzRUa5EscAcHpPpdqs1',
     'FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr': '5Fz4tY19ihWJAW1j9RNoEQJKSdn5mQHjcVrcZ5BRK5E9',
     'FarmuwXPWXvefWUeqFAa5w6rifLkq5X6E8bimYvrhCB1': 'DqD2Le59TDJuSe3Zhk6h8v8ueW395KUGcpYGshRqoAKS',
+    'GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg': 'GtBBQFHDfDva4zwLvShrP8UpcTXJZK3sU5Bv8QsMUe66',
+    'Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo': 'CSp2sB68THdrJP6N7Au4Y5u89VJ1E1ebaqZ2soHhQvav',
+    'HRPXLCqspQocTjfcX4rvAPaY9q6Gwb1rrD3xXWrfJWdW': '7Agi1EDkLP9Bg6uhf3BBxskgf8yRt5e1WrZzYEj7gkEp',
+    'HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn': 'BA5b6FzvZ77m7MZbsMEVSCFW1x86f7jM98wjcecVwzYN',
     'HumaXepHnjaRCpjYTokxY4UtaJcmx41prQ8cxGmFC5fn': 'TBMC1J7B6Q2qZxeozxmfAkk4gDBiVQ34nm5KEBFUtzy',
+    'HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ': '9Zzs2JU8kA3odcwGBkXYSw9e39UpTAGgYnkhbmpY3p26',
     'JUPUSDecMzAVgztLe6eGhwUBj1Pn3j9WAXwmtHmfbRr': 'GF7fyG3MC28FzpNVH1rm9AAoDBR9kHTSvGcCoV9a8wkz',
     'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD': '9uSbGW1y9H5Av6H5TKxQ1wnFApSq2t3oEpfF2YfjDQGA',
     'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd': 'GeZ7nkkcbJ6VVV1XVFbmFnLCY3F1LPBGk6cufDZvrbGn',
     'LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo': 'HZcJwcJ2njPDxZtpPoKnF8v2w9QAx2rS7TdJPSRkbEhu',
+    'LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8': '6Pm37LKANbf5bKymp6TTAiBy4ybYNLY7XwaMWRKKLZ8S',
     'LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj': 'D2QX47Tv2uhNNwFcnLCyJtLMZ4WGmc7eXxvyEmD6zNUh',
     'LockrWmn6K5twhz3y9w1dQERbmgSaRkfnTeTKbpofwE': 'Am73KshQKaKVRrB8qbnhAub2rcwWtbhKASDrkmedrJWE',
     'MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky': 'EZYY79WaLDRRQKAzd9vdjYsZMne3G6B9o2Yg43AezP8n',
+    'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA': '4Q8u2ny8YYgytJEncwZQfVWbd5axZtfgDxYKHehvPQR7',
     'MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD': '4PQH9YmfuKrVyZaibkLYpJZPv2FPaybhq2GAuBcWMSBf',
+    'NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P': '64h2hsxpnUprJu87bwH7HcYxoVtbidw95bZ7m5JTXGp',
+    'PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH': 'FC5zcmPmqo5188fLVga2HN5QZ1T1ojhNneVkFdu6eF1E',
     'PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu': 'C258LjtN8Q928yz2nJe5kwQycckGfWBSrhZBP2mTpLQt',
+    'PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY': '2myyNegEA6pjAHmmEsJC6JdYhW51gwxQW7ZCTWvwaKTk',
+    'SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG': '2g3u9qgz4adKQVN1TUoh7bbBKqaSsjXtz1yX2ptagW5T',
     'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY': 'Cn5fegqLh8Fmvffisr4Wk3LmuaUgMMzTFfEuidpZFsvV',
     'SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn': 'HxBTMuB7cFBPVWVJjTi9iBF8MPd7mfY1QnrrWfLAySFd',
     'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy': 'EmiU8AQkB2sswTxVB6aCmsAJftoowZGGDXuytm6X65R3',
+    'So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo': 'DMCvGv1fS5rMcAvEDPDDBawPqbDRSzJh2Bo6qXCmgJkR',
     'Stewardf95sJbmtcZsyagb2dg4Mo8eVQho8gpECvLx8': '7ycbHcvn2nJmFQ54UbGAuFcHvGQ7uF1ETusiGv1QTMvQ',
     'USXyiSTsPEWz55pSK7sZoUL79ntoVGQbaTDT57tH6bx': '3P5mNf86DSd2CNu1DToPBxbvqQL4V2kNwAQjErCwZxMq',
     'Vau1t6sLNxnzB7ZDsef8TLbPLfyZMYXH8WTNqUdm9g8': '96nH6npzmaAWpmraLaN2F55h27TMEtJrsjo881dCc2Dt',
+    'XP1BRLn8eCYSygrd8er5P4GKdzqKbC3DLoSsS5UYVZy': '54htmoqBdDQ3Bb3sc3Tbfuys2NLwBxsBXhLf154NGJHV',
+    'XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1': 'CrtF4uw1fZLVZAtYCo5Tnuo2hsmczGzdZ5BcourwyCbX',
+    'XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC': '97uJP367AtRdcp33vbABcRkM3CeistqCbT9NSZve8kD8',
+    'XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2': 'HvuAYUJjLMDimJ6cwhbJcUh9PQ5xegsN7hTrbCi2LrpQ',
+    'XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx': 'BAnmx2GbziQj5ETq58PwQyEr3xTsunCs5vqa116Us1XU',
+    'XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7': '7JvyEcy6T9Yfn6atLQCcnQs3ZQ977Ju4VK7RuZE7fk1G',
+    'XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty': '3VaiHN8v5t8BdhrJKiCK3wmCeis7CU2kciBkSs6DRq57',
+    'XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ': '6seBDdnFvFMUMnPLnvbySr99eBn7rY3bkBGJv3JQfwwK',
+    'aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz': '8eX632HkSE6TT2bhiiM6BJZmj2njGwEhiyqLhJUrgL7J',
     'cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG': 'AUh8bm2XsMfex3KjYGcM3G4uBqUNSDw6HEhWaWMYnyPH',
     'dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH': '7dLgmtcTavcguNoynVimF9ZNVb13FvhXVRfj2HyrDGaP',
     'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN': 'HUfnSSiJxgspQm6C1rkqv6L3XgVtn7AESApgCQpCXCYh',
@@ -313,13 +585,31 @@ export const FOLLOW_LIST = Object.freeze({
     'offqSMQWgQud6WJz694LRzkeN5kMYpCHTpXQr3Rkcjm': 'CQXcbRShpZz2eLqLLr5ShBc4Cw9VdQRSchFTcF7JBv3y',
     'onreuGhHHgVzMWSkj2oQDLDtvvGvoepBPkqyaubFcwe': '91o8wFyxszM4DeQ5R6X6wJdyn9e8VRnsreVBTLb7Yrpg',
     'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA': '6naEzKeUuFh1Jeeu51NXQgr5qkXgXtc9WKNct4xynVJc',
+    'pCfAcxHSHgntL64c8DTE4uGKWgKDbJdighG1cFNsH4C': 'C77nnVv8hWf3W9atqcuAGEFNExLDc67RUGdRJwkJ3mTY',
+    'pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx': '5yrLPcCiounbzo9D9XmpdrTEAMHojbLMAN2ygxaX44jK',
     'presSVxnf9UU8jMxhgSMqaRwNiT36qeBdNeTRKjTdbj': 'GcKbkDDmBfVQL7ouFvy2Xjer5qVdbRnQoqsSWmfDgQi2',
+    'sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD': '36EV3EKoArMVsWQNonccP68eEN2jRoQdPxj46JjmC4cA',
+    'save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H': 'C1E9pBCYpfrefejrxziXc6ZurSdwwthvWe61G4TYwEY2',
+    'to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR': '9JAuHw1UPaKdpa1QhtzfSEQAGAP1NmTMdcuxgqiz1ovR',
     'unpXTU2Ndrc7WWNyEhQWe4udTzSibLPi25SXv2xbCHQ': '9Bs1PKmHfKQ57pTUDJZ9pG22tkRLuaeyfAGp5GxRuZkW',
     'vAuLTsyrvSfZRuRB3XgvkPwNGgYSs9YRYymVebLKoxR': '2cnQci7cy1fm95o7Mv8d4MpY1KCCgF7zPQG1znWqZkKC',
+    'vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P': 'HkRf36jvUB32dnHjHqpMnPcKJhUP2TUKJTH7RDTifJm7',
+    'vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8': '3fiAyUjktZkZf6hcbBPy6U6UdkMdEFoToS4sjtzAd5az',
     'vaU6kP7iNEGkbmPkLmZfGwiGxd4Mob24QQCie5R9kd2': 'EHSLhL1F25toWAyL967Vp9ZDvdxNUK2KbJHjHZZkXLC6',
     'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc': 'CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD',
+    'worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth': 'DUw5YjHpxeTVP5UZu39eoScMWDN5QnNnSrrBj68pFLHt',
+    'wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb': '7ek4EpFaoForoFzzx8wBVQzN9oYP5reNK9JkYHMnTxo9',
   }),
   multisigs: Object.freeze({
+    '14Ajz35nKp4KUkHaLxucKfwCEKUeXaRCCuDYXqzK5NJm': {
+      kind: 'squads_v4',
+      signers: [
+        'GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP',
+        'F2kX3Kw6XrEk4PzbPDssrSB9AwJM8GcHCnBMQT6KcBNn',
+        'EaBSciypz9PQ7ynEXJpq4pC5MavgyBfFyHJnCcjGuAz4',
+        'VvppQPcnjrVcbik6Mhv669ktMdbwcTNkDNLPv9AC3Pv',
+      ],
+    },
     '2AD4x72wXvjZVxSQPCt77NYZGXNdMbFvtD5F3mcUAtcN': {
       kind: 'squads_v4',
       signers: [
@@ -348,6 +638,24 @@ export const FOLLOW_LIST = Object.freeze({
         'AQfDkhgTceBU8TQWMLgfZWXk9rp37X5mcGnkMrBLyCgx',
       ],
     },
+    '51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH': {
+      kind: 'squads_v4',
+      signers: [
+        '2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP',
+        'BMt7aFKiyqHavHZd8jZk5FiCjHnnrVTuAJgmbuXCCyke',
+        '2sfTypr787aT1vLx7NT7wdQpJr8GKv6HKydKawYATnNb',
+        'Hvhe5NLX8Xq5YNcThWCcj99UFzTqbAtFAJqVgtf2hNc4',
+      ],
+    },
+    '5FWrgA6kEPcfJEYAXnw8EYTmQN1VUpDvmY61Jj6vs9sY': {
+      kind: 'squads_v4',
+      signers: [
+        '7Tn58JpSvBHeB5Mk1JEby3kCPMKTZaN9pUdhTFpKE5sh',
+        'E9zcmWxSVbT4Nm8EqL7TyW5qMchEQ7kP4cGwzHpn6jan',
+        'ExAyUKzfckhEseRE6Y6Bn74S69s82t1iRohueSCe6mNX',
+        '56FfwgoQiAyj8cRNGox5xSSGwfuBHApmWAZUNc9VznAz',
+      ],
+    },
     '5HzXCm7omo3M7sX5nC4XcAxcTXEC22UHegB1hQiRvbfk': {
       kind: 'squads_v4',
       signers: [
@@ -355,6 +663,15 @@ export const FOLLOW_LIST = Object.freeze({
         'JB8WB6AmUTGw27yM5H4X9rGkoYj4rQud6Lk99unFB63E',
         '5wCLT6zzuk7J7FqGPH2nBZRQpXV1LEr3bxX4BrwHjxpn',
         '5eS1kSaKzP3kfnEnNnsdH82Tcx9wJpx2YreRjCWtWGQf',
+      ],
+    },
+    '5c8Q4BUTauE4mw7M38ujniEk11Y8hHfAsGWMdhXnby6i': {
+      kind: 'squads_v4',
+      signers: [
+        '3VdJqSZrL4zwzAkbV3t6ZDJELAWioAyyxTE6gMER9vAz',
+        '2hZQeVVWytgQSBpZRR5HsYu7T5h8LN4wXeHkHNHY39Ax',
+        'Hpzp1hbLTnUNY6uxDVXWBFBvYcMQHRAnNPFuJDFqKhf9',
+        'CF37L7BrPPwvbujcKZMfQzP4HsXXcmgdK9Pcojp7aR7C',
       ],
     },
     '5rD6j4PWHJLdCuiR8Nc5eyRcuRNS5ZyCBXqTmWV36xHg': {
@@ -375,6 +692,16 @@ export const FOLLOW_LIST = Object.freeze({
         '66cTPFZpmFnPbjtEw9puJNwvJeYnuAfE9ohJ9J88i7h4',
       ],
     },
+    '6x3BDkL2n7VjBWxRD95EsbQi2R2E4zxrvcz1VA6pihnK': {
+      kind: 'squads_v3',
+      signers: [
+        '6x3BDkL2n7VjBWxRD95EsbQi2R2E4zxrvcz1VA6pihnK',
+        '8mv7G3fJq5a5ej7E14vgcSGeQKH79emjU9fVfuhyitEq',
+        'Hg4N3vZi5DRNQGTXbrV9v3BYgmEve3cfCMQZJLcb78wS',
+        '7bDwCkuDfmC5ZwkghmbFASryfbnupSKfRGUW7E9EAtgw',
+        '7CsshPQDJ43VuDHRvuCgjcAWkzCGYvtanMyPbAzDgNv8',
+      ],
+    },
     '7AyrFeSL72DCB98knQh33hHre1sUmBAQodwmHfX5qP7D': {
       kind: 'squads_v4',
       signers: [
@@ -382,6 +709,15 @@ export const FOLLOW_LIST = Object.freeze({
         'DkZffM7t2k61EdxcKGM8f17q2D2CuQPnguDfP2TCfvxX',
         'Cfgbv3b3a34EhoFDczuxgqWSkdgTuxdYammTdCC9U3ku',
         'BYYH75EvRQ27sNy3jnnG72YFeH2AT8b3DcQdDUaQxe8h',
+      ],
+    },
+    '7FCPipJWVbPbdHymVt1gJYwKciakkJz5GahdQySemvHk': {
+      kind: 'squads_v4',
+      signers: [
+        'J3oBkTkDXU3TcAggJEa3YeBZE5om5yNAdTtLVNXFD47',
+        '8k7d2hRxQzvQbsyks9JNEheFAh3fY3o1vknx5DSPh2gJ',
+        '5W5HZe8iwMr74CR56pn8SkCiBDFsnE6NLUQ82DNw8xGs',
+        '7MDwJvwc1Mgj82hzrdhf8c9fbQ61jg8g1V5HG9SHJYf1',
       ],
     },
     '7ZyDFzet6sKgZLN4D89JLfo7chu2n7nYdkFt5RCFk8Sf': {
@@ -403,6 +739,15 @@ export const FOLLOW_LIST = Object.freeze({
         '6tnjDBW34N9f8mr5GqMzzCjwpzeorCwWFxXxq79EGnFM',
       ],
     },
+    '7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse': {
+      kind: 'squads_v4',
+      signers: [
+        'G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs',
+        'FXqYbihGhDGhAKsJy4FnskERSqXutVhAPFwArCYqiTY6',
+        '6ZBdmgUcFMBWMaVhDmxu4iE9uo7ZF6hFC6P6dxvm8qNK',
+        '2zBxY6N1eodAU82koMpsQ3t38uj2imP4H4nM3oEiniyu',
+      ],
+    },
     '8EamQU8L2ubwC4FHMxf5BfinEkUFknboK7gpPzvshWyo': {
       kind: 'squads_v4',
       signers: [
@@ -419,6 +764,15 @@ export const FOLLOW_LIST = Object.freeze({
         'D6KJtonTk5zhS8im77MZeJjXzEFmr4d9T5CYowJXuTZc',
         '23yWAkqoZR6kMN5ZKRNHPRn989nuqT2yNrMP4utaMN3d',
         'BwFwRqCSpAGLWcXeE8SwNg3HqJjkbBE6teyMN3bdfPVC',
+      ],
+    },
+    '8Sr4rQJL2aQT3EL97mbrk1T9VMw4pCS2mxMPp2QBzHQq': {
+      kind: 'squads_v4',
+      signers: [
+        'FP1AgtaWxArMHtJqDZkxqMSUCCTwGLC3xgt85by9a1zs',
+        '6a4LF3ZxuB8s84eAvq68WPDi1BV1q99uVPiHgyS8T4hb',
+        'GwQc1Hkse56AQK5obQPEbakFJHwEc5nEJTeLPfDaj6kZ',
+        'DxfsuV85i1gGmHnRq67ggQbXVZSg81zS73TkWZrr8oM6',
       ],
     },
     'A43j4x8mTpJ1rNjCnNR7NRtKx98PHDnzT2rFZuzZn2RJ': {
@@ -512,6 +866,15 @@ export const FOLLOW_LIST = Object.freeze({
         '2dHAqSBqcJqhmpt7jBCaycUefz6CdYhHqq7r15G5hhrj',
       ],
     },
+    'CnZSXK6gtWVBnLtzyF6Fem4zrfPGAwwfdf28nvw3Au2o': {
+      kind: 'squads_v4',
+      signers: [
+        'Eb6Xa2a2VgFhPqJ62WJo45WVfF355LTAdGKWqJL5J5ji',
+        '3bYxUGV3fG3sPGoTyXtD9gzoxtBeQYqJqmcytM1gegBf',
+        'CavvhzRdSQHcKHspZnvJcXwfBoFYonqyJhr5BYwNnFox',
+        '7JMin1ZPDdFDUfayVUmJ5McjYMoXxU4zJkYZQa228Ujo',
+      ],
+    },
     'CoEsykatDegLB7pcMJia79JSriDdi71nPnjgeSfw623k': {
       kind: 'squads_v3',
       signers: [
@@ -520,6 +883,34 @@ export const FOLLOW_LIST = Object.freeze({
         'CpDNoHbkzsLgsq4CdiYvbvqVYd8eqz5q3iSiqnz8et2M',
         'FW8xfX9s63nvSSiGNeF2zGoCyc7mjAvBSiaSzSeV3hjw',
         'GDhL8otgzXv7MtZXnSQdHD4HuoC8duX1pyQt4Rmo2poy',
+      ],
+    },
+    'CxnEVpQQcYa628TywzHGXeJ2jdVmbU51rnERat9xunP1': {
+      kind: 'squads_v4',
+      signers: [
+        '6qp7veALWas5rxXJRQXUEbffRtDyhB8koxenBpS51SrA',
+        'ebpa6Yp5ubMEAopN9GqRUrgqsLNwU8Mp6pTaNF6XMr6',
+        'ES3bftXyHZ87pWKc8QeFcmhhB7cuEGm1fw1mu3ZxFP6R',
+        '8VN4uixgPn22JQaBAVX7USUbbJVpWdWEYqNM6uW8cgsA',
+      ],
+    },
+    'DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui': {
+      kind: 'squads_v3',
+      signers: [
+        'DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui',
+        '4QMpxbFQpupw6QzteuYnjgnfaP6BGZx4fW3PZTfBzTuY',
+        '2hbkYAqfb47EMVpztVX1iXJAq2Gg8z5ub2wE2KmTNDk7',
+        '4kgYn2oaE2vjq5GDQLbS5XiBfK7X37RDixzHDZpHvS5o',
+        '76DERLFU3fugG5raaeYB7NCFDTS6jbiuaE4sUavwU7MV',
+      ],
+    },
+    'DtgsedPQi8DdsgGLZiFii3ShwhrQN8v14EYsWAjmroxC': {
+      kind: 'squads_v4',
+      signers: [
+        'HT3JknwuufXdtVJggz5Z9JcnYtanPpLzTCqLWsVX1Vu2',
+        '6jnYmSmq8vh35Lg4wRKkmw6nYu8eynMWPRC8ns1yCakE',
+        'D8XTRxtTaJKCY74tNz2YD6454CfW48fQhZrxF2WWUMU3',
+        '7FpACvZMpkXk1nekCi2QxpXDZMPKqLt33pkVggESMgsu',
       ],
     },
     'E7994UpSGhSpbpnuSepPXHBuMy3eRvHJL36DjTs1kb2b': {
@@ -531,6 +922,24 @@ export const FOLLOW_LIST = Object.freeze({
         'gKhVFRGBSMktCRk4Hp9qoUNbr1Kr3AjH4wpL2AAjsJm',
       ],
     },
+    'Eq2cke33VYoMpunvbMdeCi44PLX7RLzttgFibvvUjvpc': {
+      kind: 'squads_v4',
+      signers: [
+        'GPgADQrhzGoUgLqxsZMKvSpwcLaJFVTq6gEixKhmcwpm',
+        '4qB28ZQoFtLAWcmhoYw2kqTeYtdoBgsrrdWKe6raTGGN',
+        '5ks36rAH4GVB8Ye9x3cP64vxzh8oTSp269NL1kS52CvT',
+        'B9fzkWFRy7KFjZgwgczw1LjsxuDiBkatyXrS3nSgycmR',
+      ],
+    },
+    'ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne': {
+      kind: 'squads_v4',
+      signers: [
+        'CPJo7euWKrEETLmGJsctRnrXxbikFsb6KLN59moNN88K',
+        'h1PznJGUuqB7TzgWErC6V3hJWARFG3djiN1ykvrsxPu',
+        'CnSafyZvkwcrKrLhnGZVsYge1widQBaUj442GJWq3YPm',
+        '2KW6PCSxr4sV6DR39AKfhbumBCNunAVCpeQP7y9HSMMT',
+      ],
+    },
     'EyP54gErz7Z5t1ifLnr8DnKhxuK8zReKoS1bDVJPBe4W': {
       kind: 'squads_v4',
       signers: [
@@ -538,6 +947,15 @@ export const FOLLOW_LIST = Object.freeze({
         'ZiV6g6eVz3NRh8znUbKmrvyRHfjATcRZarqqow26cBs',
         'DtjMn31utszgFX3Fyj9DzMnGVRWwK5JZrucKtmFiNq2t',
         '4QqdA17ytBHAz3j4Mu69sxJX1erDbH7P1pgPdiQDzkoH',
+      ],
+    },
+    'Fikjr3akyE1BfmZsesa8QA1y7J5CXj9CvnVgThvmMaQJ': {
+      kind: 'squads_v4',
+      signers: [
+        'BsvPYMw6PseBV7yZcktLQ3yTmHsW9xEJxKVcQoeAiSwb',
+        '8FrGJb5R9RXrGLR9reEJFGr7B1AzgcPVwqK93qKR5GNP',
+        'FKUV4HJMz68Qo2WjQPVXqmtgzfkdrwrMzq6tTi2KgVtu',
+        'Gq9GpvUKHvKtaFCGxGSwUrKDRXxSj11ZcS7GZccX87x9',
       ],
     },
     'GRe1iCBEeAMdEeFmEMavgXJE8Uk8tU82pyxZ4iXXAD1v': {
@@ -558,6 +976,24 @@ export const FOLLOW_LIST = Object.freeze({
         'AiHCqPBxZMjjvstxHDGMpW7jxLwzwnJCDnhu6Bx6u5ne',
       ],
     },
+    'HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1': {
+      kind: 'squads_v4',
+      signers: [
+        '62zLwJ1xBfsUkhLuBtxgdd8xvhrJ19suDBxviXG95baN',
+        'AQXDAmUHYpsmuSVsqfCKPsHmA6ismxmrwCQEr4ChZS5q',
+        'EpGXjB5Yn1YJehjmZT9Tou1AYLPxKAVdUoPaDyCV3RSD',
+        'D489s9fco9ZnngKiNVQ8cYE2GwkkEAooAZB4QizynLty',
+      ],
+    },
+    'J3UwXvVeGZwGePrCx8daSgqy5j3jnqrkq1M8rt5fvEZN': {
+      kind: 'squads_v4',
+      signers: [
+        '5kwCMKjE3Krvs7cHfcQ9kBkGyPQphd3oJ4KnsXcpMoVc',
+        '41dTZCgadiHVnKSvioGNjh5rCJ7VX43VrHL7eJbDdGhJ',
+        'E3oe66G8qfAkb3DqSYJG1yntHLUJ6ZYtbjdcd1Z1GGVn',
+        '58SSHfUdzd9MgWvksRkcKL19pYP1amnbb9AkUZH1kZDf',
+      ],
+    },
     'J3mJ3wz6xkVUk3T8qHnuAYNxsRH3ixHsryYNZAU2vG8P': {
       kind: 'squads_v4',
       signers: [
@@ -565,6 +1001,15 @@ export const FOLLOW_LIST = Object.freeze({
         '9DtyJcA7bKGtwzTQ6cXt6UBk16G4LZPpWByWMJFcZ26',
         'EzHeApKn93xMqDkrbtXqoy611vsjc88282p6sUSXyyEp',
         '6h7x8Lj57mKGVkBPU2HMYF7MEmPqoo4TUWQh7ht2KNr2',
+      ],
+    },
+    'J3qeuKSSFywqHvXaXskbN4Gi3h4uJBikugwxY3ymc2Tb': {
+      kind: 'squads_v4',
+      signers: [
+        '8nFeyzTFhUXp11raJkSSvZWn9GXDjcrGq8LuzP9aKtg8',
+        'CnQYMTKW3Koz1wg1m6GCNaRy9XeMNi3sFjdwnXFd6WtW',
+        'HN6n3sGPion6NSswUGdZuVfiasKccxSJpXYEBi5cZ4o2',
+        '3YejUWMTm9YU7WRrP4pkXaeMfiKWHLKqKrhhj81YmUCy',
       ],
     },
     'magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed': {

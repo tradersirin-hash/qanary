@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
-import { PQ } from '../data/pq';
-import { PLAN_HISTORY, PLANS, type PlanSearch } from '../data/pq-plans';
+import { PQ, type Answers } from '../data/pq';
+import { PLAN_HISTORY, PLANS, searchDays, type PlanSearch } from '../data/pq-plans';
 import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL, REPO_URL } from '../lib/links';
@@ -47,7 +47,8 @@ export function PlanRow({ last, earlier }: { last: PlanSearch; earlier: PlanSear
   return (
     <StatusRow label={t('migPlan')} about={t('migPlanAbout')} value={t('migPlanValue')}>
       {t('migPlanNote', { n: last.protocols - last.not_searched, total: last.protocols })}
-      <Evidence label="migSearched">{longDate(last.searched_at)}</Evidence>
+      {last.open_proposals ? ` ${t('migPlanOpen', { n: last.open_proposals })}` : null}
+      <Evidence label="migSearched">{searchDays(last)}</Evidence>
       {earlier.length > 0 && <span className="mt-1 block text-fg-subtle">{t('migPlanEarlier', { list: earlier.map(searchText).join('; ') })}</span>}
     </StatusRow>
   );
@@ -59,7 +60,7 @@ export function PlanRow({ last, earlier }: { last: PlanSearch; earlier: PlanSear
 export function PqChain() {
   const { programs: n, keys, multisigs, steps } = PQ;
   const of = (part: number) => t('censusOf', { n: part, total: n.total });
-  const others = { unknown: n.not_determined, none: n.no_key };
+  const others = (step: Answers) => ({ unknown: step.not_determined, none: step.does_not_apply });
   return (
     <Part
       id="qday-chain"
@@ -90,7 +91,7 @@ export function PqChain() {
       <p className={cn('mt-1', PROSE)}>{t('migStepsNote')}</p>
       <dl className={ROWS}>
         <StatusRow label={t('migKnown')} about={t('migKnownAbout')} value={t('migYes', { n: steps.keys_known.yes, total: n.total })}>
-          {t('migKnownNote', others)}
+          {t('migKnownNote', others(steps.keys_known))}
           <Read />
         </StatusRow>
         <PlanRow last={PLANS} earlier={PLAN_HISTORY.slice(0, -1)} />
@@ -99,11 +100,12 @@ export function PqChain() {
           <Stated urls={[REGISTRY_URL]} />
         </StatusRow>
         <StatusRow label={t('migAdded')} about={t('migAddedAbout')} value={t('migNo', { n: steps.post_quantum_signer_added.no, total: n.total })}>
-          {t('atlasKeysPqNoneNote')} {t('migAddedNote', others)}
+          {keys.other_address === 0 ? t('atlasKeysPqNoneNote') : t('migAddedOther', { ed: keys.ed25519_key, total: keys.total })}{' '}
+          {t('migAddedNote', others(steps.post_quantum_signer_added))}
           <Read />
         </StatusRow>
         <StatusRow label={t('migRemoved')} about={t('migRemovedAbout')} value={t('migNo', { n: steps.ed25519_keys_removed.no, total: n.total })}>
-          {t('migRemovedNote', others)}
+          {t('migRemovedNote', others(steps.ed25519_keys_removed))}
           <Read />
         </StatusRow>
       </dl>

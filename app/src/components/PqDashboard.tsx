@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { t, type Key } from '../copy';
 import { PQ, PQ_HISTORY } from '../data/pq';
-import { PLANS } from '../data/pq-plans';
+import { PLANS, searchDays } from '../data/pq-plans';
 import { longDate } from '../lib/format';
 import { AnswerBar } from './AnswerBar';
 
@@ -107,8 +107,9 @@ export function PqDashboard() {
           </h2>
           <p className="q-feature q-gold">{t('dashFound', { n: PLANS.plan_published })}</p>
           <p className="text-[15px] leading-7 text-fg-muted">
-            {t('dashPlansBody', { n: PLANS.protocols - PLANS.not_searched, total: PLANS.protocols, date: longDate(PLANS.searched_at) })}
+            {t('dashPlansBody', { n: PLANS.protocols - PLANS.not_searched, total: PLANS.protocols, date: searchDays(PLANS) })}
           </p>
+          {PLANS.open_proposals ? <p className="q-note mt-4">{t('migPlanOpen', { n: PLANS.open_proposals })}</p> : null}
           <p className="q-note mt-4">{t('dashPlansNote')}</p>
         </section>
         <section aria-labelledby="dash-history" className="q-panel">
@@ -137,6 +138,7 @@ export function PqDashboard() {
             ))}
           </ol>
           {PQ_HISTORY.length === 1 && <p className="q-note mt-4">{t('dashHistoryOne')}</p>}
+          {new Set(PQ_HISTORY.map((read) => read.programs.total)).size > 1 && <p className="q-note mt-4">{t('dashHistoryGrew')}</p>}
         </section>
       </div>
     </div>

@@ -36,9 +36,10 @@ describe('a place on the map', () => {
     for (const hash of ['', '#', `#${ATLAS.protocols[0].slug}`, '#atlas-lookup', '#map=', '#map=nobody', `#a=${ATLAS.programs[0].id}`, '#map=<b>']) expect(placeOf(hash), hash).toBeNull();
   });
 
-  it('starts at the program most protocols rely on, at the protocol that runs it', () => {
+  it('starts at the program most protocols rely on of those that a listed protocol runs, at that protocol', () => {
     const { program, protocol } = startPlace();
-    expect(program).toBe(sharedPrograms()[0].program);
+    const own = (id: string) => ATLAS.protocols.some((p) => p.programs.some((x) => x.id === id && x.relation === 'own'));
+    expect(program).toBe(sharedPrograms().find((s) => own(s.program.id))!.program);
     expect(protocol.programs.find((x) => x.id === program.id)?.relation).toBe('own');
   });
 });

@@ -85,7 +85,7 @@ The types are in `app/src/data/pq.ts`.
 
 ## How published plans are searched for
 
-The last search was on 16 December 2026. It looked for pages of every protocol of the Atlas. A second pass then searched in other ways for what the first had missed, and changed no answer. The sites of two protocols refused the program that read the pages. They were then opened in a browser, and hold no page that counts.
+The last search was on 17 December 2026. It looked for pages of the protocols that came onto the Atlas that day, and kept the answers of 16 December 2026 for the others: the page gives both days. A second pass on 16 December searched in other ways for what the first had missed, and changed no answer. Sites that refused the program that read the pages were opened in a browser, and hold no page that counts.
 
 **What counts.** A dated public page by the team itself. It names the Solana program, its upgrade authority or the multisig behind it, and says how or when those keys move to post-quantum keys.
 
@@ -95,9 +95,10 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 - a plan for a company or a product as a whole that does not name the keys that can upgrade its Solana programs,
 - being a member of a working group,
 - a general statement that a team follows the subject, or advice to others about keys,
-- a post, an article or a pull request by someone else.
+- a post, an article or a pull request by someone else,
+- a proposal of the team that is still open, such as a draft pull request in its own repository that asks for discussion. It is counted in `open_proposals` and on the page, among the protocols without a plan, until the team adopts it.
 
-**Which pages.** For each protocol, as far as it has them and they could be read: the official site, the docs, the blog or news page, the governance forum, and the issues and pull requests of its public GitHub organization. For a staking token that a larger company issues, also that company's pages. Beyond the teams' own pages: the Solana Foundation's posts of 3, 9 and 14 December 2026, web searches for each team, press, and the text of X posts that search engines show.
+**Which pages.** For each protocol, as far as it has them and they could be read: the official site, the docs, the blog or news page, the governance forum, and the issues and pull requests of its public GitHub organization. For a staking token that a larger company issues, also that company's pages. Beyond the teams' own pages: the Solana Foundation's posts of 3, 9, 14 and 17 December 2026, web searches for each team, press, and the text of X posts that search engines show.
 
 **Which words.** "Post-quantum" and "quantum", and in longer texts also the signature schemes by name: Falcon, ML-DSA and Dilithium. The web searches put the name of the team next to these words and to "upgrade authority", "multisig", "migration" or "plan".
 
@@ -105,7 +106,7 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 
 **What the search can miss:**
 
-- X was not read directly for any team. No Discord server was opened, and almost no Telegram channel. A plan posted there and nowhere else can be missed.
+- X was searched through the text that search engines show, and one post was opened. No Discord server was opened, and almost no Telegram channel. A plan posted there and nowhere else can be missed.
 - Some official blogs refused access and were covered by web search alone. On some blogs and forums the titles were read and not every post.
 - The pages were mostly read with a program, and text that a page shows only after a click can be missed.
 - GitHub was searched by issues and pull requests, not by source code.
@@ -116,12 +117,14 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 
 | Field | Meaning |
 |---|---|
-| `schema` | The version of these fields and of the rules above. Version 2 added `history` and changed no rule |
+| `schema` | The version of these fields and of the rules above. Version 2 added `history` and changed no rule. Version 3 added `answers_since` and `open_proposals`, and the rule on open proposals |
 | `searched_at` | The day of the search |
+| `answers_since` | Only when the search kept answers of the one before it: the day of the oldest of them |
 | `protocols` | All protocols of the Atlas. The next three add up to it |
 | `plan_published` | For how many a page that counts was found |
 | `no_page_found` | For how many the search found no such page |
 | `not_searched` | For how many neither the official site nor current docs or a blog could be read |
+| `open_proposals` | How many of those without a plan have a proposal of the team for these keys that is still open |
 | `history` | The same fields for every search so far, oldest first, the last one included. Each entry keeps the `schema` it was made with: 1 for the search of 16 December 2026, which was made before there was a history |
 
 ## The PQ Key Registry

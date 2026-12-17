@@ -1,6 +1,6 @@
 // Builds the data of the Atlas page from two runs of the readiness census: which programs each listed protocol uses, who
 // can upgrade them, and how many signer keys sit on more than one of the multisigs behind them.
-// Run from app/:  node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results <now.json> --before <earlier.json>
+// Run from app/:  node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-12.json --results <now.json> --before <earlier.json>
 //
 // --inputs   the census list: protocols, their programs and the role of each program
 // --results  the output of readiness.mjs for that list, the read the page shows
@@ -62,6 +62,9 @@ export const LABELS = Object.freeze({
   jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS: 'Jupiter Lend Liquidity program, Bitwise x Ethena / Sentora deployment',
   jupZ4m2GqUCJ5iueMfzQf8khFfH31d4XAQt3RzCT9Vd: 'Jupiter Lend AMM program (Smart Vaults)',
   MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky: 'Mercurial Stable Swap program (legacy stable pools)',
+  SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG: 'Squads Smart Account program',
+  SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf: 'Squads v4 multisig program',
+  wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb: 'Wormhole Token Bridge program (WTT)',
 });
 
 /** Notes written by hand, by slug: what a reader of the entry has to know that the list does not say. `program`: an
@@ -69,11 +72,30 @@ export const LABELS = Object.freeze({
  *  Drift, read on 16 December 2026: the program vELoC1… was first deployed on 2 July 2026, its code names its source
  *  programs/velocity, and its upgrade authority is the one of the Drift v2 program. It had 1,000 transactions in 8
  *  minutes; the latest 1,000 of Drift v2 took three days, and all of them failed. Source for the relaunch and the pause:
- *  https://docs.velocity.exchange/developers/migrate-from-drift. */
+ *  https://docs.velocity.exchange/developers/migrate-from-drift. Velocity is on the list since December; that it is closing:
+ *  https://velocity.exchange/blog/velocity-wind-down-faq, 14 December 2026.
+ *  LayerZero, Pacifica, Project 0 and Serum, read on 17 December 2026: the sources stand in the notes of their entries in
+ *  docs/readiness/inputs-2026-12.json, and for OpenBook in github.com/openbook-dex/program. */
 export const NOTES = Object.freeze({
   drift: {
-    text: "Drift's exchange was relaunched as Velocity, a separate program with the same upgrade authority as the Drift v2 program, which its team says is paused. The programs below are those of Qanary's November list, which does not have the newer one.",
-    program: 'vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P',
+    text: "Drift's exchange was relaunched as Velocity, a separate program with the same upgrade authority as the Drift v2 program, which its team says is paused. Velocity is closing: its team says that the app goes offline on 31 December 2026 and that remaining balances go back to users by 7 January 2027.",
+    program: null,
+  },
+  layerzero: {
+    text: 'Most tokens locked for transfers over LayerZero sit in programs that the token issuers deployed themselves. Those programs are not listed.',
+    program: null,
+  },
+  pacifica: {
+    text: "Pacifica's docs say that the bulk of user funds sits in a cold vault behind a multisig, and name Squads. This page shows who can upgrade the programs, not who signs for that vault.",
+    program: null,
+  },
+  'project-0': {
+    text: 'marginfi is now Project 0. Both names stand for the same lending program.',
+    program: null,
+  },
+  serum: {
+    text: 'OpenBook, an exchange built from the same code, runs as a program of its own and is not listed here.',
+    program: 'srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX',
   },
 });
 
@@ -88,13 +110,13 @@ function fail(message) {
 // ---------------------------------------------------------------------------------------------------------------
 // The census list
 
-/** The protocols of the list, in alphabetical order whatever their case. The slug is DefiLlama's, with anything but
+/** The protocols of the list, in alphabetical order whatever their case. The slug is the entry's own or DefiLlama's, with anything but
  *  a-z, 0-9 and hyphens turned into a hyphen, so it can be an element id and a link fragment. */
 export function protocolsOf(inputs, notes = NOTES) {
   const links = (list, relation) => (list ?? []).map(({ id }) => ({ id, relation }));
   const protocols = inputs.programs.map((p) => ({
     name: p.protocol,
-    slug: p.defillama_slug.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    slug: (p.slug ?? p.defillama_slug).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     category: p.category,
     programs: [...links(p.program_ids, 'own'), ...links(p.uses_programs, 'uses')],
   })).map((p) => ({ ...p, note: notes[p.slug] ?? null }));

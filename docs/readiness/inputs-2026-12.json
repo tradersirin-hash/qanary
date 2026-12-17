@@ -1,0 +1,1991 @@
+{
+ "programs_method": "Protocol set: 50 protocols. The first 25 are those of inputs-2026-11.json, kept whatever their rank is today (list: 2026-11). The other 25 (list: 2026-12) are the next largest by Solana-chain TVL on DefiLlama for which an official source names the programs that hold or move user funds. Source of the figures: https://api.llama.fi/protocols read at 2026-12-17T17:37:19Z, using chainTvls.Solana (the Solana entry only; borrowed, staking and pool2 keys are not added). Merging: child listings that share a DefiLlama parentProtocol are one protocol. Its TVL is DefiLlama's own parent figure, currentChainTvls.Solana from https://api.llama.fi/protocol/<parent slug>, read at the time given in tvl_read_at, and the sum of the children where DefiLlama has no page for the parent (Gate). The children and their own figures are kept in defillama_children. Exclusions, as in November: CEX listings (exchange custody, not an on-chain program) and chain-level entries (categories Chain and Canonical Bridge). Passed over on the way down, with their Solana TVL: Unit $53.1M (its funds sit in wallets of signer nodes, no Solana program), Ethena $30.3M (the supply of one token whose mint authority is a key), BisonFi $21.9M (no official source names its program), marginfi $18.9M (renamed Project 0, the same program), Adrastea $16.6M (almost all of it is stake that holders delegate from their own accounts). Cut-off: #50 is Re7 Labs at $12.8M; next are MetaDAO $11.0M, Raiku Staked SOL $10.3M and BitFi $10.2M. OnRe, from the November list, has no Solana figure on DefiLlama at this read, so its TVL is 0 here. Program ids: for each protocol, the mainnet programs that hold user funds or can move them (pools, vaults, lending markets, stake-pool programs, bridge programs, order books). Left out: oracles and pricing programs, fee and rate-model programs, governance programs that control only the protocol itself, swap routers that do not custody funds, devnet and staging ids, and closed programs; notes say what else was left out for a protocol. Every id comes from an official source (the protocol's docs, its official GitHub declare_id! or config, or its official SDK), cited in source_url, and was found there as text on 17 December 2026. The same day each was checked on mainnet with getAccountInfo: an executable account owned by the upgradeable BPF loader. The programs of the November list were not searched again, with one exception: Velocity, the relaunch of Drift's exchange, was added under Drift. A protocol that runs only on programs operated by someone else (a stake pool on the SPL Stake Pool or a Sanctum program, or a curator of vaults on another team's program) has own_program false and an empty program_ids; the shared programs it uses are in uses_programs, with the pool account, whose owner program was checked on chain. Curators are listed with the vault program alone and not with the lending programs their vaults deposit into. For BGSOL the issuer publishes the mint and not the pool; the pool was matched to that mint on chain. Known overlaps, left as DefiLlama reports them: the curators' figures (Sentora, Steakhouse Financial, RockawayX and other curators) are also counted inside the protocols whose vaults they curate, and DefiLlama's Sanctum figure includes stake pools that are listed separately.",
+ "programs": [
+  {
+   "rank": 1,
+   "protocol": "Jupiter",
+   "defillama_slug": "jupiter",
+   "category": "Lending",
+   "solana_tvl_usd": 1398322735,
+   "tvl_read_at": "2026-12-17T18:02:37Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC",
+     "role": "Jupiter Lend Liquidity program, Jupiter Market deployment: custodies every deposited and borrowed asset of the market",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    },
+    {
+     "id": "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9",
+     "role": "Jupiter Lend Earn (lending) program, Jupiter Market: mints jl tokens and moves deposits into Liquidity",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    },
+    {
+     "id": "jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi",
+     "role": "Jupiter Lend Vaults (borrow) program, Jupiter Market: collateral, debt and liquidations",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    },
+    {
+     "id": "jupZ4m2GqUCJ5iueMfzQf8khFfH31d4XAQt3RzCT9Vd",
+     "role": "Jupiter Lend AMM (Smart Vaults / Jupiter Lend DEX) on the Liquidity layer",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    },
+    {
+     "id": "jupgfSgfuAXv4B6R2Uxu85Z1qdzgju79s6MfZekN6XS",
+     "role": "Jupiter Lend Flashloan program, Jupiter Market: borrows from Liquidity within one transaction",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    },
+    {
+     "id": "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS",
+     "role": "Jupiter Lend Liquidity program, separate deployment for the Bitwise x Ethena and Sentora markets: custodies those markets' assets",
+     "source_url": "https://docs.jup.ag/user-docs/earn/lend/markets"
+    },
+    {
+     "id": "jup97Zx1NixM8UJMQFw8TtKzqTiRT3ETAJR7cVx3PfQ",
+     "role": "Jupiter Lend Earn program, Bitwise x Ethena / Sentora deployment",
+     "source_url": "https://docs.jup.ag/user-docs/earn/lend/markets"
+    },
+    {
+     "id": "jupo974WCqAUMD3RtpayTap1me7StQCWtEkBbDb6Ba3",
+     "role": "Jupiter Lend Vaults (borrow) program, Bitwise x Ethena / Sentora deployment",
+     "source_url": "https://docs.jup.ag/user-docs/earn/lend/markets"
+    },
+    {
+     "id": "jupKxkab7RTnQJ6wXStXg6WY4rcReV3maiUNwByciFF",
+     "role": "Jupiter Lend Flashloan program, Bitwise x Ethena / Sentora deployment",
+     "source_url": "https://docs.jup.ag/user-docs/earn/lend/markets"
+    },
+    {
+     "id": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "role": "Jupiter Perpetuals program: JLP pool custody accounts hold LP liquidity and trader collateral",
+     "source_url": "https://developers.jup.ag/docs/perps/pool-account"
+    },
+    {
+     "id": "JUPUSDecMzAVgztLe6eGhwUBj1Pn3j9WAXwmtHmfbRr",
+     "role": "JupUSD mint and redeem program (controls JupUSD minting against reserves)",
+     "source_url": "https://developers.jup.ag/docs/jupusd"
+    }
+   ],
+   "defillama_parent_id": "parent#jupiter",
+   "defillama_children": [
+    {
+     "slug": "jupiter-lend",
+     "name": "Jupiter Lend",
+     "category": "Lending",
+     "solana_tvl_usd": 911232408
+    },
+    {
+     "slug": "jupiter-perpetual-exchange",
+     "name": "Jupiter Perpetual Exchange",
+     "category": "Derivatives",
+     "solana_tvl_usd": 521338340
+    },
+    {
+     "slug": "jupiter-staked-sol",
+     "name": "Jupiter Staked SOL",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 275964510
+    },
+    {
+     "slug": "jupusd",
+     "name": "JupUSD",
+     "category": "Stablecoin Issuer",
+     "solana_tvl_usd": 37070088
+    },
+    {
+     "slug": "jupiter-lend-dex",
+     "name": "Jupiter Lend DEX",
+     "category": "Dexs",
+     "solana_tvl_usd": 28900725
+    },
+    {
+     "slug": "jupiter-vaults",
+     "name": "Jupiter Vaults",
+     "category": "Onchain Capital Allocator",
+     "solana_tvl_usd": 3824961
+    },
+    {
+     "slug": "jupiter-offerbook",
+     "name": "Jupiter Offerbook",
+     "category": "Lending",
+     "solana_tvl_usd": 3361839
+    },
+    {
+     "slug": "jupiter-prediction",
+     "name": "Jupiter Prediction",
+     "category": "Interface",
+     "solana_tvl_usd": 190234
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "role": "SanctumSplMulti stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "8VpRhuxa7sUUepdY3kQiTmX9rS5vx4WgaXiAnXq4KCtr",
+       "label": "JupSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "JupSOL is a stake pool on Sanctum's SanctumSplMulti program, not a Jupiter program. The Jupiter Offerbook and Jupiter Prediction children have no program id in Jupiter's official docs and are not listed. The Jupiter Lend Oracle (jupnw4B6Eqs7ft6rxpzYLJZYSnrpRgPcr589n5Kv4oc, shared by both Lend deployments) and the reward rate model programs are left out under the pricing/parameter exclusion. DefiLlama's parent figure deducts tokens it marks as excluded from the parent (for example JupSOL, JLP and JupUSD deposited in Jupiter Lend).",
+   "list": "2026-11"
+  },
+  {
+   "rank": 2,
+   "protocol": "Kamino",
+   "defillama_slug": "kamino",
+   "category": "Lending",
+   "solana_tvl_usd": 925065337,
+   "tvl_read_at": "2026-12-17T18:03:33Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+     "role": "Kamino Lend (klend) program: lending markets, reserves and obligations",
+     "source_url": "https://github.com/Kamino-Finance/klend/blob/master/programs/klend/src/lib.rs"
+    },
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program: curated earn vaults that allocate deposits into klend reserves",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    },
+    {
+     "id": "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc",
+     "role": "Kamino Liquidity (kliquidity, yvaults) program: automated concentrated-liquidity strategy vaults",
+     "source_url": "https://github.com/Kamino-Finance/kliquidity-sdk/blob/master/src/@codegen/kliquidity/programs/yvaults.ts"
+    },
+    {
+     "id": "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr",
+     "role": "Kamino Farms (kfarms) program: holds tokens staked into farms for rewards",
+     "source_url": "https://github.com/Kamino-Finance/kfarms/blob/master/programs/kfarms/src/lib.rs"
+    }
+   ],
+   "defillama_parent_id": "parent#kamino-finance",
+   "defillama_children": [
+    {
+     "slug": "kamino-lend",
+     "name": "Kamino Lend",
+     "category": "Lending",
+     "solana_tvl_usd": 874328314
+    },
+    {
+     "slug": "kamino-liquidity",
+     "name": "Kamino Liquidity",
+     "category": "Liquidity Manager",
+     "solana_tvl_usd": 51366112
+    }
+   ],
+   "notes": "Kamino's limit-order program (Limo) is not counted by DefiLlama and is left out; the Scope oracle is left out under the pricing exclusion.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 3,
+   "protocol": "Sanctum",
+   "defillama_slug": "sanctum",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 881783628,
+   "tvl_read_at": "2026-12-17T18:03:09Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program: custodies stake and reserve of the single-validator LST pools deployed through Sanctum",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs"
+    },
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "role": "SanctumSplMulti stake pool program: custodies stake and reserve of multi-validator LST pools deployed through Sanctum",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs"
+    },
+    {
+     "id": "5ocnV1qiCgaQR8Jb8xWnVbApfaygJ8tNoZfgPwsgx9kx",
+     "role": "S Controller program: holds the LST reserves of the Infinity (INF) multi-LST pool",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs"
+    },
+    {
+     "id": "unpXTU2Ndrc7WWNyEhQWe4udTzSibLPi25SXv2xbCHQ",
+     "role": "Sanctum Reserve (unstake) program: SOL reserve pool that buys stake accounts for instant unstaking",
+     "source_url": "https://github.com/igneous-labs/sanctum-unstake-program/blob/master/programs/unstake/src/lib.rs"
+    }
+   ],
+   "defillama_parent_id": "parent#sanctum",
+   "defillama_children": [
+    {
+     "slug": "sanctum-validator-lsts",
+     "name": "Sanctum Validator LSTs",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 728415780
+    },
+    {
+     "slug": "sanctum-infinity",
+     "name": "Sanctum Infinity",
+     "category": "Dexs",
+     "solana_tvl_usd": 102516912
+    },
+    {
+     "slug": "sanctum-reserve",
+     "name": "Sanctum Reserve",
+     "category": "Yield",
+     "solana_tvl_usd": 35679622
+    }
+   ],
+   "notes": "DefiLlama's Sanctum Validator LSTs adapter sums every pool owned by the SanctumSpl and SanctumSplMulti programs (minus what sits in Infinity). That includes pools DefiLlama also lists as separate protocols: JupSOL, fwdSOL, dSOL, dfdvSOL, bbSOL, hSOL and phaseSOL (pool owners verified on-chain). Those separately listed entries add up to most of this figure, so Sanctum's TVL overlaps with theirs; Sanctum stays in the top 25 even after removing the overlap. Sanctum's pricing programs (SOL value calculators, flat-fee pricing) and its router are left out under the pricing/routing exclusion.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 4,
+   "protocol": "Raydium",
+   "defillama_slug": "raydium",
+   "category": "Dexs",
+   "solana_tvl_usd": 649276541,
+   "tvl_read_at": "2026-12-17T18:03:08Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",
+     "role": "AMM v4 (hybrid AMM) program: pool vaults",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+     "role": "CPMM (standard constant-product AMM) program: pool vaults",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
+     "role": "CLMM (concentrated liquidity) program: pool vaults",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "5quBtoiQqxF9Jv6KYKctB59NT3gtJD2Y65kdnB1Uev3h",
+     "role": "Stable AMM program: pool vaults",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj",
+     "role": "LaunchLab program: bonding-curve launch pools",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "LockrWmn6K5twhz3y9w1dQERbmgSaRkfnTeTKbpofwE",
+     "role": "Burn & Earn / LP Lock program: holds locked liquidity positions",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG",
+     "role": "Farm v6 program: holds staked LP tokens",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q",
+     "role": "Farm v3 program (legacy farms and RAY single-asset staking): holds staked tokens",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    },
+    {
+     "id": "9KEPoZmtHUrBbhWN1v1KWLMkkvwY6WLtAVUCPRtRjP4z",
+     "role": "Farm v5 program (legacy ecosystem farms): holds staked LP tokens",
+     "source_url": "https://docs.raydium.io/reference/program-addresses"
+    }
+   ],
+   "defillama_parent_id": "parent#raydium",
+   "defillama_children": [
+    {
+     "slug": "raydium-amm",
+     "name": "Raydium AMM",
+     "category": "Dexs",
+     "solana_tvl_usd": 648375165
+    },
+    {
+     "slug": "launchlab",
+     "name": "LaunchLab",
+     "category": "Launchpad",
+     "solana_tvl_usd": 901377
+    }
+   ],
+   "notes": "The AMM Routing program is left out because it does not custody funds. Raydium's docs state that all Raydium programs share one hardcoded admin key for admin paths.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 5,
+   "protocol": "Jito",
+   "defillama_slug": "jito",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 572319408,
+   "tvl_read_at": "2026-12-17T18:02:35Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "5TAiuAh3YGDbwjEruC1ZpXTJWdNDS7Ur7VeqNNiHMmGV",
+     "role": "Stake deposit interceptor program: the JitoSOL pool's stake deposit authority is an account owned by this program, so it gates stake-account deposits",
+     "source_url": "https://github.com/jito-foundation/stake-deposit-interceptor/blob/master/stake_deposit_interceptor/src/lib.rs"
+    },
+    {
+     "id": "Stewardf95sJbmtcZsyagb2dg4Mo8eVQho8gpECvLx8",
+     "role": "StakeNet steward program: the JitoSOL pool's staker authority is an account owned by this program, so it directs where pool stake is delegated",
+     "source_url": "https://github.com/jito-foundation/stakenet/blob/master/programs/steward/src/lib.rs"
+    },
+    {
+     "id": "Vau1t6sLNxnzB7ZDsef8TLbPLfyZMYXH8WTNqUdm9g8",
+     "role": "Jito Vault program: restaking vaults that hold deposited assets and mint vault receipt tokens",
+     "source_url": "https://github.com/jito-foundation/restaking/blob/master/.cargo/config.toml"
+    }
+   ],
+   "defillama_parent_id": "parent#jito",
+   "defillama_children": [
+    {
+     "slug": "jito-liquid-staking",
+     "name": "Jito Liquid Staking",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 571504408
+    },
+    {
+     "slug": "jito-restaking",
+     "name": "Jito Restaking",
+     "category": "Restaking",
+     "solana_tvl_usd": 10443176
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program (shared deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb",
+       "label": "JitoSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "The JitoSOL stake itself is held by the shared SPL Stake Pool program. Jito's own programs control deposits into the pool and its delegation; the pool manager is a separate address (read on-chain, not a program). The Jito Restaking program (RestkWeAVL8fRGgzhfeoqFhsqKRchg6aa1XrcH96z4Q, same source as the Vault program) only registers networks and operators and holds no deposits, so it is left out.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 6,
+   "protocol": "Binance Staked SOL (BNSOL)",
+   "defillama_slug": "binance-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 492054015,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program (shared deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "Hr9pzexrBge3vgmBNRR8u42CNQgBXdHm4UkUN2DH4a7r",
+       "label": "BNSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "BNSOL is issued by Binance (an exchange) but is an on-chain liquid staking token, not a CEX listing, so it stays in. It runs on the shared SPL Stake Pool program; Binance operates the pool through its manager and staker keys, not through an own program.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 7,
+   "protocol": "Sentora",
+   "defillama_slug": "sentora",
+   "category": "Risk Curators",
+   "solana_tvl_usd": 355558145,
+   "tvl_read_at": "2026-12-17T18:03:15Z",
+   "own_program": false,
+   "program_ids": [],
+   "defillama_parent_id": "parent#sentora",
+   "defillama_children": [
+    {
+     "slug": "sentora-curator",
+     "name": "Sentora Curator",
+     "category": "Risk Curators",
+     "solana_tvl_usd": 355479977
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program, operated by Kamino: holds deposits of Sentora-curated Kamino vaults",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    },
+    {
+     "id": "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS",
+     "role": "Jupiter Lend Liquidity program of the Sentora market deployment, operated by Jupiter",
+     "source_url": "https://docs.jup.ag/user-docs/earn/lend/markets"
+    }
+   ],
+   "notes": "Sentora is a risk curator: it sets parameters for vaults and markets that run on Kamino and Jupiter Lend programs and has no Solana program of its own. Its TVL is also counted inside Kamino and Jupiter, so it is a double count on DefiLlama. Jupiter's docs state curators do not custody user funds.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 8,
+   "protocol": "Marinade",
+   "defillama_slug": "marinade",
+   "category": "Staking Pool",
+   "solana_tvl_usd": 324492949,
+   "tvl_read_at": "2026-12-17T18:03:35Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
+     "role": "Marinade liquid staking program (mSOL): stake accounts, reserve and mSOL/SOL liquidity pool",
+     "source_url": "https://docs.marinade.finance/developers/contract-addresses"
+    },
+    {
+     "id": "mnspJQyF1KdDEs5c6YJPocYdY1esBgVQFufM2dY9oDk",
+     "role": "Marinade Native staking proxy program",
+     "source_url": "https://docs.marinade.finance/developers/contract-addresses"
+    }
+   ],
+   "defillama_parent_id": "parent#marinade-finance",
+   "defillama_children": [
+    {
+     "slug": "marinade-native",
+     "name": "Marinade Native",
+     "category": "Staking Pool",
+     "solana_tvl_usd": 141132423
+    },
+    {
+     "slug": "marinade-liquid-staking",
+     "name": "Marinade Liquid Staking",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 125518995
+    },
+    {
+     "slug": "marinade-select",
+     "name": "Marinade Select",
+     "category": "Staking Pool",
+     "solana_tvl_usd": 56940834
+    }
+   ],
+   "notes": "Marinade Native and Marinade Select are native stake accounts that stay in the user's custody; Marinade controls their delegation through staker authorities stWirqFCf2Uts1JBL1Jsd3r6VBWhgnpdPxCTe1MFjrq (Native / Max Yield) and STNi1NHDUi6Hvibvonawgze8fM83PFLeJhuGMEXyGps (Select), both listed on the same docs page. These are addresses, not programs. Governance, gauge and referral programs on that page are left out under the governance exclusion.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 9,
+   "protocol": "Chainlink CCIP",
+   "defillama_slug": "chainlink",
+   "category": "Bridge",
+   "solana_tvl_usd": 308679775,
+   "tvl_read_at": "2026-12-17T18:02:27Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "Ccip842gzYHhvdDkSyi2YVCoAWPbYJoApMFzSxQroE9C",
+     "role": "CCIP Router (on-ramp) program: takes user tokens into token pools for outbound transfers",
+     "source_url": "https://github.com/smartcontractkit/documentation/blob/main/src/config/data/ccip/v1_2_0/mainnet/chains.json"
+    },
+    {
+     "id": "offqSMQWgQud6WJz694LRzkeN5kMYpCHTpXQr3Rkcjm",
+     "role": "CCIP OffRamp program: executes inbound messages and has pools release or mint tokens",
+     "source_url": "https://github.com/smartcontractkit/documentation/blob/main/src/config/data/ccip/v1_2_0/mainnet/lanes.json"
+    },
+    {
+     "id": "8eqh8wppT9c5rw4ERqNCffvU6cNFJWff9WmkcYtmGiqC",
+     "role": "Standard LockRelease token pool program: holds tokens locked for cross-chain transfers (DefiLlama's CCIP figure is tokens locked in LockRelease pools and lockboxes)",
+     "source_url": "https://github.com/smartcontractkit/documentation/blob/main/src/config/data/ccip/v1_2_0/mainnet/chains.json"
+    },
+    {
+     "id": "41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB",
+     "role": "Standard BurnMint token pool program: holds mint authority for burn-and-mint tokens",
+     "source_url": "https://github.com/smartcontractkit/documentation/blob/main/src/config/data/ccip/v1_2_0/mainnet/chains.json"
+    },
+    {
+     "id": "CCiTPESGEevd7TBU8EGBKrcxuRq7jx3YtW6tPidnscaZ",
+     "role": "CCTP token pool program: USDC transfers through Circle CCTP",
+     "source_url": "https://github.com/smartcontractkit/documentation/blob/main/src/config/data/ccip/v1_2_0/mainnet/chains.json"
+    }
+   ],
+   "defillama_parent_id": "parent#chainlink",
+   "defillama_children": [
+    {
+     "slug": "ccip",
+     "name": "CCIP",
+     "category": "Bridge",
+     "solana_tvl_usd": 308679776
+    }
+   ],
+   "notes": "These ids come from Chainlink's documentation repository, which feeds the CCIP directory on docs.chain.link. Token issuers can also deploy their own pool programs; any such self-deployed pools are not listed here. The RMN Remote and Fee Quoter programs are left out under the risk-control/fee exclusion.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 10,
+   "protocol": "Huma",
+   "defillama_slug": "huma",
+   "category": "RWA",
+   "solana_tvl_usd": 246658278,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "HumaXepHnjaRCpjYTokxY4UtaJcmx41prQ8cxGmFC5fn",
+     "role": "Huma 2.0 program: PST and mPST deposit pools",
+     "source_url": "https://docs.huma.finance/ecosystem-resources/smart-contracts"
+    },
+    {
+     "id": "EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9",
+     "role": "Huma Institutional program: tranched credit pools",
+     "source_url": "https://docs.huma.finance/ecosystem-resources/smart-contracts"
+    }
+   ],
+   "notes": "Huma is multi-chain; only the Solana part is counted. Most of the value is receivables and positions in other protocols reached through these pools. DefiLlama's adapter also references a vault program for a reserve PDA that Huma's docs do not list; it is not included.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 11,
+   "protocol": "Pump (pump.fun)",
+   "defillama_slug": "pump",
+   "category": "Dexs",
+   "solana_tvl_usd": 205440044,
+   "tvl_read_at": "2026-12-17T18:03:07Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+     "role": "PumpSwap constant-product AMM program: pool vaults",
+     "source_url": "https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_SWAP_README.md"
+    },
+    {
+     "id": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+     "role": "Pump bonding-curve program: holds SOL in token bonding curves before migration",
+     "source_url": "https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_PROGRAM_README.md"
+    }
+   ],
+   "defillama_parent_id": "parent#pump",
+   "defillama_children": [
+    {
+     "slug": "pumpswap",
+     "name": "PumpSwap",
+     "category": "Dexs",
+     "solana_tvl_usd": 205016707
+    }
+   ],
+   "notes": "DefiLlama lists only PumpSwap for Pump on Solana; the bonding-curve program is included because it also holds user SOL. The pump fees program is left out under the fee exclusion.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 12,
+   "protocol": "Orca",
+   "defillama_slug": "orca",
+   "category": "Dexs",
+   "solana_tvl_usd": 195658566,
+   "tvl_read_at": "2026-12-17T18:02:51Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+     "role": "Whirlpools concentrated-liquidity AMM program: pool vaults",
+     "source_url": "https://github.com/orca-so/whirlpools/blob/main/programs/whirlpool/src/lib.rs"
+    },
+    {
+     "id": "9W959DqEETiGZocYWCQPaJ6sBmUzgfxXfqGeTEdp3aQP",
+     "role": "Legacy Orca token-swap (constant-product) program: remaining legacy pool vaults",
+     "source_url": "https://github.com/orca-so/typescript-sdk/blob/main/src/public/utils/constants.ts"
+    },
+    {
+     "id": "DjVE6JNiYqPL2QXyCUUh8rNjHrbz9hXHNYt99MQ59qw1",
+     "role": "Legacy Orca token-swap v1 program: remaining v1 pool vaults (counted in Orca's Solana TVL by DefiLlama's adapter)",
+     "source_url": "https://github.com/DefiLlama/DefiLlama-Adapters/blob/main/projects/orca/index.js"
+    }
+   ],
+   "defillama_parent_id": "parent#orca",
+   "defillama_children": [
+    {
+     "slug": "orca-dex",
+     "name": "Orca DEX",
+     "category": "Dexs",
+     "solana_tvl_usd": 195645321
+    },
+    {
+     "slug": "orca-wavebreak",
+     "name": "Orca Wavebreak",
+     "category": "Launchpad",
+     "solana_tvl_usd": 13247
+    }
+   ],
+   "notes": "Only the Solana part of Orca DEX is counted (DefiLlama also tracks Eclipse).",
+   "list": "2026-11"
+  },
+  {
+   "rank": 13,
+   "protocol": "Meteora",
+   "defillama_slug": "meteora",
+   "category": "Dexs",
+   "solana_tvl_usd": 186673840,
+   "tvl_read_at": "2026-12-17T18:02:47Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+     "role": "DLMM program: bin-based liquidity pool vaults",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+     "role": "DAMM v2 program: constant-product pool vaults",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+     "role": "DAMM v1 (dynamic AMM) program: pools that deposit into Dynamic Vaults",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi",
+     "role": "Dynamic Vault program: single-asset yield vaults",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky",
+     "role": "Mercurial Stable Swap program (legacy stable pools; DefiLlama's Meteora DAMM V1 adapter reads Mercurial pool addresses)",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+     "role": "Dynamic Bonding Curve (DBC) program: launch curves holding quote tokens",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "vaU6kP7iNEGkbmPkLmZfGwiGxd4Mob24QQCie5R9kd2",
+     "role": "Alpha Vault program: holds deposits for launch allocations",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "presSVxnf9UU8jMxhgSMqaRwNiT36qeBdNeTRKjTdbj",
+     "role": "Presale Vault program: holds presale deposits",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "FEESngU3neckdwib9X3KWqdL7Mjmqk9XNp3uh5JbP4KP",
+     "role": "Stake2Earn program: holds staked tokens",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    },
+    {
+     "id": "FarmuwXPWXvefWUeqFAa5w6rifLkq5X6E8bimYvrhCB1",
+     "role": "Farm program: holds staked LP tokens",
+     "source_url": "https://docs.meteora.ag/get-started/pushing-the-boundaries-of-defi"
+    }
+   ],
+   "defillama_parent_id": "parent#meteora",
+   "defillama_children": [
+    {
+     "slug": "meteora-dlmm",
+     "name": "Meteora DLMM",
+     "category": "Dexs",
+     "solana_tvl_usd": 109652171
+    },
+    {
+     "slug": "meteora-damm-v1",
+     "name": "Meteora DAMM V1",
+     "category": "Dexs",
+     "solana_tvl_usd": 32402268
+    },
+    {
+     "slug": "meteora-vaults",
+     "name": "Meteora vaults",
+     "category": "Yield Aggregator",
+     "solana_tvl_usd": 32086445
+    },
+    {
+     "slug": "meteora-damm-v2",
+     "name": "Meteora DAMM V2",
+     "category": "Dexs",
+     "solana_tvl_usd": 11858013
+    },
+    {
+     "slug": "meteora-dlmm-pro",
+     "name": "Meteora DLMM Pro",
+     "category": "Dexs",
+     "solana_tvl_usd": 674948
+    }
+   ],
+   "notes": "The Zap and Dynamic Fee Sharing programs are left out (no user deposits held / fee exclusion).",
+   "list": "2026-11"
+  },
+  {
+   "rank": 14,
+   "protocol": "Solstice (USX)",
+   "defillama_slug": "solstice",
+   "category": "Basis Trading",
+   "solana_tvl_usd": 185111711,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "USXyiSTsPEWz55pSK7sZoUL79ntoVGQbaTDT57tH6bx",
+     "role": "USX program: permissioned minting and redemption, collateral management",
+     "source_url": "https://docs.solstice.finance/solstice-for-builders/smart-contracts"
+    },
+    {
+     "id": "eUSXyKoZ6aGejYVbnp3wtWQ1E8zuokLAJPecPxxtgG3",
+     "role": "YieldVault program: locks USX for yield-bearing eUSX",
+     "source_url": "https://docs.solstice.finance/solstice-for-builders/smart-contracts"
+    }
+   ],
+   "notes": "DefiLlama counts total USX supply, so the TVL figure is not the balance held by these programs. The Solstice Oracle program has no published address.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 15,
+   "protocol": "DFDV Staked SOL (dfdvSOL)",
+   "defillama_slug": "dfdv-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 128740269,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "pyZMBjpWsVjKANAYK5mpNbKiws2krjRPZ2N2UYCSnbP",
+       "label": "dfdvSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "A Sanctum-deployed LST; also counted inside DefiLlama's Sanctum Validator LSTs figure.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 16,
+   "protocol": "Drift",
+   "defillama_slug": "drift",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 97415453,
+   "tvl_read_at": "2026-12-17T18:02:28Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH",
+     "role": "Drift v2 program: spot and perpetual markets, collateral vaults and insurance fund",
+     "source_url": "https://github.com/drift-labs/protocol-v2/blob/master/programs/drift/src/lib.rs"
+    },
+    {
+     "id": "vAuLTsyrvSfZRuRB3XgvkPwNGgYSs9YRYymVebLKoxR",
+     "role": "Drift Vaults program: managed vaults that deposit into Drift",
+     "source_url": "https://github.com/drift-labs/drift-vaults/blob/master/programs/drift_vaults/src/lib.rs"
+    },
+    {
+     "id": "vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P",
+     "role": "Velocity program: spot and perpetual markets of the relaunched exchange, with their collateral vaults",
+     "source_url": "https://docs.velocity.exchange/developers/migrate-from-drift"
+    }
+   ],
+   "defillama_parent_id": "parent#drift",
+   "defillama_children": [
+    {
+     "slug": "drift-staked-sol",
+     "name": "Drift Staked SOL",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 97274086
+    },
+    {
+     "slug": "drift-trade",
+     "name": "Drift Trade",
+     "category": "Derivatives",
+     "solana_tvl_usd": 189417
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "9mhGNSPArRMHpLDMSmxAvuoizBqtBGqYdT8WGuqgxNdn",
+       "label": "dSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Almost all of Drift's Solana TVL at read time is Drift Staked SOL (dSOL), which sits in Sanctum's SanctumSpl program and is also counted in DefiLlama's Sanctum Validator LSTs figure. DefiLlama's Drift Trade figure is about $0.64M at read time, down from about $341M on 2026-03-03 in DefiLlama's history. Velocity, added to this entry on 17 December 2026, is the relaunch of the exchange as a separate program with the same upgrade authority as Drift v2; its docs say that the Drift program is paused. DefiLlama lists it under the same parent and has no Solana figure for it.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 17,
+   "protocol": "Phantom SOL (PSOL)",
+   "defillama_slug": "phantom-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 96580982,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program (shared deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "pSPcvR8GmG9aKDUbn9nbKYjkxt9hxMS7kF1qqKJaPqJ",
+       "label": "PSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Runs on the shared SPL Stake Pool program; operated through manager and staker keys, not an own program.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 18,
+   "protocol": "The Vault (vSOL)",
+   "defillama_slug": "the-vault",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 74486801,
+   "tvl_read_at": "2026-12-17T18:03:16Z",
+   "own_program": false,
+   "program_ids": [],
+   "defillama_parent_id": "parent#the-vault",
+   "defillama_children": [
+    {
+     "slug": "the-vault-liquid-staking",
+     "name": "The Vault Liquid Staking",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 74202170
+    },
+    {
+     "slug": "the-vault-unstake-pool",
+     "name": "The Vault Unstake Pool",
+     "category": "Yield",
+     "solana_tvl_usd": 280016
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program (shared deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "Fu9BYC6tWBo1KMKaP3CFoKfRhqv9akmy3DuYwnCyWiyC",
+       "label": "vSOL stake pool",
+       "source_url": "https://docs.thevault.finance/about/stake-pool-addresses"
+      }
+     ]
+    }
+   ],
+   "notes": "vSOL runs on the shared SPL Stake Pool program. The small Unstake Pool child has no program id in The Vault's official docs and is not listed.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 19,
+   "protocol": "JPool (JSOL)",
+   "defillama_slug": "jpool",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 73682731,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program (shared deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "CtMyWsrUtAwXWiGr9WjHT5fC3p3fgV8cyGpLTo2LJzG1",
+       "label": "JSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Runs on the shared SPL Stake Pool program; operated through manager and staker keys, not an own program.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 20,
+   "protocol": "Phase.cc",
+   "defillama_slug": "phase.cc",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 65500562,
+   "tvl_read_at": "2026-12-17T18:03:35Z",
+   "own_program": false,
+   "program_ids": [],
+   "defillama_parent_id": "parent#phase",
+   "defillama_children": [
+    {
+     "slug": "phase-delegation",
+     "name": "Phase Delegation",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 63575040
+    },
+    {
+     "slug": "phase-stake",
+     "name": "Phase Stake",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 906913
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program (shared deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "aero2ePURjuEgLKTzcUmF6RypBncBGd7pMUYCoSsVJ6",
+       "label": "pdSOL (Phase Delegation) stake pool (listed as aeroSOL in the Sanctum LST list; the mint aeroXvCT6tjGVNyTvZy86tFDwE4sYsKCh7FbNDcrcxF is now named pdSOL)",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    },
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "role": "SanctumSplMulti stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "phasejkG1akKgqkLvfWzWY17evnH6mSWznnUspmpyeG",
+       "label": "Phase Stake (phaseSOL) stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Both Phase products are stake pools on shared programs (SPL Stake Pool and Sanctum's SanctumSplMulti). The DefiLlama slug 'phase' resolves to an unrelated protocol; the parent slug is 'phase.cc'.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 21,
+   "protocol": "Bybit Staked SOL (bbSOL)",
+   "defillama_slug": "bybit-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 54535038,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "2aMLkB5p5gVvCwKkdSo5eZAL1WwhZbxezQr1wxiynRhq",
+       "label": "bbSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Issued by Bybit (an exchange) but an on-chain LST, not a CEX listing, so it stays in. A Sanctum-deployed LST; also counted inside DefiLlama's Sanctum Validator LSTs figure.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 22,
+   "protocol": "Save (formerly Solend)",
+   "defillama_slug": "save-protocol",
+   "slug": "save",
+   "category": "Lending",
+   "solana_tvl_usd": 52871281,
+   "tvl_read_at": "2026-12-17T18:03:14Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo",
+     "role": "Save (Solend) lending program: holds the deposits, collateral and loans of all lending pools",
+     "source_url": "https://docs.save.finance/architecture/addresses"
+    },
+    {
+     "id": "22WrapbNKwPSy3HcGQTTJpgv43tszbZdTEfBEWmGYX2V",
+     "role": "Save Token-2022 wrapper program: holds Token-2022 tokens such as PYUSD and issues the wrapped tokens that the lending pools accept",
+     "source_url": "https://github.com/solendprotocol/token2022-wrapper/blob/master/src/lib.rs"
+    }
+   ],
+   "defillama_parent_id": "parent#save-protocol",
+   "defillama_children": [
+    {
+     "slug": "save",
+     "name": "Save",
+     "category": "Lending",
+     "solana_tvl_usd": 49082362
+    },
+    {
+     "slug": "save-sol",
+     "name": "Save SOL",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 3788921
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program, shared deployment, not operated by this protocol: custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "SAVEY1fVMBeRVo9V9rgEz8ENTvHreftd3QgpAKBDFV4",
+       "label": "saveSOL stake pool",
+       "source_url": "https://save.finance/_next/static/chunks/pages/_app-21b20e1a9645a523.js"
+      }
+     ]
+    }
+   ],
+   "notes": "Renamed from Solend to Save; the docs and the GitHub organisation (solendprotocol) still use the old name in places. The saveSOL pool address is not in the docs or in Sanctum's list. It was found only as a constant in the code of Save's own site, and that file name changes with each new build, so the link may stop working. On-chain the pool's manager is 5pHk2TmnqQzRF9L6egy5FfiyBgS7G9cMZ5RFaJAvghzw, which Save's docs list as its lending market owner, and its mint is the saveSOL mint in Save's market API. Wrapper: Save's market API lists PYUSD in the main pool through the wrapped mint FAJA9Qgn1CqLKtYi77CoWSGH7dyRrat394q9mpRFQzGs, and recent mainnet transactions of the wrapper use that mint. Left out: a helper program in Save's SDK (3JmCcXAjmBpFzHHuUpgJFfTQEQnAR7K1erNLtWV1g7d9, https://github.com/solendprotocol/public/blob/master/solend-sdk/src/core/constants.ts) that forwards maximum-amount deposits and exact withdrawals to the lending program with the user's signature, because no source shows it holding deposits; the beta and devnet deployments; and the rewards distributor. The Eclipse deployment is not counted.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 23,
+   "protocol": "BlazeStake (bSOL)",
+   "defillama_slug": "blazestake",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 50104764,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program, shared deployment, not operated by this protocol: custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov8HFDuMi",
+       "label": "bSOL stake pool",
+       "source_url": "https://stake-docs.solblaze.org/developers/addresses"
+      }
+     ]
+    }
+   ],
+   "notes": "Runs on the shared SPL Stake Pool program; operated through manager and staker keys, not an own program. BlazeStake's docs list both the pool and the pool program on the same page, and Sanctum's public list gives the same pool. The team behind BlazeStake is SolBlaze. Its docs describe Custom Liquid Staking as a service on top of the pool and name no program for it.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 24,
+   "protocol": "Exponent",
+   "defillama_slug": "exponent",
+   "category": "Yield",
+   "solana_tvl_usd": 50060824,
+   "tvl_read_at": "2026-12-17T18:02:29Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7",
+     "role": "Exponent Core program: holds wrapped yield tokens (SY) in vault escrows and mints and redeems the PT and YT tokens against them",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC",
+     "role": "Exponent CLMM program: holds the liquidity of the concentrated-liquidity PT and YT markets",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1",
+     "role": "Exponent Order Book program: holds the funds behind resting PT and YT offers",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty",
+     "role": "Exponent Tranching program: holds SY deposits that are split into Senior and Junior risk tranches",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD",
+     "role": "Exponent Strategy Vaults program: takes deposits, issues vault shares and controls the assets of the managed vaults",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XP1BRLn8eCYSygrd8er5P4GKdzqKbC3DLoSsS5UYVZy",
+     "role": "Exponent Generic SY program: holds yield-bearing tokens that are wrapped one for one into SY",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx",
+     "role": "Exponent Kamino SY program: wraps and unwraps Kamino positions into SY",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7",
+     "role": "Exponent marginfi SY program: wraps and unwraps marginfi positions into SY",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2",
+     "role": "Exponent Jito Restaking SY program: wraps and unwraps Jito restaking tokens into SY",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    },
+    {
+     "id": "XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ",
+     "role": "Exponent Perena SY program: wraps and unwraps Perena positions into SY (marked deprecated in the docs)",
+     "source_url": "https://docs.exponent.finance/developers/exponent-programs"
+    }
+   ],
+   "defillama_parent_id": "parent#exponent",
+   "defillama_children": [
+    {
+     "slug": "exponent-yield-exchange",
+     "name": "Exponent Yield Exchange",
+     "category": "Yield",
+     "solana_tvl_usd": 41396654
+    },
+    {
+     "slug": "exponent-risk-tranching",
+     "name": "Exponent Risk Tranching",
+     "category": "Yield",
+     "solana_tvl_usd": 16333411
+    },
+    {
+     "slug": "exponent-strategy-vaults",
+     "name": "Exponent Strategy Vaults",
+     "category": "Onchain Capital Allocator",
+     "solana_tvl_usd": 8633934
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG",
+     "role": "Squads Smart Account program, operated by Squads: controls the smart account that holds the funds of each Exponent strategy vault",
+     "source_url": "https://github.com/Squads-Protocol/smart-account-program/blob/main/README.md"
+    }
+   ],
+   "notes": "Covers the three DefiLlama children: Exponent Yield Exchange, Exponent Risk Tranching and Exponent Strategy Vaults. The same ten ids are on https://docs.exponent.finance/user-documentation/security, which marks the Perena program as deprecated; the program is still on mainnet. Exponent's vault reference (https://docs.exponent.finance/developer-strategy-vaults/account-references/exponent-vault) says the Squads vault account holds the funds; two live strategy vaults were read on-chain and both point to a settings account owned by the Squads Smart Account program. Funds placed by the vaults and SY programs in other protocols (such as Kamino) also depend on the programs of those protocols, which are not listed. The exponent_admin program in Exponent's GitHub repository is left out under the governance exclusion; the docs do not list it. The email address is the one for security reports.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 25,
+   "protocol": "Loopscale",
+   "defillama_slug": "loopscale",
+   "category": "Lending",
+   "solana_tvl_usd": 48240188,
+   "tvl_read_at": "2026-12-17T18:02:42Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78",
+     "role": "Loopscale core program: loans, lending vaults and collateral",
+     "source_url": "https://docs.loopscale.com/resources/addresses"
+    }
+   ],
+   "defillama_parent_id": "parent#loopscale",
+   "defillama_children": [
+    {
+     "slug": "loopscale-lending",
+     "name": "Loopscale Lending",
+     "category": "Lending",
+     "solana_tvl_usd": 43348781
+    },
+    {
+     "slug": "loopscale-curation",
+     "name": "Loopscale Curation",
+     "category": "Risk Curators",
+     "solana_tvl_usd": 2870731
+    }
+   ],
+   "notes": "The 'Liquidation Engine' address in Loopscale's security docs (mkr7azob5ee3RC64BVoHQPu7FnyaXzJnLMN8jm942pQ) is a system-owned signer key, not a program (checked on-chain). The BEAM oracle program is left out under the pricing exclusion. The Loopscale Curation child runs on Exponent strategy vaults, not on a Loopscale program.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 26,
+   "protocol": "JagPool (jagSOL)",
+   "defillama_slug": "jagpool-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 44343073,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program, shared deployment, not operated by this protocol: custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "jagEdDepWUgexiu4jxojcRWcVKKwFqgZBBuAoGu2BxM",
+       "label": "jagSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Runs on the shared SPL Stake Pool program; operated through manager and staker keys, not an own program. JagPool's site and docs do not give the pool address in the pages read; the source is Sanctum's public list. The docs page on its snapshot service (https://docs.jagpool.xyz/DELEGATION-STRATEGY/Snapshot) names two Telegram contacts.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 27,
+   "protocol": "Project 0 (formerly marginfi)",
+   "defillama_slug": "project-0",
+   "category": "Lending",
+   "solana_tvl_usd": 39818744,
+   "tvl_read_at": "2026-12-17T18:02:58Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA",
+     "role": "marginfi v2 (mrgnlend) program: holds the deposits, collateral and loans of all Project 0 banks",
+     "source_url": "https://docs.0.xyz/protocol-overview/program-addresses"
+    }
+   ],
+   "defillama_parent_id": "parent#project-0",
+   "defillama_children": [
+    {
+     "slug": "project-0-lending",
+     "name": "Project 0 Lending",
+     "category": "Lending",
+     "solana_tvl_usd": 34879500
+    },
+    {
+     "slug": "project-0-lst",
+     "name": "Project 0 LST",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 4597116
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program, shared deployment, not operated by this protocol: custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "DqhH94PjkZsjAqEze2BEkWhFQJ6EyU6MdtMphMgnXqeK",
+       "label": "LST stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Built on the marginfi v2 program: the old repository address github.com/mrgnlabs/marginfi-v2 now redirects to Project 0's own GitHub organisation (github.com/0dotxyz/marginfi-v2), whose Anchor.toml gives the same mainnet id. LST, Project 0's liquid staking token, is a stake pool on the shared SPL Stake Pool program. Project 0 also has banks that place deposits in Kamino Lend and Jupiter Lend; by its own API they held about $0.58M of $38.7M in deposits on 2026-12-17, so those programs are not listed here. Left out: the staging program; the liquidity incentive program, which is commented out in Anchor.toml and not in the docs; and the SPL single-validator pool program, which turns native stake into tokens before it is deposited. The Vaults in the Project 0 app run on a program of Gamma (gma.fi); Project 0's docs give no id for it, and DefiLlama has no separate entry for them. DefiLlama still lists the main lending group of the same program as marginfi ($18.9M, marked deprecated); it is this entry and is not listed a second time.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 28,
+   "protocol": "Gate (GTSOL)",
+   "defillama_slug": "gate-products",
+   "slug": "gate",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 38156667,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "defillama_parent_id": "parent#gate-products",
+   "defillama_children": [
+    {
+     "slug": "gate-sol",
+     "name": "Gate SOL",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 38156667
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program, operated by Sanctum: custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "31Mwyr8Qof3LjB7Nn8fuWk6HcGVJCTYFYU3bAmW9fcL1",
+       "label": "GTSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "Only Gate SOL (GTSOL) has Solana TVL among the children of Gate Products; the others are on Gate Layer. GTSOL is issued by Gate, an exchange, but is an on-chain liquid staking token, not a CEX listing. The name differs by source: GTSOL at Gate, Gate Wrapped SOL in Sanctum's list, Gate SOL on DefiLlama. A Sanctum-deployed LST, so it is probably also counted inside DefiLlama's Sanctum Validator LSTs figure, as the other SanctumSpl pools are. Gate's own pages refused automated reading (HTTP 403), so no Gate page was used as a source and its contact points were not read.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 29,
+   "protocol": "Steakhouse Financial",
+   "defillama_slug": "steakhouse-financial",
+   "category": "Risk Curators",
+   "solana_tvl_usd": 36852261,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program, operated by Kamino: holds deposits of the Steakhouse-curated Kamino vaults",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    }
+   ],
+   "notes": "Steakhouse Financial is a risk curator and has no Solana program of its own in the sources read. Its site says it curates vaults on Kamino (https://www.steakhouse.financial/llms.txt), and its 2025 review says it launched there in May 2025 (https://kitchen.steakhouse.financial/p/steakhouse-wrapped-2025). Kamino's API shows six vaults under the admin key DefiLlama uses; their total, about $36.9M on 2026-12-17, matches DefiLlama's Solana figure. The vaults lend their deposits into Kamino Lend (KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD), which is not listed here, as with Sentora. The TVL is also counted inside Kamino. Contact is through the form at https://www.steakhouse.financial/contact.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 30,
+   "protocol": "RockawayX",
+   "defillama_slug": "rockawayx",
+   "category": "Risk Curators",
+   "solana_tvl_usd": 35863420,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program, operated by Kamino: holds deposits of the RockawayX-curated Kamino vaults",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    }
+   ],
+   "notes": "RockawayX is a risk curator and has no Solana program of its own in the sources read. Its site says it runs its RWA vault on Kamino's vault infrastructure (https://rockawayx.com/vaults) and that the vault supplies into Kamino's Huma Market (https://rockawayx.com/insights/yield-spotlight-huma-finance). Kamino Lend is listed, unlike for Sentora, because DefiLlama counts reserves there directly: its six RockawayX vaults held about $25.5M on 2026-12-17 of a Solana figure of about $35.9M, and the rest is the free liquidity of reserves in the Huma, Obligate and Raiku markets. That RockawayX curates those three markets is stated only in DefiLlama's adapter; no page of RockawayX or Kamino that says so was found. The TVL is also counted inside Kamino. The site links two X accounts, RockawayX and Rockaway_X. The email address is the press contact; https://rockawayx.com/contact gives ir@rockawayx.com.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 31,
+   "protocol": "Portal (Wormhole)",
+   "defillama_slug": "portal",
+   "category": "Bridge",
+   "solana_tvl_usd": 32639588,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb",
+     "role": "Wormhole Wrapped Token Transfers (WTT, Token Bridge) program: locks tokens sent out of Solana in its custody accounts and mints or releases tokens on the way in.",
+     "source_url": "https://wormhole.com/docs/reference/contract-addresses/"
+    },
+    {
+     "id": "worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth",
+     "role": "Wormhole Core Bridge program: verifies Guardian signatures and stores the messages on which the Token Bridge program releases or mints tokens.",
+     "source_url": "https://wormhole.com/docs/reference/contract-addresses/"
+    }
+   ],
+   "notes": "DefiLlama counts the native assets locked in the Token Bridge. The Core Bridge holds no user deposits; it is listed because the Token Bridge only accepts messages from accounts owned by the Core Bridge (github.com/wormhole-foundation/wormhole, solana/bridge/program/src/accounts/posted_vaa.rs, read 2026-12-17). Portal also routes NTT tokens and CCTP transfers; those programs belong to the token issuers or to Circle and are not listed. The address page also has testnet and devnet tables (3u8hJUVTA4jH1wYAyUur7FFZVQ8H635K3tSHHF4ssjQ5, DZnkkTmCiFWfYTfT41X3Rd1kDgozqzxWaHqsw6W4x2oe and others); those ids are left out. The Guardian governance program is left out as a governance program.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 32,
+   "protocol": "SOL Strategies (STKESOL)",
+   "defillama_slug": "stkesol-by-sol-strategies",
+   "slug": "sol-strategies",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 31168316,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program, shared deployment not operated by SOL Strategies: custodies the pool's stake accounts and reserve.",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "StKeDUdSu7jMSnPJ1MPqDnk3RdEwD2QbJaisHMebGhw",
+       "label": "STKESOL stake pool",
+       "source_url": "https://app.solstrategies.io/docs#addresses"
+      }
+     ]
+    }
+   ],
+   "notes": "Runs on the shared SPL Stake Pool program, no own program. The pool account is owned by that program and its pool mint is stke7uu3fXHsGqKVVjKnkmj65LRPVrqr4bLG2SJg7rh, the mint on the same docs page (read on-chain at slot 482695425). The docs page is rendered with JavaScript: the address shows in a browser, not in the raw HTML. The pool is not in Sanctum's LST list.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 33,
+   "protocol": "Bitget SOL (BGSOL)",
+   "defillama_slug": "bitget-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 29306892,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "role": "SPL Stake Pool program, shared deployment, not operated by this protocol: custodies the pool's stake accounts and reserve",
+     "source_url": "https://github.com/solana-program/stake-pool/blob/main/program/src/lib.rs",
+     "accounts": [
+      {
+       "address": "9qrFrE5qoZ3QfYZrZoeXFNRWfErpjzZKudCAoBTvgKjb",
+       "label": "BGSOL stake pool",
+       "source_url": "https://www.bitget.com/price/bitget-sol"
+      }
+     ]
+    }
+   ],
+   "notes": "Bitget's page gives the BGSOL mint, bgSoLfRx1wRPehwC9TyG568AGjnf1sQG1MYa8s3FbfY, and not the pool. The pool address is the one DefiLlama's adapter names. On chain (slot 482,700,182) it is owned by the SPL Stake Pool program and its pool mint is the mint Bitget publishes.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 34,
+   "protocol": "Phoenix",
+   "defillama_slug": "phoenix",
+   "category": "Derivatives",
+   "solana_tvl_usd": 29084267,
+   "tvl_read_at": "2026-12-17T18:02:56Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+     "role": "Phoenix Eternal (perpetuals) program: holds trader accounts with native SOL and token collateral and settles positions.",
+     "source_url": "https://github.com/Ellipsis-Labs/rise-public/blob/417dd17d97ebb88fc8491766e9016343451fa249/rust/ix/src/constants.rs"
+    },
+    {
+     "id": "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+     "role": "Ember program: holds the USDC behind all Phoenix perpetuals deposits and wraps it 1:1 into Phoenix collateral.",
+     "source_url": "https://docs.phoenix.trade/phoenix/collateral-and-accounts/collateral"
+    },
+    {
+     "id": "FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF",
+     "role": "Flame program: receives USDC of sponsored deposits in per-user proxy accounts and passes it on to the perpetuals program.",
+     "source_url": "https://github.com/Ellipsis-Labs/rise-public/blob/417dd17d97ebb88fc8491766e9016343451fa249/ts/src/flame.ts"
+    },
+    {
+     "id": "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
+     "role": "Flight program: routes builder orders and moves builder fees out of trader collateral under a permission from Phoenix's root authority.",
+     "source_url": "https://github.com/Ellipsis-Labs/rise-public/blob/417dd17d97ebb88fc8491766e9016343451fa249/rust/ix/src/flight/constants.rs"
+    },
+    {
+     "id": "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY",
+     "role": "Phoenix v1 (spot) program: order book markets with the token vaults of resting orders and free balances.",
+     "source_url": "https://github.com/Ellipsis-Labs/phoenix-v1/blob/6ae54af5f07f4d0ae8430b08cbe81d10432cd34c/src/lib.rs"
+    }
+   ],
+   "defillama_parent_id": "parent#phoenix",
+   "defillama_children": [
+    {
+     "slug": "phoenix-perp",
+     "name": "Phoenix Perp",
+     "category": "Derivatives",
+     "solana_tvl_usd": 27789920
+    },
+    {
+     "slug": "phoenix-spot",
+     "name": "Phoenix Spot",
+     "category": "Dexs",
+     "solana_tvl_usd": 587674
+    }
+   ],
+   "notes": "Built by Ellipsis Labs. DefiLlama's figure does not count balances in Flame or Flight; Flame is listed because deposits wait in its accounts, Flight because its PDA Hy4AQXWUqWEqZiZK5w1Es1gr2LNNdMyA4fLvWrKm2xu1 has a collateral-transfer permission account on mainnet (J1sGrEMLTyvRHjqcYTJ6jscpvN2J4hc6t9HXZW4LVZhb, owned by the perpetuals program, slot 482694607). Left out: Hawkeye (RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj, read-only margin views), Flicker (FLickryJ5sBSyBRj7sSzMnsP93jvPxEqNKjvG49q9CEU, executes TWAP orders, no instruction that takes deposits), the beta deployment of the perpetuals program, and the spot seat manager (manages seats on spot markets).",
+   "list": "2026-12"
+  },
+  {
+   "rank": 35,
+   "protocol": "Helius Staked SOL (hSOL)",
+   "defillama_slug": "helius-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 27861109,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "3wK2g8ZdzAH8FJ7PKr2RcvGh7V9VYson5hrVsJM5Lmws",
+       "label": "hSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "A Sanctum-deployed LST; also counted inside DefiLlama's Sanctum Validator LSTs figure.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 36,
+   "protocol": "Aster",
+   "defillama_slug": "astherus",
+   "slug": "aster",
+   "category": "Bridge",
+   "solana_tvl_usd": 24182239,
+   "tvl_read_at": "2026-12-17T18:03:37Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c",
+     "role": "Aster Deposit Bridge program: holds the tokens users deposit from Solana to trade on Aster.",
+     "source_url": "https://docs.asterdexcorp.com/overview/smart-contracts"
+    }
+   ],
+   "defillama_parent_id": "parent#astherus",
+   "defillama_children": [
+    {
+     "slug": "aster-bridge",
+     "name": "Aster Bridge",
+     "category": "Bridge",
+     "solana_tvl_usd": 24178579
+    }
+   ],
+   "notes": "The docs moved: docs.asterdex.com redirects to docs.asterdexcorp.com (seen 2026-12-17). Only Aster's deposit bridge has Solana TVL on DefiLlama; its other products listed in the docs are on other chains. Aster's deposit API, which DefiLlama reads, names the same program for ETH, USDC, USDT, JLP and SOL deposits. That API runs on astherus.finance, the name behind the slug.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 37,
+   "protocol": "Forward Industries SOL (fwdSOL)",
+   "defillama_slug": "forward-industries-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 24154688,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program (Sanctum deployment, not operated by this protocol); custodies the pool's stake accounts and reserve",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "2iZHumJq19hyCYkD3xFoZ6dbiFbJ5nqbwALMdJBYQsJa",
+       "label": "fwdSOL stake pool (listed under its earlier name dumSOL in the Sanctum LST list; the pool mint cPQPBN7WubB3zyQDpzTK2ormx1BMdAym9xkrYUJsctm is now named fwdSOL)",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "A Sanctum-deployed LST; also counted inside DefiLlama's Sanctum Validator LSTs figure.",
+   "list": "2026-11"
+  },
+  {
+   "rank": 38,
+   "protocol": "Hylo",
+   "defillama_slug": "hylo",
+   "category": "Dual-Token Stablecoin",
+   "solana_tvl_usd": 21418409,
+   "tvl_read_at": "2026-12-17T18:02:34Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
+     "role": "Hylo Exchange program: holds the collateral (liquid staking tokens, cbBTC, USDC) behind hyUSD and xSOL.",
+     "source_url": "https://docs.hylo.so/security/onchain-addresses"
+    },
+    {
+     "id": "HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ",
+     "role": "Hylo Stability Pool (Earn Pool) program: holds hyUSD deposited for the yield token eHYUSD.",
+     "source_url": "https://docs.hylo.so/security/onchain-addresses"
+    }
+   ],
+   "defillama_parent_id": "parent#hylo",
+   "defillama_children": [
+    {
+     "slug": "hylo-protocol",
+     "name": "Hylo Protocol",
+     "category": "Dual-Token Stablecoin",
+     "solana_tvl_usd": 11853707
+    },
+    {
+     "slug": "hylo-lsts",
+     "name": "Hylo LSTs",
+     "category": "Liquid Staking",
+     "solana_tvl_usd": 9473353
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "role": "SanctumSplMulti stake pool program, operated by Sanctum: custodies the stake accounts and reserve of Hylo's two liquid staking tokens.",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "hy1oDeVCVRDGkxS26qLVDvRhDpZGfWJ6w9AMvwMegwL",
+       "label": "hyloSOL stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      },
+      {
+       "address": "hy1o2kiYu9rUDFqHJSqwJH4j5ZkM23tBJsaEmqkP9sT",
+       "label": "hyloSOL+ stake pool",
+       "source_url": "https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml"
+      }
+     ]
+    }
+   ],
+   "notes": "The docs list both ids under 'V1 Programs' as Exchange v0.1 and Stability Pool v0.1. The V2 audit report linked in the docs (Accretion, July 2026) gives the same two ids for V2, where the second is the Earn Pool. That audit also covers a router program; Hylo publishes no id for it, so it is left out. Both stake pools are owned by SanctumSplMulti (slots 482695432 and 482695435). hyloSOL can also be collateral in the Exchange program, so DefiLlama's two Hylo figures can overlap.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 39,
+   "protocol": "Perena",
+   "defillama_slug": "perena",
+   "category": "Onchain Capital Allocator",
+   "solana_tvl_usd": 21008043,
+   "tvl_read_at": "2026-12-17T18:02:53Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H",
+     "role": "Perena Vault program: holds deposits of USD* and its tranches, Perena Credit and the curated vaults, and allocates them to strategies.",
+     "source_url": "https://perena.gitbook.io/perena/developers/overview"
+    },
+    {
+     "id": "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P",
+     "role": "Numeraire V1 program: stablecoin AMM pools and their token vaults.",
+     "source_url": "https://perena.gitbook.io/perena/protocol/numeraire-v1"
+    }
+   ],
+   "defillama_parent_id": "parent#perena",
+   "defillama_children": [
+    {
+     "slug": "perena-vaults",
+     "name": "Perena Vaults",
+     "category": "Onchain Capital Allocator",
+     "solana_tvl_usd": 20456108
+    },
+    {
+     "slug": "perena-dex",
+     "name": "Perena Dex",
+     "category": "Dexs",
+     "solana_tvl_usd": 551598
+    }
+   ],
+   "notes": "Left out: r2XbvXZX73ypSmK7jvyHmvwyUpLM1DyeeSrwbQw5nZE, which the docs page 'Development and Implementation' still gives as the USD* program. It is closed: the account is marked executable, but its program data account does not exist (slot 482696158), and the team's own legacy SDK already uses the Vault program. Also left out: the test deployment 6HyT8NQDpXY5wGkvX7haQVJ5nGUBVXQSkaT6Nf7fbsuJ. Also left out: Hobba, the program behind Perena's Smart Borrow. Perena's docs link to it, but do not give its id, and DefiLlama's figure does not count it.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 40,
+   "protocol": "Pacifica",
+   "defillama_slug": "pacifica",
+   "category": "Bridge",
+   "solana_tvl_usd": 20079125,
+   "tvl_read_at": "2026-12-17T18:02:52Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH",
+     "role": "Pacifica deposit program: takes USDC deposits into its bridge vault and pays USDC withdrawals from it",
+     "source_url": "https://github.com/pacifica-fi/python-sdk/blob/main/rest/deposit.py"
+    },
+    {
+     "id": "pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx",
+     "role": "Pacifica SOL bridge program: takes SOL deposits for the spot market and pays SOL withdrawals",
+     "source_url": "https://api.pacifica.fi/api/v1/spot_assets/bridge/info"
+    },
+    {
+     "id": "pCfAcxHSHgntL64c8DTE4uGKWgKDbJdighG1cFNsH4C",
+     "role": "Pacifica USDC bridge program: the program that Pacifica's spot bridge API names for USDC deposits and withdrawals",
+     "source_url": "https://api.pacifica.fi/api/v1/spot_assets/bridge/info"
+    }
+   ],
+   "defillama_parent_id": "parent#pacifica",
+   "defillama_children": [
+    {
+     "slug": "pacifica-bridge",
+     "name": "Pacifica Bridge",
+     "category": "Bridge",
+     "solana_tvl_usd": 20076254
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+     "role": "Squads Multisig v4 program, operated by Squads: controls the cold vaults in which Pacifica keeps most of its USDC",
+     "source_url": "https://github.com/Squads-Protocol/v4/blob/main/README.md"
+    }
+   ],
+   "notes": "Most of the funds are in the cold vault, not in the bridge programs. On 2026-12-17 the cold USDC vault 5kwCMKjE3Krvs7cHfcQ9kBkGyPQphd3oJ4KnsXcpMoVc held 19,500,000 USDC and the bridge vault 72R843XwZxqWhsJceARQQTTbYtWy6Zw9et2YV4FpRHTa of the deposit program held 426,374 USDC; the SOL bridge account 9sSr35zwnFTuv2kZ86i55sR9dqQLTG663homexrLYgYu held 2,775.83 SOL. The docs (https://docs.pacifica.fi/trading-on-pacifica/fund-security) name Squads and both cold vaults; that they are Squads v4 vaults is our own derivation (vault 0 of multisigs J3UwXvVeGZwGePrCx8daSgqy5j3jnqrkq1M8rt5fvEZN and J3qeuKSSFywqHvXaXskbN4Gi3h4uJBikugwxY3ymc2Tb). pCfAcx had 13 transactions in its history on 2026-12-17, the last on 2026-10-23, when its ownership was accepted through a Squads multisig; USDC deposits seen that day still ran through PCFA5i. The two pCf ids come from a live API answer of Pacifica, described in its docs as the Solana program address for the bridge, so the text can change. The example value in those docs, 5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d, is a plain account and is left out. Pacifica also has a bridge on Arbitrum.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 41,
+   "protocol": "LayerZero",
+   "defillama_slug": "layerzero",
+   "category": "Bridge",
+   "solana_tvl_usd": 18897219,
+   "tvl_read_at": "2026-12-17T18:02:40Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6",
+     "role": "LayerZero Endpoint program: sends and delivers the cross-chain messages on which token programs lock, release, mint or burn tokens",
+     "source_url": "https://github.com/LayerZero-Labs/LayerZero-v2/blob/main/packages/layerzero-v2/solana/programs/verify-contracts.md"
+    },
+    {
+     "id": "7a4WjyR8VZ7yZz5XJAKm39BUGn5iT9CKcv2pmG9tdXVH",
+     "role": "LayerZero ULN302 message library program: checks that the required verifiers confirmed a message before the Endpoint accepts it",
+     "source_url": "https://github.com/LayerZero-Labs/LayerZero-v2/blob/main/packages/layerzero-v2/solana/programs/verify-contracts.md"
+    },
+    {
+     "id": "HRPXLCqspQocTjfcX4rvAPaY9q6Gwb1rrD3xXWrfJWdW",
+     "role": "LayerZero OFT program: holds tokens locked for other chains in escrow accounts and releases them on the way back",
+     "source_url": "https://github.com/LayerZero-Labs/LayerZero-v2/blob/main/packages/layerzero-v2/solana/programs/verify-contracts.md"
+    },
+    {
+     "id": "4YSoS7X9AEgrVdemuqxrigF943T66VBknxkfh3Zc4MSy",
+     "role": "LayerZero OFT program for bridged Canton Coin: mints and burns the bridged coin on Solana",
+     "source_url": "https://docs.layerzero.network/v2/developers/canton/canton-coin/overview"
+    }
+   ],
+   "defillama_parent_id": "parent#layerzero",
+   "defillama_children": [
+    {
+     "slug": "layerzero-v2",
+     "name": "LayerZero V2",
+     "category": "Bridge",
+     "solana_tvl_usd": 18929249
+    }
+   ],
+   "notes": "None of the listed programs holds a large part of DefiLlama's figure. That figure adds up about 196 OFT escrow accounts ($18.9M); almost all belong to OFT programs that token issuers deployed themselves, which is how LayerZero's docs tell them to do it. The largest five escrows (ANTFUN, MNSRY, PENGU, HUMA, PRL, about $16.5M together) each sit on a program of their own. The issuers' programs are not listed, because no LayerZero source says LayerZero runs them. The OFT program HRPXL is in the table of deployed programs in LayerZero's repository; six escrows on it held about $36K, and LayerZero does not say in words that it operates it. For the Canton Coin program the docs say that LayerZero Labs administers the bridged coin. Left out: the executor, DVN, price feed and blocked message library programs, which hold no user funds; and the Value Transfer API wrapper BRoueHsu3h2SfEse9ohXipm1R9uRGRSe3zPYsAT8RySr, which by the docs does not move tokens.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 42,
+   "protocol": "Lulo",
+   "defillama_slug": "lulo",
+   "category": "Yield Aggregator",
+   "solana_tvl_usd": 18443125,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q",
+     "role": "Lulo program: takes deposits for Protected and Boost and controls the positions it opens with them in other lending programs",
+     "source_url": "https://www.lulo.fi/docs/integration-guide"
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+     "role": "Kamino Lend (klend) program, operated by Kamino: holds the Lulo deposits that are placed in Kamino",
+     "source_url": "https://github.com/Kamino-Finance/klend/blob/master/programs/klend/src/lib.rs"
+    },
+    {
+     "id": "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9",
+     "role": "Jupiter Lend Earn (lending) program, operated by Jupiter: takes the Lulo deposits that are placed in Jupiter Lend",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    },
+    {
+     "id": "jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC",
+     "role": "Jupiter Lend Liquidity program, operated by Jupiter: holds the assets behind those Jupiter Lend deposits",
+     "source_url": "https://developers.jup.ag/docs/lend/program-addresses"
+    }
+   ],
+   "notes": "Lulo's docs (https://www.lulo.fi/docs/integrated-protocols) name Kamino, Jupiter and Neutrl on Solana and Morpho, Pendle and Maple on Ethereum as the places where deposits go. They give no program ids for them. The Kamino and Jupiter programs are the ones that Lulo's own program called in 130 recent transactions read on 2026-12-17; no call to a Neutrl program was seen, and none is listed. How much sits in each protocol was not measured. DefiLlama takes the figure from Lulo's own API, and the same deposits are also counted under the protocols that hold them.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 43,
+   "protocol": "Definity Staked SOL (definSOL)",
+   "defillama_slug": "definity-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 18440713,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "role": "SanctumSplMulti stake pool program, operated by Sanctum: custodies the stake accounts and the reserve of the definSOL pool",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "Bvbu55B991evqqhLtKcyTZjzQ4EQzRUwtf9T4CcpMmPL",
+       "label": "definSOL stake pool",
+       "source_url": "https://www.definity.finance/addresses"
+      }
+     ]
+    }
+   ],
+   "notes": "The pool is also in Sanctum's public list (https://github.com/igneous-labs/sanctum-lst-list/blob/master/sanctum-lst-list.toml) with the same program. The Telegram link on the team's site is a personal account, not a group.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 44,
+   "protocol": "Neutral Trade",
+   "defillama_slug": "neutral-trade",
+   "category": "Onchain Capital Allocator",
+   "solana_tvl_usd": 16899950,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU",
+     "role": "NT Bundle V1 program: takes deposits, issues shares and controls the assets of Neutral Trade strategy vaults",
+     "source_url": "https://github.com/neutral-trade/sdk/blob/main/src/constants/programs.ts"
+    },
+    {
+     "id": "BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9",
+     "role": "NT Bundle V2 program: newer version of the strategy vault program, used by the JLP Delta Neutral vault",
+     "source_url": "https://github.com/neutral-trade/sdk/blob/main/src/constants/programs.ts"
+    },
+    {
+     "id": "vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8",
+     "role": "Voltr Vault program: holds the idle assets of Voltr vaults, issues their shares and sends assets to strategies through adaptors",
+     "source_url": "https://github.com/voltrxyz/docs/blob/main/security/deployed-programs.mdx"
+    },
+    {
+     "id": "to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR",
+     "role": "Voltr Kamino Adaptor program: moves assets between Voltr vaults and Kamino",
+     "source_url": "https://github.com/voltrxyz/docs/blob/main/security/deployed-programs.mdx"
+    },
+    {
+     "id": "aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz",
+     "role": "Voltr Lending Adaptor program: moves assets between Voltr vaults and lending programs",
+     "source_url": "https://github.com/voltrxyz/docs/blob/main/security/deployed-programs.mdx"
+    },
+    {
+     "id": "EW35URAx3LiM13fFK3QxAXfGemHso9HWPixrv7YDY4AM",
+     "role": "Voltr Jupiter Adaptor program: swaps vault assets through Jupiter and moves them into and out of Jupiter's Earn product",
+     "source_url": "https://github.com/voltrxyz/docs/blob/main/security/deployed-programs.mdx"
+    },
+    {
+     "id": "3pnpK9nrs1R65eMV1wqCXkDkhSgN18xb1G5pgYPwoZjJ",
+     "role": "Voltr Trustful Adaptor program: sends vault assets to a destination that the vault manager names and records the position value that the manager reports",
+     "source_url": "https://github.com/voltrxyz/docs/blob/main/security/deployed-programs.mdx"
+    },
+    {
+     "id": "EBN93eXs5fHGBABuajQqdsKRkCgaqtJa8vEFD6vKXiP",
+     "role": "Voltr Drift Adaptor program: moves assets between Voltr vaults and Drift",
+     "source_url": "https://github.com/voltrxyz/docs/blob/main/security/deployed-programs.mdx"
+    }
+   ],
+   "uses_programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program, operated by Kamino: holds the deposits of Neutral Trade's USDC Max Yield vault",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    }
+   ],
+   "notes": "Voltr is counted as Neutral Trade's own program because Neutral Trade's docs say that Voltr is part of Neutral, and DefiLlama counts all Voltr vaults in this entry; the same docs say that curators launch and manage Voltr vaults and that Neutral Trade does not review them. The Voltr page names 7p4d84NuXbuDhaAq9H3Yp3vpBSDLQWousp1a4jBVoBgU as upgrade authority; on 2026-12-17 the Voltr programs and NT Bundle V1 had G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs. Not every fund sits in these programs: strategies can trade on Hyperliquid or hold assets with custodians. Left out: the Voltr Raydium Adaptor A5a3Xo2JaKbXNShSHHP4Fe1LxcxNuCZs97gy3FJMSzkM, which has been closed; the Neutral bundles adaptor WpFotU6LNA9Rdk9rm1ZYNcaPCRXHZGRLVwxHXqcaRJG, for which no use was found; and the two Drift vault programs of older strategies (vAuLTsyrvSfZRuRB3XgvkPwNGgYSs9YRYymVebLKoxR, 9Fcn3Fd4d5ocrb12xCUtEvezxcjFEAyHBPfrZDiPt9Qj), which DefiLlama no longer counts here.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 45,
+   "protocol": "GMTrade (GMX on Solana)",
+   "defillama_slug": "gmx",
+   "slug": "gmtrade",
+   "category": "Derivatives",
+   "solana_tvl_usd": 15280893,
+   "tvl_read_at": "2026-12-17T18:02:32Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
+     "role": "GMX-Solana Store program: holds the tokens of the GM and GLV pools and the collateral of positions and orders",
+     "source_url": "https://github.com/gmsol-labs/gmx-solana/blob/main/programs/store/src/lib.rs"
+    },
+    {
+     "id": "GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg",
+     "role": "GMX-Solana Treasury program: collects protocol fees into treasury vaults and pays holders who exchange GT",
+     "source_url": "https://github.com/gmsol-labs/gmx-solana/blob/main/programs/treasury/src/lib.rs"
+    },
+    {
+     "id": "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8",
+     "role": "GMX-Solana Liquidity Provider program: holds the GM and GLV tokens that users stake for GT rewards",
+     "source_url": "https://github.com/gmsol-labs/gmx-solana/blob/main/programs/liquidity-provider/src/lib.rs"
+    }
+   ],
+   "defillama_parent_id": "parent#gmx",
+   "defillama_children": [
+    {
+     "slug": "gmx-solana",
+     "name": "GMX Solana",
+     "category": "Derivatives",
+     "solana_tvl_usd": 15271695
+    }
+   ],
+   "notes": "Of DefiLlama's GMX children only GMX Solana has a Solana figure; the other GMX products run on other chains. The team's site links the X account of GMX (https://x.com/GMX_IO) and a Discord (https://discord.com/invite/H5PeQru3Aa); DefiLlama gives gmtrade_xyz on X, which we did not find on a page of the team. Left out: the timelock program TimeBQ7gQyWyQMD3bTteAdy7hTVDNWSwELdSVZHfSXL (governance), the competition program 2AxuNr6euZPKQbTwNsLBjzFTZFAevA85F4PW9m9Dv8pc (records contest results, holds no funds), and programs in the repository that are not on mainnet.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 46,
+   "protocol": "Japan Staked SOL (japanSOL)",
+   "defillama_slug": "japan-staked-sol",
+   "category": "Liquid Staking",
+   "solana_tvl_usd": 14602230,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "role": "SanctumSpl stake pool program, operated by Sanctum: custodies the stake accounts and the reserve of the japanSOL pool",
+     "source_url": "https://learn.sanctum.so/docs/for-developers/deployed-programs",
+     "accounts": [
+      {
+       "address": "jHm8bwgfbaZgUv4mAGh29KthFGLTvoNF63oT5wpu4jk",
+       "label": "japanSOL stake pool",
+       "source_url": "https://app.sanctum.so/explore/japanSOL"
+      }
+     ]
+    }
+   ],
+   "notes": "The pool's address comes from Sanctum's app page, to which japansol.com links. It is not in Sanctum's public list on GitHub, and japansol.com itself gives only the mint JApan7h6JoKBXwSGzaNmTanfY3sBWDiirWp2gqZkMGtH. The site names Allied Architects and DeFi Development Corp. as the companies behind it; it publishes no docs, X or Telegram link that we found.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 47,
+   "protocol": "Serum",
+   "defillama_slug": "serum",
+   "category": "Dexs",
+   "solana_tvl_usd": 13694577,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+     "role": "Serum DEX v3 program: central limit order book whose market vaults hold the tokens of open orders and unsettled balances",
+     "source_url": "https://github.com/project-serum/serum-dex/blob/master/README.md"
+    }
+   ],
+   "notes": "OpenBook is a separate DefiLlama listing (slug openbook, $1.08M on Solana in protocols.json) for the community fork of this program, srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX (https://github.com/openbook-dex/program/blob/master/README.md); it is not part of this entry. Serum Swap (slug serum-swap, $6.5K) is a third, separate listing. DefiLlama's Serum figure counts only the v3 program above. The site named in the official README, projectserum.com, did not answer on 2026-12-17; the official GitHub is https://github.com/project-serum. The program's last deployment was at slot 146,728,883.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 48,
+   "protocol": "Allez Labs",
+   "defillama_slug": "allez-labs",
+   "category": "Risk Curators",
+   "solana_tvl_usd": 12770403,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program, operated by Kamino: holds deposits of Allez-curated Kamino vaults (Allez USDC, Allez SOL, Allez USDS, Allez USDT)",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    }
+   ],
+   "notes": "Allez Labs is a risk curator without a program of its own; its TVL is also counted inside Kamino and Exponent. Its vaults are listed on https://allez.xyz/earn and its curator role on Kamino is described in https://allezlabs.substack.com/p/kamino-v2-is-live-allez-labs-steps. Kamino's public API (https://api.kamino.finance/kvaults/vaults) shows the vaults with admin A11EznxnJM3JrjUvAq16wqoVyPRNz522mdQm6mSmzMeR. Almost all of the figure is in the Kamino vaults: allez.xyz shows $12.5M of vault deposits against $12.77M on DefiLlama. The Exponent vault is 5uXxrYeSyah5SEQnGbG3hdD9roYm6GreDk3AyXdBVFhi (owner checked: the Exponent Strategy Vaults program); Exponent's app lists its token as \"Allez OnRe Yield Plus LP\", and the statement that its curator key is an Allez multisig comes from DefiLlama's adapter. Per Exponent's docs the funds of a strategy vault are controlled by a Squads smart account (program SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG, read on-chain as the owner of the vault's Squads settings account); that program is not listed above because Exponent's docs do not give its id. Allez also curates markets on Kamino Lend.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 49,
+   "protocol": "Re7 Labs",
+   "defillama_slug": "re7-labs",
+   "category": "Risk Curators",
+   "solana_tvl_usd": 12762011,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": false,
+   "program_ids": [],
+   "uses_programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "role": "Kamino Vault (kvault) program, operated by Kamino: holds deposits of the Re7-curated Kamino vault Plume x Re7 USDC",
+     "source_url": "https://github.com/Kamino-Finance/kvault/blob/master/programs/kvault/src/program_id.rs"
+    }
+   ],
+   "notes": "Re7 Labs is a risk curator without a Solana program of its own; its Solana TVL is also counted inside Kamino. DefiLlama's Solana figure is one vault, HJFEPRRRLBfJBfSJaC69r3nMYskViL9Yy1QLLAqjvnW, whose on-chain name is \"Plume x Re7 USDC\" and whose owner is the Kamino Vault program (checked; also served by Kamino's public API, https://api.kamino.finance/kvaults/vaults/HJFEPRRRLBfJBfSJaC69r3nMYskViL9Yy1QLLAqjvnW). Jupiter's docs name RE7 Labs as curator of two Jupiter Vaults, Re7 nOPAL Lending Vault and Re7 nOPAL Looping Vault (https://docs.jup.ag/user-docs/earn/vaults); they give no program id for Jupiter Vaults and DefiLlama does not count those vaults for Re7, so that program is left out.",
+   "list": "2026-12"
+  },
+  {
+   "rank": 50,
+   "protocol": "OnRe",
+   "defillama_slug": "onre",
+   "category": "RWA",
+   "solana_tvl_usd": 0,
+   "tvl_read_at": "2026-12-17T17:37:19Z",
+   "own_program": true,
+   "program_ids": [
+    {
+     "id": "onreuGhHHgVzMWSkj2oQDLDtvvGvoepBPkqyaubFcwe",
+     "role": "OnRe program: ONyc purchase and redemption offers; its PDA is the ONyc mint authority",
+     "source_url": "https://docs.onre.finance/technical-resources/token-configuration-and-reference"
+    }
+   ],
+   "notes": "OnRe's docs also list a Squads multisig vault (45YnzauhsBM8CpUz96Djf8UG5vqq2Dua62wuW9H3jaJ5) holding program-controlled collateral; much of the backing is reinsurance collateral outside the program.",
+   "list": "2026-11"
+  }
+ ]
+}

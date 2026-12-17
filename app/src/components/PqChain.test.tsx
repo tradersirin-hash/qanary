@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { PQ } from '../data/pq';
-import { PLAN_HISTORY, PLANS, type PlanSearch } from '../data/pq-plans';
+import { PLAN_HISTORY, PLANS, searchDays, type PlanSearch } from '../data/pq-plans';
 import { ANZA_REGISTRY_URL, CHECKED, REGISTRY_SPEC_URL } from '../data/qday';
 import { longDate } from '../lib/format';
 import { REGISTRY_URL } from '../lib/links';
@@ -49,14 +49,21 @@ describe('the part of /qday read from the chain', () => {
   });
 
   // The sentences of the page state these answers. A read that changes one needs new sentences, so it has to fail here.
-  it('has sentences that match the read: every signer is an Ed25519 key, and what is not determined is a DAO or another program', () => {
-    expect([PQ.keys.ed25519_key, PQ.keys.pq_account, PQ.programs.post_quantum_signer_needed]).toEqual([PQ.keys.total, 0, 0]);
+  it('has sentences that match the read: no signer is a post-quantum account, and what is not determined is a DAO, another program or a signer of unknown kind', () => {
+    expect([PQ.keys.pq_account, PQ.programs.post_quantum_signer_needed]).toEqual([0, 0]);
+    expect(PQ.keys.ed25519_key + PQ.keys.other_address).toBe(PQ.keys.total);
+    expect(row('migAdded').text).toContain(
+      PQ.keys.other_address === 0 ? t('atlasKeysPqNoneNote') : t('migAddedOther', { ed: PQ.keys.ed25519_key, total: PQ.keys.total }),
+    );
     const others = ATLAS.programs.filter((p) => p.control.kind === 'governance' || p.control.kind === 'program').length;
     expect(PQ.programs.not_determined).toBe(others);
     const { ed25519_keys: ed, not_determined, no_key: does_not_apply } = PQ.programs;
+    // Programs whose multisig has a voting member of unknown kind: the keys that are known can still upgrade them alone.
+    const unknown = PQ.steps.keys_known.not_determined - not_determined;
+    expect(unknown > 0).toBe(PQ.keys.other_address > 0);
     expect(PQ.steps).toEqual({
-      keys_known: { yes: ed, no: 0, not_determined, does_not_apply },
-      post_quantum_signer_added: { yes: 0, no: ed, not_determined, does_not_apply },
+      keys_known: { yes: ed - unknown, no: 0, not_determined: not_determined + unknown, does_not_apply },
+      post_quantum_signer_added: { yes: 0, no: ed - unknown, not_determined: not_determined + unknown, does_not_apply },
       ed25519_keys_removed: { yes: 0, no: ed, not_determined, does_not_apply },
     });
     expect(PQ.registry.program_id).toBeNull();
@@ -72,8 +79,14 @@ describe('the part of /qday read from the chain', () => {
     expect([...ROWS.keys()]).toEqual(['Keys known', 'Plan published', 'Backup key on record', 'Post-quantum signer added', 'Ed25519 keys removed', 'Network stops accepting Ed25519']);
     const read = `${t('migRead')}${longDate(PQ.read_at)}, slot ${slotText(PQ.slot)}`;
     const n = PQ.programs;
-    for (const [key, answer] of [['migKnown', 'Yes'], ['migAdded', 'No'], ['migRemoved', 'No']] as const) {
-      expect(row(key).text).toContain(`${answer} for ${n.ed25519_keys} of ${n.total} programs`);
+    const { keys_known, post_quantum_signer_added, ed25519_keys_removed } = PQ.steps;
+    for (const [key, answer, step, count] of [
+      ['migKnown', 'Yes', keys_known, keys_known.yes],
+      ['migAdded', 'No', post_quantum_signer_added, post_quantum_signer_added.no],
+      ['migRemoved', 'No', ed25519_keys_removed, ed25519_keys_removed.no],
+    ] as const) {
+      expect(row(key).text).toContain(`${answer} for ${count} of ${n.total} programs`);
+      expect(row(key).text).toContain(`Not determined: ${step.not_determined}`);
       expect(row(key).text.endsWith(read), key).toBe(true);
     }
     for (const [key, answer, ...urls] of [['migBackup', 'Not available yet', REGISTRY_URL], ['migStop', 'No date', REGISTRY_SPEC_URL, ANZA_REGISTRY_URL]] as const) {
@@ -89,7 +102,8 @@ describe('the part of /qday read from the chain', () => {
     `Searched: ${s.protocols - s.not_searched} of ${s.protocols} protocols. ` +
     'This row counts protocols, not programs. A plan may exist that this search did not find. ' +
     'A plan for wallets, for a whole company or for the network does not count as one.' +
-    `Public pages searched${longDate(s.searched_at)}`;
+    (s.open_proposals ? ` Proposals by a team that are still open for discussion, and so not counted as a plan: ${s.open_proposals}.` : '') +
+    `Public pages searched${searchDays(s)}`;
 
   it('answers "Plan published" from the search, in protocols, with its day, and never with "No" or as read from the chain', () => {
     const { text } = row('migPlan');

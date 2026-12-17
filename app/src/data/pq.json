@@ -1,54 +1,54 @@
 {
  "schema": 1,
- "read_at": "2026-12-16T10:20:24.954Z",
- "slot": 482169703,
- "atlas_slot": 481966839,
+ "read_at": "2026-12-17T18:27:15.529Z",
+ "slot": 482705814,
+ "atlas_slot": 482701144,
  "keys": {
-  "total": 143,
-  "ed25519_key": 143,
+  "total": 244,
+  "ed25519_key": 243,
   "pq_account": 0,
-  "other_address": 0
+  "other_address": 1
  },
  "multisigs": {
-  "total": 21,
+  "total": 38,
   "with_a_post_quantum_member": 0,
   "ed25519_members_can_act_alone": {
-   "yes": 21,
+   "yes": 38,
    "no": 0,
    "not_determined": 0
   },
   "config_authority": {
-   "none": 19,
+   "none": 36,
    "ed25519_key": 0,
    "pq_account": 0,
    "other_address": 2
   }
  },
  "programs": {
-  "total": 62,
-  "ed25519_keys": 54,
+  "total": 110,
+  "ed25519_keys": 97,
   "post_quantum_signer_needed": 0,
-  "not_determined": 7,
-  "no_key": 1
+  "not_determined": 10,
+  "no_key": 3
  },
  "steps": {
   "keys_known": {
-   "yes": 54,
+   "yes": 95,
    "no": 0,
-   "not_determined": 7,
-   "does_not_apply": 1
+   "not_determined": 12,
+   "does_not_apply": 3
   },
   "post_quantum_signer_added": {
    "yes": 0,
-   "no": 54,
-   "not_determined": 7,
-   "does_not_apply": 1
+   "no": 95,
+   "not_determined": 12,
+   "does_not_apply": 3
   },
   "ed25519_keys_removed": {
    "yes": 0,
-   "no": 54,
-   "not_determined": 7,
-   "does_not_apply": 1
+   "no": 97,
+   "not_determined": 10,
+   "does_not_apply": 3
   }
  },
  "registry": {
@@ -109,6 +109,66 @@
      "no": 54,
      "not_determined": 7,
      "does_not_apply": 1
+    }
+   },
+   "registry": {
+    "program_id": null,
+    "keys_registered": null,
+    "keys_not_registered": null,
+    "keys_not_determined": null
+   }
+  },
+  {
+   "schema": 1,
+   "read_at": "2026-12-17T18:27:15.529Z",
+   "slot": 482705814,
+   "atlas_slot": 482701144,
+   "keys": {
+    "total": 244,
+    "ed25519_key": 243,
+    "pq_account": 0,
+    "other_address": 1
+   },
+   "multisigs": {
+    "total": 38,
+    "with_a_post_quantum_member": 0,
+    "ed25519_members_can_act_alone": {
+     "yes": 38,
+     "no": 0,
+     "not_determined": 0
+    },
+    "config_authority": {
+     "none": 36,
+     "ed25519_key": 0,
+     "pq_account": 0,
+     "other_address": 2
+    }
+   },
+   "programs": {
+    "total": 110,
+    "ed25519_keys": 97,
+    "post_quantum_signer_needed": 0,
+    "not_determined": 10,
+    "no_key": 3
+   },
+   "steps": {
+    "keys_known": {
+     "yes": 95,
+     "no": 0,
+     "not_determined": 12,
+     "does_not_apply": 3
+    },
+    "post_quantum_signer_added": {
+     "yes": 0,
+     "no": 95,
+     "not_determined": 12,
+     "does_not_apply": 3
+    },
+    "ed25519_keys_removed": {
+     "yes": 0,
+     "no": 97,
+     "not_determined": 10,
+     "does_not_apply": 3
     }
    },
    "registry": {

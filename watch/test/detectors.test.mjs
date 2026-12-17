@@ -164,7 +164,7 @@ describe('stake pool fingerprints', () => {
   });
 
   it('hold pools and pool mints that the readiness census does not name, apart from the self-test pool', () => {
-    const census = readFileSync(new URL('../../docs/readiness/inputs-2026-11.json', import.meta.url), 'utf8');
+    const census = readFileSync(new URL('../../docs/readiness/inputs-2026-12.json', import.meta.url), 'utf8');
     const recorded = [...recordedAccounts('stake-pools.json')];
     assert.equal(recorded.length, 2);
     for (const [address, pool] of recorded) for (const a of [address, decodeStakePoolHead(pool.bytes).poolMint]) assert.equal(census.includes(a), false, a);

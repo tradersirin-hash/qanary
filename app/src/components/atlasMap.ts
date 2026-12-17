@@ -21,7 +21,8 @@ export function firstProgram(protocol: Protocol): Program {
 
 /** Where the map starts: at the program most protocols rely on, seen from the one that runs it. */
 export function startPlace(): Place {
-  const { program, protocols } = sharedPrograms()[0];
+  const shared = sharedPrograms();
+  const { program, protocols } = shared.find((s) => runnerOf(s.program.id)) ?? shared[0];
   return { protocol: runnerOf(program.id) ?? protocols[0].protocol, program };
 }
 

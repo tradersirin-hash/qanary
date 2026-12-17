@@ -46,7 +46,7 @@ A pool created without a stake deposit authority of its own gets a default one, 
 
 ### Protocols
 
-`/follow <protocol>` follows the addresses that Watch lists for one of the 25 protocols of the [Atlas](../docs/atlas.md). `/follow` alone shows the list: the name to send for each protocol, how many addresses it has, and how many addresses the chat follows already. A follow covers:
+`/follow <protocol>` follows the addresses that Watch lists for one of the 50 protocols of the [Atlas](../docs/atlas.md). `/follow` alone shows the list: the name to send for each protocol, how many addresses it has, and how many addresses the chat follows already. A follow covers:
 
 - the programs of the protocol's Atlas entry that a key can upgrade, its own and those of other teams it uses;
 - its stake pools, with the three authorities named [above](#stake-pools);
@@ -81,7 +81,7 @@ Every fact line of an alert ends with one of these:
 
 Watch states facts and their level. It does not rate what it reports.
 
-One line of a program alert has no level, because it is not read from the chain: "6 of the 25 protocols in Qanary's census list of 7 November 2026 use this program (a fixed list, not on-chain data)". It is a count and names no protocol. The list is the one of the [readiness census of November 2026](../docs/readiness/2026-11.md): the 25 largest Solana DeFi protocols by TVL that day, and the programs that hold or move their users' funds. A protocol counts when its entry names the program, as its own or as a shared one. A program the list does not name gets no line. The counts are in `src/protocolUse.mjs`, which `scripts/build-protocol-use.mjs` writes from the list; run it again with each new census.
+One line of a program alert has no level, because it is not read from the chain: "12 of the 50 protocols in Qanary's census list of 17 December 2026 use this program (a fixed list, not on-chain data)". It is a count and names no protocol. The list is the one of the [Atlas](../docs/atlas.md#where-the-data-comes-from): 50 of the largest Solana DeFi protocols by TVL, and the programs that hold or move their users' funds. A protocol counts when its entry names the program, as its own or as a shared one. A program the list does not name gets no line. The counts are in `src/protocolUse.mjs`, which `scripts/build-protocol-use.mjs` writes from the list; run it again with each new census.
 
 Key facts read like this: "one Ed25519 key (the address is its public key)", "a program-derived address (off the curve; no private key exists for it)", "SPL Token multisig, 2 of 4 signers; 4 of them Ed25519 keys", "Squads v4 vault 0 of M: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority", "Squads v3 authority 1 of M" with "4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock", "the signer of Coral multisig M" with "6 of 13 owners (13 are Ed25519 keys); Coral has no time lock".
 

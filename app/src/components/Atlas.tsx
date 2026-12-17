@@ -15,6 +15,7 @@ import {
   changeLines,
   changes,
   checkProgram,
+  COMPARED,
   controlBlocks,
   deployText,
   entryHash,
@@ -515,7 +516,7 @@ export function Atlas() {
         <Stat label={t('censusStatProtocols')} value={of(n.protocols_using_another_teams_program, n.protocols)} foot={t('atlasFootAnother')} />
         <Stat label={t('censusStatPrograms')} value={of(n.programs_used_by_several_protocols, n.programs)} foot={t('atlasFootShared')} />
         <Stat label={t('atlasStatKeys')} value={of(n.signer_keys_on_several_groups, n.signer_keys)} foot={t('atlasFootKeys', { within: n.signer_keys_on_several_groups - n.signer_keys_across_protocols })} />
-        <Stat label={t('censusStatPrograms')} value={of(n.programs_redeployed, n.programs)} foot={t('atlasFootRedeployed', since)} />
+        <Stat label={t('censusStatPrograms')} value={of(n.programs_redeployed, COMPARED)} foot={t('atlasFootRedeployed', since)} />
       </StatGrid>
       <Callout tone="info" className="mt-6 max-w-3xl">
         {t('atlasContext')}
@@ -570,7 +571,7 @@ export function Atlas() {
         <DotList
           className={cn('mt-4', PROSE)}
           items={[
-            t('atlasChangesPrograms', { n: n.programs_redeployed, total: n.programs }),
+            t('atlasChangesPrograms', { n: n.programs_redeployed, total: COMPARED }),
             t('atlasChangesAuthorities', { n: n.programs_with_a_new_authority }),
             t('atlasChangesSigners', { n: n.groups_with_changed_signers }),
             ...(undetermined > 0 ? [t('atlasChangesUnknown', { n: undetermined })] : []),
@@ -598,7 +599,7 @@ export function Atlas() {
             {t('atlasKeysEdNote')}
           </StatusRow>
           <StatusRow label={t('atlasKeysPq')} value={t(allEd25519 ? 'atlasKeysPqNone' : 'atlasKeysPqUnknown')}>
-            {t(allEd25519 ? 'atlasKeysPqNoneNote' : 'atlasKeysPqUnknownNote')}
+            {allEd25519 ? t('atlasKeysPqNoneNote') : t('atlasKeysPqUnknownNote', { n: n.signer_keys - n.signer_keys_ed25519 })}
           </StatusRow>
           <StatusRow label={t('atlasRegistry')} value={t('atlasRegistryStatus')}>
             {t('atlasRegistryNote', { date: longDate(CHECKED) })} <ExternalLink href={REGISTRY_URL}>{t('atlasRegistryLink')}</ExternalLink>

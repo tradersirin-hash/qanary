@@ -834,23 +834,24 @@ describe('/follow and /unfollow', () => {
     assert.deepEqual(w.db.peek('SELECT fp, slot FROM subjects WHERE address = ?1', p.at('shared')), [{ fp: 'fp-old', slot: 7 }]);
   });
 
-  it('holds every listed protocol, one by one and all together, in the places of one chat', async () => {
+  it('holds every listed protocol in the places of one chat, and all together with more places', async () => {
     const chain = chainOf(listedAccounts(FOLLOW_LIST));
-    const w = await following({ protocols: { list: FOLLOW_LIST, chain } });
+    const w = await following({ protocols: { list: FOLLOW_LIST, chain }, env: { MAX_WATCHES_PER_CHAT: '200', ADDS_PER_CHAT_PER_DAY: '100' } });
     const distinct = new Set();
     for (const [i, [slug, { programs, pools }]] of Object.entries(FOLLOW_LIST.protocols).entries()) {
       const addresses = [...programs, ...pools];
+      assert.ok(addresses.length <= DEFAULT_LIMITS.maxWatchesPerChat, slug);
       for (const a of addresses) assert.ok(followable(a), `${slug}: ${a}`);
-      assert.match(await w.say(`/follow ${slug}`, { chatId: 9000 + i }), new RegExp(`\\nThis chat follows ${addresses.length} of 100 addresses\\.`), slug);
+      assert.match(await w.say(`/follow ${slug}`, { chatId: 9000 + i }), new RegExp(`\\nThis chat follows ${addresses.length} of 200 addresses\\.`), slug);
       const before = distinct.size;
       for (const a of addresses) distinct.add(a);
       const again = before + addresses.length - distinct.size;
       const text = await w.say(`/follow ${slug}`);
-      assert.match(text, new RegExp(`\\nThis chat follows ${distinct.size} of 100 addresses\\.`), slug);
+      assert.match(text, new RegExp(`\\nThis chat follows ${distinct.size} of 200 addresses\\.`), slug);
       assert.equal(/ also followed for another protocol /.test(text), again > 0, slug);
     }
     const listed = await w.say('/list');
-    assert.ok(listed.startsWith(`<b>This chat follows ${distinct.size} of 100 addresses</b>\n`));
+    assert.ok(listed.startsWith(`<b>This chat follows ${distinct.size} of 200 addresses</b>\n`));
     assert.doesNotMatch(listed, /Part /, 'one line for each protocol fits one message');
     assert.equal(listed.match(/ shows them$/gm).length, Object.keys(FOLLOW_LIST.protocols).length);
   });

@@ -2,7 +2,7 @@
 // use it. A program alert shows the count (messages.mjs), and never a protocol's name, so the module holds no names.
 // Usage: node watch/scripts/build-protocol-use.mjs   (from anywhere; reads and writes local files alone)
 //
-// Input: docs/readiness/inputs-2026-11.json, the dated list of protocols and of the programs that hold or move their
+// Input: docs/readiness/inputs-2026-12.json, the dated list of protocols and of the programs that hold or move their
 // users' funds. A protocol uses a program when its entry names it, under program_ids (its own programs) or
 // uses_programs (shared programs run by someone else); each protocol counts once per program. The count says nothing
 // about protocols outside the list, or about programs a protocol reaches through another program.
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const WATCH = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(WATCH, '..');
 /** The census list, from the repository root. */
-export const INPUTS = 'docs/readiness/inputs-2026-11.json';
+export const INPUTS = 'docs/readiness/inputs-2026-12.json';
 export const OUTPUT = 'watch/src/protocolUse.mjs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

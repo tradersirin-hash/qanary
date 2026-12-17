@@ -3,7 +3,7 @@
 // Usage: node watch/scripts/build-follow-list.mjs   (from anywhere; reads and writes local files alone)
 //
 // Input:
-// - docs/readiness/inputs-2026-11.json: the stake pools of each protocol and the day of the list;
+// - docs/readiness/inputs-2026-12.json: the stake pools of each protocol and the day of the list;
 // - app/src/data/atlas.json: the protocols, their programs and who controls each one;
 // - app/src/data/controllers.json and watch/data/pools.json (read-pools.mjs): the account behind a program-derived
 //   authority of a program or a stake pool.
@@ -43,7 +43,7 @@ export const readSource = (name) => JSON.parse(readFileSync(resolve(REPO, SOURCE
 /** The stake pools of each protocol of a parsed census list, as a Map from the slug atlas.mjs gives the protocol. */
 export function stakePools(inputs) {
   const pools = (p) => (p.uses_programs ?? []).filter((u) => POOL_PROGRAMS.has(u.id)).flatMap((u) => (u.accounts ?? []).map((a) => a.address));
-  return new Map(inputs.programs.map((p) => [p.defillama_slug.toLowerCase().replace(/[^a-z0-9]+/g, '-'), pools(p).sort()]));
+  return new Map(inputs.programs.map((p) => [(p.slug ?? p.defillama_slug).toLowerCase().replace(/[^a-z0-9]+/g, '-'), pools(p).sort()]));
 }
 
 /**

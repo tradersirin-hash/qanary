@@ -12,6 +12,8 @@ import { controllerCounts, thresholdOf } from './verdict';
 
 /** The date of the earlier read, as every sentence about a change states it. */
 export const SINCE = longDate(ATLAS.before_read_at);
+/** How many programs the earlier read has too: the others are new on the list and have nothing to compare. */
+export const COMPARED = ATLAS.programs.filter((p) => p.changes).length;
 
 /** Sorts by text whatever its case, then by the text itself, so the order is the same everywhere. */
 const byName = <T>(name: (x: T) => string) => (a: T, b: T) => {

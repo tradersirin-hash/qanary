@@ -13,7 +13,7 @@ import { PAGE_META } from '../pages';
 import { riskWordingHits } from '../riskWording';
 import { escapeRe, textOf, wordsOf } from '../testText';
 import { Atlas, CheckResult, FollowBlock, FollowNote, ProtocolEntry } from './Atlas';
-import { approvalNotes, followText, sharedPrograms, SINCE, type Check } from './atlasFacts';
+import { approvalNotes, COMPARED, followText, sharedPrograms, SINCE, type Check } from './atlasFacts';
 import atlasSource from './Atlas.tsx?raw';
 
 const HTML = renderToStaticMarkup(<Atlas />);
@@ -44,17 +44,17 @@ describe('Atlas', () => {
       [`${n.protocols_using_another_teams_program} of ${n.protocols}`, t('atlasFootAnother')],
       [`${n.programs_used_by_several_protocols} of ${n.programs}`, t('atlasFootShared')],
       [`${n.signer_keys_on_several_groups} of ${n.signer_keys}`, t('atlasFootKeys', { within: n.signer_keys_on_several_groups - n.signer_keys_across_protocols })],
-      [`${n.programs_redeployed} of ${n.programs}`, t('atlasFootRedeployed', { since: SINCE })],
+      [`${n.programs_redeployed} of ${COMPARED}`, t('atlasFootRedeployed', { since: SINCE })],
     ]) expect(TEXT).toContain(`${value}${foot}`);
     expect(TEXT).toContain(`slot ${ATLAS.slot.toLocaleString('en-US')}`);
     expect(TEXT).toContain(t('atlasContext'));
   });
 
   it('says which facts are read from the chain and which come from the list, and when each read was made', () => {
-    expect(t('atlasContext')).toMatch(/read from the chain\. Which protocol runs or uses which program comes from Qanary's November list/);
+    expect(t('atlasContext')).toMatch(/read from the chain\. Which protocol runs or uses which program comes from Qanary's December list/);
     const limits = textOf(part('atlas-limits'));
     expect(limits).toContain(`slot ${ATLAS.slot.toLocaleString('en-US')}. The signer keys were read again at or after slot ${ATLAS.members_slot.toLocaleString('en-US')}.`);
-    expect(limits).toContain(`${ATLAS.totals.protocols} DeFi protocols, the largest by Solana TVL on DefiLlama when the list was made, without centralized exchanges`);
+    expect(limits).toContain(`${ATLAS.totals.protocols} DeFi protocols: the largest by Solana TVL on DefiLlama for which an official source names the programs, without centralized exchanges`);
     expect(textOf(part('atlas-keys'))).toContain('with or without a vote');
   });
 
@@ -231,8 +231,9 @@ describe('protocol entries', () => {
     });
   });
 
-  it('say nothing about a same or new upgrade authority on a program that has none, and leave no empty line for it', () => {
-    const withAuthority = (p: { programs: { id: string }[] }) => p.programs.filter((x) => PROGRAMS.get(x.id)!.authority !== null).length;
+  it('say nothing about a same or new upgrade authority on a program that has none or no earlier read, and leave no empty line for it', () => {
+    const withAuthority = (p: { programs: { id: string }[] }) =>
+      p.programs.filter((x) => PROGRAMS.get(x.id)!.authority !== null && PROGRAMS.get(x.id)!.changes !== null).length;
     ATLAS.protocols.forEach((p, i) => {
       const lines = textOf(ENTRIES[i]).split(/(?:Same|New) upgrade authority /).length - 1;
       expect(lines, p.name).toBe(withAuthority(p));
@@ -362,7 +363,7 @@ describe('changes, keys and limits', () => {
     const text = textOf(part('atlas-changes'));
     const n = ATLAS.totals;
     for (const line of [
-      t('atlasChangesPrograms', { n: n.programs_redeployed, total: n.programs }),
+      t('atlasChangesPrograms', { n: n.programs_redeployed, total: COMPARED }),
       t('atlasChangesAuthorities', { n: n.programs_with_a_new_authority }),
       t('atlasChangesSigners', { n: n.groups_with_changed_signers }),
     ]) expect(text).toContain(line);
@@ -373,7 +374,7 @@ describe('changes, keys and limits', () => {
     expect(html).toContain('href="https://github.com/solana-program/pq-key-registry"');
     expect(html).toContain(`href="${PATHS.qday}"`);
     const text = textOf(html);
-    expect(text).toMatch(/a demo.*unaudited.*no mainnet program address yet.*16 December 2026/i);
+    expect(text).toMatch(/a demo.*unaudited.*no mainnet program address yet.*17 December 2026/i);
     expect(text).toContain('a multisig vault included, cannot register there');
     expect(text).toContain(t('atlasRegistryVsProtection'));
   });

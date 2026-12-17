@@ -8,9 +8,9 @@ Sharing a program or a signer is normal practice and not a flaw. Who can change 
 
 Everything on the page comes from one file, `app/src/data/atlas.json`. `app/scripts/atlas.mjs` writes it from three inputs:
 
-- **The census list**, [`docs/readiness/inputs-2026-11.json`](readiness/inputs-2026-11.json): the protocols (the largest DeFi protocols by Solana TVL on DefiLlama when the list was made, without centralized exchanges and chain-level entries), the programs each one runs (`program_ids`) and the programs of other teams that hold or move its funds (`uses_programs`), each with its role and a source.
+- **The census list**, [`docs/readiness/inputs-2026-12.json`](readiness/inputs-2026-12.json): the protocols (those of the [November list](readiness/inputs-2026-11.json), and the next DeFi protocols by Solana TVL on DefiLlama in December for which an official source names the programs, without centralized exchanges and chain-level entries), the programs each one runs (`program_ids`) and the programs of other teams that hold or move its funds (`uses_programs`), each with its role and a source. `programs_method` says which protocols were passed over and why.
 - **The read the page shows**: the output of `app/scripts/readiness.mjs` for that list. The script reads each program's upgrade authority and looks for the controller behind it.
-- **An earlier read**: an output of the same script for the same list, to say what changed since.
+- **An earlier read**: an output of the same script for the same list or for the one before it, to say what changed since. A program the earlier list does not have has nothing to compare: the page says so, and the counts of what changed leave it out.
 
 All reads are read-only requests to public Solana RPC endpoints. No transaction is built or sent.
 
@@ -117,10 +117,10 @@ From `app/`, with Node 22.18 or newer and the dependencies installed:
 
 ```bash
 # 1. Read the programs again. This uses public RPC endpoints and pauses between requests.
-node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-11.json --out <now.json>
+node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-12.json --out <now.json>
 
-# 2. Build the page's data from that read and an earlier one of the same list.
-node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results <now.json> --before <earlier.json>
+# 2. Build the page's data from that read and an earlier one.
+node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-12.json --results <now.json> --before <earlier.json>
 
 # 3. Draw the image of the page's link card again (public/og-atlas.png). It shows a figure of the new data.
 node scripts/og-card.mjs

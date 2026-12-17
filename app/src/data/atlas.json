@@ -1,45 +1,93 @@
 {
- "read_at": "2026-12-15T22:05:44.864Z",
- "slot": 481966839,
+ "read_at": "2026-12-17T18:10:30.421Z",
+ "slot": 482701144,
  "before_read_at": "2026-11-07T08:24:12.596Z",
  "before_slot": 466443963,
- "members_slot": 482009495,
+ "members_slot": 482703938,
  "totals": {
-  "protocols": 25,
-  "programs": 62,
-  "protocols_using_another_teams_program": 13,
-  "programs_used_by_several_protocols": 5,
-  "protocols_on_those_programs": 15,
-  "groups": 23,
-  "signer_keys": 143,
-  "signer_keys_ed25519": 143,
-  "signer_keys_on_several_groups": 22,
-  "signer_keys_across_protocols": 9,
-  "programs_redeployed": 20,
+  "protocols": 50,
+  "programs": 110,
+  "protocols_using_another_teams_program": 31,
+  "programs_used_by_several_protocols": 8,
+  "protocols_on_those_programs": 31,
+  "groups": 40,
+  "signer_keys": 244,
+  "signer_keys_ed25519": 243,
+  "signer_keys_on_several_groups": 37,
+  "signer_keys_across_protocols": 11,
+  "programs_redeployed": 21,
   "programs_with_a_new_authority": 1,
-  "groups_with_changed_signers": 4
+  "groups_with_changed_signers": 5
  },
  "signer_key_spread": [
   {
    "groups": 1,
-   "keys": 121,
-   "within_one_protocol": 121
+   "keys": 207,
+   "within_one_protocol": 207
   },
   {
    "groups": 2,
-   "keys": 14,
-   "within_one_protocol": 6
+   "keys": 28,
+   "within_one_protocol": 19
   },
   {
    "groups": 3,
-   "keys": 8,
+   "keys": 9,
    "within_one_protocol": 7
   }
  ],
  "protocols": [
   {
+   "name": "Allez Labs",
+   "slug": "allez-labs",
+   "category": "Risk Curators",
+   "programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Aster",
+   "slug": "aster",
+   "category": "Bridge",
+   "programs": [
+    {
+     "id": "EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c",
+     "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
    "name": "Binance Staked SOL (BNSOL)",
    "slug": "binance-staked-sol",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Bitget SOL (BGSOL)",
+   "slug": "bitget-sol",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "BlazeStake (bSOL)",
+   "slug": "blazestake",
    "category": "Liquid Staking",
    "programs": [
     {
@@ -90,6 +138,18 @@
    "note": null
   },
   {
+   "name": "Definity Staked SOL (definSOL)",
+   "slug": "definity-staked-sol",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
    "name": "DFDV Staked SOL (dfdvSOL)",
    "slug": "dfdv-staked-sol",
    "category": "Liquid Staking",
@@ -115,14 +175,70 @@
      "relation": "own"
     },
     {
+     "id": "vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P",
+     "relation": "own"
+    },
+    {
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
     }
    ],
    "note": {
-    "text": "Drift's exchange was relaunched as Velocity, a separate program with the same upgrade authority as the Drift v2 program, which its team says is paused. The programs below are those of Qanary's November list, which does not have the newer one.",
-    "program": "vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P"
+    "text": "Drift's exchange was relaunched as Velocity, a separate program with the same upgrade authority as the Drift v2 program, which its team says is paused. Velocity is closing: its team says that the app goes offline on 31 December 2026 and that remaining balances go back to users by 7 January 2027.",
+    "program": null
    }
+  },
+  {
+   "name": "Exponent",
+   "slug": "exponent",
+   "category": "Yield",
+   "programs": [
+    {
+     "id": "ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7",
+     "relation": "own"
+    },
+    {
+     "id": "XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC",
+     "relation": "own"
+    },
+    {
+     "id": "XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1",
+     "relation": "own"
+    },
+    {
+     "id": "XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty",
+     "relation": "own"
+    },
+    {
+     "id": "sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD",
+     "relation": "own"
+    },
+    {
+     "id": "XP1BRLn8eCYSygrd8er5P4GKdzqKbC3DLoSsS5UYVZy",
+     "relation": "own"
+    },
+    {
+     "id": "XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx",
+     "relation": "own"
+    },
+    {
+     "id": "XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7",
+     "relation": "own"
+    },
+    {
+     "id": "XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2",
+     "relation": "own"
+    },
+    {
+     "id": "XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ",
+     "relation": "own"
+    },
+    {
+     "id": "SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG",
+     "relation": "uses"
+    }
+   ],
+   "note": null
   },
   {
    "name": "Forward Industries SOL (fwdSOL)",
@@ -132,6 +248,38 @@
     {
      "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
      "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Gate (GTSOL)",
+   "slug": "gate",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "GMTrade (GMX on Solana)",
+   "slug": "gmtrade",
+   "category": "Derivatives",
+   "programs": [
+    {
+     "id": "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
+     "relation": "own"
+    },
+    {
+     "id": "GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg",
+     "relation": "own"
+    },
+    {
+     "id": "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8",
+     "relation": "own"
     }
    ],
    "note": null
@@ -160,6 +308,50 @@
     {
      "id": "EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9",
      "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Hylo",
+   "slug": "hylo",
+   "category": "Dual-Token Stablecoin",
+   "programs": [
+    {
+     "id": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
+     "relation": "own"
+    },
+    {
+     "id": "HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ",
+     "relation": "own"
+    },
+    {
+     "id": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "JagPool (jagSOL)",
+   "slug": "jagpool-staked-sol",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Japan Staked SOL (japanSOL)",
+   "slug": "japan-staked-sol",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "relation": "uses"
     }
    ],
    "note": null
@@ -281,6 +473,33 @@
    "note": null
   },
   {
+   "name": "LayerZero",
+   "slug": "layerzero",
+   "category": "Bridge",
+   "programs": [
+    {
+     "id": "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6",
+     "relation": "own"
+    },
+    {
+     "id": "7a4WjyR8VZ7yZz5XJAKm39BUGn5iT9CKcv2pmG9tdXVH",
+     "relation": "own"
+    },
+    {
+     "id": "HRPXLCqspQocTjfcX4rvAPaY9q6Gwb1rrD3xXWrfJWdW",
+     "relation": "own"
+    },
+    {
+     "id": "4YSoS7X9AEgrVdemuqxrigF943T66VBknxkfh3Zc4MSy",
+     "relation": "own"
+    }
+   ],
+   "note": {
+    "text": "Most tokens locked for transfers over LayerZero sit in programs that the token issuers deployed themselves. Those programs are not listed.",
+    "program": null
+   }
+  },
+  {
    "name": "Loopscale",
    "slug": "loopscale",
    "category": "Lending",
@@ -288,6 +507,30 @@
     {
      "id": "1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78",
      "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Lulo",
+   "slug": "lulo",
+   "category": "Yield Aggregator",
+   "programs": [
+    {
+     "id": "FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q",
+     "relation": "own"
+    },
+    {
+     "id": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+     "relation": "uses"
+    },
+    {
+     "id": "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9",
+     "relation": "uses"
+    },
+    {
+     "id": "jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC",
+     "relation": "uses"
     }
    ],
    "note": null
@@ -357,6 +600,50 @@
    "note": null
   },
   {
+   "name": "Neutral Trade",
+   "slug": "neutral-trade",
+   "category": "Onchain Capital Allocator",
+   "programs": [
+    {
+     "id": "BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU",
+     "relation": "own"
+    },
+    {
+     "id": "BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9",
+     "relation": "own"
+    },
+    {
+     "id": "vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8",
+     "relation": "own"
+    },
+    {
+     "id": "to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR",
+     "relation": "own"
+    },
+    {
+     "id": "aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz",
+     "relation": "own"
+    },
+    {
+     "id": "EW35URAx3LiM13fFK3QxAXfGemHso9HWPixrv7YDY4AM",
+     "relation": "own"
+    },
+    {
+     "id": "3pnpK9nrs1R65eMV1wqCXkDkhSgN18xb1G5pgYPwoZjJ",
+     "relation": "own"
+    },
+    {
+     "id": "EBN93eXs5fHGBABuajQqdsKRkCgaqtJa8vEFD6vKXiP",
+     "relation": "own"
+    },
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
    "name": "OnRe",
    "slug": "onre",
    "category": "RWA",
@@ -389,6 +676,49 @@
    "note": null
   },
   {
+   "name": "Pacifica",
+   "slug": "pacifica",
+   "category": "Bridge",
+   "programs": [
+    {
+     "id": "PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH",
+     "relation": "own"
+    },
+    {
+     "id": "pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx",
+     "relation": "own"
+    },
+    {
+     "id": "pCfAcxHSHgntL64c8DTE4uGKWgKDbJdighG1cFNsH4C",
+     "relation": "own"
+    },
+    {
+     "id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+     "relation": "uses"
+    }
+   ],
+   "note": {
+    "text": "Pacifica's docs say that the bulk of user funds sits in a cold vault behind a multisig, and name Squads. This page shows who can upgrade the programs, not who signs for that vault.",
+    "program": null
+   }
+  },
+  {
+   "name": "Perena",
+   "slug": "perena",
+   "category": "Onchain Capital Allocator",
+   "programs": [
+    {
+     "id": "save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H",
+     "relation": "own"
+    },
+    {
+     "id": "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P",
+     "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
    "name": "Phantom SOL (PSOL)",
    "slug": "phantom-sol",
    "category": "Liquid Staking",
@@ -415,6 +745,69 @@
     }
    ],
    "note": null
+  },
+  {
+   "name": "Phoenix",
+   "slug": "phoenix",
+   "category": "Derivatives",
+   "programs": [
+    {
+     "id": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+     "relation": "own"
+    },
+    {
+     "id": "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+     "relation": "own"
+    },
+    {
+     "id": "FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF",
+     "relation": "own"
+    },
+    {
+     "id": "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
+     "relation": "own"
+    },
+    {
+     "id": "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY",
+     "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Portal (Wormhole)",
+   "slug": "portal",
+   "category": "Bridge",
+   "programs": [
+    {
+     "id": "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb",
+     "relation": "own"
+    },
+    {
+     "id": "worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth",
+     "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Project 0 (formerly marginfi)",
+   "slug": "project-0",
+   "category": "Lending",
+   "programs": [
+    {
+     "id": "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA",
+     "relation": "own"
+    },
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "relation": "uses"
+    }
+   ],
+   "note": {
+    "text": "marginfi is now Project 0. Both names stand for the same lending program.",
+    "program": null
+   }
   },
   {
    "name": "Pump (pump.fun)",
@@ -477,6 +870,30 @@
    "note": null
   },
   {
+   "name": "Re7 Labs",
+   "slug": "re7-labs",
+   "category": "Risk Curators",
+   "programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "RockawayX",
+   "slug": "rockawayx",
+   "category": "Risk Curators",
+   "programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
    "name": "Sanctum",
    "slug": "sanctum",
    "category": "Liquid Staking",
@@ -501,6 +918,26 @@
    "note": null
   },
   {
+   "name": "Save (formerly Solend)",
+   "slug": "save",
+   "category": "Lending",
+   "programs": [
+    {
+     "id": "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo",
+     "relation": "own"
+    },
+    {
+     "id": "22WrapbNKwPSy3HcGQTTJpgv43tszbZdTEfBEWmGYX2V",
+     "relation": "own"
+    },
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
    "name": "Sentora",
    "slug": "sentora",
    "category": "Risk Curators",
@@ -511,6 +948,33 @@
     },
     {
      "id": "jup6QF1sNDGpkkcu6F4qaFHcRBmnSS1VgyB4uFbBvNS",
+     "relation": "uses"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Serum",
+   "slug": "serum",
+   "category": "Dexs",
+   "programs": [
+    {
+     "id": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+     "relation": "own"
+    }
+   ],
+   "note": {
+    "text": "OpenBook, an exchange built from the same code, runs as a program of its own and is not listed here.",
+    "program": "srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX"
+   }
+  },
+  {
+   "name": "SOL Strategies (STKESOL)",
+   "slug": "sol-strategies",
+   "category": "Liquid Staking",
+   "programs": [
+    {
+     "id": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
      "relation": "uses"
     }
    ],
@@ -528,6 +992,18 @@
     {
      "id": "eUSXyKoZ6aGejYVbnp3wtWQ1E8zuokLAJPecPxxtgG3",
      "relation": "own"
+    }
+   ],
+   "note": null
+  },
+  {
+   "name": "Steakhouse Financial",
+   "slug": "steakhouse-financial",
+   "category": "Risk Curators",
+   "programs": [
+    {
+     "id": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+     "relation": "uses"
     }
    ],
    "note": null
@@ -570,6 +1046,26 @@
    }
   },
   {
+   "id": "22WrapbNKwPSy3HcGQTTJpgv43tszbZdTEfBEWmGYX2V",
+   "label": "Save Token-2022 wrapper program",
+   "authority": "2Fwvr3MKhHhqakgjjEWcpWZZabbRCetHjukHi1zfKxjk",
+   "control": {
+    "kind": "key",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 284927372,
+   "last_deploy_date": "2024-08-21",
+   "changes": null
+  },
+  {
    "id": "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi",
    "label": "Dynamic Vault program",
    "authority": "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZHjfeuCVLd",
@@ -593,6 +1089,26 @@
    }
   },
   {
+   "id": "3pnpK9nrs1R65eMV1wqCXkDkhSgN18xb1G5pgYPwoZjJ",
+   "label": "Voltr Trustful Adaptor program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 350823232,
+   "last_deploy_date": "2025-07-03",
+   "changes": null
+  },
+  {
    "id": "41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB",
    "label": "Standard BurnMint token pool program",
    "authority": "GoFoFfEDgALWRTw5dSY3VZQSwbFpvBEhDv1sFAWzYpbf",
@@ -614,6 +1130,26 @@
     "redeployed": true,
     "authority": null
    }
+  },
+  {
+   "id": "4YSoS7X9AEgrVdemuqxrigF943T66VBknxkfh3Zc4MSy",
+   "label": "LayerZero OFT program for bridged Canton Coin",
+   "authority": "6ssBgMkgX1NxzZiDfrkNoH98WGCacfHf9oc5Utyda3EP",
+   "control": {
+    "kind": "program",
+    "group": null,
+    "controller_program": "6VhT6ASR4Ytg2AZbrKAcn1YFzRwaUJ2ANiTB9hueVPpr",
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "inferred"
+   },
+   "last_deploy_slot": 459419645,
+   "last_deploy_date": "2026-10-20",
+   "changes": null
   },
   {
    "id": "5TAiuAh3YGDbwjEruC1ZpXTJWdNDS7Ur7VeqNNiHMmGV",
@@ -754,6 +1290,46 @@
    }
   },
   {
+   "id": "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6",
+   "label": "LayerZero Endpoint program",
+   "authority": "4QMpxbFQpupw6QzteuYnjgnfaP6BGZx4fW3PZTfBzTuY",
+   "control": {
+    "kind": "squads_v3",
+    "group": "DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 268607546,
+   "last_deploy_date": "2024-05-29",
+   "changes": null
+  },
+  {
+   "id": "7a4WjyR8VZ7yZz5XJAKm39BUGn5iT9CKcv2pmG9tdXVH",
+   "label": "LayerZero ULN302 message library program",
+   "authority": null,
+   "control": {
+    "kind": "none",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 274034628,
+   "last_deploy_date": "2024-06-26",
+   "changes": null
+  },
+  {
    "id": "8eqh8wppT9c5rw4ERqNCffvU6cNFJWff9WmkcYtmGiqC",
    "label": "Standard LockRelease token pool program",
    "authority": "GoFoFfEDgALWRTw5dSY3VZQSwbFpvBEhDv1sFAWzYpbf",
@@ -821,6 +1397,66 @@
     "redeployed": false,
     "authority": null
    }
+  },
+  {
+   "id": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+   "label": "Serum DEX v3 program",
+   "authority": "6XvcBmETaz5ZNRhwiz1ochXitHG771d6rmK4Ug3NVr1g",
+   "control": {
+    "kind": "key",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 146728883,
+   "last_deploy_date": "2022-08-19",
+   "changes": null
+  },
+  {
+   "id": "BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU",
+   "label": "NT Bundle V1 program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 470342646,
+   "last_deploy_date": "2026-11-17",
+   "changes": null
+  },
+  {
+   "id": "BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9",
+   "label": "NT Bundle V2 program",
+   "authority": "Eb6Xa2a2VgFhPqJ62WJo45WVfF355LTAdGKWqJL5J5ji",
+   "control": {
+    "kind": "squads_v4",
+    "group": "CnZSXK6gtWVBnLtzyF6Fem4zrfPGAwwfdf28nvw3Au2o",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 462410966,
+   "last_deploy_date": "2026-10-28",
+   "changes": null
   },
   {
    "id": "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
@@ -938,6 +1574,46 @@
    }
   },
   {
+   "id": "EBN93eXs5fHGBABuajQqdsKRkCgaqtJa8vEFD6vKXiP",
+   "label": "Voltr Drift Adaptor program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 454075625,
+   "last_deploy_date": "2026-10-07",
+   "changes": null
+  },
+  {
+   "id": "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+   "label": "Ember program",
+   "authority": "GPgADQrhzGoUgLqxsZMKvSpwcLaJFVTq6gEixKhmcwpm",
+   "control": {
+    "kind": "squads_v4",
+    "group": "Eq2cke33VYoMpunvbMdeCi44PLX7RLzttgFibvvUjvpc",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 7,
+    "members": 9,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 395020704,
+   "last_deploy_date": "2026-01-21",
+   "changes": null
+  },
+  {
    "id": "EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9",
    "label": "Huma Institutional program",
    "authority": "D6GEJYVtQGVrLVj1QSZbxWW73NnKJyHEzMBDAtCzraaF",
@@ -959,6 +1635,46 @@
     "redeployed": false,
     "authority": null
    }
+  },
+  {
+   "id": "EW35URAx3LiM13fFK3QxAXfGemHso9HWPixrv7YDY4AM",
+   "label": "Voltr Jupiter Adaptor program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 362887440,
+   "last_deploy_date": "2025-08-27",
+   "changes": null
+  },
+  {
+   "id": "EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c",
+   "label": "Aster Deposit Bridge program",
+   "authority": "BsvPYMw6PseBV7yZcktLQ3yTmHsW9xEJxKVcQoeAiSwb",
+   "control": {
+    "kind": "squads_v4",
+    "group": "Fikjr3akyE1BfmZsesa8QA1y7J5CXj9CvnVgThvmMaQJ",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 473780458,
+   "last_deploy_date": "2026-11-25",
+   "changes": null
   },
   {
    "id": "EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q",
@@ -1007,6 +1723,66 @@
    }
   },
   {
+   "id": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+   "label": "Phoenix Eternal (perpetuals) program",
+   "authority": "GPgADQrhzGoUgLqxsZMKvSpwcLaJFVTq6gEixKhmcwpm",
+   "control": {
+    "kind": "squads_v4",
+    "group": "Eq2cke33VYoMpunvbMdeCi44PLX7RLzttgFibvvUjvpc",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 7,
+    "members": 9,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 481431678,
+   "last_deploy_date": "2026-12-14",
+   "changes": null
+  },
+  {
+   "id": "ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7",
+   "label": "Exponent Core program",
+   "authority": "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 456483984,
+   "last_deploy_date": "2026-10-13",
+   "changes": null
+  },
+  {
+   "id": "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
+   "label": "Flight program",
+   "authority": "GPgADQrhzGoUgLqxsZMKvSpwcLaJFVTq6gEixKhmcwpm",
+   "control": {
+    "kind": "squads_v4",
+    "group": "Eq2cke33VYoMpunvbMdeCi44PLX7RLzttgFibvvUjvpc",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 7,
+    "members": 9,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 476744910,
+   "last_deploy_date": "2026-12-02",
+   "changes": null
+  },
+  {
    "id": "FEESngU3neckdwib9X3KWqdL7Mjmqk9XNp3uh5JbP4KP",
    "label": "Stake2Earn program",
    "authority": "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZHjfeuCVLd",
@@ -1028,6 +1804,46 @@
     "redeployed": true,
     "authority": null
    }
+  },
+  {
+   "id": "FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q",
+   "label": "Lulo program",
+   "authority": "FP1AgtaWxArMHtJqDZkxqMSUCCTwGLC3xgt85by9a1zs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "8Sr4rQJL2aQT3EL97mbrk1T9VMw4pCS2mxMPp2QBzHQq",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 466260432,
+   "last_deploy_date": "2026-11-06",
+   "changes": null
+  },
+  {
+   "id": "FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF",
+   "label": "Flame program",
+   "authority": "GPgADQrhzGoUgLqxsZMKvSpwcLaJFVTq6gEixKhmcwpm",
+   "control": {
+    "kind": "squads_v4",
+    "group": "Eq2cke33VYoMpunvbMdeCi44PLX7RLzttgFibvvUjvpc",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 7,
+    "members": 9,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 431677006,
+   "last_deploy_date": "2026-07-08",
+   "changes": null
   },
   {
    "id": "FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG",
@@ -1099,6 +1915,86 @@
    }
   },
   {
+   "id": "GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg",
+   "label": "GMX-Solana Treasury program",
+   "authority": "6qp7veALWas5rxXJRQXUEbffRtDyhB8koxenBpS51SrA",
+   "control": {
+    "kind": "squads_v4",
+    "group": "CxnEVpQQcYa628TywzHGXeJ2jdVmbU51rnERat9xunP1",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 7,
+    "members": 7,
+    "time_lock_seconds": 600,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 374632307,
+   "last_deploy_date": "2025-10-20",
+   "changes": null
+  },
+  {
+   "id": "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
+   "label": "GMX-Solana Store program",
+   "authority": "6qp7veALWas5rxXJRQXUEbffRtDyhB8koxenBpS51SrA",
+   "control": {
+    "kind": "squads_v4",
+    "group": "CxnEVpQQcYa628TywzHGXeJ2jdVmbU51rnERat9xunP1",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 7,
+    "members": 7,
+    "time_lock_seconds": 600,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 459556802,
+   "last_deploy_date": "2026-10-21",
+   "changes": null
+  },
+  {
+   "id": "HRPXLCqspQocTjfcX4rvAPaY9q6Gwb1rrD3xXWrfJWdW",
+   "label": "LayerZero OFT program",
+   "authority": "GrvPpMeeYmT7hzfSp1UUatma2orhUE6mg7NWjRKvhmwZ",
+   "control": {
+    "kind": "key",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 268618701,
+   "last_deploy_date": "2024-05-29",
+   "changes": null
+  },
+  {
+   "id": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
+   "label": "Hylo Exchange program",
+   "authority": "GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "14Ajz35nKp4KUkHaLxucKfwCEKUeXaRCCuDYXqzK5NJm",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 9,
+    "time_lock_seconds": 21600,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 481924363,
+   "last_deploy_date": "2026-12-15",
+   "changes": null
+  },
+  {
    "id": "HumaXepHnjaRCpjYTokxY4UtaJcmx41prQ8cxGmFC5fn",
    "label": "Huma 2.0 program",
    "authority": "D6GEJYVtQGVrLVj1QSZbxWW73NnKJyHEzMBDAtCzraaF",
@@ -1122,6 +2018,26 @@
    }
   },
   {
+   "id": "HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ",
+   "label": "Hylo Stability Pool (Earn Pool) program",
+   "authority": "GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "14Ajz35nKp4KUkHaLxucKfwCEKUeXaRCCuDYXqzK5NJm",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 9,
+    "time_lock_seconds": 21600,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 462250276,
+   "last_deploy_date": "2026-10-27",
+   "changes": null
+  },
+  {
    "id": "JUPUSDecMzAVgztLe6eGhwUBj1Pn3j9WAXwmtHmfbRr",
    "label": "JupUSD mint and redeem program",
    "authority": "31wgH9Czzd3qgquTGxVxtxJuzBd8Fm4xEo8rPX7CNfhM",
@@ -1130,8 +2046,8 @@
     "group": "H4siPbdsgRDoNHyWb1UsTzNhDRAVNoV5MNKjxtL4chzX",
     "controller_program": null,
     "threshold": 4,
-    "voters": 9,
-    "members": 9,
+    "voters": 10,
+    "members": 10,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
     "config_authority_control": null,
@@ -1212,6 +2128,26 @@
     "redeployed": false,
     "authority": null
    }
+  },
+  {
+   "id": "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8",
+   "label": "GMX-Solana Liquidity Provider program",
+   "authority": "6qp7veALWas5rxXJRQXUEbffRtDyhB8koxenBpS51SrA",
+   "control": {
+    "kind": "squads_v4",
+    "group": "CxnEVpQQcYa628TywzHGXeJ2jdVmbU51rnERat9xunP1",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 7,
+    "members": 7,
+    "time_lock_seconds": 600,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 399521457,
+   "last_deploy_date": "2026-02-11",
+   "changes": null
   },
   {
    "id": "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj",
@@ -1297,6 +2233,26 @@
    }
   },
   {
+   "id": "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA",
+   "label": "marginfi v2 (mrgnlend) program",
+   "authority": "J3oBkTkDXU3TcAggJEa3YeBZE5om5yNAdTtLVNXFD47",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7FCPipJWVbPbdHymVt1gJYwKciakkJz5GahdQySemvHk",
+    "controller_program": null,
+    "threshold": 7,
+    "voters": 14,
+    "members": 14,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 465361726,
+   "last_deploy_date": "2026-11-04",
+   "changes": null
+  },
+  {
    "id": "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
    "label": "Marinade liquid staking program (mSOL)",
    "authority": "551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp",
@@ -1320,6 +2276,46 @@
    }
   },
   {
+   "id": "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P",
+   "label": "Numeraire V1 program",
+   "authority": "CPJo7euWKrEETLmGJsctRnrXxbikFsb6KLN59moNN88K",
+   "control": {
+    "kind": "squads_v4",
+    "group": "ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 5,
+    "members": 8,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 329553166,
+   "last_deploy_date": "2025-03-27",
+   "changes": null
+  },
+  {
+   "id": "PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH",
+   "label": "Pacifica deposit program",
+   "authority": "BzZgjpBFHb19vWjBRoM5eVy6qnUjbGH5tMJrnN7cA47a",
+   "control": {
+    "kind": "key",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 343778047,
+   "last_deploy_date": "2025-05-31",
+   "changes": null
+  },
+  {
    "id": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
    "label": "Jupiter Perpetuals program",
    "authority": "5myNNmEmPm3UAnJ2ggLEpnTFb9t9Gk8369wKw6n3uAKx",
@@ -1341,6 +2337,46 @@
     "redeployed": true,
     "authority": null
    }
+  },
+  {
+   "id": "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY",
+   "label": "Phoenix v1 (spot) program",
+   "authority": "8mv7G3fJq5a5ej7E14vgcSGeQKH79emjU9fVfuhyitEq",
+   "control": {
+    "kind": "squads_v3",
+    "group": "6x3BDkL2n7VjBWxRD95EsbQi2R2E4zxrvcz1VA6pihnK",
+    "controller_program": null,
+    "threshold": 2,
+    "voters": 3,
+    "members": 3,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 231433470,
+   "last_deploy_date": "2023-11-21",
+   "changes": null
+  },
+  {
+   "id": "SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG",
+   "label": "Squads Smart Account program",
+   "authority": "HT3JknwuufXdtVJggz5Z9JcnYtanPpLzTCqLWsVX1Vu2",
+   "control": {
+    "kind": "squads_v4",
+    "group": "DtgsedPQi8DdsgGLZiFii3ShwhrQN8v14EYsWAjmroxC",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 443245754,
+   "last_deploy_date": "2026-08-31",
+   "changes": null
   },
   {
    "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
@@ -1412,6 +2448,46 @@
    }
   },
   {
+   "id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+   "label": "Squads v4 multisig program",
+   "authority": null,
+   "control": {
+    "kind": "none",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 302582236,
+   "last_deploy_date": "2024-11-20",
+   "changes": null
+  },
+  {
+   "id": "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo",
+   "label": "Save (Solend) lending program",
+   "authority": "RY93CZYe5g6drtG7W9PmHRPzaBLZ1uwihTzayQTmJfh",
+   "control": {
+    "kind": "key",
+    "group": null,
+    "controller_program": null,
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": null
+   },
+   "last_deploy_slot": 350614570,
+   "last_deploy_date": "2025-07-02",
+   "changes": null
+  },
+  {
    "id": "Stewardf95sJbmtcZsyagb2dg4Mo8eVQho8gpECvLx8",
    "label": "StakeNet steward program",
    "authority": "8EP3VommYzMRSdnSn88GnQpxjRwxg6nroTeUNJoqu9b8",
@@ -1473,12 +2549,192 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 333957056,
-   "last_deploy_date": "2025-04-17",
+   "last_deploy_slot": 482293795,
+   "last_deploy_date": "2026-12-16",
    "changes": {
-    "redeployed": false,
+    "redeployed": true,
     "authority": null
    }
+  },
+  {
+   "id": "XP1BRLn8eCYSygrd8er5P4GKdzqKbC3DLoSsS5UYVZy",
+   "label": "Exponent Generic SY program",
+   "authority": "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 456137922,
+   "last_deploy_date": "2026-10-12",
+   "changes": null
+  },
+  {
+   "id": "XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1",
+   "label": "Exponent Order Book program",
+   "authority": "62zLwJ1xBfsUkhLuBtxgdd8xvhrJ19suDBxviXG95baN",
+   "control": {
+    "kind": "squads_v4",
+    "group": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 14400,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 468106478,
+   "last_deploy_date": "2026-11-11",
+   "changes": null
+  },
+  {
+   "id": "XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC",
+   "label": "Exponent CLMM program",
+   "authority": "62zLwJ1xBfsUkhLuBtxgdd8xvhrJ19suDBxviXG95baN",
+   "control": {
+    "kind": "squads_v4",
+    "group": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 14400,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 468076894,
+   "last_deploy_date": "2026-11-11",
+   "changes": null
+  },
+  {
+   "id": "XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2",
+   "label": "Exponent Jito Restaking SY program",
+   "authority": "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 419314377,
+   "last_deploy_date": "2026-05-12",
+   "changes": null
+  },
+  {
+   "id": "XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx",
+   "label": "Exponent Kamino SY program",
+   "authority": "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 419911300,
+   "last_deploy_date": "2026-05-15",
+   "changes": null
+  },
+  {
+   "id": "XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7",
+   "label": "Exponent marginfi SY program",
+   "authority": "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 419314332,
+   "last_deploy_date": "2026-05-12",
+   "changes": null
+  },
+  {
+   "id": "XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty",
+   "label": "Exponent Tranching program",
+   "authority": "62zLwJ1xBfsUkhLuBtxgdd8xvhrJ19suDBxviXG95baN",
+   "control": {
+    "kind": "squads_v4",
+    "group": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 14400,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 454514754,
+   "last_deploy_date": "2026-10-08",
+   "changes": null
+  },
+  {
+   "id": "XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ",
+   "label": "Exponent Perena SY program",
+   "authority": "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNWHBYPahSQb9TP",
+   "control": {
+    "kind": "squads_v4",
+    "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 419315494,
+   "last_deploy_date": "2026-05-12",
+   "changes": null
+  },
+  {
+   "id": "aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz",
+   "label": "Voltr Lending Adaptor program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 335558866,
+   "last_deploy_date": "2025-04-24",
+   "changes": null
   },
   {
    "id": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
@@ -1872,6 +3128,46 @@
    }
   },
   {
+   "id": "pCfAcxHSHgntL64c8DTE4uGKWgKDbJdighG1cFNsH4C",
+   "label": "Pacifica USDC bridge program",
+   "authority": "8nFeyzTFhUXp11raJkSSvZWn9GXDjcrGq8LuzP9aKtg8",
+   "control": {
+    "kind": "squads_v4",
+    "group": "J3qeuKSSFywqHvXaXskbN4Gi3h4uJBikugwxY3ymc2Tb",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 422786500,
+   "last_deploy_date": "2026-05-28",
+   "changes": null
+  },
+  {
+   "id": "pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx",
+   "label": "Pacifica SOL bridge program",
+   "authority": "5kwCMKjE3Krvs7cHfcQ9kBkGyPQphd3oJ4KnsXcpMoVc",
+   "control": {
+    "kind": "squads_v4",
+    "group": "J3UwXvVeGZwGePrCx8daSgqy5j3jnqrkq1M8rt5fvEZN",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 411891864,
+   "last_deploy_date": "2026-04-08",
+   "changes": null
+  },
+  {
    "id": "presSVxnf9UU8jMxhgSMqaRwNiT36qeBdNeTRKjTdbj",
    "label": "Presale Vault program",
    "authority": "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZHjfeuCVLd",
@@ -1893,6 +3189,66 @@
     "redeployed": false,
     "authority": null
    }
+  },
+  {
+   "id": "sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD",
+   "label": "Exponent Strategy Vaults program",
+   "authority": "62zLwJ1xBfsUkhLuBtxgdd8xvhrJ19suDBxviXG95baN",
+   "control": {
+    "kind": "squads_v4",
+    "group": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 14400,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 481613739,
+   "last_deploy_date": "2026-12-15",
+   "changes": null
+  },
+  {
+   "id": "save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H",
+   "label": "Perena Vault program",
+   "authority": "7Tn58JpSvBHeB5Mk1JEby3kCPMKTZaN9pUdhTFpKE5sh",
+   "control": {
+    "kind": "squads_v4",
+    "group": "5FWrgA6kEPcfJEYAXnw8EYTmQN1VUpDvmY61Jj6vs9sY",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 7,
+    "members": 10,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 476035109,
+   "last_deploy_date": "2026-12-01",
+   "changes": null
+  },
+  {
+   "id": "to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR",
+   "label": "Voltr Kamino Adaptor program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 406317018,
+   "last_deploy_date": "2026-03-14",
+   "changes": null
   },
   {
    "id": "unpXTU2Ndrc7WWNyEhQWe4udTzSibLPi25SXv2xbCHQ",
@@ -1941,6 +3297,46 @@
    }
   },
   {
+   "id": "vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P",
+   "label": "Velocity program",
+   "authority": "8jj7zJgdr5bDndc7evM74FMGwzLPmd4u4QxNzFi1BMai",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7qipzLR9j1JcvdxE1XJEFgvoyFmgBpgw5hMdHBMPcJtM",
+    "controller_program": null,
+    "threshold": 4,
+    "voters": 6,
+    "members": 7,
+    "time_lock_seconds": 3600,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 474089752,
+   "last_deploy_date": "2026-11-26",
+   "changes": null
+  },
+  {
+   "id": "vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8",
+   "label": "Voltr Vault program",
+   "authority": "G2FCNGgQQ7MYyJvkXw1du86YGR6vXXejuQG9LsjX1kEs",
+   "control": {
+    "kind": "squads_v4",
+    "group": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+    "controller_program": null,
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "derived"
+   },
+   "last_deploy_slot": 445223838,
+   "last_deploy_date": "2026-09-08",
+   "changes": null
+  },
+  {
    "id": "vaU6kP7iNEGkbmPkLmZfGwiGxd4Mob24QQCie5R9kd2",
    "label": "Alpha Vault program",
    "authority": "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZHjfeuCVLd",
@@ -1985,9 +3381,69 @@
     "redeployed": false,
     "authority": null
    }
+  },
+  {
+   "id": "worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth",
+   "label": "Wormhole Core Bridge program",
+   "authority": "2rCAC1VKz5YP1jZTHcVfWDhHMs2iEruUaATdeZe5Fjk5",
+   "control": {
+    "kind": "program",
+    "group": null,
+    "controller_program": "worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth",
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "inferred"
+   },
+   "last_deploy_slot": 425583168,
+   "last_deploy_date": "2026-06-10",
+   "changes": null
+  },
+  {
+   "id": "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb",
+   "label": "Wormhole Token Bridge program (WTT)",
+   "authority": "DHyAcRbFpRWTkcsAsfwQpbABXvtjs6bQ1dq5ScNhRDoQ",
+   "control": {
+    "kind": "program",
+    "group": null,
+    "controller_program": "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb",
+    "threshold": null,
+    "voters": null,
+    "members": null,
+    "time_lock_seconds": null,
+    "config_authority_kind": null,
+    "config_authority_control": null,
+    "evidence": "inferred"
+   },
+   "last_deploy_slot": 377952237,
+   "last_deploy_date": "2025-11-04",
+   "changes": null
   }
  ],
  "groups": [
+  {
+   "address": "14Ajz35nKp4KUkHaLxucKfwCEKUeXaRCCuDYXqzK5NJm",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 5,
+   "members": 9,
+   "time_lock_seconds": 21600,
+   "config_authority_kind": null,
+   "ed25519_keys": 8,
+   "signer_fingerprint": "537eb013b9b7149e45aee4aedad9026c23b7da729c02e6f838a3e14208e360f6",
+   "programs": [
+    "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
+    "HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
   {
    "address": "2AD4x72wXvjZVxSQPCt77NYZGXNdMbFvtD5F3mcUAtcN",
    "type": "squads_v4",
@@ -2072,6 +3528,63 @@
    "signers_changed": false,
    "signers_added": 0,
    "signers_removed": 0
+  },
+  {
+   "address": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 5,
+   "members": 5,
+   "time_lock_seconds": 36000,
+   "config_authority_kind": null,
+   "ed25519_keys": 5,
+   "signer_fingerprint": "129e17b2ad4a994641bda91de1c2c1e69387f1c5bd198bdc3224f7076a193170",
+   "programs": [
+    "ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7",
+    "XP1BRLn8eCYSygrd8er5P4GKdzqKbC3DLoSsS5UYVZy",
+    "XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2",
+    "XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx",
+    "XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7",
+    "XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ"
+   ],
+   "shared_keys": [
+    {
+     "group": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+     "keys": 5
+    },
+    {
+     "group": "DtgsedPQi8DdsgGLZiFii3ShwhrQN8v14EYsWAjmroxC",
+     "keys": 1
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "5FWrgA6kEPcfJEYAXnw8EYTmQN1VUpDvmY61Jj6vs9sY",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 7,
+   "members": 10,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 10,
+   "signer_fingerprint": "00e4ed838fde3de2741bdb3211dd9120d5c340fb34f6508b51a52050c2ce634e",
+   "programs": [
+    "save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H"
+   ],
+   "shared_keys": [
+    {
+     "group": "ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne",
+     "keys": 3
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
   },
   {
    "address": "5HzXCm7omo3M7sX5nC4XcAxcTXEC22UHegB1hQiRvbfk",
@@ -2176,6 +3689,44 @@
    "signers_removed": 0
   },
   {
+   "address": "6x3BDkL2n7VjBWxRD95EsbQi2R2E4zxrvcz1VA6pihnK",
+   "type": "squads_v3",
+   "threshold": 2,
+   "voters": 3,
+   "members": 3,
+   "time_lock_seconds": null,
+   "config_authority_kind": null,
+   "ed25519_keys": 3,
+   "signer_fingerprint": "7592c02d06af7efe26ce83e0bc04a7d2c28c808caf6c0fe0f7f536bbde786efb",
+   "programs": [
+    "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "7FCPipJWVbPbdHymVt1gJYwKciakkJz5GahdQySemvHk",
+   "type": "squads_v4",
+   "threshold": 7,
+   "voters": 14,
+   "members": 14,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 14,
+   "signer_fingerprint": "8f6a2335fb64ccea87790fc0a9829060549f8c7ef91b39c50bcbe1e50bdf634e",
+   "programs": [
+    "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
    "address": "7iUtTuZAh2Len8LiC1u68gUMPMsKh9kce9bcbdGwtBZY",
    "type": "governance",
    "threshold": null,
@@ -2205,7 +3756,8 @@
    "ed25519_keys": 7,
    "signer_fingerprint": "2c1f61ac85b4ebb61e0fe0099b90696660cb1672f9f5ec5bf4b229cb63511097",
    "programs": [
-    "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH"
+    "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH",
+    "vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P"
    ],
    "shared_keys": [],
    "before": {
@@ -2218,6 +3770,50 @@
    "signers_changed": true,
    "signers_added": 1,
    "signers_removed": 1
+  },
+  {
+   "address": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 4,
+   "members": 6,
+   "time_lock_seconds": 43200,
+   "config_authority_kind": null,
+   "ed25519_keys": 6,
+   "signer_fingerprint": "c8907c0146aa20a2ebbc10734282de360dca26890722cdb1513a114373fc2e87",
+   "programs": [
+    "3pnpK9nrs1R65eMV1wqCXkDkhSgN18xb1G5pgYPwoZjJ",
+    "BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU",
+    "EBN93eXs5fHGBABuajQqdsKRkCgaqtJa8vEFD6vKXiP",
+    "EW35URAx3LiM13fFK3QxAXfGemHso9HWPixrv7YDY4AM",
+    "aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz",
+    "to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR",
+    "vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "8Sr4rQJL2aQT3EL97mbrk1T9VMw4pCS2mxMPp2QBzHQq",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 5,
+   "members": 5,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 5,
+   "signer_fingerprint": "e107ff26b6f36d8aa13ec9536be780f7beb3821c40406647f3dc1ae6586e7c44",
+   "programs": [
+    "FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
   },
   {
    "address": "8cEhMTswovtkzQKWZx7h66bL2ZKF8fBADyzfL6MPt4PK",
@@ -2346,6 +3942,10 @@
      "keys": 2
     },
     {
+     "group": "CnZSXK6gtWVBnLtzyF6Fem4zrfPGAwwfdf28nvw3Au2o",
+     "keys": 1
+    },
+    {
      "group": "CoEsykatDegLB7pcMJia79JSriDdi71nPnjgeSfw623k",
      "keys": 1
     },
@@ -2451,6 +4051,30 @@
    "signers_removed": 0
   },
   {
+   "address": "CnZSXK6gtWVBnLtzyF6Fem4zrfPGAwwfdf28nvw3Au2o",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 6,
+   "members": 6,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 6,
+   "signer_fingerprint": "ae08e1d7c3e181ebb93e8685486eae2680c6b2e67a116875ce4542b5cb6dfdec",
+   "programs": [
+    "BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9"
+   ],
+   "shared_keys": [
+    {
+     "group": "AxkJ8oH5aDu4ZRWfsujPtxdb6Vhq4gDehpoReBgrUUSm",
+     "keys": 1
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
    "address": "CoEsykatDegLB7pcMJia79JSriDdi71nPnjgeSfw623k",
    "type": "squads_v3",
    "threshold": 4,
@@ -2490,6 +4114,74 @@
    "signers_removed": 0
   },
   {
+   "address": "CxnEVpQQcYa628TywzHGXeJ2jdVmbU51rnERat9xunP1",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 7,
+   "members": 7,
+   "time_lock_seconds": 600,
+   "config_authority_kind": null,
+   "ed25519_keys": 7,
+   "signer_fingerprint": "c6f07245951a88f8526d65ef5f2f748939de1c95d1424099948cd9d9280ce650",
+   "programs": [
+    "GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg",
+    "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
+    "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui",
+   "type": "squads_v3",
+   "threshold": 4,
+   "voters": 5,
+   "members": 5,
+   "time_lock_seconds": null,
+   "config_authority_kind": null,
+   "ed25519_keys": 5,
+   "signer_fingerprint": "3ef60184b3d8edce6056346448d36d54498ffa43f479e05531951b42df56b8c5",
+   "programs": [
+    "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "DtgsedPQi8DdsgGLZiFii3ShwhrQN8v14EYsWAjmroxC",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 5,
+   "members": 5,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 5,
+   "signer_fingerprint": "f5179c72a4c42d58c1f3fd9fa1b644f50912adbef605501475e1a21513289f31",
+   "programs": [
+    "SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG"
+   ],
+   "shared_keys": [
+    {
+     "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+     "keys": 1
+    },
+    {
+     "group": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+     "keys": 1
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
    "address": "E7994UpSGhSpbpnuSepPXHBuMy3eRvHJL36DjTs1kb2b",
    "type": "squads_v4",
    "threshold": 5,
@@ -2524,15 +4216,80 @@
    "signers_removed": 0
   },
   {
-   "address": "H4siPbdsgRDoNHyWb1UsTzNhDRAVNoV5MNKjxtL4chzX",
+   "address": "Eq2cke33VYoMpunvbMdeCi44PLX7RLzttgFibvvUjvpc",
    "type": "squads_v4",
-   "threshold": 4,
-   "voters": 9,
+   "threshold": 3,
+   "voters": 7,
    "members": 9,
    "time_lock_seconds": 0,
    "config_authority_kind": null,
    "ed25519_keys": 9,
-   "signer_fingerprint": "c171ce6ec6cf4efa09a7736175630cfe8c162255a8ebe3a048c78acc10053004",
+   "signer_fingerprint": "e843209fb871a7742fd6cb80e12f523b46227c0288fdf81bcf753cd3f5921695",
+   "programs": [
+    "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+    "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+    "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
+    "FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 5,
+   "members": 8,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 8,
+   "signer_fingerprint": "83c817edc2919ace839a2e020abb70c8f5f33d492ddbfb7d646506c00199048e",
+   "programs": [
+    "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P"
+   ],
+   "shared_keys": [
+    {
+     "group": "5FWrgA6kEPcfJEYAXnw8EYTmQN1VUpDvmY61Jj6vs9sY",
+     "keys": 3
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "Fikjr3akyE1BfmZsesa8QA1y7J5CXj9CvnVgThvmMaQJ",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 6,
+   "members": 6,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 6,
+   "signer_fingerprint": "7391127daf1fccb714b282c407fb5b35e351744648c8e3ede81a5fba3ba187d6",
+   "programs": [
+    "EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c"
+   ],
+   "shared_keys": [],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "H4siPbdsgRDoNHyWb1UsTzNhDRAVNoV5MNKjxtL4chzX",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 10,
+   "members": 10,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 10,
+   "signer_fingerprint": "1d113dc00e254e74f4e3399e3a54827c5d3eac2b68b7f3e55638abd9ad5be024",
    "programs": [
     "JUPUSDecMzAVgztLe6eGhwUBj1Pn3j9WAXwmtHmfbRr"
    ],
@@ -2544,9 +4301,64 @@
     "time_lock_seconds": 0,
     "config_authority_kind": null
    },
-   "signers_changed": false,
-   "signers_added": 0,
+   "signers_changed": true,
+   "signers_added": 1,
    "signers_removed": 0
+  },
+  {
+   "address": "HcidMCHfg7M8XQv2YGVQB2XUtXjor65DnK5gMg3eZDa1",
+   "type": "squads_v4",
+   "threshold": 3,
+   "voters": 6,
+   "members": 6,
+   "time_lock_seconds": 14400,
+   "config_authority_kind": null,
+   "ed25519_keys": 6,
+   "signer_fingerprint": "b85d9e01079b4fcb7ca7fa14840afbd1b4a0e402c3a275373250318fe5ef4f4c",
+   "programs": [
+    "XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1",
+    "XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC",
+    "XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty",
+    "sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD"
+   ],
+   "shared_keys": [
+    {
+     "group": "51smH7pBDKJDgmVnVks3gMWaPQFfmQ5s4Fc223yHcjuH",
+     "keys": 5
+    },
+    {
+     "group": "DtgsedPQi8DdsgGLZiFii3ShwhrQN8v14EYsWAjmroxC",
+     "keys": 1
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
+  },
+  {
+   "address": "J3UwXvVeGZwGePrCx8daSgqy5j3jnqrkq1M8rt5fvEZN",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 6,
+   "members": 6,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 6,
+   "signer_fingerprint": "2b0807af47e086b973c4db0f377f7b579f28c7763e94641b5529705f3e26ab35",
+   "programs": [
+    "pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx"
+   ],
+   "shared_keys": [
+    {
+     "group": "J3qeuKSSFywqHvXaXskbN4Gi3h4uJBikugwxY3ymc2Tb",
+     "keys": 6
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
   },
   {
    "address": "J3mJ3wz6xkVUk3T8qHnuAYNxsRH3ixHsryYNZAU2vG8P",
@@ -2581,6 +4393,30 @@
    "signers_changed": false,
    "signers_added": 0,
    "signers_removed": 0
+  },
+  {
+   "address": "J3qeuKSSFywqHvXaXskbN4Gi3h4uJBikugwxY3ymc2Tb",
+   "type": "squads_v4",
+   "threshold": 4,
+   "voters": 6,
+   "members": 6,
+   "time_lock_seconds": 0,
+   "config_authority_kind": null,
+   "ed25519_keys": 6,
+   "signer_fingerprint": "2b0807af47e086b973c4db0f377f7b579f28c7763e94641b5529705f3e26ab35",
+   "programs": [
+    "pCfAcxHSHgntL64c8DTE4uGKWgKDbJdighG1cFNsH4C"
+   ],
+   "shared_keys": [
+    {
+     "group": "J3UwXvVeGZwGePrCx8daSgqy5j3jnqrkq1M8rt5fvEZN",
+     "keys": 6
+    }
+   ],
+   "before": null,
+   "signers_changed": null,
+   "signers_added": null,
+   "signers_removed": null
   },
   {
    "address": "magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed",

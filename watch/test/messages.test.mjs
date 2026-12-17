@@ -22,7 +22,7 @@ const EVIDENCE = /\((?:verified on-chain|inferred from history|not identified|no
 function namedTexts(protocol) {
   const t = m.FOLLOW_TEXT;
   return [
-    t.guide({ date: '7 November 2026', protocols: [{ ...protocol, addresses: 1, followed: false }] }, { total: 0, limit: 100 }),
+    t.guide({ date: '17 December 2026', protocols: [{ ...protocol, addresses: 1, followed: false }] }, { total: 0, limit: 100 }),
     t.following(protocol, { read: { subjects: [A.program], rows: [], edges: [{}], left: [], slot: 1 }, stored: { multisigs: 0, programs: 0, roles: 0, dropped: 0, total: 1 }, shared: 0, limit: 100 }),
     t.noRoom(protocol, { missing: 1, total: 100, limit: 100 }),
     t.readFailed(protocol),
@@ -90,7 +90,7 @@ describe('templates', () => {
 
   it('count the protocols of the dated census list in a program alert about a listed program, and nowhere else', () => {
     const listed = 'SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy';
-    const line = "6 of the 25 protocols in Qanary's census list of 7 November 2026 use this program (a fixed list, not on-chain data).";
+    const line = "12 of the 50 protocols in Qanary's census list of 17 December 2026 use this program (a fixed list, not on-chain data).";
     assert.equal(m.protocolUseLine(listed), line);
     let programs = 0;
     for (const [name, [event, recipient]] of Object.entries(EVENTS)) {
@@ -107,7 +107,7 @@ describe('templates', () => {
     }
     assert.ok(programs >= 10, 'every kind of program alert is checked');
     for (const none of ['toString', '', A.program]) assert.equal(m.protocolUseLine(none), null, none);
-    for (const [id, n] of Object.entries(PROTOCOL_USE.programs)) assert.match(m.protocolUseLine(id), new RegExp(`^${n} of the 25 protocols in .* ${n === 1 ? 'uses' : 'use'} this program \\(`));
+    for (const [id, n] of Object.entries(PROTOCOL_USE.programs)) assert.match(m.protocolUseLine(id), new RegExp(`^${n} of the 50 protocols in .* ${n === 1 ? 'uses' : 'use'} this program \\(`));
   });
 
   it('say "not read" only to the admin and in /list or /canary, never in an alert', () => {

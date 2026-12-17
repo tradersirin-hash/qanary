@@ -103,19 +103,19 @@ describe('build-protocol-use', () => {
 
   it('counts each protocol of the list once per program, as a second count from the list gives', () => {
     const { date, protocols, programs } = PROTOCOL_USE;
-    assert.deepEqual([date, protocols, Object.keys(programs).length], ['7 November 2026', 25, 62]);
+    assert.deepEqual([date, protocols, Object.keys(programs).length], ['17 December 2026', 50, 110]);
     for (const [id, n] of Object.entries(programs)) {
       const users = inputs.programs.filter((p) => [p.program_ids, p.uses_programs].some((list) => list?.some((x) => x.id === id)));
       assert.equal(n, users.length, id);
     }
     const named = new Set(inputs.programs.flatMap((p) => [...(p.program_ids ?? []), ...(p.uses_programs ?? [])].map((x) => x.id)));
     assert.deepEqual(new Set(Object.keys(programs)), named, 'every program of the list, and no other');
-    assert.equal(programs.SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy, 6);
+    assert.equal(programs.SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy, 12);
   });
 
   it('writes no protocol name into the module', () => {
     const { strings, code } = scanSource(text(OUTPUT));
-    assert.deepEqual(strings.map((s) => s.value).filter((s) => !Object.hasOwn(PROTOCOL_USE.programs, s)), ['7 November 2026']);
+    assert.deepEqual(strings.map((s) => s.value).filter((s) => !Object.hasOwn(PROTOCOL_USE.programs, s)), ['17 December 2026']);
     for (const { protocol, defillama_slug: slug } of inputs.programs) for (const name of [protocol, slug]) assert.equal(code.includes(name), false, name);
   });
 
@@ -160,7 +160,7 @@ describe('build-follow-list', () => {
 
   it('holds the protocols of the Atlas, sorted by name, and the day of the census list', () => {
     const slugs = Object.keys(FOLLOW_LIST.protocols);
-    assert.deepEqual([FOLLOW_LIST.date, slugs.length], [PROTOCOL_USE.date, 25]);
+    assert.deepEqual([FOLLOW_LIST.date, slugs.length], [PROTOCOL_USE.date, 50]);
     assert.deepEqual(slugs, atlas.protocols.map((p) => p.slug));
     for (const { slug, name } of atlas.protocols) assert.equal(FOLLOW_LIST.protocols[slug].name, name);
   });
@@ -177,7 +177,7 @@ describe('build-follow-list', () => {
       assert.deepEqual(followed, listed.map((a) => a.address).sort(), p.protocol);
       for (const pool of followed) assert.ok(pools.pools[pool], pool);
     }
-    assert.equal(new Set(Object.values(FOLLOW_LIST.protocols).flatMap(addresses)).size, 74);
+    assert.equal(new Set(Object.values(FOLLOW_LIST.protocols).flatMap(addresses)).size, 131);
   });
 
   it('holds the ProgramData address of every listed program, and the addresses every multisig signs with', async () => {

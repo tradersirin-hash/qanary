@@ -36,8 +36,8 @@ Run these from `app/`. The first three steps are those of [docs/atlas.md](atlas.
 
 ```bash
 # 1. Read the programs again, then build the Atlas from that read and the one before it.
-node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-11.json --out now.json
-node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results now.json --before last.json
+node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-12.json --out now.json
+node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-12.json --results now.json --before last.json
 
 # 2. Add the period to the history.
 node scripts/history.mjs

@@ -13,7 +13,7 @@ import { ATLAS, GROUPS, PROGRAMS, protocolsOn } from './atlas.ts';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const text = read('./atlas.json');
 const CONTROLLERS = JSON.parse(read('./controllers.json'));
-const inputs = JSON.parse(read('../../../docs/readiness/inputs-2026-11.json'));
+const inputs = JSON.parse(read('../../../docs/readiness/inputs-2026-12.json'));
 const { totals, protocols, programs, groups, signer_key_spread: spread } = ATLAS;
 
 const COUNTS = ['threshold', 'voters', 'members', 'time_lock_seconds', 'config_authority_kind'];

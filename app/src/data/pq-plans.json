@@ -1,10 +1,12 @@
 {
- "schema": 2,
- "searched_at": "2026-12-16",
- "protocols": 25,
+ "schema": 3,
+ "searched_at": "2026-12-17",
+ "answers_since": "2026-12-16",
+ "protocols": 50,
  "plan_published": 0,
- "no_page_found": 25,
+ "no_page_found": 50,
  "not_searched": 0,
+ "open_proposals": 1,
  "history": [
   {
    "schema": 1,
@@ -13,6 +15,16 @@
    "plan_published": 0,
    "no_page_found": 25,
    "not_searched": 0
+  },
+  {
+   "schema": 3,
+   "searched_at": "2026-12-17",
+   "answers_since": "2026-12-16",
+   "protocols": 50,
+   "plan_published": 0,
+   "no_page_found": 50,
+   "not_searched": 0,
+   "open_proposals": 1
   }
  ]
 }

@@ -4,19 +4,22 @@ import type { Answers } from '../data/pq';
 import { longDate } from '../lib/format';
 import { Link, PATHS } from '../lib/router';
 import { AnswerBar } from './AnswerBar';
+import { COMPARED } from './atlasFacts';
 import { CountUp } from './CountUp';
 import { ArrowRight } from './icons';
 
 const n = ATLAS.totals;
 
-/** How many of a list changed, did not, or could not be compared (null). */
+/** How many of a list changed, did not, or were not determined (null). */
 function count(changed: (boolean | null)[]): Answers {
   const how = (x: boolean | null) => changed.filter((y) => y === x).length;
   return { yes: how(true), no: how(false), not_determined: how(null), does_not_apply: 0 };
 }
 
-const REDEPLOYED = count(ATLAS.programs.map((p) => p.changes && p.changes.redeployed));
-const AUTHORITY = count(ATLAS.programs.map((p) => p.changes && p.changes.authority !== null));
+// A program that is new on the list has nothing to compare, so it counts in neither bar.
+const CHANGES = ATLAS.programs.flatMap((p) => p.changes ?? []);
+const REDEPLOYED = count(CHANGES.map((c) => c.redeployed));
+const AUTHORITY = count(CHANGES.map((c) => c.authority !== null));
 const SIGNERS = count(ATLAS.groups.filter((g) => g.before).map((g) => g.signers_changed));
 
 /** What changed between the two Atlas reads, in counts: this page names no protocol, so the names stay in the Atlas. */
@@ -35,7 +38,7 @@ export function WhatChanged() {
             {t('chgTitle')}
           </h2>
           <p className="mt-2 text-sm leading-6 text-fg-muted">
-            {t('chgSub', { before: longDate(ATLAS.before_read_at), after: longDate(ATLAS.read_at), programs: n.programs })}
+            {t('chgSub', { before: longDate(ATLAS.before_read_at), after: longDate(ATLAS.read_at), programs: COMPARED })}
           </p>
         </div>
         <Link to={`${PATHS.atlas}#atlas-changes`} className="q-action">

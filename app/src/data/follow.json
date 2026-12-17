@@ -1,7 +1,27 @@
 {
  "addresses_per_chat": 100,
  "protocols": {
+  "allez-labs": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "aster": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 1
+  },
   "binance-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 1
+  },
+  "bitget-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "blazestake": {
    "programs": 1,
    "pools": 1,
    "multisigs": 1
@@ -16,20 +36,40 @@
    "pools": 0,
    "multisigs": 0
   },
+  "definity-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
   "dfdv-staked-sol": {
    "programs": 1,
    "pools": 1,
    "multisigs": 2
   },
   "drift": {
-   "programs": 3,
+   "programs": 4,
    "pools": 1,
    "multisigs": 4
+  },
+  "exponent": {
+   "programs": 11,
+   "pools": 0,
+   "multisigs": 3
   },
   "forward-industries-sol": {
    "programs": 1,
    "pools": 1,
    "multisigs": 2
+  },
+  "gate": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "gmtrade": {
+   "programs": 3,
+   "pools": 0,
+   "multisigs": 1
   },
   "helius-staked-sol": {
    "programs": 1,
@@ -39,6 +79,21 @@
   "huma": {
    "programs": 2,
    "pools": 0,
+   "multisigs": 1
+  },
+  "hylo": {
+   "programs": 3,
+   "pools": 2,
+   "multisigs": 3
+  },
+  "jagpool-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 1
+  },
+  "japan-staked-sol": {
+   "programs": 1,
+   "pools": 1,
    "multisigs": 1
   },
   "jito": {
@@ -61,10 +116,20 @@
    "pools": 0,
    "multisigs": 3
   },
+  "layerzero": {
+   "programs": 3,
+   "pools": 0,
+   "multisigs": 1
+  },
   "loopscale": {
    "programs": 1,
    "pools": 0,
    "multisigs": 1
+  },
+  "lulo": {
+   "programs": 4,
+   "pools": 0,
+   "multisigs": 3
   },
   "marinade": {
    "programs": 2,
@@ -76,6 +141,11 @@
    "pools": 0,
    "multisigs": 1
   },
+  "neutral-trade": {
+   "programs": 9,
+   "pools": 0,
+   "multisigs": 3
+  },
   "onre": {
    "programs": 1,
    "pools": 0,
@@ -85,6 +155,16 @@
    "programs": 2,
    "pools": 0,
    "multisigs": 1
+  },
+  "pacifica": {
+   "programs": 3,
+   "pools": 0,
+   "multisigs": 2
+  },
+  "perena": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 2
   },
   "phantom-sol": {
    "programs": 1,
@@ -96,6 +176,21 @@
    "pools": 2,
    "multisigs": 3
   },
+  "phoenix": {
+   "programs": 5,
+   "pools": 0,
+   "multisigs": 2
+  },
+  "portal": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 0
+  },
+  "project-0": {
+   "programs": 2,
+   "pools": 1,
+   "multisigs": 2
+  },
   "pump": {
    "programs": 2,
    "pools": 0,
@@ -106,9 +201,24 @@
    "pools": 0,
    "multisigs": 1
   },
+  "re7-labs": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "rockawayx": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 1
+  },
   "sanctum": {
    "programs": 4,
    "pools": 0,
+   "multisigs": 1
+  },
+  "save": {
+   "programs": 3,
+   "pools": 1,
    "multisigs": 1
   },
   "sentora": {
@@ -116,8 +226,23 @@
    "pools": 0,
    "multisigs": 2
   },
+  "serum": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 0
+  },
+  "sol-strategies": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 1
+  },
   "solstice": {
    "programs": 2,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "steakhouse-financial": {
+   "programs": 1,
    "pools": 0,
    "multisigs": 1
   },
