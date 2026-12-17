@@ -236,7 +236,7 @@ const copy = {
   testsNote:
     'Backed by {n} Rust tests, including a signature made by this browser client and verified by the on-chain program. Unaudited.',
   vaultEyebrow: 'Protect',
-  bountyEyebrow: 'Watch',
+  bountyEyebrow: 'Signal',
   qdayEyebrow: 'Status',
 
   // How we know (the evidence words, explained from docs/scan.md section 6)

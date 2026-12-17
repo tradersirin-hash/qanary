@@ -82,7 +82,7 @@ export function SiteHeader({ route, onHome, children }: { route: Route; onHome: 
               >
                 {t('navMore')} <ChevronDown />
               </button>
-              <ul id="site-more" hidden={!more} className="q-pop">
+              <ul id="site-more" data-open={more ? '' : undefined} className="q-pop">
                 {links(MORE)}
               </ul>
             </li>

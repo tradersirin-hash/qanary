@@ -175,7 +175,7 @@ export function CanaryPanel({ w, view, refresh }: Props) {
 
         {state && (
           <StatGrid className="mt-5 sm:grid-cols-3">
-            <Stat label={t('bountyPool')} value={sol(state.pool)} valueClass="font-mono text-2xl font-medium text-canary" />
+            <Stat label={t('bountyPool')} value={sol(state.pool)} />
             {/* Drained, the exact amount: a small drop would round to the baseline. */}
             <Stat
               label={t('honeypot')}

@@ -29,6 +29,8 @@ describe('the header', () => {
     expect(links).toHaveLength(NAV.length);
     expect(new Set(links).size).toBe(NAV.length);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    // A phone shows the pages of More in its one menu, so the list must not carry the hidden attribute, which no style can lift.
+    expect(html).not.toContain('hidden=""');
     // The page stands in More, so More is marked too.
     expect(html).toContain('data-current=""');
   });

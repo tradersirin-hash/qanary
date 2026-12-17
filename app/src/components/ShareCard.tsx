@@ -51,11 +51,20 @@ async function drawCard(canvas: HTMLCanvasElement, report: SolanaReport) {
   c.fillRect(0, 0, SIZE.width, SIZE.height);
   c.save();
   c.beginPath();
-  c.rect(790, 0, 410, 442);
+  c.rect(703, 0, 497, 442);
   c.clip();
+  // The canvases carry their own near-black; only what is lighter than the card goes on, and the branch fades out at the edges.
+  c.globalCompositeOperation = 'lighten';
   canary.draw(c, 703, 10, 559, 446);
   c.restore();
   canary.release();
+  for (const [x0, y0, x1, y1] of [[703, 0, 800, 0], [0, 442, 0, 396]] as const) {
+    const fade = c.createLinearGradient(x0, y0, x1, y1);
+    fade.addColorStop(0, '#0b0c10');
+    fade.addColorStop(1, '#0b0c1000');
+    c.fillStyle = fade;
+    c.fillRect(703, 0, 497, 444);
+  }
   c.save();
   c.translate(57, 36);
   c.scale(0.95, 0.95);

@@ -23,7 +23,7 @@ function rowBadge(c: EvmChainResult, overall: EvmOverall): [Tone, Key] | null {
 }
 
 const TH = 'pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle';
-const NUM = 'py-2.5 text-right font-mono tabular-nums sm:whitespace-nowrap text-fg';
+const NUM = 'py-2.5 text-right font-mono tabular-nums whitespace-nowrap text-fg';
 
 export function EvmResult({ report, actions }: { report: EvmReport; actions?: ReactNode }) {
   const [tone, verdict, body] = overallView[report.overall];
@@ -51,7 +51,7 @@ export function EvmResult({ report, actions }: { report: EvmReport; actions?: Re
                   <th scope="col" className={TH}>
                     {t('colChain')}
                   </th>
-                  <th scope="col" className={TH}>
+                  <th scope="col" className={`${TH} hidden sm:table-cell`}>
                     {t('colStatus')}
                   </th>
                   <th scope="col" className={`${TH} text-right`}>
@@ -65,6 +65,7 @@ export function EvmResult({ report, actions }: { report: EvmReport; actions?: Re
               <tbody className="divide-y divide-line">
                 {report.chains.map((c) => {
                   const badge = rowBadge(c, report.overall);
+                  const status = badge ? <Badge tone={badge[0]} label={badge[1]} /> : <span className="text-xs text-fg-subtle">{t('rpcError')}</span>;
                   return (
                     <tr key={c.chainId} className="hover:bg-white/[0.02]">
                       <td className="py-2.5 pr-3">
@@ -75,10 +76,10 @@ export function EvmResult({ report, actions }: { report: EvmReport; actions?: Re
                         ) : (
                           c.name
                         )}
+                        {/* A phone has no room for a third column, so the status stands under the chain. */}
+                        <span className="mt-1.5 block sm:hidden">{status}</span>
                       </td>
-                      <td className="py-2.5 pr-3">
-                        {badge ? <Badge tone={badge[0]} label={badge[1]} /> : <span className="text-xs text-fg-subtle">{t('rpcError')}</span>}
-                      </td>
+                      <td className="hidden py-2.5 pr-3 sm:table-cell">{status}</td>
                       <td className={NUM}>{c.balance !== undefined ? `${amount(Number(c.balance))} ${c.symbol}` : '–'}</td>
                       <td className={`${NUM} hidden pl-3 sm:table-cell`}>{c.nonce ?? '–'}</td>
                     </tr>

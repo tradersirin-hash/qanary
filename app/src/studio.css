@@ -58,6 +58,9 @@
     height: 100%;
     margin-left: auto;
   }
+  .q-header[data-wallet] .q-nav {
+    margin-left: 12px;
+  }
   .q-nav > ul {
     display: flex;
     height: 100%;
@@ -114,7 +117,9 @@
   .q-more[aria-expanded='true'] svg {
     transform: rotate(180deg);
   }
+  /* Closed unless More is open; a phone shows it as the second half of its menu. */
   .q-pop {
+    display: none;
     position: absolute;
     right: -14px;
     top: calc(100% - 10px);
@@ -124,6 +129,9 @@
     border-radius: 12px;
     background: #121316;
     box-shadow: 0 8px 32px rgb(0 0 0 / 0.55);
+  }
+  .q-pop[data-open] {
+    display: block;
   }
   .q-pop a {
     height: 40px;
@@ -288,11 +296,14 @@
     border-color: #5c5541;
     color: #f9dd81;
   }
+  /* As wide as the field and as tall as two lines, so the page stays still when a scan starts to report. */
   .q-trust {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 22px;
+    max-width: 584px;
+    min-height: 40px;
+    margin-top: 12px;
     color: var(--color-fg-subtle);
     font-size: 13px;
   }
@@ -1299,9 +1310,8 @@
     .q-more {
       display: none;
     }
-    .q-pop,
-    .q-pop[hidden] {
-      display: block !important;
+    .q-pop {
+      display: block;
       position: static;
       min-width: 0;
       margin-top: 6px;
@@ -1368,7 +1378,7 @@
       font-size: 12px;
     }
     .q-trust {
-      margin-top: 15px;
+      margin-top: 10px;
       font-size: 12px;
     }
     .q-summary {
