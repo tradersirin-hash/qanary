@@ -74,6 +74,31 @@ const ISSUE_CARDS = weekly.issues.map(({ number, slug, period_to }): PageCard =>
   };
 });
 
+/** The other pages people are sent to. Their images carry no figure, so they outlive the next read. */
+const PLAIN_CARDS: PageCard[] = [
+  {
+    path: '/watch',
+    title: 'Know when control changes · Qanary',
+    description: 'A Telegram bot that says when a Solana program is upgraded, its authority moves or its multisig changes. Closed beta: send /request to join.',
+    image: 'og/watch.png',
+    words: { name: 'Qanary Watch', figure: 'Know when control changes', line: 'A Telegram bot for Solana programs, tokens and multisigs. Closed beta', url: 'qanary.xyz/watch' },
+  },
+  {
+    path: '/qday',
+    title: 'Solana PQ migration status · Qanary',
+    description: `Which keys can upgrade the programs behind ${protocols} large DeFi protocols on Solana, and the dated plans for post-quantum signatures, each with its source.`,
+    image: 'og/qday.png',
+    words: { name: 'Qanary', figure: 'Post-quantum migration', line: 'Solana\'s dated plans, and the keys that can upgrade its large DeFi programs', url: 'qanary.xyz/qday' },
+  },
+  {
+    path: '/readiness',
+    title: 'Solana quantum readiness, November 2026 · Qanary',
+    description: 'Who can change large DeFi programs and tokens on Solana, and with which keys. Read from the chain on 7 November 2026, in counts only.',
+    image: 'og/readiness.png',
+    words: { name: 'Qanary', figure: 'Quantum readiness', line: 'Who can change large DeFi programs and tokens on Solana, November 2026', url: 'qanary.xyz/readiness' },
+  },
+].map((card) => ({ ...card, alt: altOf(card.words) }));
+
 export const PAGE_CARDS: PageCard[] = [
   {
     path: '/atlas',
@@ -84,9 +109,17 @@ export const PAGE_CARDS: PageCard[] = [
     words: ATLAS_IMAGE,
   },
   { ...ISSUE_CARDS[0], path: '/weekly', title: 'Qanary Weekly · Qanary' },
+  ...PLAIN_CARDS,
   ...ISSUE_CARDS,
   ...PROTOCOL_CARDS,
 ];
+
+/** Every page of the site. Those without a card of their own answer with index.html. */
+export const SITE_PATHS = ['/', '/how', '/vault', '/bounty', '/roadmap', ...PAGE_CARDS.map((card) => card.path)];
+
+/** The sitemap.xml the build writes, which public/robots.txt names. */
+export const sitemap = () =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PATHS.map((path) => `  <url><loc>${SITE_URL}${path}</loc></url>\n`).join('')}</urlset>\n`;
 
 /** The file the build writes for a card, beside index.html. */
 export const cardFile = ({ path }: PageCard) => (path === '/atlas' ? 'atlas.html' : `${path.slice(1)}/index.html`);

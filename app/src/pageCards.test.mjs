@@ -10,7 +10,7 @@ import { t } from './copy.ts';
 import atlas from './data/atlas.json' with { type: 'json' };
 import weekly from './data/weekly.json' with { type: 'json' };
 import { parsePlace, PATHS, pathOf } from './lib/router.tsx';
-import { ATLAS_IMAGE, CARD_SIZE, cardFile, cardHtml, PAGE_CARDS } from './pageCards.ts';
+import { ATLAS_IMAGE, CARD_SIZE, cardFile, cardHtml, PAGE_CARDS, SITE_PATHS } from './pageCards.ts';
 import { pageTitle } from './pages.ts';
 import { riskWordingHits } from './riskWording.ts';
 
@@ -27,9 +27,17 @@ function headTags(html) {
   return { ...Object.fromEntries(tags), title: head.match(/<title>([^<]*)<\/title>/)?.[1], canonical: head.match(/<link rel="canonical" href="([^"]*)"/)?.[1] };
 }
 
-it('every protocol, every issue, /weekly and /atlas have a card, each path once', () => {
-  const paths = [...atlas.protocols.map((p) => `/protocol/${p.slug}`), ...weekly.issues.map((i) => `/weekly/${i.slug}`), '/atlas', '/weekly'];
+it('every protocol, every issue and the pages people are sent to have a card, each path once', () => {
+  const paths = [...atlas.protocols.map((p) => `/protocol/${p.slug}`), ...weekly.issues.map((i) => `/weekly/${i.slug}`), '/atlas', '/weekly', '/watch', '/qday', '/readiness'];
   expect(PAGE_CARDS.map((c) => c.path).sort()).toEqual(paths.sort());
+  // /weekly and its newest issue share an image; nothing else does.
+  expect(new Set(PAGE_CARDS.map((c) => c.image)).size).toBe(PAGE_CARDS.length - 1);
+});
+
+it('the sitemap lists every page of the site once, and robots.txt names it', () => {
+  const paths = [...Object.values(PATHS), ...PAGE_CARDS.map((c) => c.path)];
+  expect([...SITE_PATHS].sort()).toEqual([...new Set(paths)].sort());
+  expect(readFileSync(file('../public/robots.txt'), 'utf8')).toMatch(/^User-agent: \*\r?\nAllow: \/\r?\n\r?\nSitemap: https:\/\/qanary\.xyz\/sitemap\.xml\r?\n$/);
 });
 
 describe.each(PAGE_CARDS)('the link card of $path', (card) => {
@@ -144,6 +152,7 @@ describe('the build', () => {
     expect(headTags(index)).toMatchObject({ canonical: undefined, 'og:image': 'https://qanary.xyz/og.png' });
     expect(output.filter((o) => o.fileName.endsWith('.html')).map((o) => o.fileName).sort()).toEqual(['index.html', ...PAGE_CARDS.map(cardFile)].sort());
     for (const card of PAGE_CARDS) expect(source(cardFile(card))).toBe(cardHtml(index, card));
+    expect([...source('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])).toEqual(SITE_PATHS.map((path) => `https://qanary.xyz${path}`));
   });
 });
 
