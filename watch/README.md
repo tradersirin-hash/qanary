@@ -66,8 +66,8 @@ Telling a key from a program-derived address costs CPU, so one tick, or one `/wa
 ## What Watch reads
 
 - Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads v4, Squads v3 and Coral multisigs and stake pools (bytes 0 to 4096).
-- Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`api.mainnet-beta.solana.com`, then `solana-rpc.publicnode.com`, which answers at most 10 accounts per call) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
-- The devnet canary on the public devnet RPC, and the same accounts on Helius devnet to confirm a change of status.
+- Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`solana-mainnet.gateway.tatum.io`, then `solana-rpc.publicnode.com`, which answers at most 10 accounts per call) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
+- The devnet canary on Helius devnet, and the same accounts on a public devnet RPC (`rpc.magicblock.app/devnet`) to confirm a change of status and the daily line. Solana's own public RPCs refuse requests from Cloudflare Workers.
 - Telegram updates of two kinds: commands sent to the bot, and the bot's own membership in a chat. In groups, privacy mode stays on, so Watch sees commands and not the conversation.
 
 Watch never writes to the chain and holds no Solana key.
@@ -130,7 +130,7 @@ Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and c
 
 ## The canary
 
-`/watch canary` follows the devnet canary that the [bounty page](https://qanary.xyz/bounty) describes: the canary account, its honeypot key and the bounty program. Watch reads the three in one call every minute and the honeypot key's transactions every 10 minutes, and computes the status with the GitHub watchdog's own logic (`app/scripts/watchdog-logic.mjs`). A change of status counts once Helius devnet reads the same as the public devnet RPC. Without a Helius key there is no second provider: a change of status then goes to the admin chat alone, saying so, and the daily channel line is held.
+`/watch canary` follows the devnet canary that the [bounty page](https://qanary.xyz/bounty) describes: the canary account, its honeypot key and the bounty program. Watch reads the three in one call every minute and the honeypot key's transactions every 10 minutes, and computes the status with the GitHub watchdog's own logic (`app/scripts/watchdog-logic.mjs`). A change of status counts once the public devnet RPC reads the same as Helius devnet. Without a Helius key Watch reads the public RPC alone and there is no second provider: a change of status then goes to the admin chat alone, saying so, and the daily channel line is held.
 
 | Event | Public channel | `/watch canary` chats | Admin chat |
 |---|---|---|---|

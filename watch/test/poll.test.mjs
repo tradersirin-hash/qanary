@@ -19,7 +19,7 @@ blockNetwork();
 
 const NOW = Date.UTC(2026, 11, 1, 9, 0, 0);
 const HELIUS = 'https://mainnet.helius-rpc.com/';
-const PUBLIC = 'https://api.mainnet-beta.solana.com';
+const PUBLIC = 'https://solana-mainnet.gateway.tatum.io';
 const FILE = 'mainnet-accounts.json';
 const role = (r) => addressOf(FILE, r);
 

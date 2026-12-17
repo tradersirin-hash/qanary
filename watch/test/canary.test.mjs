@@ -34,7 +34,8 @@ function signedVariant(signature) {
   return tx;
 }
 
-/** The public devnet RPC and Helius devnet, both serving the recorded canary, and a runner that keeps the state. */
+/** Helius devnet and the public devnet RPC (the public one first without a key), both serving the recorded canary, and a
+ *  runner that keeps the state. */
 function canaryWorld({ key = true, channel = true } = {}) {
   const seed = () => {
     const accounts = recordedAccounts(DEV);
@@ -42,7 +43,7 @@ function canaryWorld({ key = true, channel = true } = {}) {
   };
   const primary = seed();
   const confirm = seed();
-  const fetch = createFakeFetch([rpcRoute('https://api.devnet.solana.com', primary), rpcRoute('https://devnet.helius-rpc.com/', confirm)]);
+  const fetch = createFakeFetch([rpcRoute(key ? 'https://devnet.helius-rpc.com/' : 'https://rpc.magicblock.app/devnet', primary), rpcRoute(key ? 'https://rpc.magicblock.app/devnet' : 'https://devnet.helius-rpc.com/', confirm)]);
   const config = testConfig({ prepare() {} }, { ...(key ? { HELIUS_API_KEY: 'test-key' } : {}), ...(channel ? { CANARY_CHANNEL: CHANNEL } : {}) });
   let state = null;
   const both = (fn) => [primary, confirm].forEach(fn);
@@ -248,7 +249,7 @@ describe('the canary tick', () => {
     const third = await w.run(MORNING + UNCONFIRMED_TICKS * 60000);
     assert.deepEqual(third.events, []);
     assert.equal(third.admin.length, 1);
-    assert.match(third.admin[0].text, /The public RPC reads tripped and the second provider reads alive after 3 reads \(not identified\)\. Nothing was sent to subscribers or the channel\./);
+    assert.match(third.admin[0].text, /One provider reads tripped and the second provider reads alive after 3 reads \(not identified\)\. Nothing was sent to subscribers or the channel\./);
     assert.deepEqual(third.channel, []);
     const fourth = await w.run(MORNING + (UNCONFIRMED_TICKS + 1) * 60000);
     assert.deepEqual(fourth.direct, [], 'said once');
@@ -342,7 +343,7 @@ describe('the canary tick', () => {
       const t = await w.run(MORNING + i * 60000);
       assert.deepEqual(t.events, []);
       notices += t.admin.length;
-      if (i === READ_FAILURES_NOTICE) assert.match(t.admin[0].text, /The canary read failed 5 times in a row \(not read\)/);
+      if (i === READ_FAILURES_NOTICE) assert.match(t.admin[0].text, /The canary read failed 5 times in a row \(not read\); the last answer was HTTP 503\. Nothing was sent/);
     }
     assert.equal(notices, 1);
     w.primary.hook = null;

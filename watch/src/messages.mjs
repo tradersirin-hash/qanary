@@ -426,7 +426,7 @@ export function renderEvent(event, recipient = {}, links) {
 // - canary_drained: { balance, baseline }; canary_alive, canary_history_gap: nothing more
 // - canary_missing (admin): { strikes }; canary_unconfirmed (admin): { primary, confirm } (the two statuses)
 // - canary_program_redeployed: { deploySlot: [b, a] }; canary_program_authority_changed: { authority: [b, a] }
-// `confirmed` is true when the public RPC and the second provider agree.
+// `confirmed` is true when the two providers agree.
 
 /** What the title line of each canary event says. */
 const CANARY_TITLES = Object.freeze({
@@ -506,7 +506,7 @@ function canaryBody(e, recipient, links) {
     case 'canary_unconfirmed':
       return [
         title,
-        `The public RPC reads ${escapeHtml(e.primary)} and the second provider reads ${escapeHtml(e.confirm)} after 3 reads (${EVIDENCE_TEXT.not_identified}). Nothing was sent to subscribers or the channel.`,
+        `One provider reads ${escapeHtml(e.primary)} and the second provider reads ${escapeHtml(e.confirm)} after 3 reads (${EVIDENCE_TEXT.not_identified}). Nothing was sent to subscribers or the channel.`,
         ...canaryFooter(cluster, links, accountLink),
       ];
     case 'canary_program_redeployed':
@@ -998,7 +998,8 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
  * - not_read: { subject, kind, reason: 'undecodable' | 'authority_appeared' } (detectors: no alert was sent);
  * - rpc_cap: { used, cap }; rpc_backoff: { until } (ms); rpc_refused: { status, until } (rpc.mjs: mainnet reads
  *   moved to the public RPCs);
- * - canary_read_failed: { cluster, failures } (the canary read failed that many times in a row);
+ * - canary_read_failed: { cluster, failures, status } (the canary read failed that many times in a row; status: the
+ *   HTTP status of the last answer, null when there was none);
  * - canary_daily_held: { cluster, status, date } (today's channel line was not posted: the status is not alive, the
  *   two providers did not agree on it ('unconfirmed'), or there is no second provider ('no_second_provider'));
  * - webhook_drift: { url, updates } (index.mjs: the daily getWebhookInfo check found a webhook URL other than
@@ -1033,7 +1034,7 @@ export function adminNotice(notice, links) {
       const cluster = notice.cluster ?? 'devnet';
       return [
         `<b>Canary (${escapeHtml(cluster)}): reads failing</b>`,
-        `The canary read failed ${num(notice.failures)} times in a row (${EVIDENCE_TEXT.not_read}). Nothing was sent to subscribers; Watch keeps reading every minute.`,
+        `The canary read failed ${num(notice.failures)} times in a row (${EVIDENCE_TEXT.not_read})${notice.status ? `; the last answer was HTTP ${num(notice.status)}` : ''}. Nothing was sent to subscribers; Watch keeps reading every minute.`,
         ...canaryFooter(cluster, links, explorerUrl('address', CANARY.account, cluster, links)),
       ].join('\n');
     }

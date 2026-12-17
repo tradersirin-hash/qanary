@@ -21,10 +21,11 @@ database_id = "f936700a-5fc1-46c9-a300-35741cc76afc"
 [vars]
 SCAN_BASE = "https://qanary.xyz/#a="
 BOUNTY_PAGE = "https://qanary.xyz/bounty"
-# In this order: Watch reads up to 100 accounts per call, and publicnode refuses more than 10.
-MAINNET_PUBLIC_RPC = "https://api.mainnet-beta.solana.com"
+# Solana's own public RPCs refuse requests from Cloudflare Workers (HTTP 403). The mainnet ones stand in this order because
+# Watch reads up to 100 accounts per call, and publicnode refuses more than 10.
+MAINNET_PUBLIC_RPC = "https://solana-mainnet.gateway.tatum.io"
 MAINNET_PUBLIC_RPC_2 = "https://solana-rpc.publicnode.com"
-DEVNET_PUBLIC_RPC = "https://api.devnet.solana.com"
+DEVNET_PUBLIC_RPC = "https://rpc.magicblock.app/devnet"
 # The @handle of the public channel or group that gets the daily canary line. With "@<handle>" here, Watch posts none.
 CANARY_CHANNEL = "@qanaryxyz"
 # For a group with topics, the number at the end of a topic's link. CANARY_TOPIC is the topic of the daily line. ALERT_TOPICS

@@ -1,14 +1,16 @@
 // The Worker's configuration from its env: secrets (dashboard only), the vars of wrangler.toml and the D1 binding.
 // loadConfig returns null while a required secret is missing, so the Worker answers 503 and the tick exits.
 
-// The first public RPC takes the calls of 100 and 50 accounts Watch makes (budget.PER_CALL), without a Helius key and when
+// The public RPCs have to answer Cloudflare: Solana's own (api.mainnet-beta.solana.com and api.devnet.solana.com) refuse
+// requests from Workers (HTTP 403, "Your IP or provider is blocked from this endpoint"; tried on 17 December 2026).
+// The first mainnet one takes the calls of 100 and 50 accounts Watch makes (budget.PER_CALL), without a Helius key and when
 // Helius fails. publicnode refuses calls of more than 10 accounts (HTTP 403), so it is the second one.
 const DEFAULTS = Object.freeze({
   SCAN_BASE: 'https://qanary.xyz/#a=',
   BOUNTY_PAGE: 'https://qanary.xyz/bounty',
-  MAINNET_PUBLIC_RPC: 'https://api.mainnet-beta.solana.com',
+  MAINNET_PUBLIC_RPC: 'https://solana-mainnet.gateway.tatum.io',
   MAINNET_PUBLIC_RPC_2: 'https://solana-rpc.publicnode.com',
-  DEVNET_PUBLIC_RPC: 'https://api.devnet.solana.com',
+  DEVNET_PUBLIC_RPC: 'https://rpc.magicblock.app/devnet',
 });
 
 /** Numeric limits: env var, default, smallest and largest accepted value. */
@@ -98,6 +100,7 @@ export function loadConfig(env) {
   const key = heliusKey ? encodeURIComponent(heliusKey) : null;
   const mainnetPublic = httpsUrl(env.MAINNET_PUBLIC_RPC, DEFAULTS.MAINNET_PUBLIC_RPC);
   const mainnetPublic2 = httpsUrl(env.MAINNET_PUBLIC_RPC_2, DEFAULTS.MAINNET_PUBLIC_RPC_2);
+  const devnetPublic = httpsUrl(env.DEVNET_PUBLIC_RPC, DEFAULTS.DEVNET_PUBLIC_RPC);
   const admin = text(env.ADMIN_CHAT_ID);
   const adminChatId = admin && /^-?\d{1,16}$/.test(admin) ? Number(admin) : null;
   const channel = text(env.CANARY_CHANNEL);
@@ -119,10 +122,9 @@ export function loadConfig(env) {
     mainnet: Object.freeze(key ? [`https://mainnet.helius-rpc.com/?api-key=${key}`, mainnetPublic] : [mainnetPublic, mainnetPublic2]),
     // The two public RPCs, which mainnet reads use while the daily credit cap or a backoff keeps Watch off Helius.
     mainnetPublic: Object.freeze([mainnetPublic, mainnetPublic2]),
-    devnet: Object.freeze({
-      primary: httpsUrl(env.DEVNET_PUBLIC_RPC, DEFAULTS.DEVNET_PUBLIC_RPC),
-      confirm: key ? `https://devnet.helius-rpc.com/?api-key=${key}` : null,
-    }),
+    // With a key, the canary is read on Helius devnet every minute, and the public RPC only confirms: a change of status
+    // and the daily line.
+    devnet: Object.freeze(key ? { primary: `https://devnet.helius-rpc.com/?api-key=${key}`, confirm: devnetPublic } : { primary: devnetPublic, confirm: null }),
     limits: Object.freeze(limits),
   });
 }

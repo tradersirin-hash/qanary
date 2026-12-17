@@ -499,7 +499,7 @@ Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRj
 
 === event.canaryUnconfirmed
 <b>Canary (devnet): the two providers disagree</b>
-The public RPC reads tripped and the second provider reads alive after 3 reads (not identified). Nothing was sent to subscribers or the channel.
+One provider reads tripped and the second provider reads alive after 3 reads (not identified). Nothing was sent to subscribers or the channel.
 Unaudited research on devnet. https://qanary.xyz/bounty
 Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 
@@ -913,7 +913,7 @@ Helius answered HTTP 401: the key was revoked or rotated, restricted to other do
 
 === admin.canaryReadFailed
 <b>Canary (devnet): reads failing</b>
-The canary read failed 5 times in a row (not read). Nothing was sent to subscribers; Watch keeps reading every minute.
+The canary read failed 5 times in a row (not read); the last answer was HTTP 403. Nothing was sent to subscribers; Watch keeps reading every minute.
 Unaudited research on devnet. https://qanary.xyz/bounty
 Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRjK4pyZbbq1Q?cluster=devnet
 

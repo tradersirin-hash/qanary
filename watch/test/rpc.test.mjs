@@ -12,7 +12,7 @@ blockNetwork();
 const NOW = Date.UTC(2026, 10, 20, 12, 0, 0);
 const DAY = String(Math.floor(NOW / 86400000));
 const HELIUS = 'https://mainnet.helius-rpc.com/';
-const PUBLIC = 'https://api.mainnet-beta.solana.com';
+const PUBLIC = 'https://solana-mainnet.gateway.tatum.io';
 const PUBLIC_2 = 'https://solana-rpc.publicnode.com';
 const KEY = 'secret-test-key';
 const A = addr('subject-a');
@@ -216,13 +216,13 @@ describe('createChain on mainnet', () => {
 });
 
 describe('createChain on devnet', () => {
-  it('reads the canary on the public devnet RPC and confirms on Helius devnet, counting those credits', async () => {
+  it('reads the canary on Helius devnet, counting those credits, and confirms on the public devnet RPC', async () => {
     const devnet = createCluster({ accounts: new Map([[A, account()]]), slot: 5 });
     const confirm = createCluster({ accounts: new Map([[A, account()]]), slot: 6 });
-    const fetch = createFakeFetch([rpcRoute('https://api.devnet.solana.com', devnet), rpcRoute('https://devnet.helius-rpc.com/', confirm)]);
+    const fetch = createFakeFetch([rpcRoute('https://devnet.helius-rpc.com/', devnet), rpcRoute('https://rpc.magicblock.app/devnet', confirm)]);
     const chain = createChain(keyed(), createBudget(), { rpc_mode: 'helius' }, { now: NOW, fetch });
     assert.equal((await chain.devnet.getMultiple([A])).slot, 5);
-    assert.equal(chain.credits().used, 0);
+    assert.equal(chain.credits().used, 1);
     assert.equal((await chain.devnetConfirm.getMultiple([A])).slot, 6);
     assert.equal(chain.credits().used, 1);
     devnet.signatures[A] = [{ signature: 's2', slot: 4 }, { signature: 's1', slot: 3 }];

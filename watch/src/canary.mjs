@@ -1,7 +1,7 @@
 // The devnet canary, read every tick: the canary account, the honeypot key and the bounty program's ProgramData in
-// one getMultipleAccounts call (so all three come from one slot) on the public devnet RPC, plus the canary key's
-// history every 10th tick. The status logic is the GitHub watchdog's own (app/scripts/watchdog-logic.mjs, imported
-// unchanged).
+// one getMultipleAccounts call (so all three come from one slot) on Helius devnet, or on the public devnet RPC without
+// a Helius key, plus the canary key's history every 10th tick. The status logic is the GitHub watchdog's own
+// (app/scripts/watchdog-logic.mjs, imported unchanged).
 //
 // Where each event goes (docs/canary-runbook.md sections 1 and 4, and the founder's decision for Watch):
 // - The public channel gets one silent status line a day, and only while the canary is alive on both providers.
@@ -13,9 +13,9 @@
 //   history gap is not a status subscribers are told about, so it does not tell them "alive" either.
 // - back to alive, bounty program redeployed or its authority changed: subscribers only.
 // - surplus: nowhere; /canary shows it.
-// A status change counts only once the second provider (Helius devnet) reads the same. Without a Helius key there is
-// no second provider (runbook: two independent sources before anything goes out): a change of status then goes to
-// the admin chat alone, saying so, and the daily channel line is held.
+// A status change counts only once the second provider (the public devnet RPC) reads the same. Without a Helius key
+// there is no second provider (runbook: two independent sources before anything goes out): a change of status then goes
+// to the admin chat alone, saying so, and the daily channel line is held.
 
 import { decodeCanary, honeypotCheck, signedBy, watchStatus } from '../../app/scripts/watchdog-logic.mjs';
 import { LOADER_UPGRADEABLE } from '../../app/src/lib/authority/constants.mjs';
@@ -215,14 +215,14 @@ export async function canaryTick(state, { chain, config, now, minute = Math.floo
   const done = () => ({ state: s, dirty: persistent(s) !== persistent(before), events, direct, stats: { status: s.status } });
   if (!config.canaryClusters?.includes(CLUSTER)) return done();
 
-  // 1. The trio on the public devnet RPC.
+  // 1. The trio on the first provider.
   let reading;
   try {
     reading = await readTrio(chain.devnet, s.program_data ?? null, { keep: 3 });
   } catch (e) {
     if (!isReadError(e)) throw e;
     s.read_failures = (s.read_failures ?? 0) + 1;
-    if (s.read_failures === READ_FAILURES_NOTICE) admin(adminNotice({ code: 'canary_read_failed', cluster: CLUSTER, failures: s.read_failures }, links));
+    if (s.read_failures === READ_FAILURES_NOTICE) admin(adminNotice({ code: 'canary_read_failed', cluster: CLUSTER, failures: s.read_failures, status: e.status ?? null }, links));
     return done();
   }
   s.read_failures = 0;

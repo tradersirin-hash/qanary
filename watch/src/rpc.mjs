@@ -60,7 +60,8 @@ export function creditsToCommit(used, { minute, writing = false }) {
  * - mainnet: { getMultiple(addrs, { dataSlice, keep }), signatures(addr, { until, limit, keep }),
  *   transaction(sig, { keep }) }, with the fallback and the slot-lag check (a reply below max_slot − 150 is tried on
  *   the next endpoint).
- * - devnet: the same methods on DEVNET_PUBLIC_RPC; devnetConfirm: on Helius devnet, or null without a key.
+ * - devnet: the same methods on Helius devnet; devnetConfirm: on DEVNET_PUBLIC_RPC. Without a key, devnet is on
+ *   DEVNET_PUBLIC_RPC and devnetConfirm is null.
  * getMultiple returns { slot, accounts } (accounts as the engine's readMany decodes them, null for none), signatures
  * the getSignaturesForAddress entries, transaction the getTransaction reply ('json', version 1) or null. All read
  * at finalized commitment. `keep` is passed to budget.take: a call that would leave fewer subrequests throws
@@ -82,6 +83,7 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
   let reason = start.reason;
   const cap = config.limits.dailyCreditCap;
   const helius = config.heliusKey ? config.mainnet[0] : null;
+  const heliusDevnet = config.heliusKey ? config.devnet.primary : null;
   const confirmUrl = config.devnet.confirm ?? null;
   const publicMainnet = config.mainnetPublic ?? config.mainnet;
   let used = 0;
@@ -128,7 +130,7 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
       }
       tried++;
       spend(keep);
-      if (url === helius || url === confirmUrl) used++;
+      if (url === helius || url === heliusDevnet) used++;
       try {
         const result = await fn(client(url));
         const problem = check?.(result);

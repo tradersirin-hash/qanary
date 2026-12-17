@@ -38,7 +38,7 @@ const total = (spent) => Object.values(spent).reduce((s, n) => s + n, 0);
 
 /**
  * A Worker with its env, a D1 shim, mainnet (the recorded accounts, behind Helius and both public RPCs), devnet
- * (the recorded canary, behind the public RPC and Helius devnet) and a Bot API that records what it is sent. publicnode
+ * (the recorded canary, behind Helius devnet and the public RPC) and a Bot API that records what it is sent. publicnode
  * refuses calls of more than 10 accounts, as the real one does.
  * heliusHook(method, params) may return a reply for a mainnet Helius request (an error); telegram overrides Bot API
  * handlers.
@@ -78,9 +78,9 @@ function world({ env = {}, helius = true, heliusHook = null, telegram = {} } = {
         },
       },
       { match: 'https://solana-rpc.publicnode.com', respond: ({ json }) => publicnodeLimit(json.method, json.params) ?? mainnet.answer(json.method, json.params) },
-      rpcRoute('https://api.mainnet-beta.solana.com', mainnet),
-      rpcRoute('https://api.devnet.solana.com', devnet),
-      rpcRoute('https://devnet.helius-rpc.com/', devnetConfirm),
+      rpcRoute('https://solana-mainnet.gateway.tatum.io', mainnet),
+      rpcRoute(helius ? 'https://devnet.helius-rpc.com/' : 'https://rpc.magicblock.app/devnet', devnet),
+      rpcRoute(helius ? 'https://rpc.magicblock.app/devnet' : 'https://devnet.helius-rpc.com/', devnetConfirm),
     ],
     { meter },
   );
@@ -611,7 +611,7 @@ describe('RPC endpoints and Helius credits', () => {
     const t = await w.tick(T0);
     assert.equal(t.mode, 'public');
     assert.deepEqual(w.heliusCalls, []);
-    assert.ok(w.rpc('https://api.mainnet-beta.solana.com').length >= 3);
+    assert.ok(w.rpc('https://solana-mainnet.gateway.tatum.io').length >= 3);
     assert.equal(w.meta().rpc_mode, 'public');
     assert.equal(w.meta().stride, '2');
     assert.equal(w.meta().rpc_credits ?? '0', '0');
@@ -625,7 +625,7 @@ describe('RPC endpoints and Helius credits', () => {
       addWallets(w, 180, { at: T0 });
       const t = await w.tick(T0);
       assert.deepEqual([t.subjects, t.calls], [180, 2], 'a call of 100 addresses and one of 80');
-      assert.equal(new Set(w.rpc('https://api.mainnet-beta.solana.com').flatMap((c) => c.json.params[0])).size, 180);
+      assert.equal(new Set(w.rpc('https://solana-mainnet.gateway.tatum.io').flatMap((c) => c.json.params[0])).size, 180);
       assert.equal(w.rpc('https://solana-rpc.publicnode.com').length, 0);
     }
   });
@@ -653,9 +653,9 @@ describe('RPC endpoints and Helius credits', () => {
       return Number(w.meta().rpc_credits);
     };
     assert.equal(Number(w.meta().rpc_credits), 4);
-    assert.equal(await credits(T0), 6, '09:01 writes (registration, canary): its 2 poll calls');
-    assert.equal(await credits(T0 + MIN), 8, '09:02 writes (the canary reads its ProgramData)');
-    assert.equal(await credits(T0 + 2 * MIN), 8, '09:03 is idle: counted later');
-    assert.equal(await credits(T0 + 9 * MIN), 28, '09:10: ten times its 2 calls');
+    assert.equal(await credits(T0), 7, '09:01 writes (registration, canary): its 2 poll calls and the canary read');
+    assert.equal(await credits(T0 + MIN), 10, '09:02 writes (the canary reads its ProgramData)');
+    assert.equal(await credits(T0 + 2 * MIN), 10, '09:03 is idle: counted later');
+    assert.equal(await credits(T0 + 9 * MIN), 50, '09:10: ten times its 4 calls (2 polls, the canary and its history)');
   });
 });
