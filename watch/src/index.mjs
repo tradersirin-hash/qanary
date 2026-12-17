@@ -33,7 +33,7 @@ import { decodeFingerprint } from './detectors.mjs';
 import { adminNotice, BOT_COMMANDS, BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION, hasTemplate } from './messages.mjs';
 import { eventsJson, FANOUT_CHATS, fanOut, flush } from './outbox.mjs';
 import { pollTick } from './poll.mjs';
-import { makeIdentify } from './resolve.mjs';
+import { makeIdentify, makeReadProtocol } from './resolve.mjs';
 import { createChain, creditsToCommit } from './rpc.mjs';
 import * as store from './store.mjs';
 import { ALLOWED_UPDATES, createApi, expectedWebhookSecret, handleWebhook, webhookSettings } from './telegram.mjs';
@@ -169,7 +169,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   try {
     begun = await load();
   } catch (e) {
-    if (!store.isMissingTable(e)) throw e;
+    if (!store.isSchemaBehind(e)) throw e;
     d1();
     d1();
     await store.migrate(db);
@@ -326,7 +326,7 @@ async function health(request, config) {
   try {
     lease = (await store.getMeta(config.db, ['lease'])).lease ?? null;
   } catch (e) {
-    if (!store.isMissingTable(e)) throw e;
+    if (!store.isSchemaBehind(e)) throw e;
   }
   const last = store.lastTickFrom({ lease });
   return Response.json({ ok: true, lastTick: last ? new Date(last).toISOString() : null }, { headers: NO_STORE });
@@ -361,6 +361,7 @@ export function createWorker({ fetch: fetchImpl, clock = () => Date.now(), log =
             decodeFingerprint,
             api: createApi(config, undefined, { fetch }),
             identify: makeIdentify({ db: config.db, config, now, fetch }),
+            readProtocol: makeReadProtocol({ db: config.db, config, now, fetch }),
           }),
       });
     },

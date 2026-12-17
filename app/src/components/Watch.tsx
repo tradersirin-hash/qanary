@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../copy';
 import { ATLAS, PROGRAMS } from '../data/atlas';
 import { longDate, short } from '../lib/format';
-import { WATCH_BOT_URL } from '../lib/links';
+import { botUrl, WATCH_BOT } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import { MAX_WATCHED, useWatchlist } from '../lib/watchlist';
@@ -156,7 +156,7 @@ export function Watch() {
           </button>
         )}
         <p className="mt-5 text-sm">
-          <ExternalLink href={WATCH_BOT_URL}>{t('botOpen')}</ExternalLink>
+          <ExternalLink href={botUrl(WATCH_BOT!)}>{t('botOpen')}</ExternalLink>
         </p>
       </section>
     </Section>

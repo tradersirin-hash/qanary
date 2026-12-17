@@ -3,10 +3,16 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { LOADER_UPGRADEABLE } from '../../app/src/lib/authority/constants.mjs';
+import { addressBytes, findProgramAddress } from '../../app/src/lib/authority/keys.mjs';
+import { APP_OUTPUT, buildFollowList, followCounts, followList, MODULE_OUTPUT, multisigOf, readSource, SOURCES } from '../scripts/build-follow-list.mjs';
 import { buildProtocolUse, INPUTS, moduleText, OUTPUT, protocolUse } from '../scripts/build-protocol-use.mjs';
 import { problemsIn } from '../scripts/check-imports.mjs';
 import { moduleTextProblems, textProblems } from '../scripts/check-text.mjs';
 import { scanSource } from '../scripts/js-source.mjs';
+import { DEFAULT_LIMITS } from '../src/config.mjs';
+import { POOL_PROGRAMS } from '../src/detectors.mjs';
+import { FOLLOW_LIST } from '../src/followList.mjs';
 import { PROTOCOL_USE } from '../src/protocolUse.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 
@@ -122,6 +128,93 @@ describe('build-protocol-use', () => {
     assert.throws(() => protocolUse(list(entry('one', [a], [], undefined), entry('one', [b], []))), /names a protocol twice/);
     assert.throws(() => protocolUse(list(entry('one', ['not an id'], []))), /not a program id/);
     assert.throws(() => protocolUse(list()), /empty/);
+  });
+});
+
+describe('build-follow-list', () => {
+  const REPO = new URL('../../', import.meta.url);
+  const text = (path) => readFileSync(new URL(path, REPO), 'utf8').replace(/\r\n/g, '\n');
+  const sources = () => Object.fromEntries(Object.keys(SOURCES).map((name) => [name, readSource(name)]));
+  const { inputs, atlas, pools } = sources();
+  const addresses = (p) => [...p.programs, ...p.pools];
+
+  it('the committed module and follow.json are what the script writes from its sources', async () => {
+    const built = await buildFollowList();
+    for (const path of [MODULE_OUTPUT, APP_OUTPUT]) assert.equal(text(path), built[path], 'run node watch/scripts/build-follow-list.mjs');
+    assert.deepEqual(FOLLOW_LIST, await followList(sources()));
+    for (const part of [FOLLOW_LIST, FOLLOW_LIST.protocols, FOLLOW_LIST.programData, FOLLOW_LIST.multisigs]) assert.ok(Object.isFrozen(part));
+  });
+
+  it('holds the protocols of the Atlas, sorted by name, and the day of the census list', () => {
+    const slugs = Object.keys(FOLLOW_LIST.protocols);
+    assert.deepEqual([FOLLOW_LIST.date, slugs.length], [PROTOCOL_USE.date, 25]);
+    assert.deepEqual(slugs, atlas.protocols.map((p) => p.slug));
+    for (const { slug, name } of atlas.protocols) assert.equal(FOLLOW_LIST.protocols[slug].name, name);
+  });
+
+  it('lists each program of the Atlas that something can upgrade, once per protocol, and each stake pool of the census list', () => {
+    const fixed = atlas.programs.filter((p) => p.control.kind === 'none').map((p) => p.id);
+    assert.ok(fixed.length > 0);
+    for (const { slug, programs } of atlas.protocols) {
+      assert.deepEqual(FOLLOW_LIST.protocols[slug].programs, programs.map((p) => p.id).filter((id) => !fixed.includes(id)).sort(), slug);
+    }
+    for (const p of inputs.programs) {
+      const listed = (p.uses_programs ?? []).filter((u) => POOL_PROGRAMS.has(u.id)).flatMap((u) => u.accounts ?? []);
+      const { pools: followed } = Object.values(FOLLOW_LIST.protocols).find(({ name }) => name === p.protocol);
+      assert.deepEqual(followed, listed.map((a) => a.address).sort(), p.protocol);
+      for (const pool of followed) assert.ok(pools.pools[pool], pool);
+    }
+    assert.equal(new Set(Object.values(FOLLOW_LIST.protocols).flatMap(addresses)).size, 74);
+  });
+
+  it('holds the ProgramData address of every listed program, and the addresses every multisig signs with', async () => {
+    assert.deepEqual(Object.keys(FOLLOW_LIST.programData), [...new Set(Object.values(FOLLOW_LIST.protocols).flatMap((p) => p.programs))].sort());
+    for (const [id, programData] of Object.entries(FOLLOW_LIST.programData)) assert.equal((await findProgramAddress([addressBytes(id)], LOADER_UPGRADEABLE))[0], programData);
+    const count = { squads_v4: 4, squads_v3: 5, coral_multisig: 1 };
+    for (const [multisig, { kind, signers }] of Object.entries(FOLLOW_LIST.multisigs)) {
+      assert.equal(signers.length, count[kind], multisig);
+      for (const s of signers) assert.deepEqual(await multisigOf(multisig, s), { kind, signers });
+    }
+  });
+
+  it('knows every multisig of the Atlas, and the kind the Atlas gives it', () => {
+    const kinds = { squads_v4: 'squads_v4', squads_v3: 'squads_v3', coral: 'coral_multisig' };
+    for (const { authority, control } of atlas.programs.filter((p) => kinds[p.control.kind])) {
+      const { kind, signers } = FOLLOW_LIST.multisigs[control.group];
+      assert.equal(kind, kinds[control.kind]);
+      assert.ok(signers.includes(authority));
+    }
+    for (const { type, address } of atlas.groups) assert.equal(Object.hasOwn(FOLLOW_LIST.multisigs, address), type !== 'governance', address);
+  });
+
+  it('gives the site the counts and the limit of the Worker, and no address or name', () => {
+    const counts = JSON.parse(text(APP_OUTPUT));
+    assert.equal(counts.addresses_per_chat, DEFAULT_LIMITS.maxWatchesPerChat);
+    assert.deepEqual(Object.keys(counts.protocols), Object.keys(FOLLOW_LIST.protocols));
+    const groups = (slug) => atlas.protocols.find((p) => p.slug === slug).programs.map(({ id }) => atlas.programs.find((p) => p.id === id).control);
+    for (const [slug, { programs, pools: n, multisigs }] of Object.entries(counts.protocols)) {
+      assert.deepEqual([programs, n], [FOLLOW_LIST.protocols[slug].programs.length, FOLLOW_LIST.protocols[slug].pools.length]);
+      const behindPrograms = new Set(groups(slug).filter((c) => c.group && c.kind !== 'governance').map((c) => c.group)).size;
+      if (n === 0) assert.equal(multisigs, behindPrograms, slug);
+      else assert.ok(multisigs >= behindPrograms, slug);
+    }
+    assert.deepEqual(followCounts(FOLLOW_LIST, sources(), 7).addresses_per_chat, 7);
+  });
+
+  it('refuses sources that do not fit together', async () => {
+    const changed = (edit) => {
+      const s = structuredClone(sources());
+      edit(s);
+      return followList(s);
+    };
+    await assert.rejects(changed((s) => s.atlas.protocols.pop()), /not hold the same protocols/);
+    await assert.rejects(changed((s) => (s.atlas.protocols[0].slug = 'another-name')), /not hold the same protocols/);
+    const [pool] = Object.keys(pools.pools);
+    await assert.rejects(changed((s) => delete s.pools.pools[pool]), new RegExp(`${pool} was not read: run node watch/scripts/read-pools\\.mjs`));
+    const [authority, multisig] = Object.entries(pools.controllers)[0];
+    await assert.rejects(changed((s) => (s.pools.controllers[authority] = pool)), new RegExp(`${pool} does not sign with ${authority}`));
+    const without = await changed((s) => delete s.pools.controllers[authority]);
+    assert.equal(Object.hasOwn(without.multisigs, multisig), false);
   });
 });
 

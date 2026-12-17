@@ -147,6 +147,10 @@ export const EVENTS = {
   ],
   stakePoolClosed: [{ type: 'stake_pool_closed', subject: A.pool, slot: SLOT }],
   squadsViaStakePool: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [3, 4], members: [6, 6] }, { via: A.pool, viaKind: 'stake_pool' }],
+  redeployedListed: [{ type: 'program_redeployed', subject: A.program, slot: SLOT, loader: 'upgradeable', deploySlot: [370000000, 379999999], authority: { address: A.key1, kind: 'single_key' } }, { lists: 1 }],
+  stakePoolListed: [{ type: 'stake_pool_closed', subject: A.pool, slot: SLOT }, { lists: 2 }],
+  squadsViaListedProgram: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [3, 4], members: [6, 6] }, { via: A.program, lists: 1 }],
+  squadsViaListedStakePool: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [4, 3], members: [6, 6] }, { via: A.pool, viaKind: 'stake_pool', lists: 3 }],
   walletCreated: [{ type: 'wallet_created', subject: A.wallet, slot: SLOT, owner: A.owner1, space: 0, executable: false }],
   walletClosed: [{ type: 'wallet_closed', subject: A.wallet, slot: SLOT }],
   walletOwner: [{ type: 'wallet_owner_changed', subject: A.wallet, slot: SLOT, owner: [A.owner1, A.owner2] }],
@@ -167,6 +171,44 @@ export const EVENTS = {
 };
 
 const CANARY_STATE = { status: 'alive', slot: 420000500, tripped: false, balance: '1250000000', baseline: '1000000000', pd_slot: 410000000 };
+
+/** Every text of messages.FOLLOW_TEXT, in the singular and the plural where it has both. */
+function followSamples() {
+  const t = m.FOLLOW_TEXT;
+  const a = { slug: 'proto-a', name: 'Proto A & Co' };
+  const b = { slug: 'proto-b', name: 'Proto B' };
+  const c = { slug: 'proto-c', name: 'Proto C' };
+  const read = (programs, pools, left = []) => ({
+    subjects: Array.from({ length: programs + pools }, (_, i) => addr(`listed-${i}`)),
+    rows: Array.from({ length: pools }, () => ({ kind: 'stake_pool' })),
+    edges: Array.from({ length: programs + 3 * pools }),
+    left,
+    slot: SLOT,
+  });
+  const left = ['fixed', 'no_pool'].flatMap((why) => [1, 2, 3].map((i) => ({ address: addr(`left-${why}-${i}`), why })));
+  return {
+    'follow.guide': t.guide({ date: '7 November 2026', protocols: [{ ...a, addresses: 12, followed: true }, { ...b, addresses: 1, followed: false }] }, { total: 12, limit: 100 }),
+    'follow.one': t.following(a, { read: read(1, 0), stored: { multisigs: 1, programs: 1, roles: 0, dropped: 0, total: 1 }, shared: 0, limit: 100 }),
+    'follow.oneKey': t.following(a, { read: read(1, 0), stored: { multisigs: 0, programs: 0, roles: 0, dropped: 1, total: 1 }, shared: 1, limit: 100 }),
+    'follow.several': t.following(b, { read: read(9, 2, [left[0], left[3]]), stored: { multisigs: 4, programs: 7, roles: 5, dropped: 0, total: 20 }, shared: 1, limit: 100 }),
+    'follow.pools': t.following(b, { read: read(0, 2, [left[1], left[2], left[4], left[5]]), stored: { multisigs: 0, programs: 0, roles: 0, dropped: 2, total: 20 }, shared: 2, limit: 100 }),
+    'follow.noRoom': t.noRoom(a, { missing: 12, total: 95, limit: 100 }),
+    'follow.noRoomOverLimit': t.noRoom(a, { missing: 1, total: 100, limit: 60 }),
+    'follow.readFailed': t.readFailed(a),
+    'follow.nothing': t.nothing(a),
+    'follow.unknown': t.unknown(),
+    'follow.stopped': t.stopped(a, { removed: 9, stayed: 0, total: 3 }, 100),
+    'follow.stoppedOneStays': t.stopped(a, { removed: 1, stayed: 1, total: 3 }, 100),
+    'follow.stoppedSeveralStay': t.stopped(a, { removed: 0, stayed: 2, total: 3 }, 100),
+    'follow.notFollowing': t.notFollowing(a),
+    'follow.usageUnfollow': t.usageUnfollow(),
+    'follow.watchedToo': t.watchedToo(A.program, [a]),
+    'follow.watchedTooSeveral': t.watchedToo(A.program, [a, b, c]),
+    'follow.stillFollowed': t.stillFollowed(A.program, [a], false),
+    'follow.stillFollowedSeveral': t.stillFollowed(A.program, [a, b], false),
+    'follow.ownWatchRemoved': t.stillFollowed(A.program, [a], true),
+  };
+}
 
 /** Every rendered message by name, in a stable order. */
 export function renderAll() {
@@ -257,7 +299,9 @@ export function renderAll() {
     [A.coralMultisig]: { threshold: 6, owners: Array.from({ length: 13 }, () => ''), ownerSetSeqno: 1 },
     [A.pool]: { manager: A.vault, staker: A.key1, stakeDepositAuthority: A.poolDeposit },
   };
-  out['list.empty'] = m.listReply({ watches: [], followed: [] });
+  const factsOf = (row) => facts[row.subject] ?? null;
+  const capacity = { total: 8, limit: 100 };
+  out['list.empty'] = m.listReply({ watches: [], followed: [], total: 0, limit: 100 });
   out['list.mixed'] = m.listReply(
     {
       watches: [
@@ -275,14 +319,32 @@ export function renderAll() {
         { subject: A.multisig, via: A.program, kind: 'squads_v4', fp: 'x', slot: 7 },
         { subject: A.coralMultisig, via: A.program, kind: 'coral_multisig', fp: 'x', slot: 8 },
       ],
+      ...capacity,
     },
-    (row) => facts[row.subject] ?? null,
+    factsOf,
+  );
+  const protocols = [
+    { slug: 'proto-a', name: 'Proto A', addresses: 3, differ: 0 },
+    { slug: 'proto-b', name: 'Proto B', addresses: 1, differ: 1 },
+    { slug: 'proto-c', name: 'Proto C', addresses: 5, differ: 2 },
+    { slug: 'proto-old', name: 'proto-old', addresses: 4, differ: null },
+  ];
+  out['list.protocols'] = m.listReply({ watches: [], followed: [], protocols, ...capacity });
+  out['list.protocolsAndWatches'] = m.listReply({ watches: [{ subject: A.mint, kind: 'mint', fp: 'x', slot: null }, { subject: 'canary', kind: null, fp: null, slot: null }], followed: [], protocols: protocols.slice(0, 1), ...capacity }, factsOf);
+  out['list.ofProtocol'] = m.listReply(
+    {
+      protocol: protocols[0],
+      watches: [{ subject: A.program, kind: 'program', fp: 'x', slot: 379999999 }, { subject: A.pool, kind: 'stake_pool', fp: 'x', slot: 13 }],
+      followed: [{ subject: A.multisig, via: A.program, kind: 'squads_v4', fp: 'x', slot: 7 }],
+    },
+    factsOf,
   );
 
   out.help = m.helpReply(DEFAULT_LIMITS);
-  for (const [name, fn] of Object.entries(m.REPLIES)) out[`reply.${name}`] = fn(name === 'id' ? -1001234567890 : name === 'welcome' ? false : name.startsWith('limit') ? 20 : A.program);
+  for (const [name, fn] of Object.entries(m.REPLIES)) out[`reply.${name}`] = fn(name === 'id' ? -1001234567890 : name === 'welcome' ? false : name.startsWith('limit') ? 20 : A.program, 100);
   out['reply.welcomeOpen'] = m.REPLIES.welcome(true);
   out['reply.removedCanary'] = m.REPLIES.removed('canary');
+  Object.assign(out, followSamples());
   out.stats = m.statsReply(
     {
       subjects: { program: 12, mint: 30, squads_v4: 2, squads_v3: 1, coral_multisig: 1, stake_pool: 3, wallet: 4 },
@@ -290,6 +352,7 @@ export function renderAll() {
       betaChats: 6,
       watches: 51,
       canaryWatches: 3,
+      follows: 7,
       outbox: 2,
       outboxOldest: Date.UTC(2026, 10, 20, 11, 59),
       controllers: { verified: 8 },
@@ -297,7 +360,7 @@ export function renderAll() {
     },
     { inviteLink: 'https://t.me/qanary_watch_test_bot?start=beta_0123456789abcdef', limits: DEFAULT_LIMITS },
   );
-  out.statsBare = m.statsReply({ subjects: {}, chats: 0, betaChats: 0, watches: 0, canaryWatches: 0, outbox: 0, outboxOldest: null, controllers: {}, meta: {} });
+  out.statsBare = m.statsReply({ subjects: {}, chats: 0, betaChats: 0, watches: 0, canaryWatches: 0, follows: 0, outbox: 0, outboxOldest: null, controllers: {}, meta: {} });
   out.botCommands = m.BOT_COMMANDS.map((c) => `/${c.command}: ${c.description}`).join('\n');
   out.botDescription = m.BOT_DESCRIPTION;
   out.botShortDescription = m.BOT_SHORT_DESCRIPTION;

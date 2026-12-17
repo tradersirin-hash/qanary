@@ -86,6 +86,12 @@ The types are in `app/src/data/atlas.ts`.
 
 The button on a card runs Scan's read of that program in your browser, against the RPC the site uses, and compares the upgrade authority, the slot of the last deploy, the approvals, the number of members, the time lock and the kind of config authority with the snapshot. It shows the slot and time of the read. It does not compare which keys sign, because the file names none: a multisig that replaced one signer with another still matches, and the result says so. A read that takes longer than 20 seconds ends as "could not read".
 
+## "Follow in Telegram"
+
+Each protocol's entry has a button that opens Telegram, where the Qanary Watch bot follows the protocol's programs and stake pools once the chat has access. While the beta is closed, the bot answers a chat without access with how to ask for it ([watch/README.md](../watch/README.md#access)). `WATCH_BOT` in `app/src/lib/links.ts` holds the bot's username; null takes the buttons and every word about the bot off the page. `ONBOARDING_PER_DAY` in `watch/wrangler.toml` lets all chats together send 300 `/watch` and `/follow` a day.
+
+The text under the button says how many programs, stake pools and controlling multisigs a follow covers, each address counted once. A note above the entries says how many addresses one chat can follow. These counts come from `app/src/data/follow.json` and not from `atlas.json`. The stake pools are in the census list, but the page has no row for them or for a multisig that is behind a pool alone: `/list <protocol>` in the bot shows both. A program that no key can upgrade is not counted. [watch/README.md](../watch/README.md#protocols) says what a follow covers and what it does not.
+
 ## How to rerun it
 
 From `app/`, with Node 22.18 or newer and the dependencies installed:
@@ -103,8 +109,14 @@ node scripts/og-card.mjs
 # 4. Read the multisigs again for the migration page (/qday), which describes the same list: docs/pq-migration.md.
 node scripts/pq-migration.mjs
 
-# 5. Check that the rows, the counts and the totals agree, and that the image was drawn from the current figure.
+# 5. Read who manages the listed stake pools (a public RPC endpoint again), then write the list behind /follow in Watch
+#    and its counts for the site: watch/README.md#protocols.
+node ../watch/scripts/read-pools.mjs
+node ../watch/scripts/build-follow-list.mjs
+
+# 6. Check that the rows, the counts and the totals agree, and that the image was drawn from the current figure.
 npm test
+node --test "../watch/test/**/*.test.mjs"
 ```
 
 Keep the outputs of `readiness.mjs` outside the repository: you need the latest one as `--before` for the next read. If `atlas.mjs` stops because a multisig differs from the results, it changed between the two steps; run `readiness.mjs` again.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clusterTag, deployment, KEYS, t, tOn, type Key } from './copy';
+import { WATCH_BOT } from './lib/links';
 import { RISK_WORDING, tokenFundingHits } from './riskWording';
 
 // Every string that names a cluster, as the site showed it when both programs ran on devnet only.
@@ -116,6 +117,8 @@ describe('scan copy', () => {
     // Nothing may say that anyone can use the bot, or that the list on the page sends alerts.
     for (const key of KEYS.filter((k) => /^(road|phase|funding|list|bot)/.test(k))) expect(t(key), key).not.toMatch(/open beta|public beta|free for everyone|anyone can use|we will alert|get alerts/i);
     expect(t('listNote')).toContain('It sends no alerts.');
+    // The site links the bot: the texts above then have to say that it answers chats with access only.
+    expect(WATCH_BOT).toBe('QanaryWatchBot');
   });
 });
 

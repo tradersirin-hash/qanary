@@ -15,7 +15,7 @@ import * as store from '../src/store.mjs';
 import { coralMultisig, loaderV4, mint, patch, programAccount, programData, SPL_STAKE_POOL, splMultisig, squadsV3, squadsV4, stakePool, systemAccount, token2022Mint } from './helpers/accounts.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
 import { addressOf, recordedAccounts, recordedStakePools, selftestAccounts, sliced } from './helpers/fake-rpc.mjs';
-import { addr, freshDb } from './helpers/world.mjs';
+import { addr, addWatch, freshDb } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -559,8 +559,8 @@ describe('diff: stake pools', () => {
     const ms = at('squads_v4_multisig');
     const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
     const VAULT = addr('vault-0', 'pda');
-    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
-    await store.addWatch(db, 2, POOL, { now: 1, row: s() });
+    await addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await addWatch(db, 2, POOL, { now: 1, row: s() });
     const results = [diff(s(), read(stakePool({ ...base, manager: VAULT, staker: NEW_KEY, stakeDeposit: PDA, owner: SPL_STAKE_POOL })))];
     const chain = stubChain(new Map());
     const budget = createBudget();
@@ -590,8 +590,8 @@ describe('diff: stake pools', () => {
     const VAULT = addr('vault-0', 'pda');
     const before = { ...base, manager: VAULT };
     const pool = subject('stake_pool', stakePool(before), { address: POOL });
-    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
-    await store.addWatch(db, 2, POOL, { now: 1, row: pool, follows: [{ from: POOL, to: msAddress, role: 'manager' }] });
+    await addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await addWatch(db, 2, POOL, { now: 1, row: pool, follows: [{ from: POOL, to: msAddress, role: 'manager' }] });
     const results = [diff(pool, read(stakePool({ ...before, staker: NEW_KEY })))];
     assert.deepEqual(await describeEvents(results, { subjects: [pool], chain: stubChain(new Map()), db, budget: createBudget() }), { deferred: 0 });
     assert.deepEqual(results[0].update.follows, [{ role: 'staker', to: null }], 'the roles that did not change are left alone');
@@ -691,7 +691,7 @@ describe('describeEvents', () => {
     const ms = at('squads_v4_multisig');
     const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
     const VAULT = addr('vault-0', 'pda');
-    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
     const s = subject('program', programData({ authority: KEY_A }));
     const results = [diff(s, read(programData({ authority: VAULT })))];
     const budget = createBudget();
@@ -713,7 +713,7 @@ describe('describeEvents', () => {
     const ms = at('squads_v4_multisig');
     const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
     const VAULT = addr('vault-0', 'pda');
-    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
     const finalized = subject('program_v4', loaderV4({ authority: VAULT }), { address: addr('edge-finalized'), authority: VAULT });
     const v4Closed = subject('program_v4', loaderV4({ authority: VAULT }), { address: addr('edge-v4-closed'), authority: VAULT, misses: 1 });
     const closed = subject('program', programData({ authority: VAULT }), { address: addr('edge-closed'), poll_address: addr('edge-closed-pd', 'pda'), authority: VAULT, misses: 1 });
@@ -722,7 +722,7 @@ describe('describeEvents', () => {
     const all = [finalized, v4Closed, closed, moved, mintS];
     for (const s of all) {
       const follows = s.kind === 'mint' ? ['mint', 'freeze'].map((role) => ({ from: s.address, to: msAddress, role })) : [];
-      await store.addWatch(db, 2, s.address, { now: 1, row: s, follows });
+      await addWatch(db, 2, s.address, { now: 1, row: s, follows });
     }
     const edges = () => db.peek('SELECT from_subject, role FROM follows WHERE to_subject = ?1 ORDER BY from_subject, role', msAddress);
     assert.equal(edges().length, 6, 'four programs and two mint roles follow the multisig');
@@ -747,10 +747,10 @@ describe('describeEvents', () => {
     const ms = at('squads_v4_multisig');
     const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
     const VAULT = addr('vault-0', 'pda');
-    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
     await store.removeWatch(db, 1, msAddress);
     const s = subject('program', programData({ authority: KEY_A }));
-    await store.addWatch(db, 2, s.address, { now: 1, row: s });
+    await addWatch(db, 2, s.address, { now: 1, row: s });
     const results = [diff(s, read(programData({ authority: VAULT })))];
     await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db, budget: createBudget() });
     const e = results[0].events[0];
@@ -767,10 +767,10 @@ describe('describeEvents', () => {
     const AUTH1 = await v3AuthorityPda(V3_MS, 1);
     assert.equal(AUTH1, 'AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz', 'the self-test: the Token-2022 upgrade authority is authority 1');
     const controllers = [V3_MS, AUTH1].map((address, i) => ({ address, level: 'verified', multisig: V3_MS, multisig_kind: 'squads_v3', vault_index: i }));
-    await store.addWatch(db, 1, V3_MS, { now: 1, row: { kind: 'squads_v3', poll_address: V3_MS, slice: 'full', fp: fingerprint('squads_v3', v3), slot: 1 }, controllers });
+    await addWatch(db, 1, V3_MS, { now: 1, row: { kind: 'squads_v3', poll_address: V3_MS, slice: 'full', fp: fingerprint('squads_v3', v3), slot: 1 }, controllers });
     const p1 = subject('program', programData({ authority: KEY_A }), { address: addr('v3-program-1'), poll_address: addr('v3-program-1-pd', 'pda') });
     const p0 = subject('program', programData({ authority: KEY_A }), { address: addr('v3-program-0'), poll_address: addr('v3-program-0-pd', 'pda') });
-    for (const p of [p1, p0]) await store.addWatch(db, 2, p.address, { now: 1, row: { ...p, authority: KEY_A } });
+    for (const p of [p1, p0]) await addWatch(db, 2, p.address, { now: 1, row: { ...p, authority: KEY_A } });
     const results = [diff(p1, read(programData({ authority: AUTH1 }))), diff(p0, read(programData({ authority: V3_MS })))];
     const budget = createBudget();
     await describeEvents(results, { subjects: [p1, p0], chain: stubChain(new Map()), db, budget });
@@ -796,7 +796,7 @@ describe('describeEvents', () => {
     const SIGNER = await coralSignerFromNonce(CORAL_MS, decodeCoral(coral).nonce);
     assert.equal(SIGNER, '551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp', 'the self-test: the Marinade upgrade authority');
     const controllers = [{ address: SIGNER, level: 'verified', multisig: CORAL_MS, multisig_kind: 'coral_multisig', vault_index: null }];
-    await store.addWatch(db, 1, CORAL_MS, { now: 1, row: { kind: 'coral_multisig', poll_address: CORAL_MS, slice: 'full', fp: fingerprint('coral_multisig', coral), slot: 1 }, controllers });
+    await addWatch(db, 1, CORAL_MS, { now: 1, row: { kind: 'coral_multisig', poll_address: CORAL_MS, slice: 'full', fp: fingerprint('coral_multisig', coral), slot: 1 }, controllers });
     const MINT = addr('coral-mint');
     const s = subject('mint', mint({ mintAuthority: KEY_A }), { address: MINT });
     const results = [diff(s, read(mint({ mintAuthority: SIGNER })))];
@@ -864,7 +864,7 @@ describe('describeEvents', () => {
     const ms = at('squads_v4_multisig');
     const msAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
     const VAULT = addr('vault-0', 'pda');
-    await store.addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
+    await addWatch(db, 1, msAddress, { now: 1, row: { kind: 'squads_v4', poll_address: msAddress, slice: 'full', fp: fingerprint('squads_v4', ms), slot: 1 }, controllers: [{ address: VAULT, level: 'verified', multisig: msAddress, vault_index: 0 }] });
     const MINT = addr('mint-recreated');
     const closed = { ...subject('mint', null, { address: MINT }), fp: '-' };
     const results = [diff(closed, read(mint({ mintAuthority: VAULT, freezeAuthority: KEY_A, owner: TOKEN_2022_PROGRAM })))];

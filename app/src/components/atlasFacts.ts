@@ -1,5 +1,6 @@
 import { t, type Key } from '../copy';
 import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Atlas, type ConfigKind, type Control, type Counts, type Group, type Program, type Protocol } from '../data/atlas';
+import type { FollowCounts } from '../data/follow';
 import { durationText, longDate, short } from '../lib/format';
 import type { Authority, MemberKind, ScanOptions, SolanaReport } from '../lib/solana';
 import { controllerCounts, thresholdOf } from './verdict';
@@ -135,6 +136,17 @@ export function controlBlocks(protocol: Protocol): ControlBlock[] {
     blocks.set(key, block);
   }
   return [...blocks.values()];
+}
+
+/** What a chat follows with an entry: "12 programs, 1 stake pool and 6 controlling multisigs". A part that is 0 is left out. */
+export function followText({ programs, pools, multisigs }: FollowCounts): string {
+  const part = (n: number, one: Key, many: Key) => (n === 0 ? [] : [n === 1 ? t(one) : t(many, { n })]);
+  // British English has no comma before the "and" of a list.
+  return new Intl.ListFormat('en-GB').format([
+    ...part(programs, 'atlasProgram', 'atlasPrograms'),
+    ...part(pools, 'atlasFollowPool', 'atlasFollowPools'),
+    ...part(multisigs, 'atlasFollowMultisig', 'atlasFollowMultisigs'),
+  ]);
 }
 
 /** How many characters of an address a filter text needs before it is looked up as the start of one. */

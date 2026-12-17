@@ -70,6 +70,14 @@ const BTN_SIZE = {
   md: 'h-10 min-h-11 rounded-xl px-4 text-sm sm:min-h-0',
   lg: 'h-12 rounded-xl px-6 text-[15px]',
 };
+/** The look of a Button, also for a link that stands as one. */
+export const buttonClass = (variant: keyof typeof BTN_VARIANT, size: keyof typeof BTN_SIZE, className?: string) =>
+  cn(
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none',
+    BTN_VARIANT[variant],
+    BTN_SIZE[size],
+    className,
+  );
 type ButtonProps = ComponentProps<'button'> & {
   variant?: keyof typeof BTN_VARIANT;
   size?: keyof typeof BTN_SIZE;
@@ -78,18 +86,7 @@ type ButtonProps = ComponentProps<'button'> & {
 };
 export function Button({ variant = 'secondary', size = 'md', loading = false, icon, className, children, type = 'button', disabled, ...rest }: ButtonProps) {
   return (
-    <button
-      type={type}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none',
-        BTN_VARIANT[variant],
-        BTN_SIZE[size],
-        className,
-      )}
-      {...rest}
-    >
+    <button type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={buttonClass(variant, size, className)} {...rest}>
       {loading ? <Spinner /> : icon}
       {children}
     </button>

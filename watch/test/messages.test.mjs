@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { textProblems } from '../scripts/check-text.mjs';
+import { FOLLOW_LIST } from '../src/followList.mjs';
 import * as m from '../src/messages.mjs';
 import { PROTOCOL_USE } from '../src/protocolUse.mjs';
 import { blockNetwork } from './helpers/fake-fetch.mjs';
@@ -16,6 +17,25 @@ const rendered = renderAll();
 const snapshotText = () => Object.entries(rendered).map(([name, text]) => `=== ${name}\n${text}\n`).join('\n');
 
 const EVIDENCE = /\((?:verified on-chain|inferred from history|not identified|not read)(?:[ :,;][^()]*(?:\([^()]*\)[^()]*)*)?\)\.?$/;
+
+/** Every text that names `protocol`. */
+function namedTexts(protocol) {
+  const t = m.FOLLOW_TEXT;
+  return [
+    t.guide({ date: '7 November 2026', protocols: [{ ...protocol, addresses: 1, followed: false }] }, { total: 0, limit: 100 }),
+    t.following(protocol, { read: { subjects: [A.program], rows: [], edges: [{}], left: [], slot: 1 }, stored: { multisigs: 0, programs: 0, roles: 0, dropped: 0, total: 1 }, shared: 0, limit: 100 }),
+    t.noRoom(protocol, { missing: 1, total: 100, limit: 100 }),
+    t.readFailed(protocol),
+    t.nothing(protocol),
+    t.stopped(protocol, { removed: 1, stayed: 0, total: 0 }, 100),
+    t.notFollowing(protocol),
+    t.watchedToo(A.program, [protocol]),
+    t.stillFollowed(A.program, [protocol], false),
+    t.stillFollowed(A.program, [protocol], true),
+    m.listReply({ watches: [], followed: [], protocols: [{ ...protocol, addresses: 1, differ: 0 }], total: 1, limit: 100 }),
+    m.listReply({ watches: [], followed: [], protocol }),
+  ];
+}
 
 describe('templates', () => {
   it('match the snapshot (WATCH_UPDATE_SNAPSHOTS=1 rewrites it)', () => {
@@ -55,7 +75,7 @@ describe('templates', () => {
   });
 
   it('end every fact line of an alert with its evidence level', () => {
-    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Stake pool: |Account: |You follow |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |An alert does not check |Controller of .*: not identified\. If you know)/;
+    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Stake pool: |Account: |You follow |(?:This|That) address is on the list|Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |An alert does not check |Controller of .*: not identified\. If you know)/;
     let recreated = 0;
     for (const [name, [event]] of Object.entries(EVENTS)) {
       if (event.type.startsWith('canary_')) continue;
@@ -83,7 +103,7 @@ describe('templates', () => {
       }
       programs++;
       assert.deepEqual(lines.filter((l) => /census/.test(l)), [line], name);
-      assert.equal(lines.indexOf(line), lines.length - (recipient?.via ? 4 : 3), `${name}: after the facts read on-chain`);
+      assert.equal(lines.indexOf(line), lines.length - 3 - Boolean(recipient?.via) - Boolean(recipient?.lists), `${name}: after the facts read on-chain`);
     }
     assert.ok(programs >= 10, 'every kind of program alert is checked');
     for (const none of ['toString', '', A.program]) assert.equal(m.protocolUseLine(none), null, none);
@@ -117,6 +137,32 @@ describe('templates', () => {
     assert.match(rendered['event.squadsViaStakePool'], new RegExp(`^You follow this multisig through stake pool <code>${A.pool}</code>\\.$`, 'm'));
   });
 
+  it('say on how many lists of followed protocols an address is, for the address itself and for what a multisig is followed through', () => {
+    const line = (name) => rendered[`event.${name}`].split('\n').filter((l) => /address is on the list/.test(l));
+    assert.deepEqual(line('redeployedListed'), ['This address is on the list of a protocol you follow.']);
+    assert.deepEqual(line('stakePoolListed'), ['This address is on the lists of 2 protocols you follow.']);
+    assert.deepEqual(line('squadsViaListedProgram'), ['That address is on the list of a protocol you follow.']);
+    assert.deepEqual(line('squadsViaListedStakePool'), ['That address is on the lists of 3 protocols you follow.']);
+    const all = rendered['event.squadsViaListedProgram'].split('\n');
+    assert.match(all[all.indexOf(line('squadsViaListedProgram')[0]) - 1], /^You follow this multisig through program /, 'right after the line it speaks of');
+    for (const [name, [, recipient]] of Object.entries(EVENTS)) if (!recipient?.lists) assert.deepEqual(line(name), [], name);
+  });
+
+  it('name no followed protocol in an alert or a notice: names appear in the answers to commands', () => {
+    const names = Object.entries(FOLLOW_LIST.protocols).flatMap(([slug, p]) => [slug, p.name]);
+    for (const [name, text] of Object.entries(rendered)) {
+      if (!/^(?:event|admin|canary)\./.test(name)) continue;
+      for (const n of names) assert.doesNotMatch(text, new RegExp(`(?<![\\w.-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'i'), `${name}: ${n}`);
+    }
+  });
+
+  it('the list of every protocol, all of them followed, fits one message', () => {
+    const protocols = Object.entries(FOLLOW_LIST.protocols).map(([slug, p]) => ({ slug, name: p.name, addresses: p.programs.length + p.pools.length, followed: true }));
+    const text = m.FOLLOW_TEXT.guide({ date: FOLLOW_LIST.date, protocols }, { total: 100, limit: 100 });
+    assert.ok(text.length <= m.MAX_MESSAGE, `${text.length} characters`);
+    for (const p of protocols) assert.ok(text.includes(`<code>/follow ${p.slug}</code>`), p.slug);
+  });
+
   it('write "stake deposit authority" in full wherever a deposit authority is named, and say what is not followed in a pool', () => {
     for (const [name, text] of Object.entries(rendered)) {
       assert.deepEqual(text.match(/(?<!stake )(?<!SOL )deposit authority/gi), null, name);
@@ -133,7 +179,8 @@ describe('templates', () => {
       m.refusalReply({ code: 'immutable_program', loader: hostile }, A.program),
       m.canaryDailyLine({ date: hostile, cluster: 'devnet', balance: 1, baseline: 1, deploySlot: 1 }),
       m.canaryAlert({ type: 'canary_unconfirmed', cluster: 'devnet', slot: 1, primary: hostile, confirm: 'alive' }),
-      m.listReply({ watches: [{ subject: A.program, kind: 'program_v4', fp: 'x', slot: 1 }] }, () => ({ status: hostile, deploySlot: 1, authority: null })),
+      m.listReply({ watches: [{ subject: A.program, kind: 'program_v4', fp: 'x', slot: 1 }], followed: [], total: 1, limit: 100 }, () => ({ status: hostile, deploySlot: 1, authority: null })),
+      ...namedTexts({ slug: 'proto-a', name: hostile }),
     ];
     for (const text of texts) {
       assert.doesNotMatch(text, /<i>|"/, text);
@@ -206,7 +253,7 @@ describe('/list in parts', () => {
     let split = 0;
     for (let watches = 1; watches <= 20; watches++) {
       for (const followed of [8, 16, 24, 40]) {
-        const list = { watches: Array.from({ length: watches }, (_, i) => pool(i)), followed: Array.from({ length: followed }, (_, i) => multisig(i)) };
+        const list = { watches: Array.from({ length: watches }, (_, i) => pool(i)), followed: Array.from({ length: followed }, (_, i) => multisig(i)), total: watches, limit: 100 };
         const parts = [m.listReply(list, facts)];
         while (/Send \/list \d+ for the next part/.test(parts.at(-1))) parts.push(m.listReply(list, facts, undefined, parts.length + 1));
         if (parts.length > 1) split++;

@@ -1,0 +1,130 @@
+{
+ "addresses_per_chat": 100,
+ "protocols": {
+  "binance-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 1
+  },
+  "bybit-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "chainlink": {
+   "programs": 5,
+   "pools": 0,
+   "multisigs": 0
+  },
+  "dfdv-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "drift": {
+   "programs": 3,
+   "pools": 1,
+   "multisigs": 4
+  },
+  "forward-industries-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "helius-staked-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "huma": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "jito": {
+   "programs": 4,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "jpool": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 1
+  },
+  "jupiter": {
+   "programs": 12,
+   "pools": 1,
+   "multisigs": 6
+  },
+  "kamino": {
+   "programs": 4,
+   "pools": 0,
+   "multisigs": 3
+  },
+  "loopscale": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "marinade": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "meteora": {
+   "programs": 10,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "onre": {
+   "programs": 1,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "orca": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "phantom-sol": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 2
+  },
+  "phase-cc": {
+   "programs": 2,
+   "pools": 2,
+   "multisigs": 3
+  },
+  "pump": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "raydium": {
+   "programs": 9,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "sanctum": {
+   "programs": 4,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "sentora": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 2
+  },
+  "solstice": {
+   "programs": 2,
+   "pools": 0,
+   "multisigs": 1
+  },
+  "the-vault": {
+   "programs": 1,
+   "pools": 1,
+   "multisigs": 1
+  }
+ }
+}

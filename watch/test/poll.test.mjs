@@ -13,7 +13,7 @@ import * as store from '../src/store.mjs';
 import { programData, systemAccount, token2022Mint } from './helpers/accounts.mjs';
 import { blockNetwork, createFakeFetch } from './helpers/fake-fetch.mjs';
 import { addressOf, createCluster, recordedAccounts, recordedStakePools, RPC_ERRORS, rpcRoute, selftestAccounts } from './helpers/fake-rpc.mjs';
-import { addr, freshDb, testConfig } from './helpers/world.mjs';
+import { addr, addWatch, freshDb, testConfig } from './helpers/world.mjs';
 
 blockNetwork();
 
@@ -106,7 +106,7 @@ describe('pollSubjects', () => {
 async function watchedWorld() {
   const db = await freshDb();
   const m = mainnet();
-  const add = async (address, row, extras = {}) => store.addWatch(db, 1, address, { now: NOW, row: { bucket: 0, ...row }, ...extras });
+  const add = async (address, row, extras = {}) => addWatch(db, 1, address, { now: NOW, row: { bucket: 0, ...row }, ...extras });
   const pdOf = (r) => role(r.replace('program', 'program_data'));
   const program = (r) => {
     const pd = m.accounts.get(pdOf(r));
@@ -268,9 +268,9 @@ describe('pollTick on Squads v3 and Coral multisigs', () => {
     const SIGNER = await coralSignerFromNonce(CORAL, decodeCoral(self.get(CORAL)).nonce);
     const v3Controllers = [V3, await v3AuthorityPda(V3, 1)].map((address, i) => ({ address, level: 'verified', multisig: V3, multisig_kind: 'squads_v3', vault_index: i }));
     const row = (kind, address, extra = {}) => ({ bucket: 0, kind, poll_address: address, slice: 'full', fp: fingerprint(kind, self.get(address)), slot: 1, ...extra });
-    await store.addWatch(db, 1, V3, { now: NOW, row: row('squads_v3', V3), controllers: v3Controllers });
-    await store.addWatch(db, 1, CORAL, { now: NOW, row: row('coral_multisig', CORAL), controllers: [{ address: SIGNER, level: 'verified', multisig: CORAL, multisig_kind: 'coral_multisig', vault_index: null }] });
-    await store.addWatch(db, 2, MARINADE, { now: NOW, row: { ...row('program', PD), slice: 'head', authority: SIGNER } });
+    await addWatch(db, 1, V3, { now: NOW, row: row('squads_v3', V3), controllers: v3Controllers });
+    await addWatch(db, 1, CORAL, { now: NOW, row: row('coral_multisig', CORAL), controllers: [{ address: SIGNER, level: 'verified', multisig: CORAL, multisig_kind: 'coral_multisig', vault_index: null }] });
+    await addWatch(db, 2, MARINADE, { now: NOW, row: { ...row('program', PD), slice: 'head', authority: SIGNER } });
     const run = async (at) => {
       const budget = createBudget();
       const begun = await store.beginTick(db, { now: at, minute: Math.floor(at / 60000) });
@@ -326,7 +326,7 @@ describe('pollTick on stake pools', () => {
     const db = await freshDb();
     for (const [address, account] of accounts) {
       const kind = address === ms ? 'squads_v4' : 'stake_pool';
-      await store.addWatch(db, 1, address, { now: NOW, row: { bucket: 0, kind, poll_address: address, slice: 'full', fp: fingerprint(kind, account), slot: 1 } });
+      await addWatch(db, 1, address, { now: NOW, row: { bucket: 0, kind, poll_address: address, slice: 'full', fp: fingerprint(kind, account), slot: 1 } });
     }
     const run = async (at) => {
       const budget = createBudget();

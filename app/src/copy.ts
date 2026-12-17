@@ -397,6 +397,22 @@ const copy = {
   atlasSignersChanged: 'Signers changed since {since}',
   atlasSignersChangedBy: 'Signers changed since {since}: {added} added, {removed} removed',
   atlasSignersUnknown: 'Whether the signers changed since {since} was not determined',
+  // The Follow button of an entry and what it covers, and what holds for all of them (above the list), shown only when
+  // WATCH_BOT (lib/links.ts) names the bot
+  atlasFollow: 'Follow in Telegram',
+  atlasFollowName: ': {protocol}', // for screen readers, after atlasFollow
+  // {what}: the parts that are not 0, such as "12 programs, 1 stake pool and 6 controlling multisigs"
+  atlasFollowWhat:
+    'Qanary Watch, a Telegram bot, follows {what} for this entry. It sends a message when a program is upgraded, or when an authority or the signers of a multisig change.',
+  atlasFollowPool: '1 stake pool',
+  atlasFollowPools: '{n} stake pools',
+  atlasFollowMultisig: '1 controlling multisig',
+  atlasFollowMultisigs: '{n} controlling multisigs',
+  atlasFollowPoolNote:
+    'A stake pool is an account through which many holders stake their SOL together. This page lists programs, not pools: after you follow, /list\u00a0{slug} in the bot shows each pool, the addresses that can manage it and any multisig known behind them.',
+  atlasFollowLeftOut: 'A program that no key can upgrade is left out.',
+  atlasFollowNote:
+    'The entry of a protocol has a button that opens Qanary Watch, a Telegram bot, to follow it. One chat can follow {limit} addresses. An address that several protocols share counts once, and the multisigs behind the addresses do not count. Where no multisig is known behind an address, the bot still reports when its authority changes.',
   // 3. What changed
   atlasChangesTitle: 'What changed since {since}',
   atlasChangesPrograms: 'Programs redeployed: {n} of {total}. Each one is marked under its protocol above.',

@@ -18,6 +18,9 @@
 // - the stake pool programs of detectors.POOL_PROGRAMS: a stake pool in full (read 2) → its manager, staker and stake
 //   deposit authority; another account of them, such as a validator list → a hint;
 // - anything else (SPL Governance accounts included) → not followed in v0.1.
+//
+// /follow <protocol>: the programs and stake pools on a protocol's list, all in 1 RPC call (2 when the reply lacks one of
+// them), with no derivation and no curve check (readProtocol): the list holds the derived addresses.
 
 import { BPF_LOADER_1, BPF_LOADER_2, CORAL_MULTISIG, IMMUTABLE_LOADERS, LOADER_UPGRADEABLE, LOADER_V4, NATIVE_LOADER, PLUMBING, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { coralSignerFromNonce, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
@@ -25,7 +28,7 @@ import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { addrAt, isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { decodeLoaderV4, decodeProgramAccount, decodeProgramData, upgradeableKind } from '../../app/src/lib/authority/program.mjs';
 import { decodeSquadsV3, decodeSquadsV4, v3AuthorityPda, v4VaultPda } from '../../app/src/lib/authority/squads.mjs';
-import { decodeStakePool, depositAuthorityPda } from '../../app/src/lib/authority/stakePool.mjs';
+import { decodeStakePool, depositAuthorityPda, STAKE_POOL_KEEP } from '../../app/src/lib/authority/stakePool.mjs';
 import { decodeMintBase, decodeSplMultisig, tokenAccountType } from '../../app/src/lib/authority/token.mjs';
 import { createBudget, DATA_SLICES } from './budget.mjs';
 import { coralSummary, fingerprint, holdsNoProgramData, kindMemo, multisigController, MULTISIG_CONTROLLERS, MULTISIG_SLICE, POOL_PROGRAMS, POOL_ROLES, splSummary, squadsSummary, squadsV3Summary } from './detectors.mjs';
@@ -34,6 +37,9 @@ import { getMeta, programsWithAuthority, recordCredits, vaultControllers } from 
 
 /** The first read: enough for every header Watch dispatches on, including byte 165 of an extended Token-2022 account. */
 export const DISPATCH_SLICE = Object.freeze({ offset: 0, length: 170 });
+/** The read of a protocol's accounts: all that fingerprint() keeps of a stake pool, which is more than it keeps of a
+ *  ProgramData or loader-v4 account, so the next tick sees no change. */
+export const PROTOCOL_SLICE = Object.freeze({ offset: 0, length: STAKE_POOL_KEEP[0][1] });
 /** Vaults 0..3 of a Squads v4 multisig are derived on /watch. */
 export const VAULTS = 4;
 /** Authorities 1..4 of a Squads v3 multisig are derived on /watch: the same 4 derivations as the v4 vaults (about
@@ -96,6 +102,29 @@ function wallet(address, account, slot) {
   };
 }
 
+/** { decoded, subject } of an upgradeable program from its ProgramData account; null for a closed program. */
+function programSubject(address, programData, account, slot) {
+  // A closed program's ProgramData address can hold a System account (someone sent it lamports since): still closed.
+  if (!account || holdsNoProgramData(account)) return null;
+  const decoded = account.owner === LOADER_UPGRADEABLE ? decodeProgramData(account.bytes) : null;
+  if (!decoded) throw new UnreadableError('ProgramData');
+  return { decoded, subject: { address, kind: 'program', poll_address: programData, slice: 'head', fp: fingerprint('program', account), slot, authority: decoded.authority } };
+}
+
+/** { decoded, subject } of a loader-v4 program; null for a finalized one. */
+function programV4Subject(address, account, slot) {
+  const decoded = decodeLoaderV4(account.bytes);
+  if (!decoded || decoded.status === 'unknown') throw new UnreadableError('loader-v4 program');
+  if (decoded.status === 'finalized') return null;
+  return { decoded, subject: { address, kind: 'program_v4', poll_address: address, slice: 'head', fp: fingerprint('program_v4', account), slot, authority: decoded.authority } };
+}
+
+/** { decoded, subject } of a stake pool; null for an account that is none. */
+function stakePoolSubject(address, account, slot) {
+  const decoded = decodeStakePool(account, POOL_PROGRAMS);
+  return decoded && { decoded, subject: { address, kind: 'stake_pool', poll_address: address, slice: 'full', fp: fingerprint('stake_pool', account), slot, authority: null } };
+}
+
 async function upgradeable(address, account, chain, db, keep, kinds) {
   const kind = upgradeableKind(account.bytes);
   if (kind === 'program_data') return refuse('program_data');
@@ -103,27 +132,17 @@ async function upgradeable(address, account, chain, db, keep, kinds) {
   const program = kind === 'program' ? decodeProgramAccount(account.bytes) : null;
   if (!program) return refuse('nothing');
   const read = await chain.mainnet.getMultiple([program.programData], { dataSlice: DATA_SLICES.head, keep });
-  const pd = read.accounts[0];
-  // A closed program's ProgramData address can hold a System account (someone sent it lamports since): still closed.
-  if (!pd || holdsNoProgramData(pd)) return refuse('closed_program', { programData: program.programData });
-  const decoded = pd.owner === LOADER_UPGRADEABLE ? decodeProgramData(pd.bytes) : null;
-  if (!decoded) throw new UnreadableError('ProgramData');
-  const authority = await describe(decoded.authority, db, { kinds });
-  return {
-    subject: { address, kind: 'program', poll_address: program.programData, slice: 'head', fp: fingerprint('program', pd), slot: read.slot, authority: decoded.authority },
-    baselineFacts: { loader: 'upgradeable', deploySlot: decoded.deploySlot, authority, slot: read.slot },
-  };
+  const found = programSubject(address, program.programData, read.accounts[0], read.slot);
+  if (!found) return refuse('closed_program', { programData: program.programData });
+  const authority = await describe(found.decoded.authority, db, { kinds });
+  return { subject: found.subject, baselineFacts: { loader: 'upgradeable', deploySlot: found.decoded.deploySlot, authority, slot: read.slot } };
 }
 
 async function loaderV4(address, account, slot, db, kinds) {
-  const decoded = decodeLoaderV4(account.bytes);
-  if (!decoded || decoded.status === 'unknown') throw new UnreadableError('loader-v4 program');
-  if (decoded.status === 'finalized') return refuse('finalized_v4');
-  const authority = await describe(decoded.authority, db, { kinds });
-  return {
-    subject: { address, kind: 'program_v4', poll_address: address, slice: 'head', fp: fingerprint('program_v4', account), slot, authority: decoded.authority },
-    baselineFacts: { deploySlot: decoded.deploySlot, status: decoded.status, authority, slot },
-  };
+  const found = programV4Subject(address, account, slot);
+  if (!found) return refuse('finalized_v4');
+  const { authority: key, deploySlot, status } = found.decoded;
+  return { subject: found.subject, baselineFacts: { deploySlot, status, authority: await describe(key, db, { kinds }), slot } };
 }
 
 async function token(address, account, slot, chain, db, keep, kinds) {
@@ -234,9 +253,9 @@ async function coral(address, chain, db, keep, kinds) {
  */
 async function stakePool(address, owner, chain, db, keep, kinds) {
   const read = await secondRead(address, 'stake pool', DATA_SLICES.full, chain, keep);
-  const full = read.accounts[0];
-  const d = decodeStakePool(full, POOL_PROGRAMS);
-  if (!d) return refuse('stake_pool_account', { owner });
+  const found = stakePoolSubject(address, read.accounts[0], read.slot);
+  if (!found) return refuse('stake_pool_account', { owner });
+  const d = found.decoded;
   const authorities = {};
   for (const [, field] of POOL_ROLES) authorities[field] = await describe(d[field], db, { kinds });
   const deposit = authorities.stakeDepositAuthority;
@@ -245,7 +264,7 @@ async function stakePool(address, owner, chain, db, keep, kinds) {
   }
   const follows = edgesTo(address, POOL_ROLES.map(([role, field]) => [role, authorities[field]]));
   return {
-    subject: { address, kind: 'stake_pool', poll_address: address, slice: 'full', fp: fingerprint('stake_pool', full), slot: read.slot, authority: null, ...(follows.length ? { follows } : {}) },
+    subject: { ...found.subject, ...(follows.length ? { follows } : {}) },
     baselineFacts: { program: d.program, poolMint: d.poolMint, ...authorities, slot: read.slot },
   };
 }
@@ -276,19 +295,87 @@ export async function identifyAddress(address, chain, db, { keep = 0, kinds = ki
   return refuse('not_followed', { owner });
 }
 
+/** A Map from each address that a multisig of followList.mjs signs with to that multisig. */
+export const multisigBySigner = (multisigs) => new Map(Object.entries(multisigs).flatMap(([multisig, { signers }]) => signers.map((s) => [s, multisig])));
+
+/** The controller rows of every multisig on the list, also of those this follow does not need: when an authority moves to
+ *  one of them later, the alert names the multisig. */
+const listedControllers = (multisigs) =>
+  Object.entries(multisigs).flatMap(([multisig, { kind, signers }]) => signers.map((address, i) => ({ address, multisig, multisig_kind: kind, vault_index: kind === 'coral_multisig' ? null : i })));
+
 /**
- * The `identify` dependency of commands.mjs for one webhook update: it reads the RPC meta (one D1 call) so /watch
- * follows the tick's choice of endpoints, identifies the address, and adds the Helius credits it spent to today's
- * count (one D1 call when there were any). deps: { db, config, now, fetch?, budget?, log? }.
+ * Reads what /follow adds for one protocol: `entry` is its entry in `list` (followList.mjs). One RPC call, and a second one
+ * for the accounts the first did not find: a node can lack one account of a reply, and /follow sent again would then drop an
+ * address that is still there. The tick takes two reads too before it calls an account closed.
+ * Returns { subjects, rows, edges, controllers, left, slot }, which store.followProtocol takes:
+ * - subjects: the addresses to follow, programs before stake pools; rows: their subjects rows, and one for each multisig
+ *   of the list that signs with an authority read here. A multisig is not read: its row has no fingerprint, and the next
+ *   tick that reads it stores the one it finds without an alert;
+ * - edges: [{ from, role, authority, slot }], every authority read; controllers: the addresses that the multisigs of the
+ *   list sign with;
+ * - left: [{ address, why }] for what is not followed: 'fixed', a program that no key can change (final or closed), or
+ *   'no_pool', an address that holds no stake pool;
+ * - slot: the slot of the first call.
+ * The authority read now decides, not the one the list was built from. Throws as identifyAddress does, also when one
+ * account alone does not decode: a follow is added whole or not at all.
  */
-export function makeIdentify({ db, config, now = Date.now(), fetch = globalThis.fetch, budget = createBudget(), log = () => {} }) {
-  return async (address) => {
-    const meta = await getMeta(db, RPC_META_KEYS);
-    const chain = createChain(config, budget, meta, { now, fetch, log });
-    try {
-      return await identifyAddress(address, chain, db, { kinds: kindMemo(budget) });
-    } finally {
-      await recordCredits(db, chain.credits().used, now);
-    }
+export async function readProtocol(entry, list, chain) {
+  const at = new Map();
+  const readAll = async (addresses) => {
+    const { accounts, slot } = await chain.mainnet.getMultiple(addresses, { dataSlice: PROTOCOL_SLICE });
+    addresses.forEach((a, i) => at.set(a, { account: accounts[i], slot }));
+    return slot;
   };
+  const isV4 = (program) => at.get(program).account?.owner === LOADER_V4;
+  const slot = await readAll([...entry.programs, ...entry.programs.map((p) => list.programData[p]), ...entry.pools]);
+  const missing = [
+    ...entry.programs.filter((p) => !isV4(p) && !at.get(list.programData[p]).account).flatMap((p) => [p, list.programData[p]]),
+    ...entry.pools.filter((p) => !at.get(p).account),
+  ];
+  if (missing.length) await readAll(missing);
+  const rows = [];
+  const edges = [];
+  const left = [];
+  for (const address of entry.programs) {
+    const holder = at.get(isV4(address) ? address : list.programData[address]);
+    const found = isV4(address) ? programV4Subject(address, holder.account, holder.slot) : programSubject(address, list.programData[address], holder.account, holder.slot);
+    if (!found?.decoded.authority) left.push({ address, why: 'fixed' });
+    else {
+      rows.push(found.subject);
+      edges.push({ from: address, role: 'upgrade', authority: found.decoded.authority, slot: holder.slot });
+    }
+  }
+  for (const address of entry.pools) {
+    const { account, slot: readAt } = at.get(address);
+    const found = stakePoolSubject(address, account, readAt);
+    if (!found) left.push({ address, why: 'no_pool' });
+    else {
+      rows.push(found.subject);
+      edges.push(...POOL_ROLES.map(([role, field]) => ({ from: address, role, authority: found.decoded[field], slot: readAt })));
+    }
+  }
+  const subjects = rows.map((r) => r.address);
+  const behind = multisigBySigner(list.multisigs);
+  for (const address of new Set(edges.map((e) => behind.get(e.authority)).filter(Boolean)))
+    rows.push({ address, kind: list.multisigs[address].kind, poll_address: address, slice: 'full', fp: null, slot: null, authority: null });
+  return { subjects, rows, edges, controllers: listedControllers(list.multisigs), left, slot };
 }
+
+/** Runs `read(chain, budget)` for one webhook update: it reads the RPC meta (one D1 call) so a command follows the tick's
+ *  choice of endpoints, and adds the Helius credits it spent to today's count (one D1 call when there were any).
+ *  deps: { db, config, now, fetch?, budget?, log? }. */
+async function withChain({ db, config, now = Date.now(), fetch = globalThis.fetch, budget = createBudget(), log = () => {} }, read) {
+  const meta = await getMeta(db, RPC_META_KEYS);
+  const chain = createChain(config, budget, meta, { now, fetch, log });
+  try {
+    return await read(chain, budget);
+  } finally {
+    await recordCredits(db, chain.credits().used, now);
+  }
+}
+
+/** The `identify` dependency of commands.mjs for one webhook update. deps: see withChain. */
+export const makeIdentify = (deps) => (address) => withChain(deps, (chain, budget) => identifyAddress(address, chain, deps.db, { kinds: kindMemo(budget) }));
+
+/** The `readProtocol` dependency of commands.mjs for one webhook update. deps: see withChain. */
+export const makeReadProtocol = (deps) => (entry, list) => withChain(deps, (chain) => readProtocol(entry, list, chain));
