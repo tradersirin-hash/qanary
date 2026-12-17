@@ -1,4 +1,4 @@
-import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Program, type Protocol } from '../data/atlas';
+import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Counts, type Group, type Program, type Protocol } from '../data/atlas';
 import { t } from '../copy';
 import { runnerOf, sharedPrograms } from './atlasFacts';
 
@@ -59,21 +59,35 @@ export function wirePath(from: Box, to: Box, stacked: boolean, branch: boolean):
   return `M${x} ${y} v10 Q${x} ${y + 24} ${x - 14} ${y + 24} H${rail + 12} Q${rail} ${y + 24} ${rail} ${y + 36} V${v - 12} Q${rail} ${v} ${rail + 12} ${v} H${left}`;
 }
 
-export type ChangeKind = 'redeployed' | 'authority' | 'signers';
+export type ChangeKind = 'redeployed' | 'authority' | 'signers' | 'settings';
 
-/** What changed on a program since the earlier read: itself redeployed, its authority, or the signers of its multisig. */
-export function changeKinds(p: Program): ChangeKind[] {
-  const group = p.control.group ? GROUPS.get(p.control.group) : undefined;
-  return [...(p.changes?.authority ? ['authority' as const] : []), ...(p.changes?.redeployed ? ['redeployed' as const] : []), ...(group?.signers_changed ? ['signers' as const] : [])];
+/** Whether a multisig's threshold, time lock or config authority changed, or its member counts without new signers. */
+function settingsChanged({ before, ...now }: Group): boolean {
+  if (!before) return false;
+  const keys: (keyof Counts)[] = now.signers_changed ? ['threshold', 'time_lock_seconds', 'config_authority_kind'] : (Object.keys(before) as (keyof Counts)[]);
+  return keys.some((key) => before[key] !== now[key]);
+}
+
+/** What changed on a program since the earlier read: itself redeployed, its authority, or the signers or the settings of
+ *  its multisig. `groups` is for tests. */
+export function changeKinds(p: Program, groups: ReadonlyMap<string, Group> = GROUPS): ChangeKind[] {
+  const group = p.control.group ? groups.get(p.control.group) : undefined;
+  return [
+    ...(p.changes?.authority ? ['authority' as const] : []),
+    ...(p.changes?.redeployed ? ['redeployed' as const] : []),
+    ...(group?.signers_changed ? ['signers' as const] : []),
+    ...(group && settingsChanged(group) ? ['settings' as const] : []),
+  ];
 }
 
 /** The same in words. "Not determined" is never "no change". */
-export function changeText(p: Program): string {
+export function changeText(p: Program, groups: ReadonlyMap<string, Group> = GROUPS): string {
   if (!p.changes) return t('histNew');
-  const group = p.control.group ? GROUPS.get(p.control.group) : undefined;
-  const words = changeKinds(p).map((kind) => {
+  const group = p.control.group ? groups.get(p.control.group) : undefined;
+  const words = changeKinds(p, groups).map((kind) => {
     if (kind === 'authority') return t('histDidAuthority');
     if (kind === 'redeployed') return t('histDidRedeploy');
+    if (kind === 'settings') return t('histDidSettings');
     const { signers_added: added, signers_removed: removed } = group!;
     return added === null || removed === null ? t('histDidSignersSome') : t('histDidSigners', { added, removed });
   });

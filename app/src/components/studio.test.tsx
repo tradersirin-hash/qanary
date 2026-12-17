@@ -73,6 +73,14 @@ describe('the share card', () => {
     for (const control of [null, undefined]) expect(cardFacts(program(ATLAS.programs[0].id, control)).map(([label]) => label)).toEqual(['cardControl', 'cardSignatures']);
   });
 
+  it('says it when one key can change the number of approvals', () => {
+    const members = [0, 1, 2, 3].map((index) => ({ address: KEY!.address, kind: 'exposed', initiate: true, vote: index > 0, execute: true }));
+    const controller = { type: 'squads_v4', program: KEY!.address, multisig: KEY!.address, role: 'vault', index: 0, threshold: 2, members, memberKeys: 2, timeLockSeconds: 0, found: { source: 'account' } };
+    const facts = (configAuthority: unknown) => cardFacts(program(ATLAS.programs[0].id, { address: KEY!.address, kind: 'pda', controller: { ...controller, configAuthority } } as unknown as Authority));
+    expect(facts(null)[1]).toEqual(['cardApprovals', t('censusOf', { n: 2, total: 3 })]);
+    expect(facts(KEY)[1]).toEqual(['cardApprovals', t('cardConfigKey', { n: 2, total: 3 })]);
+  });
+
   it('rates nothing', () => {
     for (const control of [KEY, null, undefined]) expect(cardText(program(ATLAS.programs[0].id, control))).not.toMatch(/risk|unsafe|\bsafe\b|danger|score|critical|vulnerab/i);
   });

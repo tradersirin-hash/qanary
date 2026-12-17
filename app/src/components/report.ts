@@ -16,13 +16,14 @@ export function reportTitle(report: SolanaReport): string {
   return t(report.kind === 'wallet' ? 'walletTitle' : report.kind === 'account' ? 'accountTitle' : report.title);
 }
 
-/** The authority the axes describe: a controlled card's basis row, a program's or an owner program's upgrade authority, or
- *  a program-derived wallet itself. */
+/** The authority whose controller the panels may name: a controlled card's basis row, a program's upgrade authority, or a
+ *  program-derived wallet itself. None for a program-owned account: its owner program's upgrade authority can change that
+ *  program, but the program's code decides who controls the account. */
 export function axisAuthority(report: SolanaReport, basisRow: number | null): Authority | undefined {
   if (report.kind === 'controlled') return basisRow !== null ? report.rows[basisRow]?.authority : undefined;
   if (report.kind === 'wallet') return report.controller && { address: report.address, kind: 'pda', controller: report.controller };
-  const control = report.kind === 'program' ? report.control : report.ownerControl;
-  return control === 'closed' || control === 'builtin' ? undefined : control;
+  if (report.kind !== 'program' || report.control === 'closed' || report.control === 'builtin') return undefined;
+  return report.control;
 }
 
 /** What is known about a controller beyond its threshold. `voters` is null where every member has a vote. */
@@ -36,11 +37,11 @@ export function controllerFacts(a: Authority | undefined): ControllerFacts | nul
 }
 
 /** The facts on a program's share card: who can upgrade it, how many must approve and which signatures suffice. The
- *  approvals are left out where the read gives no number. */
+ *  approvals are left out where the read gives no number, and say so when one key can change them without a vote. */
 export function cardFacts(report: SolanaReport): [Key, string][] {
   const v = verdictOf(report);
   const controller = controllerFacts(axisAuthority(report, v.basisRow));
-  const approvals = v.counts ? t('censusOf', { n: v.counts.m, total: v.counts.n }) : v.quantum === 'key' ? t('cardOneKey') : null;
+  const approvals = v.counts ? t(v.quantum === 'config_key' ? 'cardConfigKey' : 'censusOf', { n: v.counts.m, total: v.counts.n }) : v.quantum === 'key' ? t('cardOneKey') : null;
   return [
     ['cardControl', controller?.name ?? t(CONTROL_LABEL[v.control], v.counts)],
     ...(approvals ? [['cardApprovals', approvals] as [Key, string]] : []),

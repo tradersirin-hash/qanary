@@ -1,7 +1,7 @@
 import type { Address } from '@solana/kit';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { t } from '../copy';
+import { t, type Key } from '../copy';
 import { RECORD } from '../data/qday';
 import { usd } from '../lib/format';
 import type { Authority, Controller, ControllerGap, ControlRow, Found, Lockup, Member, MemberKind, ReadInfo, SolanaReport, ThresholdController, TokenValue } from '../lib/solana';
@@ -451,6 +451,8 @@ describe('SolanaResult with controllers', () => {
     expect(oneOfTwo).toContain(t('vProgramControlled'));
     expect(oneOfTwo).toContain(t('qOwnerKey'));
     expect(oneOfTwo).toContain(t('axisToday'));
+    // That multisig can replace the owner program; it is not what controls the account.
+    for (const label of ['repController', 'repVoting', 'repMembers', 'repApprovals'] as Key[]) expect(oneOfTwo).not.toContain(t(label));
     expect(textOf(render(account(behind(v4(1, [member(1), member(2)], 1)))))).toContain(t('prioStep'));
     const locked = dl(account(V4_TL));
     expect(locked).toContain(t('qOwnerMembers', { k: 5 }));

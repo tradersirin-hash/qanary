@@ -27,6 +27,8 @@ export function SiteHeader({ route, onHome, children }: { route: Route; onHome: 
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // One press closes the menu only: the page behind it uses Escape to stop a scan.
+      e.stopPropagation();
       close();
       (menu ? menuButton : moreButton).current?.focus();
     };
@@ -34,11 +36,11 @@ export function SiteHeader({ route, onHome, children }: { route: Route; onHome: 
     const onLeave = (e: Event) => {
       if (!header.current?.contains(e.target as Node)) close();
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onLeave);
     document.addEventListener('focusin', onLeave);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onLeave);
       document.removeEventListener('focusin', onLeave);
     };
@@ -65,7 +67,7 @@ export function SiteHeader({ route, onHome, children }: { route: Route; onHome: 
       <div className="q-wrap">
         <Link to={PATHS.home} aria-label={t('homeLabel')} onClick={follow('home')} className="q-logo">
           <Mark />
-          Qanary
+          <span>Qanary</span>
         </Link>
         <nav id="site-nav" aria-label={t('navLabel')} className="q-nav" data-open={menu ? '' : undefined}>
           <ul>

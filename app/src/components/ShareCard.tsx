@@ -40,7 +40,8 @@ async function drawCard(canvas: HTMLCanvasElement, report: SolanaReport) {
   if (!c) throw new Error('no 2d context');
   // The page may not have used these weights yet; without them the text falls back to a system font.
   await Promise.all([`600 40px ${SANS}`, `500 22px ${MONO}`].map((font) => document.fonts.load(font))).catch(() => {});
-  const canary = await canaryPicture();
+  // The facts are the card; without the bird it is still worth saving.
+  const canary = await canaryPicture().catch(() => null);
   const { date, slot } = readOf(report);
   const write = (text: string, x: number, y: number, font: string, color: string) => {
     c.font = font;
@@ -55,9 +56,9 @@ async function drawCard(canvas: HTMLCanvasElement, report: SolanaReport) {
   c.clip();
   // The canvases carry their own near-black; only what is lighter than the card goes on, and the branch fades out at the edges.
   c.globalCompositeOperation = 'lighten';
-  canary.draw(c, 703, 10, 559, 446);
+  canary?.draw(c, 703, 10, 559, 446);
   c.restore();
-  canary.release();
+  canary?.release();
   for (const [x0, y0, x1, y1] of [[703, 0, 800, 0], [0, 442, 0, 396]] as const) {
     const fade = c.createLinearGradient(x0, y0, x1, y1);
     fade.addColorStop(0, '#0b0c10');
@@ -117,11 +118,15 @@ function ShareDialog({ report, onClose }: { report: SolanaReport; onClose: () =>
   }, [report]);
 
   const text = cardText(report);
-  const copy = () =>
-    navigator.clipboard.writeText(text).then(
-      () => setSaid(t('cardCopied')),
-      () => setSaid(`${t('cardCopyFailed')}\n${text}`),
-    );
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setSaid(t('cardCopied'));
+    } catch {
+      // No Clipboard API (insecure origin, in-app webview) or permission denied.
+      setSaid(`${t('cardCopyFailed')}\n${text}`);
+    }
+  };
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="share-title" className="q-dialog">

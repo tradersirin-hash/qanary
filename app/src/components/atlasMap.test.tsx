@@ -1,12 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../copy';
-import { ATLAS, GROUPS, PROGRAMS, protocolsOn } from '../data/atlas';
+import { ATLAS, GROUPS, PROGRAMS, protocolsOn, type Group, type Program } from '../data/atlas';
 import { textOf } from '../testText';
 import { sharedPrograms } from './atlasFacts';
 import { changeKinds, changeText, firstProgram, mapHash, placeOf, programName, shortName, startPlace, wirePath } from './atlasMap';
 import { ProgramHistory } from './ProgramHistory';
+import historySource from './ProgramHistory.tsx?raw';
 import { ProtocolMap } from './ProtocolMap';
+import mapSource from './ProtocolMap.tsx?raw';
 
 describe('names for the map', () => {
   it('leave out the word program and give a staked SOL its token, and stay unique within a protocol', () => {
@@ -83,6 +85,23 @@ describe('what changed on a program', () => {
       expect(text === t('histNothing')).toBe(p.changes !== null && changeKinds(p).length === 0 && !(group?.before && group.signers_changed === null));
     }
     expect(changeText({ ...ATLAS.programs[0], changes: null })).toBe(t('histNew'));
+  });
+
+  it('names new settings of a multisig that kept its signers', () => {
+    const group = ATLAS.groups.find((g) => g.before && g.signers_changed === false && g.threshold !== null)!;
+    const program = { ...ATLAS.programs.find((p) => p.control.group === group.address)!, changes: { redeployed: false, authority: null } } as Program;
+    const after = (change: Partial<Group>) => changeText(program, new Map([[group.address, { ...group, before: { ...group.before!, ...change } } as Group]]));
+    expect(after({})).toBe(t('histNothing'));
+    for (const change of [{ threshold: 99 }, { time_lock_seconds: 99 }, { config_authority_kind: 'single_key' as const }]) {
+      if (Object.entries(change).every(([k, v]) => group[k as keyof Group] === v)) continue;
+      expect(after(change)).toBe(t('histDidSettings'));
+    }
+  });
+
+  it('marks a controller that was inferred, in the history and on the map', () => {
+    const inferred = ATLAS.programs.filter((p) => p.control.evidence === 'inferred');
+    expect(inferred.length).toBeGreaterThan(0);
+    for (const source of [mapSource, historySource]) expect(source).toMatch(/evidence === 'inferred' && ` · \$\{t\('atlasInferred'\)\}`/);
   });
 
   it('is listed with the changed programs first', () => {

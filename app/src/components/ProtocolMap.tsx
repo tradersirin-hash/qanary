@@ -168,7 +168,10 @@ export function ProtocolMap({ place: { protocol, program }, go }: { place: Place
                 {typeName(c)}
                 {isMultisig(c) && ` · ${t('censusOf', { n: c.threshold, total: c.voters })}`}
               </strong>
-              <small>{t('mapControl')}</small>
+              <small>
+                {t('mapControl')}
+                {c.evidence === 'inferred' && ` · ${t('atlasInferred')}`}
+              </small>
             </div>
             <div className="q-actions">
               <WatchButton id={program.id} />

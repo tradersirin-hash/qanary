@@ -200,9 +200,11 @@ function* draw(host){
   const pass=sweep.getContext('2d');
   const particles=[];
   yield;
+  // A browser that hides canvas pixels reads them all as empty: the search for points on the bird has to end there too.
+  let misses=0;
   for(let i=0;i<2550;i++){
     let x=130+rand()*504, y=117+rand()*355;
-    if(!pixels[4*(Math.floor(y)*740+Math.floor(x))] || (x-230)**2+(y-175)**2<280){i--;continue}
+    if(!pixels[4*(Math.floor(y)*740+Math.floor(x))] || (x-230)**2+(y-175)**2<280){if(++misses>200000)break;i--;continue}
     const loose = i%10===0;
     const radius = loose? 6+rand()*11 : 1.4+rand()*3.6;
     const phase=rand()*tau;

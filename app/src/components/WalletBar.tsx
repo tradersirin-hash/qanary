@@ -51,7 +51,7 @@ export function WalletBar({ w, cluster }: { w: WalletState; cluster: Cluster }) 
 
   if (w.account) {
     return (
-      <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-panel p-1">
+      <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-panel p-1" data-connected="">
         <span className="rounded-full bg-caution/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-orange-200 ring-1 ring-inset ring-caution/30">
           {clusterTag(cluster)}
         </span>

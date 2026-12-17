@@ -1146,6 +1146,10 @@
     .q-nav > ul {
       gap: 18px;
     }
+    /* A connected wallet takes more room than its button. */
+    .q-header:has([data-connected]) .q-nav > ul {
+      gap: 12px;
+    }
     .q-nav > ul > li > a,
     .q-more {
       font-size: 14px;
@@ -1262,6 +1266,7 @@
     }
     .q-menu {
       display: grid;
+      flex: none;
       place-items: center;
       width: 44px;
       height: 44px;
@@ -1555,6 +1560,25 @@
     }
     .q-try button {
       min-height: 44px;
+    }
+  }
+  /* Beside a connected wallet the logo is the mark alone: on a phone the menu keeps its full size, and where the page links
+     first stand in a row they stay on the screen. */
+  @media (min-width: 781px) and (max-width: 900px) {
+    .q-header:has([data-connected]) .q-logo span {
+      display: none;
+    }
+    .q-header:has([data-connected]) > .q-wrap {
+      width: 95%;
+    }
+  }
+  @media (max-width: 480px) {
+    .q-header:has([data-connected]) .q-logo span {
+      display: none;
+    }
+    .q-header:has([data-connected]) > .q-wrap {
+      gap: 6px;
+      width: 94%;
     }
   }
   @media (max-width: 390px) {

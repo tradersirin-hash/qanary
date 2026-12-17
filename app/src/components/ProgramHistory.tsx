@@ -66,7 +66,10 @@ export function ProgramHistory() {
         {shown.map((p) => (
           <li key={p.id} className="q-record">
             <RecordName program={p} />
-            <span className="q-token">{typeName(p.control)}</span>
+            <span className="q-token">
+              {typeName(p.control)}
+              {p.control.evidence === 'inferred' && ` · ${t('atlasInferred')}`}
+            </span>
           </li>
         ))}
       </ul>

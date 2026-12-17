@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../copy';
 import { ATLAS, PROGRAMS } from '../data/atlas';
 import { longDate, short } from '../lib/format';
@@ -83,6 +83,15 @@ export function Watch() {
   const list = useWatchlist();
   const [all, setAll] = useState(false);
   const commands = all ? list : list.slice(0, FIRST);
+  const title = useRef<HTMLHeadingElement>(null);
+  const pressed = useRef(false);
+
+  // The row of a pressed button can leave the list: the focus then goes to the list's title instead of <body>.
+  useEffect(() => {
+    if (pressed.current && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    pressed.current = false;
+  }, [list]);
+
   return (
     <Section
       id="watch"
@@ -99,7 +108,9 @@ export function Watch() {
     >
       <div className="q-panel">
         <div className="q-panelhead">
-          <h2 className="q-h2">{t('listSaved')}</h2>
+          <h2 ref={title} tabIndex={-1} className="q-h2 focus:outline-hidden">
+            {t('listSaved')}
+          </h2>
           <span className="q-token">{t('listCount', { n: list.length, max: MAX_WATCHED })}</span>
         </div>
         <div aria-hidden className="q-bar">
@@ -113,7 +124,7 @@ export function Watch() {
             <p className="max-w-md text-sm leading-6 text-fg-muted">{t('listEmptyBody')}</p>
           </div>
         )}
-        <ul>
+        <ul onClick={() => (pressed.current = true)}>
           {list.length > 0
             ? list.map((id) => <Watched key={id} id={id} />)
             : SUGGESTED.map((p) => (
