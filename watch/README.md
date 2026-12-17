@@ -2,7 +2,7 @@
 
 Qanary Watch is a Telegram bot that reads public Solana accounts about once a minute and tells a chat when the authority over a program, a mint, a multisig (Squads v4, Squads v3 or Coral) or a stake pool changes. Every fact it sends ends with its evidence level. It runs as a Cloudflare Worker on the free plan, keeps its state in Cloudflare D1, and is free to use.
 
-Status: version 0.1. It runs as a closed beta. `/watch` and `/follow` work for the admin chat and for chats that open the invite link; no public opening is planned.
+Status: version 0.1. It runs as a closed beta. `/watch` and `/follow` work in the admin chat and in chats that have [access](#access); no public opening is planned.
 
 ## What Watch follows
 
@@ -100,20 +100,38 @@ Watch never writes to the chain and holds no Solana key.
 
 In D1:
 
-- for each chat: its id and type (private, group, supergroup), whether it redeemed the beta invite, and its command counters;
+- for each chat: its id and type (private, group, supergroup), whether it has access to the beta, whether it wants the weekly summary, and its command counters;
+- for a chat whose request for access waits: the request's number and time, and the text it sent after `/request` (at most 100 characters). They are deleted when the request is answered, and after 30 days in any case;
 - the addresses each chat follows, when it started, the protocols it follows them for, and the links between a watched program, mint or stake pool and its multisig;
 - for each followed address: the account bytes Watch compares (with balances and counters zeroed), the slot of the read that found them and the authority;
 - the addresses that a watched multisig, or one behind a listed protocol, signs as (Squads v4 vaults, Squads v3 authorities, the Coral signer), derived from the multisig;
+- each change it alerted about (the address, the kind of change and the time), for 15 days, for the weekly summary;
 - messages waiting to be sent, deleted once sent, and after 24 hours or 5 failed attempts in any case;
+- how many requests for access and alert messages there were in each week, as totals over all chats;
 - counters and settings (the lease of the minute tick, Helius credits used today, the canary's last reading).
 
-Watch does not store names, usernames or message text other than its own queued messages. Its logs hold counts, setting names and error names, never addresses, URLs, tokens or message text.
+Watch does not store names, usernames or message text, other than the text of a waiting request and its own queued messages. Its logs hold counts, setting names and error names, never addresses, URLs, tokens or message text.
 
 ## Deleting your data
 
 - `/unwatch <address>` stops one watch and `/unfollow <protocol>` one protocol; `/unwatch all` and `/stop` delete everything Watch keeps about the chat.
 - Removing the bot from a group, or blocking it in a private chat, deletes the chat's data the same way.
-- Once a day (00:05 UTC) Watch deletes addresses nobody follows, messages older than 24 hours, and chat rows with no watches, no redeemed invite and no command for a day.
+- Once a day (00:05 UTC) Watch deletes addresses nobody follows, messages older than 24 hours, requests for access older than 30 days, recorded changes older than 15 days, and chat rows with no watches, no access, no waiting request and no command for a day.
+
+## Access
+
+While Watch is in its closed beta, a chat gets access in one of two ways:
+
+- **It asks.** `/request <team or protocol>` sends the admin chat the text and the kind of the chat (private or group), and no name. The link `https://t.me/<bot>?start=request` does the same without a text, which the chat can add afterwards, once. A chat has one request at a time. The admin answers with `/approve_<number>` or `/decline_<number>`, which Telegram shows as links, and Watch tells the chat. A request that nobody answers is deleted after 30 days, and the chat can then send a new one.
+- **It opens the invite link** that `/stats` shows the admin.
+
+Access belongs to the chat: a group and a private chat of the same person are two chats. Every other command works without access. `/open` lifts the gate for every chat and `/close` sets it again; a chat with access keeps it.
+
+## The weekly summary
+
+On Mondays from 13:00 UTC (`WEEKLY_UTC_HOUR`) each chat that follows an address gets one message without a sound about the week before, Monday 00:00 to Monday 00:00 UTC: how many addresses it follows, and which kinds of change Watch found at each of them and at the multisigs behind them. It names at most 20 addresses and says how many more there are. A quiet week gets a message too, which says that no change was found. An address counts from the moment the chat began to follow it. `/weekly off` stops the summary and `/weekly on` starts it again. A chat that follows the canary alone gets none.
+
+After the update that brings it, summaries begin with the week that starts next, so that each covers a whole week of reads.
 
 ## Commands
 
@@ -126,15 +144,17 @@ Watch does not store names, usernames or message text other than its own queued 
 | `/unfollow <protocol>` | Stops following a protocol |
 | `/list` | What the chat follows: one line for each protocol, then the addresses it watches by themselves, with key facts and the slot since which Watch has seen no change (that of the read that stored the address, or of the one that found the latest change). A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
 | `/list <protocol>` | The addresses followed for one protocol, with the same facts; `/list <protocol> 2` gives the second part |
+| `/weekly`, `/weekly on`, `/weekly off` | Whether the chat gets the [weekly summary](#the-weekly-summary), which is on at the start |
+| `/request <team or protocol>` | Asks for [access](#access) to the closed beta |
 | `/canary` | The canary's current status |
 | `/stop` | Deletes the chat's watches and data |
 | `/id` | The chat's id |
 | `/help` | What Watch reads, the evidence levels, limits, latency and what it stores |
-| `/start w_<address>`, `/start p_<protocol>`, `/start canary`, `/start beta_<code>` | Deep links (`https://t.me/<bot>?start=p_<protocol>`): watch an address, follow a protocol, watch the canary, or redeem the beta invite |
+| `/start w_<address>`, `/start p_<protocol>`, `/start canary`, `/start list`, `/start request`, `/start beta_<code>` | Deep links (`https://t.me/<bot>?start=p_<protocol>`): watch an address, follow a protocol, watch the canary, show the chat's list, ask for access, or redeem the beta invite |
 
-In a group, `/watch`, `/unwatch`, `/follow`, `/unfollow` and `/stop` need a chat admin (an anonymous admin counts), and `/command@otherbot` is ignored.
+In a group, `/watch`, `/unwatch`, `/follow`, `/unfollow`, `/weekly on`, `/weekly off`, `/request` and `/stop` need a chat admin (an anonymous admin counts), and `/command@otherbot` is ignored.
 
-Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and credits, chats, outbox, the invite link), `/open` and `/close` (the beta gate), `/pause` and `/resume` (ticks read and send nothing while paused).
+Admin chat (`ADMIN_CHAT_ID`): `/stats` (how many chats follow an address, also for a week or longer, the requests and alert messages of this week and the last, subjects by kind, stride, RPC mode and credits, outbox, the invite link), `/requests`, `/approve <number>` and `/decline <number>` (access), `/open` and `/close` (the beta gate), `/pause` and `/resume` (ticks read and send nothing while paused).
 
 ## Limits
 
@@ -145,6 +165,7 @@ Admin chat (`ADMIN_CHAT_ID`): `/stats` (subjects by kind, stride, RPC mode and c
 | Commands per chat | 10 per minute | `COMMANDS_PER_CHAT_PER_MIN` |
 | Addresses in all | 2,000, of them at most 300 wallets | `MAX_SUBJECTS`, `MAX_WALLETS` |
 | New `/watch` and `/follow` reads in all | 300 per UTC day, then "Watch is at capacity today" | `ONBOARDING_PER_DAY` |
+| Requests for access that wait at a time | 200; then Watch takes no new one | `MAX_REQUESTS` |
 | Messages sent per minute | 12, and one per chat | `OUTBOX_PER_TICK` |
 | Webhook request body | 64 KB | `WEBHOOK_MAX_BYTES` |
 
@@ -177,7 +198,7 @@ Every canary message to the channel or to `/watch canary` chats says "devnet" an
 
 ## How a tick spends the free plan
 
-Each minute's tick has at most 45 of the 50 subrequests Cloudflare allows per invocation, counting D1, RPC and Bot API calls alike. In order of priority: the lease and the reads from D1 (1), the canary (1, up to 6 with its history and a second provider's confirmation), the polled addresses (up to `MAX_POLL_CALLS`, 8 by default, plus 2 retries on the public RPC), the chats to tell and the commit (2), the messages (up to 12) and their acknowledgement (1), then retention, the daily webhook check and the self-registration with what is left. An idle tick writes one D1 row and spends one D1 call, one RPC call for the canary, and one per 100 programs, mints or wallets and per 50 multisigs or stake pools it reads.
+Each minute's tick has at most 45 of the 50 subrequests Cloudflare allows per invocation, counting D1, RPC and Bot API calls alike. In order of priority: the lease and the reads from D1 (1), the canary (1, up to 6 with its history and a second provider's confirmation), the polled addresses (up to `MAX_POLL_CALLS`, 8 by default, plus 2 retries on the public RPC), the chats to tell and the commit (2), the messages (up to 12) and their acknowledgement (1), then retention, the daily webhook check, the self-registration and the weekly summaries (2, for 20 chats a tick) with what is left. An idle tick writes one D1 row and spends one D1 call, one RPC call for the canary, and one per 100 programs, mints or wallets and per 50 multisigs or stake pools it reads.
 
 A command is an invocation of its own. A `/follow` spends 5 subrequests with a Helius key and 4 without one, whose credits it would count, and one more in a group: all accounts of a protocol fit one RPC call, and everything it stores goes to D1 in one batch. A second read of an account that the reply lacks is one more, and 12 is the most (when it also upgrades the database schema and both reads fall back to another RPC).
 
@@ -199,7 +220,7 @@ These are the steps to bring Watch up, in order. Nobody needs wrangler on their 
 6. **Deploy.** In `watch/wrangler.toml`, put the id of the database into `database_id` and the `@handle` of step 2 into `CANARY_CHANNEL`. Commit and push to `main`. CI and the Watch deploy workflow run. Until the secrets of step 7 are set, the Worker answers 503 and its tick does nothing.
 7. **Secrets.** In Cloudflare, Workers & Pages, `qanary-watch`, Settings, Variables and Secrets, add `TELEGRAM_BOT_TOKEN`, `HELIUS_API_KEY` and `WEBHOOK_URL` = `https://qanary-watch.<subdomain>.workers.dev/telegram`. Secrets stay in place across deploys.
 8. **Registration.** Within about a minute the Worker calls `getMe`, `setWebhook` (with a secret derived from the bot token, the update kinds `message` and `my_chat_member`, and at most 10 connections), `setMyCommands`, `setMyDescription` and `setMyShortDescription`. `https://qanary-watch.<subdomain>.workers.dev/health` then shows the time of the latest tick.
-9. **Admin and testers.** Send the bot `/id` in a private chat, and add the number it answers as the secret `ADMIN_CHAT_ID`. Send `/stats` for the invite link, then `/watch canary` and `/watch <a public program id>`. Share the invite link with the testers.
+9. **Admin and testers.** Send the bot `/id` in a private chat, and add the number it answers as the secret `ADMIN_CHAT_ID`. Send `/stats` for the invite link, then `/watch canary` and `/watch <a public program id>`. Share the invite link with the testers, or let them send `/request` and answer it.
 
 For 48 hours after the launch, watch the Worker's Cron Events and CPU time, and the D1 and Helius usage, and adjust `MAX_POLL_CALLS` from what `/stats` shows. Raise it toward 13 when CPU p99 stays under 5 ms; lower it above 7 ms.
 
@@ -209,7 +230,7 @@ If the bot token ever leaks, revoke it in BotFather and set the new one as `TELE
 
 Secrets (Cloudflare dashboard): `TELEGRAM_BOT_TOKEN` and `WEBHOOK_URL` (both required), `HELIUS_API_KEY` (optional), `ADMIN_CHAT_ID` (optional until `/id` gives it), `TELEGRAM_WEBHOOK_SECRET` (optional; replaces the secret derived from the token).
 
-Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_TOPIC`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the topic of a group's alerts (`ALERT_TOPICS`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. `app/src/data/follow.json` gives the site the default of `MAX_WATCHES_PER_CHAT` in `src/config.mjs`; another value set here changes the bot and not the site. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
+Variables (`wrangler.toml`): the links (`SCAN_BASE`, `BOUNTY_PAGE`), the public RPCs (`MAINNET_PUBLIC_RPC`, `MAINNET_PUBLIC_RPC_2`, `DEVNET_PUBLIC_RPC`), the canary (`CANARY_CHANNEL`, `CANARY_TOPIC`, `CANARY_CLUSTERS`, `CANARY_HISTORY_EVERY_MIN`, `CHANNEL_DAILY_UTC_HOUR`), the topic of a group's alerts (`ALERT_TOPICS`), the hour of the weekly summary (`WEEKLY_UTC_HOUR`), the read rate (`MAX_POLL_CALLS`, `DAILY_CREDIT_CAP`) and the limits above. `app/src/data/follow.json` gives the site the default of `MAX_WATCHES_PER_CHAT` in `src/config.mjs`; another value set here changes the bot and not the site. While `CANARY_CHANNEL` is the placeholder, Watch posts nothing to a channel.
 
 In a group with topics, Watch answers a command in the topic where it was sent. The daily canary line goes to `CANARY_TOPIC`, and alerts go to the topic that `ALERT_TOPICS` names for the group (`<group id>:<topic>`). Both take the number at the end of the topic's link. Without them, or when the topic was deleted or closed, the message goes to the General topic. `CANARY_TOPIC` needs `CANARY_CHANNEL` to be a `@handle`, because a group's id is also where its alerts go.
 
@@ -237,10 +258,11 @@ The tests run the Worker against a D1 shim on `node:sqlite`, recorded public RPC
 | `src/rpc.mjs` | Helius and public RPC endpoints, fallback and credits |
 | `src/store.mjs` | The D1 schema, the lease, queries and retention |
 | `src/telegram.mjs` | The webhook, its secret and the Bot API |
-| `src/commands.mjs` | Commands, limits and the beta gate |
+| `src/commands.mjs` | Commands, limits, the beta gate and requests for access |
 | `src/resolve.mjs` | What `/watch` finds at an address, and `/follow` at those of a protocol |
 | `src/poll.mjs`, `src/detectors.mjs` | Reading followed addresses and comparing them |
 | `src/canary.mjs` | The devnet canary |
+| `src/weekly.mjs` | The weekly summary |
 | `src/messages.mjs`, `src/outbox.mjs` | Message texts, digests and sending |
 | `src/protocolUse.mjs` | How many protocols of the dated census list use each program (generated) |
 | `src/followList.mjs` | The programs, stake pools and multisigs of each protocol for `/follow` (generated) |

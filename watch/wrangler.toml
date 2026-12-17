@@ -42,6 +42,10 @@ MAX_WALLETS_PER_CHAT = "5"
 ADDS_PER_CHAT_PER_DAY = "30"
 COMMANDS_PER_CHAT_PER_MIN = "10"
 ONBOARDING_PER_DAY = "300"
+# Requests for access (/request) that can wait for an answer at once.
+MAX_REQUESTS = "200"
 OUTBOX_PER_TICK = "12"
 CANARY_HISTORY_EVERY_MIN = "10"
 CHANNEL_DAILY_UTC_HOUR = "12"
+# On Mondays, from this hour on, each chat gets its summary of the week before.
+WEEKLY_UTC_HOUR = "13"

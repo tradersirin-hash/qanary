@@ -26,28 +26,28 @@ const vaults = () => [VAULT0, VAULT1].map((address, i) => ({ address, level: 've
 const meta = (db) => Object.fromEntries(db.peek('SELECT k, v FROM meta').map((r) => [r.k, r.v]));
 const count = (db, table) => db.peek(`SELECT COUNT(*) AS n FROM ${table}`)[0].n;
 
-const INDEXES = ['controllers_due', 'controllers_multisig', 'follows_to', 'outbox_due', 'subjects_authority', 'subjects_bucket', 'subjects_wallet_due', 'watches_subject'];
+const INDEXES = ['changes_subject', 'controllers_due', 'controllers_multisig', 'follows_to', 'outbox_due', 'subjects_authority', 'subjects_bucket', 'subjects_wallet_due', 'watches_subject'];
 const indexes = (db) => db.peek("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name").map((r) => r.name);
 /** Runs statements in one batch, for a database at an older schema that today's functions would not write to. */
 const exec = (db, ...rows) => db.batch(rows.map(([sql, ...params]) => db.prepare(sql).bind(...params)));
 
 describe('migrations', () => {
-  it('create every table on an empty database and record schema_version 4', async () => {
+  it('create every table on an empty database and record schema_version 5', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db), true);
     const tables = db.peek("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name);
-    assert.deepEqual(tables, ['chats', 'controllers', 'fanout', 'follows', 'meta', 'outbox', 'subjects', 'watches']);
+    assert.deepEqual(tables, ['changes', 'chats', 'controllers', 'fanout', 'follows', 'meta', 'outbox', 'subjects', 'watches', 'week_counts']);
     assert.deepEqual(indexes(db), INDEXES);
     assert.ok(db.peek('PRAGMA table_info(controllers)').some((c) => c.name === 'multisig_kind'));
     const m = meta(db);
-    assert.equal(m.schema_version, '4');
-    assert.equal(store.SCHEMA_VERSION, 4);
+    assert.equal(m.schema_version, '5');
+    assert.equal(store.SCHEMA_VERSION, 5);
     assert.equal(m.lease, '0');
     assert.equal(m.open, '0');
     assert.equal(m.count_head, '0');
   });
 
-  it('take a version 1 database to version 4 and keep every row, with its vaults marked as Squads v4', async () => {
+  it('take a version 1 database to version 5 and keep every row, with its vaults marked as Squads v4', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db, { to: 1 }), true);
     assert.equal(meta(db).schema_version, '1');
@@ -69,7 +69,7 @@ describe('migrations', () => {
     const before = db.peek('SELECT * FROM subjects ORDER BY address');
 
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '4');
+    assert.equal(meta(db).schema_version, '5');
     assert.deepEqual(db.peek('SELECT * FROM subjects ORDER BY address'), before, 'every subject row, column for column');
     assert.deepEqual(indexes(db), INDEXES);
     assert.deepEqual(db.peek('SELECT address, multisig_kind FROM controllers ORDER BY vault_index'), [
@@ -89,7 +89,7 @@ describe('migrations', () => {
     assert.equal(await store.migrate(db), false, 'nothing to do the second time');
   });
 
-  it('take a version 2 database to version 4 and keep every row; only then does it admit a stake pool', async () => {
+  it('take a version 2 database to version 5 and keep every row; only then does it admit a stake pool', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db, { to: 2 }), true);
     const subject = (address, kind, slice, authority = null) => ['INSERT INTO subjects (address, kind, poll_address, slice, bucket, fp, slot, misses, authority, act_cursor, act_checked_at, created_at) VALUES (?1, ?2, ?1, ?3, 9, ?4, 91, 1, ?5, NULL, 4, ?6)', address, kind, slice, `fp-${kind}`, authority, NOW];
@@ -110,7 +110,7 @@ describe('migrations', () => {
 
     assert.equal((await store.beginTick(db, { now: NOW, buckets: [9] })).stale, true);
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '4');
+    assert.equal(meta(db).schema_version, '5');
     assert.deepEqual(tables(), before, 'every row, column for column');
     assert.deepEqual(db.peek('SELECT * FROM watches'), [{ chat_id: 1, subject: PROGRAM, source: '', created_at: NOW }]);
     assert.deepEqual(indexes(db), INDEXES);
@@ -120,7 +120,7 @@ describe('migrations', () => {
     assert.equal(await store.migrate(db), false);
   });
 
-  it('take a version 3 database to version 4 and keep every row as a watch of the chat itself', async () => {
+  it('take a version 3 database to version 5 and keep every row as a watch of the chat itself', async () => {
     const db = createD1();
     assert.equal(await store.migrate(db, { to: 3 }), true);
     const rows = [
@@ -134,7 +134,7 @@ describe('migrations', () => {
     await assert.rejects(store.commandContext(db, { chatId: 1, type: 'private', now: NOW }), (e) => store.isSchemaBehind(e), 'a command that comes before the tick finds no source column');
 
     const ctx = await store.withSchema(db, () => store.commandContext(db, { chatId: 1, type: 'private', now: NOW }));
-    assert.deepEqual([ctx.count, ctx.watchCount, ctx.meta.schema_version], [1, 1, '4'], 'the failed batch left nothing, so the command counts once');
+    assert.deepEqual([ctx.count, ctx.watchCount, ctx.meta.schema_version], [1, 1, '5'], 'the failed batch left nothing, so the command counts once');
     assert.deepEqual(
       db.peek('SELECT chat_id, subject, source, created_at FROM watches ORDER BY created_at'),
       rows.map(([chat_id, s, created_at]) => ({ chat_id, subject: s, source: '', created_at })),
@@ -145,6 +145,16 @@ describe('migrations', () => {
     await exec(db, ["INSERT INTO watches (chat_id, subject, source, created_at) VALUES (1, ?1, 'proto-a', ?2)", PROGRAM, NOW]);
     assert.deepEqual(await store.removeWatch(db, 1, PROGRAM), { removed: true, sources: ['proto-a'] });
     assert.equal(await store.migrate(db), false);
+  });
+
+  it('take a version 4 database to version 5: a chat keeps its access, has no request, and gets the weekly summary', async () => {
+    const db = createD1();
+    await store.migrate(db, { to: 4 });
+    await exec(db, ["INSERT INTO chats (chat_id, type, beta, created_at) VALUES (1, 'private', 1, ?1)", NOW]);
+    assert.equal(await store.migrate(db), true);
+    const ctx = await store.commandContext(db, { chatId: 1, type: 'private', now: NOW });
+    assert.deepEqual(ctx.chat, { beta: 1, add_day: 0, add_count: 0, asked_no: null, asked_at: null, asked_for: null, weekly: 1 });
+    assert.equal(meta(db).asked_seq, '0');
   });
 
   it('let a second invocation lose the race quietly: the version read after a failed batch decides', async () => {
@@ -183,7 +193,7 @@ describe('migrations', () => {
     const r = await store.beginTick(db, { now: NOW, buckets: [] });
     assert.deepEqual([r.leased, r.stale, r.outboxDue], [true, true, []], 'it claims no message: the tick migrates and sends nothing');
     assert.equal(await store.migrate(db), true);
-    assert.equal(meta(db).schema_version, '4');
+    assert.equal(meta(db).schema_version, '5');
     const next = await store.beginTick(db, { now: NOW + 60000, buckets: [] });
     assert.deepEqual([next.stale, next.outboxDue.map((m) => m.text)], [false, ['waiting']]);
   });
@@ -956,7 +966,7 @@ describe('following a protocol', () => {
     assert.deepEqual(await listed('proto-a'), [p.addresses('proto-a').sort(), [V4.address, V3.address].sort()]);
     assert.deepEqual(await listed('proto-b'), [p.addresses('proto-b').sort(), [V4.address, CORAL.address].sort()]);
     assert.deepEqual(await listed(), [[p.at('onlyB')], [CORAL.address]]);
-    const stats = await store.statsSnapshot(db);
+    const stats = await store.statsSnapshot(db, NOW);
     assert.deepEqual([stats.watches, stats.follows], [1, 2]);
   });
 
@@ -1010,6 +1020,60 @@ describe('retention', () => {
     assert.deepEqual(db.peek('SELECT chat_id FROM chats'), [{ chat_id: 1 }]);
     assert.equal(meta(db).count_head, '1');
     assert.equal(meta(db).retention_day, String(store.dayOf(NOW)));
+  });
+});
+
+describe('requests for access', () => {
+  const asked = (db) => db.peek('SELECT chat_id, beta, asked_no, asked_for FROM chats ORDER BY chat_id');
+  const ask = async (db, chatId, text = null, at = NOW, maxPending = 10) => {
+    createChat(db, chatId);
+    return store.askAccess(db, chatId, { text, maxPending, now: at });
+  };
+
+  it('number each request once, and keep the text a chat sent with it or after it', async () => {
+    const db = await freshDb();
+    assert.deepEqual(await ask(db, 1), { no: 1, added: true });
+    assert.deepEqual(await ask(db, 2, 'Team B'), { no: 2, added: true });
+    assert.deepEqual(await ask(db, 1, 'Team A'), { no: 1, added: false });
+    assert.deepEqual(await ask(db, 1, 'Team C'), { no: 1, added: false });
+    assert.deepEqual(asked(db), [{ chat_id: 1, beta: 0, asked_no: 1, asked_for: 'Team A' }, { chat_id: 2, beta: 0, asked_no: 2, asked_for: 'Team B' }]);
+    assert.equal(meta(db).asked_seq, '2');
+    assert.deepEqual(db.peek('SELECT week, k, n FROM week_counts'), [{ week: store.weekOf(NOW), k: 'asked', n: 2 }]);
+  });
+
+  it('take no new one while as many wait as may', async () => {
+    const db = await freshDb();
+    await ask(db, 1, null, NOW, 1);
+    assert.deepEqual(await ask(db, 2, 'Team B', NOW, 1), { no: null, added: false });
+    assert.deepEqual(asked(db)[1], { chat_id: 2, beta: 0, asked_no: null, asked_for: null });
+    assert.equal(meta(db).asked_seq, '1');
+    assert.deepEqual(await ask(db, 1, 'Team A', NOW, 1), { no: 1, added: false }, 'one that waits still takes its text');
+  });
+
+  it('leave nothing of an answered request but the count and the message to the chat', async () => {
+    const db = await freshDb();
+    await ask(db, 1, 'Team A');
+    await ask(db, 2, 'Team B');
+    await store.answerRequest(db, { no: 1, chatId: 1, approve: true, text: 'yes', now: NOW });
+    await store.answerRequest(db, { no: 2, chatId: 2, approve: false, text: 'no', now: NOW });
+    assert.deepEqual(asked(db), [1, 2].map((chat_id) => ({ chat_id, beta: chat_id === 1 ? 1 : 0, asked_no: null, asked_for: null })));
+    assert.deepEqual(db.peek('SELECT chat_id, text FROM outbox ORDER BY id'), [{ chat_id: 1, text: 'yes' }, { chat_id: 2, text: 'no' }]);
+    assert.deepEqual(await store.waitingRequests(db, 5), { requests: [], total: 0 });
+    const { use } = await store.statsSnapshot(db, NOW + 7 * 86400000);
+    assert.deepEqual([use.thisWeek, use.lastWeek], [{}, { asked: 2, approved: 1, declined: 1 }]);
+  });
+
+  it('end with the invite, move with the chat, and go after 30 days, while a chat that waits is kept', async () => {
+    const db = await freshDb();
+    for (const chat of [1, 2, 3]) await ask(db, chat, `Team ${chat}`);
+    await store.redeemBeta(db, 1, 'private', NOW);
+    await store.setWeekly(db, 2, false);
+    await store.moveChat(db, 2, -1002);
+    await store.runRetention(db, NOW + 29 * 86400000);
+    assert.deepEqual(asked(db).map((r) => [r.chat_id, r.asked_no]), [[-1002, 2], [1, null], [3, 3]]);
+    assert.equal(db.peek('SELECT weekly FROM chats WHERE chat_id = -1002')[0].weekly, 0);
+    await store.runRetention(db, NOW + 31 * 86400000);
+    assert.deepEqual(asked(db).map((r) => r.chat_id), [1], 'the chat with access stays');
   });
 });
 

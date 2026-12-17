@@ -172,6 +172,48 @@ export const EVENTS = {
 
 const CANARY_STATE = { status: 'alive', slot: 420000500, tripped: false, balance: '1250000000', baseline: '1000000000', pd_slot: 410000000 };
 
+const ASKED_AT = Date.UTC(2026, 10, 20, 12);
+
+/** Every text of messages.REQUEST_TEXT and the admin's notice. */
+function requestSamples() {
+  const t = m.REQUEST_TEXT;
+  const request = (asked_no, type, asked_for) => ({ asked_no, asked_at: ASKED_AT, type, asked_for });
+  return {
+    'request.sent': t.sent('Team <A> & Co'),
+    'request.sentBare': t.sent(null),
+    'request.noted': t.noted('Team A'),
+    'request.waiting': t.waiting({ since: ASKED_AT, text: 'Team A' }),
+    'request.waitingBare': t.waiting({ since: ASKED_AT, text: null }),
+    'request.hasAccess': t.hasAccess(),
+    'request.full': t.full(),
+    'request.approved': t.approved(),
+    'request.approvedProtocol': t.approved({ slug: 'proto-a', name: 'Proto A & Co', addresses: [1, 2, 3] }),
+    'request.declined': t.declined(),
+    'request.unknown': t.unknown(12),
+    'request.unknownBare': t.unknown(null),
+    'request.answered': t.answered(12, true),
+    'request.answeredNo': t.answered(12, false),
+    'request.list': t.list({ requests: [request(3, 'private', 'Team <A> & Co'), request(4, 'supergroup', null)], total: 5 }),
+    'request.listEmpty': t.list({ requests: [], total: 0 }),
+    'notice.access_request': m.adminNotice({ code: 'access_request', no: 12, type: 'private', text: 'Team <A> & Co' }),
+    'notice.access_requestBare': m.adminNotice({ code: 'access_request', no: 13, type: 'supergroup', text: null }),
+  };
+}
+
+/** The weekly summary of a quiet week, of one with changes, and of one with more addresses than it names. */
+function weeklySamples() {
+  const week = { from: Date.UTC(2026, 10, 16), to: Date.UTC(2026, 10, 23) - 1 };
+  return {
+    'weekly.quiet': m.weeklySummary({ ...week, addresses: 1, changes: [] }),
+    'weekly.changes': m.weeklySummary({
+      ...week,
+      addresses: 14,
+      changes: [{ subject: A.program, type: 'program_redeployed', n: 2 }, { subject: A.multisig, type: 'squads_changed', n: 1 }, { subject: A.program, type: 'upgrade_authority_changed', n: 1 }],
+    }),
+    'weekly.many': m.weeklySummary({ ...week, addresses: 60, changes: Array.from({ length: 23 }, (_, i) => ({ subject: addr(`weekly-${i}`), type: 'program_redeployed', n: 1 })) }),
+  };
+}
+
 /** Every text of messages.FOLLOW_TEXT, in the singular and the plural where it has both. */
 function followSamples() {
   const t = m.FOLLOW_TEXT;
@@ -341,12 +383,16 @@ export function renderAll() {
   );
 
   out.help = m.helpReply(DEFAULT_LIMITS);
-  for (const [name, fn] of Object.entries(m.REPLIES)) out[`reply.${name}`] = fn(name === 'id' ? -1001234567890 : name === 'welcome' ? false : name.startsWith('limit') ? 20 : A.program, 100);
+  for (const [name, fn] of Object.entries(m.REPLIES)) out[`reply.${name}`] = fn(name === 'id' ? -1001234567890 : name === 'welcome' ? false : name === 'closedBeta' ? 'proto-a' : name.startsWith('limit') ? 20 : A.program, 100);
   out['reply.welcomeOpen'] = m.REPLIES.welcome(true);
+  out['reply.closedBetaPlain'] = m.REPLIES.closedBeta();
+  out['reply.weeklyOff'] = m.REPLIES.weekly(false);
+  Object.assign(out, requestSamples(), weeklySamples());
   out['reply.removedCanary'] = m.REPLIES.removed('canary');
   Object.assign(out, followSamples());
   out.stats = m.statsReply(
     {
+      use: { waiting: 2, following: 5, kept: 3, quiet: 1, thisWeek: { asked: 2, alerts: 14 }, lastWeek: { asked: 4, approved: 3, declined: 1, alerts: 9 } },
       subjects: { program: 12, mint: 30, squads_v4: 2, squads_v3: 1, coral_multisig: 1, stake_pool: 3, wallet: 4 },
       chats: 9,
       betaChats: 6,

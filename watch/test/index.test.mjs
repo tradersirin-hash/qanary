@@ -467,6 +467,35 @@ describe('ticks end to end', () => {
     assert.equal(w.meta().retention_day, String(store.dayOf(early)));
   });
 
+  it('asks the admin for access with one message, and the approval reaches the chat', async () => {
+    const w = world();
+    await w.tick(T0);
+    await w.send('/start request', { chatId: 600 });
+    assert.equal((await w.tick(T0 + MIN)).sent, 1);
+    assert.deepEqual([w.sent[0].chat_id, w.sent[0].text.split('\n')[0]], [ADMIN_CHAT, '<b>Request for access 1</b>']);
+    await w.send('/approve_1');
+    await w.tick(T0 + 2 * MIN);
+    assert.deepEqual([w.sent[1].chat_id, w.sent[1].text.split('\n')[0]], [600, '<b>This chat has access to Qanary Watch</b>']);
+    assert.match((await w.send(`/watch ${PROGRAM}`, { chatId: 600 })).text, /^<b>Now watching<\/b> program/);
+  });
+
+  it('sends the summary of a whole week on the Monday after it, once, without a sound, with the changes it alerted about', async () => {
+    const w = await watching();
+    await w.tick(T0);
+    const monday = store.weekStart(store.weekOf(T0) + 1);
+    changeThreshold(w);
+    await w.tick(monday + MIN);
+    assert.equal(w.sent.length, 2, 'the two alerts');
+    assert.equal(w.db.peek("SELECT n FROM week_counts WHERE k = 'alerts'")[0].n, 2);
+    const due = monday + 7 * DAY + 13 * 60 * MIN;
+    assert.equal((await w.tick(due - MIN)).weekly, 0);
+    assert.equal((await w.tick(due)).weekly, 2);
+    assert.equal((await w.tick(due + MIN)).weekly, 0);
+    const summaries = w.sent.slice(2);
+    assert.deepEqual(summaries.map((s) => [s.chat_id, s.disable_notification]), [[501, true], [502, true]]);
+    for (const s of summaries) assert.ok(s.text.includes(`<code>${MULTISIG}</code>: Squads multisig changed (verified on-chain)`), s.text);
+  });
+
   it('posts the daily canary line to the channel silently, and nothing else there', async () => {
     const w = world({ env: { CANARY_CHANNEL: CHANNEL, CANARY_TOPIC: '7' } });
     const noon = Date.UTC(2026, 10, 20, 12, 1, 0);
@@ -615,6 +644,7 @@ describe('the subrequest budget', () => {
     const programDataAddress = addressOf(DEV, 'bounty_program_data');
     const pd = decodeProgramData(w.devnet.accounts.get(programDataAddress).bytes);
     await store.setMeta(w.db, {
+      weekly_from: '1',
       canary: { status: 'alive', posted_status: 'alive', admin_status: 'alive', pending: [], missing_strikes: 0, read_failures: 0, unconfirmed: 0, unconfirmed_notified: false, program_data: programDataAddress, pd_slot: String(pd.deploySlot), pd_authority: pd.authority, history_started: true, sig_cursor: HISTORY.signatures.at(-1).signature, slot: 522019000 },
     });
     for (const c of [w.devnet, w.devnetConfirm]) c.accounts.set(CANARY.honeypot, { ...c.accounts.get(CANARY.honeypot), lamports: 299990000 });
@@ -631,6 +661,7 @@ describe('the subrequest budget', () => {
     assert.equal(t.sent, 12);
     assert.equal(t.retention, true);
     assert.equal(t.registered, true);
+    assert.equal(t.weekly, 0, 'the weekly summaries wait for a tick with room left');
     assert.ok(t.events >= 3, 'the mint, the program and the canary');
     assert.equal(w.db.peek('SELECT authority FROM subjects WHERE address = ?1', busyProgram)[0].authority, newPda, 'the changes were committed, not deferred');
   });

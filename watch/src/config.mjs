@@ -24,9 +24,11 @@ const LIMITS = Object.freeze({
   addsPerChatPerDay: ['ADDS_PER_CHAT_PER_DAY', 30, 1, 10000],
   commandsPerChatPerMin: ['COMMANDS_PER_CHAT_PER_MIN', 10, 1, 1000],
   onboardingPerDay: ['ONBOARDING_PER_DAY', 300, 0, 100000],
+  maxRequests: ['MAX_REQUESTS', 200, 0, 100000],
   outboxPerTick: ['OUTBOX_PER_TICK', 12, 1, 40],
   canaryHistoryEveryMin: ['CANARY_HISTORY_EVERY_MIN', 10, 1, 1440],
   channelDailyUtcHour: ['CHANNEL_DAILY_UTC_HOUR', 12, 0, 23],
+  weeklyUtcHour: ['WEEKLY_UTC_HOUR', 13, 0, 23],
   webhookMaxBytes: ['WEBHOOK_MAX_BYTES', 65536, 1024, 1048576],
 });
 

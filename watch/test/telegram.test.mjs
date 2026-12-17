@@ -160,6 +160,7 @@ describe('parseUpdate', () => {
       topicId: null,
       command: 'watch',
       args: [ADDRESS],
+      rest: ADDRESS,
       addressed: false,
       target: null,
     });

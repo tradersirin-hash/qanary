@@ -1,18 +1,21 @@
 // Commands, answered in the webhook's response body. Every command is idempotent (Telegram may deliver an update
 // twice) and counted against the chat's per-minute limit; /watch and /follow also count against the chat's and Watch's
-// daily limits. While meta.open is not '1', those two work for the admin chat and for chats that redeemed the invite.
+// daily limits. While meta.open is not '1', those two work for the admin chat and for chats with access: those that redeemed
+// the invite, and those whose /request the admin approved.
 
 import { PLUMBING } from '../../app/src/lib/authority/constants.mjs';
 import { isAddress, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
 import { FOLLOW_LIST } from './followList.mjs';
 import * as store from './store.mjs';
-import { baselineReply, canaryStatusReply, FOLLOW_TEXT, helpReply, listReply, refusalReply, REPLIES, statsReply } from './messages.mjs';
+import { adminNotice, baselineReply, canaryStatusReply, FOLLOW_TEXT, helpReply, listReply, refusalReply, REPLIES, REQUEST_TEXT, statsReply } from './messages.mjs';
 import { betaCode, parseUpdate, replyInBody, secretMatches } from './telegram.mjs';
 
 const GROUP_TYPES = new Set(['group', 'supergroup']);
 const CHAT_ADMIN = new Set(['creator', 'administrator']);
-const USER_COMMANDS = new Set(['start', 'help', 'watch', 'unwatch', 'follow', 'unfollow', 'list', 'canary', 'stop', 'id']);
-const ADMIN_COMMANDS = new Set(['stats', 'open', 'close', 'pause', 'resume']);
+const USER_COMMANDS = new Set(['start', 'help', 'watch', 'unwatch', 'follow', 'unfollow', 'list', 'weekly', 'request', 'canary', 'stop', 'id']);
+const ADMIN_COMMANDS = new Set(['stats', 'requests', 'approve', 'decline', 'open', 'close', 'pause', 'resume']);
+/** /approve_12 and /decline_12, which Telegram turns into links that send them. */
+const ANSWER = /^(approve|decline)_(\d{1,9})$/;
 /** Deep-link payloads are at most 64 characters; Watch's are at most 46 ("w_" and a 44-character address). */
 const MAX_PAYLOAD = 46;
 const BETA_PAYLOAD = /^beta_([0-9a-f]{16})$/;
@@ -20,6 +23,11 @@ const WATCH_PAYLOAD = /^w_([1-9A-HJ-NP-Za-km-z]{32,44})$/;
 const FOLLOW_PAYLOAD = /^p_([a-z0-9-]{1,44})$/;
 /** A protocol's slug: also one that has left the list, so a chat can still send /unfollow for it. */
 const SLUG = /^[a-z0-9-]{1,44}$/;
+
+/** How many requests /requests shows, and how many can wait before a new one is no longer a message of its own. */
+const REQUESTS_SHOWN = 20;
+/** How much of the text after /request is kept. */
+const MAX_REQUEST_TEXT = 100;
 
 /** An address Watch can follow: base58 of 32 bytes, not a small-order point, not a runtime or token program. */
 export const followable = (a) => isAddress(a) && !SMALL_ORDER.has(a) && !PLUMBING.has(a);
@@ -83,9 +91,11 @@ export async function handleUpdate(update, deps) {
  * - decodeFingerprint(kind, fp): detectors.decodeFingerprint, for /list (without it /list shows "not read");
  * - links: { scanBase, bountyPage } (defaults: messages.LINKS); log(code, data).
  */
-export async function handleCommand(cmd, deps) {
+export async function handleCommand(sent, deps) {
   const { db, config, now, list = FOLLOW_LIST } = deps;
-  const isAdmin = config.adminChatId !== null && config.adminChatId !== undefined && cmd.chatId === config.adminChatId;
+  const isAdmin = config.adminChatId !== null && config.adminChatId !== undefined && sent.chatId === config.adminChatId;
+  const answer = isAdmin ? ANSWER.exec(sent.command) : null;
+  const cmd = answer ? { ...sent, command: answer[1], args: [answer[2]] } : sent;
   const isGroup = GROUP_TYPES.has(cmd.chatType);
   const known = USER_COMMANDS.has(cmd.command) || (isAdmin && ADMIN_COMMANDS.has(cmd.command));
   // In a group, a plain /cmd may be meant for another bot; answer it only when it is Watch's or addressed to Watch.
@@ -121,6 +131,10 @@ export async function handleCommand(cmd, deps) {
       return unwatch(env, 'all');
     case 'list':
       return showList(env);
+    case 'weekly':
+      return weekly(env, cmd.args[0]);
+    case 'request':
+      return request(env, cmd.rest);
     case 'canary':
       return reply(canaryStatusReply(parseJson(ctx.meta.canary ?? 'null'), {}, deps.links));
     case 'id':
@@ -142,8 +156,10 @@ async function start(env) {
   const { cmd, deps, ctx, reply } = env;
   const payload = cmd.args[0];
   const open = ctx.meta.open === '1';
-  if (!payload || payload.length > MAX_PAYLOAD) return reply(REPLIES.welcome(open || env.isAdmin || ctx.chat?.beta === 1));
+  if (!payload || payload.length > MAX_PAYLOAD) return reply(REPLIES.welcome(hasAccess(env)));
   if (payload === 'canary') return watch(env, 'canary');
+  if (payload === 'request') return request(env, '');
+  if (payload === 'list') return showList({ ...env, cmd: { ...cmd, args: [] } });
   const w = WATCH_PAYLOAD.exec(payload);
   if (w) return watch(env, w[1]);
   const p = FOLLOW_PAYLOAD.exec(payload);
@@ -155,7 +171,42 @@ async function start(env) {
     await store.redeemBeta(deps.db, cmd.chatId, cmd.chatType, deps.now);
     return reply(REPLIES.inviteAccepted());
   }
-  return reply(REPLIES.welcome(open || env.isAdmin || ctx.chat?.beta === 1));
+  return reply(REPLIES.welcome(hasAccess(env)));
+}
+
+/** Whether the chat may use /watch and /follow now. */
+const hasAccess = ({ ctx, isAdmin }) => ctx.meta.open === '1' || isAdmin || ctx.chat?.beta === 1;
+
+/**
+ * /request [text]: asks the admin for access to the closed beta. The request waits until the admin answers it, and the text,
+ * which a chat can send once, with it or after it, is kept as long. The admin chat hears of both, unless REQUESTS_SHOWN
+ * requests wait already: the rest are in /requests.
+ */
+async function request(env, rest) {
+  const { cmd, deps, ctx, reply } = env;
+  const { db, config, now } = deps;
+  if (hasAccess(env)) return reply(REQUEST_TEXT.hasAccess());
+  if (!(await canChange(env))) return reply(REPLIES.groupAdmin());
+  const text = [...(rest ?? '').replace(/\s+/g, ' ').trim()].slice(0, MAX_REQUEST_TEXT).join('') || null;
+  const { asked_no: waiting = null, asked_for: saved = null, asked_at: since } = ctx.chat ?? {};
+  if (waiting !== null && (saved !== null || text === null)) return reply(REQUEST_TEXT.waiting({ since, text: saved }));
+  const { no, added } = await store.askAccess(db, cmd.chatId, { text, maxPending: config.limits.maxRequests, now });
+  if (no === null) return reply(REQUEST_TEXT.full());
+  if (config.adminChatId !== null) {
+    const { total } = await store.waitingRequests(db, 0);
+    if (total <= REQUESTS_SHOWN) await store.enqueue(db, [{ chatId: config.adminChatId, text: adminNotice({ code: 'access_request', no, type: cmd.chatType, text }, deps.links) }], now);
+  }
+  return reply(added ? REQUEST_TEXT.sent(text) : REQUEST_TEXT.noted(text));
+}
+
+/** /weekly [on|off]: the summary each chat with an address gets on Mondays (weekly.mjs). */
+async function weekly(env, arg) {
+  const { cmd, deps, ctx, reply } = env;
+  const wanted = { on: true, off: false }[(arg ?? '').toLowerCase()];
+  if (wanted === undefined) return reply(REPLIES.weekly(ctx.chat?.weekly !== 0));
+  if (!(await canChange(env))) return reply(REPLIES.groupAdmin());
+  await store.setWeekly(deps.db, cmd.chatId, wanted);
+  return reply(REPLIES.weekly(wanted));
 }
 
 /** In a group, changes need a chat admin: an anonymous admin (sender_chat is the group) or getChatMember. */
@@ -169,11 +220,11 @@ async function canChange(env) {
 }
 
 /** The reply when this chat may not add anything now, or null: Watch is paused, its beta is closed to this chat, or the
- *  sender is not an admin of the group. */
-async function gate(env) {
-  const { ctx, isAdmin } = env;
+ *  sender is not an admin of the group. `protocol`: the slug the chat wanted to follow. */
+async function gate(env, protocol = null) {
+  const { ctx } = env;
   if (ctx.meta.paused === '1') return REPLIES.paused();
-  if (ctx.meta.open !== '1' && !isAdmin && ctx.chat?.beta !== 1) return REPLIES.closedBeta();
+  if (!hasAccess(env)) return ctx.chat?.asked_no ? REQUEST_TEXT.waiting({ since: ctx.chat.asked_at, text: ctx.chat.asked_for }) : REPLIES.closedBeta(protocol);
   return (await canChange(env)) ? null : REPLIES.groupAdmin();
 }
 
@@ -267,7 +318,7 @@ async function follow(env, arg) {
   }
   const protocol = protocolOf(list, arg);
   if (!protocol) return reply(FOLLOW_TEXT.unknown());
-  const refused = await gate(env);
+  const refused = await gate(env, protocol.slug);
   if (refused) return reply(refused);
 
   // The room is counted with every listed address; the store counts again with those the read leaves.
@@ -358,9 +409,21 @@ async function admin(env) {
   if (!(await canChange(env))) return reply(REPLIES.unknown());
   switch (cmd.command) {
     case 'stats': {
-      const snapshot = await store.statsSnapshot(db);
+      const snapshot = await store.statsSnapshot(db, deps.now);
       const link = await inviteLink(config.botToken, deps.botUsername ?? snapshot.meta.bot_username ?? null);
       return reply(statsReply(snapshot, { inviteLink: link, limits: config.limits }));
+    }
+    case 'requests':
+      return reply(REQUEST_TEXT.list(await store.waitingRequests(db, REQUESTS_SHOWN)));
+    case 'approve':
+    case 'decline': {
+      const no = /^\d{1,9}$/.test(cmd.args[0] ?? '') ? Number(cmd.args[0]) : null;
+      const asked = no === null ? null : await store.requestByNumber(db, no);
+      if (!asked) return reply(REQUEST_TEXT.unknown(no));
+      const approve = cmd.command === 'approve';
+      const protocol = protocolOf(env.list, asked.asked_for ?? '');
+      await store.answerRequest(db, { no, chatId: asked.chat_id, approve, text: approve ? REQUEST_TEXT.approved(protocol) : REQUEST_TEXT.declined(), now: deps.now });
+      return reply(REQUEST_TEXT.answered(no, approve));
     }
     case 'open':
       await store.setMeta(db, { open: '1' });

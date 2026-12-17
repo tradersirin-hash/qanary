@@ -1051,6 +1051,8 @@ Stake pools: Watch follows the manager, the staker and the stake deposit authori
 /unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays
 /list: what this chat follows
 /list &lt;protocol&gt;: the addresses followed for one protocol
+/weekly on, /weekly off: a summary on Mondays of the changes in the week before; it is on at the start
+/request &lt;team or protocol&gt;: ask for access while Watch is in its closed beta
 /canary: the canary status
 /stop: delete this chat's watches and data
 /id: this chat's id
@@ -1062,18 +1064,18 @@ not identified: Watch could not tell who controls the address.
 
 Limits: 100 addresses per chat, 5 of them wallets; an address counts once, however many protocols and watches need it; 30 /watch and /follow per chat per UTC day; 10 commands per minute.
 Latency: Watch reads finalized state about once a minute. With many addresses a full pass takes a few minutes; a change that is undone between two reads is not seen, and a scheduled read can be skipped.
-In a group, /watch, /unwatch, /follow, /unfollow and /stop need a chat admin.
+In a group, /watch, /unwatch, /follow, /unfollow, /weekly, /request and /stop need a chat admin.
 Free while in beta.
-Stored: this chat's id and type, the addresses and protocols it follows, timestamps and counters. Not stored: names, usernames or message text. /stop deletes this chat's data; removing the bot or blocking it does too.
+Stored: this chat's id and type, the addresses and protocols it follows, timestamps and counters, and the text after /request until it is answered, for at most 30 days. Not stored: names, usernames or other message text. /stop deletes this chat's data; removing the bot or blocking it does too.
 
 === reply.welcome
 <b>Qanary Watch</b>
 Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.
 Send /watch &lt;address&gt; to follow one address, /follow to see the protocols this chat can follow, or /help for what Watch reads and keeps.
-Watch is in a closed beta: /watch and /follow need the invite link.
+Watch is in a closed beta: /watch and /follow work in a chat that has access. Send /request to ask for it.
 
 === reply.closedBeta
-Watch is in a closed beta: /watch and /follow need the invite link. Without one, try again once the beta ends.
+Watch is in a closed beta: /watch and /follow work in a chat that has access. Send <code>/request proto-a</code> to ask for it. Watch tells this chat when the request is answered.
 
 === reply.inviteAccepted
 Invite accepted. This chat can now use /watch and /follow.
@@ -1118,7 +1120,7 @@ Watch could not read this address just now. Try again in a few minutes.
 Watch is paused for maintenance; /watch and /follow work again once it resumes.
 
 === reply.groupAdmin
-In a group, /watch, /unwatch, /follow, /unfollow and /stop need a chat admin.
+In a group, /watch, /unwatch, /follow, /unfollow, /weekly, /request and /stop need a chat admin.
 
 === reply.removed
 Stopped watching <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>.
@@ -1138,6 +1140,9 @@ Too many commands from this chat; wait a minute.
 === reply.unknown
 Unknown command. /help lists the commands Watch understands.
 
+=== reply.weekly
+The weekly summary is on: each Monday Watch sends this chat, without a sound, how many addresses it follows and what changed at them in the week before. /weekly off stops it.
+
 === reply.id
 This chat's id is <code>-1001234567890</code>.
 
@@ -1145,7 +1150,7 @@ This chat's id is <code>-1001234567890</code>.
 Watch is open: /watch and /follow work in every chat.
 
 === reply.closed
-Watch is closed again: /watch and /follow need the beta invite.
+Watch is closed again: /watch and /follow need access, through the invite link or an approved /request.
 
 === reply.pausedNow
 Watch is paused: ticks read nothing and send nothing, and /watch and /follow wait. /resume restarts them.
@@ -1157,6 +1162,123 @@ Watch resumed.
 <b>Qanary Watch</b>
 Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.
 Send /watch &lt;address&gt; to follow one address, /follow to see the protocols this chat can follow, or /help for what Watch reads and keeps.
+
+=== reply.closedBetaPlain
+Watch is in a closed beta: /watch and /follow work in a chat that has access. Send /request to ask for it. Watch tells this chat when the request is answered.
+
+=== reply.weeklyOff
+The weekly summary is off. Alerts still come as changes happen. /weekly on starts it again.
+
+=== request.sent
+Request sent. Watch tells this chat when it is answered.
+It says: Team &lt;A&gt; &amp; Co
+The admin of Watch sees that text and the kind of this chat, not your name. A request is deleted once it is answered, or after 30 days.
+
+=== request.sentBare
+Request sent. Watch tells this chat when it is answered.
+To say which team or protocol you work with, send /request with its name, such as /request Example DAO. That helps to answer it.
+The admin of Watch sees that text and the kind of this chat, not your name. A request is deleted once it is answered, or after 30 days.
+
+=== request.noted
+Added to your request: Team A
+
+=== request.waiting
+This chat asked for access on 20 November 2026, and the request waits for an answer.
+It says: Team A
+
+=== request.waitingBare
+This chat asked for access on 20 November 2026, and the request waits for an answer.
+To say which team or protocol you work with, send /request with its name.
+
+=== request.hasAccess
+This chat has access already. Send /follow for the protocols it can follow, or /watch &lt;address&gt; for one address.
+
+=== request.full
+Many requests wait for an answer, so Watch takes no new one now. Try again in a few days.
+
+=== request.approved
+<b>This chat has access to Qanary Watch</b>
+Send /follow for the protocols this chat can follow, or /watch &lt;address&gt; for one address. /help says what Watch reads and keeps.
+
+=== request.approvedProtocol
+<b>This chat has access to Qanary Watch</b>
+Send <code>/follow proto-a</code> to follow the 3 listed addresses of Proto A &amp; Co.
+Send /follow for the protocols this chat can follow, or /watch &lt;address&gt; for one address. /help says what Watch reads and keeps.
+
+=== request.declined
+Watch cannot give this chat access to the closed beta now. Its request is deleted; it can send a new one later.
+
+=== request.unknown
+No request with the number 12 waits. /requests shows those that do.
+
+=== request.unknownBare
+Send /approve or /decline with the number of a request. /requests shows those that wait.
+
+=== request.answered
+Request 12 approved. Watch tells the chat.
+
+=== request.answeredNo
+Request 12 declined. Watch tells the chat.
+
+=== request.list
+<b>Requests for access: 5</b>
+3. 20 November 2026, a private chat: Team &lt;A&gt; &amp; Co. /approve_3 or /decline_3
+4. 20 November 2026, a group: no text. /approve_4 or /decline_4
+3 more, shown once these are answered.
+
+=== request.listEmpty
+No request for access waits.
+
+=== notice.access_request
+<b>Request for access 12</b>
+From a private chat: Team &lt;A&gt; &amp; Co
+Answer with /approve_12 or /decline_12. /requests shows all that wait.
+
+=== notice.access_requestBare
+<b>Request for access 13</b>
+From a group: no text yet
+Answer with /approve_13 or /decline_13. /requests shows all that wait.
+
+=== weekly.quiet
+<b>Your week with Qanary Watch: 16 November 2026 to 22 November 2026</b>
+This chat follows 1 address.
+Watch found no change in that week, at what the chat follows or at the multisigs behind it.
+An address counts from when the chat began to follow it, and a change that is undone between two reads is not seen. /list shows the addresses, /weekly off stops this summary.
+
+=== weekly.changes
+<b>Your week with Qanary Watch: 16 November 2026 to 22 November 2026</b>
+This chat follows 14 addresses.
+Watch found 4 changes at 2 addresses:
+<code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>: Program redeployed (2 times), Upgrade authority changed (verified on-chain)
+<code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: Squads multisig changed (verified on-chain)
+An address counts from when the chat began to follow it, and a change that is undone between two reads is not seen. /list shows the addresses, /weekly off stops this summary.
+
+=== weekly.many
+<b>Your week with Qanary Watch: 16 November 2026 to 22 November 2026</b>
+This chat follows 60 addresses.
+Watch found 23 changes at 23 addresses:
+<code>EHmcaUJhxq7hU1gjv8o91rPvaWTvX1izbecnncQPnNpg</code>: Program redeployed (verified on-chain)
+<code>7JRwKXTwybLjrRsVvREkvGLJzgr4bvmoVVYZ8jieJtUn</code>: Program redeployed (verified on-chain)
+<code>zDrUmBLbD8nBVe4WA8ioooPQKPRC8J2zMu4aebdZMpE</code>: Program redeployed (verified on-chain)
+<code>J4QC4xxvaxnPWa3DzwNPD3CQTtdjP2yqJfYVqjzZUR3k</code>: Program redeployed (verified on-chain)
+<code>nrvmjNkYqD8ABPGgMdyBcve3LTMYbxMo5M9rhc7vqtm</code>: Program redeployed (verified on-chain)
+<code>CYPWQw8D3qamn1NcwKEf7cbQct7X7grbNUDCA2qEhsqe</code>: Program redeployed (verified on-chain)
+<code>HBMXrbuRDEtdsJLnyDbhM6P5ZAanb7JnWKWY21EwCZ93</code>: Program redeployed (verified on-chain)
+<code>AR9HaCAZoaPb2MyRCgNw1YLyxV9DxbactLFeRvDfH4tA</code>: Program redeployed (verified on-chain)
+<code>D1JKcDm8zWzHuJgKacAKTjjruF3JoQiGyuD4wUviuSqB</code>: Program redeployed (verified on-chain)
+<code>3XqzTLkka9ZAaNYhHLhVDKzzoN8BkawmT4eFzHhAb6v4</code>: Program redeployed (verified on-chain)
+<code>14SE9zJt98Tsn4gd3WyG1xFfxSkxtdbX9xpY175WwSFY</code>: Program redeployed (verified on-chain)
+<code>AAXcPgXGsa2hm8wvz5fWEKdrPYkVK1SS5MBFgqR1ghih</code>: Program redeployed (verified on-chain)
+<code>AgKzzBnkQqGZNbjhj6AoAeNZ69VV7vYu3RqhvWShhQtL</code>: Program redeployed (verified on-chain)
+<code>5Lcbc9vEck1ScuLxd5pmrfjygZecRYjxkwGWo9vGYivr</code>: Program redeployed (verified on-chain)
+<code>F8Uo3xdPKshoX4MALqTKGPcpsbhA6rynChcM42DB7F5b</code>: Program redeployed (verified on-chain)
+<code>5kMz5QSF87Ba2vChwLSJ5cM2H4do8XLPSY49zLDmnYoE</code>: Program redeployed (verified on-chain)
+<code>83q4yJURZsM9MENmaum3T1UPUnXapcVhYYwHFANVCcZj</code>: Program redeployed (verified on-chain)
+<code>HSFusAzUrbon7zopSbMXtDBtQyDU3sbPfFFfWd2rpz3K</code>: Program redeployed (verified on-chain)
+<code>G1k7KP5nkJueXPBDu34Ko8d5LYujdVkPiFaa23kkVp49</code>: Program redeployed (verified on-chain)
+<code>BQrea3NSBZX2cRYE9xqKHm4VELqAhvce6NUsvPWqA8ec</code>: Program redeployed (verified on-chain)
+and 3 more.
+An address counts from when the chat began to follow it, and a change that is undone between two reads is not seen. /list shows the addresses, /weekly off stops this summary.
 
 === reply.removedCanary
 Stopped watching the canary.
@@ -1271,10 +1393,14 @@ The chat's own watch of <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code
 
 === stats
 <b>Watch stats</b>
+Use: 5 chats follow an address, 3 of them for a week or longer; 1 turned the weekly summary off
+Access: 2 requests wait (/requests)
+This week: 2 asked, 0 approved, 0 declined; 14 alert messages
+Last week: 4 asked, 3 approved, 1 declined; 9 alert messages
 Subjects: 53 (program 12, program_v4 0, mint 30, squads_v4 2, squads_v3 1, coral_multisig 1, stake_pool 3, wallet 4); counts head 46, full 2, wallets 4
 Stride: 1; calls per tick: 1 (cap 8)
 RPC: mode helius; Helius credits today 2210 of 15000
-Chats: 9 (6 redeemed the invite); watches: 51 (3 on the canary); protocol follows: 7
+Chats: 9 (6 have access); watches: 51 (3 on the canary); protocol follows: 7
 Outbox: 2 queued, oldest from 2026-11-20T11:59:00.000Z
 Controllers: verified 8
 Onboarding today: 4 of 300
@@ -1284,10 +1410,14 @@ Invite: https://t.me/qanary_watch_test_bot?start=beta_0123456789abcdef
 
 === statsBare
 <b>Watch stats</b>
+Use: 0 chats follow an address, 0 of them for a week or longer; 0 turned the weekly summary off
+Access: 0 requests wait (/requests)
+This week: 0 asked, 0 approved, 0 declined; 0 alert messages
+Last week: 0 asked, 0 approved, 0 declined; 0 alert messages
 Subjects: 0 (program 0, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, stake_pool 0, wallet 0); counts head 0, full 0, wallets 0
 Stride: not recorded yet; calls per tick: not recorded yet (cap ?)
 RPC: mode not recorded yet; Helius credits today 0 of ?
-Chats: 0 (0 redeemed the invite); watches: 0 (0 on the canary); protocol follows: 0
+Chats: 0 (0 have access); watches: 0 (0 on the canary); protocol follows: 0
 Outbox: 0 queued
 Controllers: none
 Onboarding today: 0 of ?
@@ -1301,6 +1431,8 @@ Invite: the bot username is not known yet (getMe runs with the next tick).
 /list: Show what this chat follows
 /unwatch: Stop following an address, the canary, or all
 /unfollow: Stop following a protocol
+/weekly: Turn the summary on Mondays on or off
+/request: Ask for access to the closed beta
 /canary: Show the devnet canary status
 /help: What Watch reads, evidence levels, limits, data kept
 /stop: Delete this chat's watches and data

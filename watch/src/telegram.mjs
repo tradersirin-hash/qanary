@@ -56,8 +56,8 @@ const MAX_ARGS = 4;
 
 /**
  * The part of an update Watch acts on, or null for anything else:
- * - { kind: 'command', chatId, chatType, fromId, senderChat, messageId, command, args, addressed, target } for a
- *   message that starts with a command. Command names are lower-cased. `target` is the lower-cased bot username of
+ * - { kind: 'command', chatId, chatType, fromId, senderChat, messageId, command, args, rest, addressed, target } for a
+ *   message that starts with a command. Command names are lower-cased; `rest` is the text after the command as it was sent. `target` is the lower-cased bot username of
  *   /cmd@bot (else null) and `addressed` says whether there was one. With `botUsername` given, /cmd@another_bot
  *   gives null; without it (not known yet), the caller compares `target` itself (commands.mjs does).
  * - { kind: 'membership', chatId, chatType, status } for the bot's own membership (my_chat_member): 'left' or
@@ -79,6 +79,7 @@ export function parseUpdate(update, botUsername) {
   if (!match) return null;
   const [head, name, target] = match;
   if (target && botUsername && target.toLowerCase() !== String(botUsername).toLowerCase()) return null;
+  const rest = text.slice(head.length).trim();
   return {
     kind: 'command',
     chatId: m.chat.id,
@@ -89,7 +90,8 @@ export function parseUpdate(update, botUsername) {
     // Outside a topic, message_thread_id can name a thread of replies, which takes no new messages.
     topicId: m.is_topic_message === true && Number.isSafeInteger(m.message_thread_id) ? m.message_thread_id : null,
     command: name.toLowerCase(),
-    args: text.slice(head.length).trim().split(/\s+/).filter(Boolean).slice(0, MAX_ARGS),
+    args: rest.split(/\s+/).filter(Boolean).slice(0, MAX_ARGS),
+    rest,
     addressed: Boolean(target),
     target: target ? target.toLowerCase() : null,
   };

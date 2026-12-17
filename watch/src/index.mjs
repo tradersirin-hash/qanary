@@ -14,9 +14,10 @@
 //      the RPC mode, the stride and the Helius credits, so an alert is queued exactly once;
 //   4. the due messages, those just queued included, at most OUTBOX_PER_TICK and one per chat, and their
 //      acknowledgement;
-//   5. with what is left: retention once a day after 00:05 UTC, the daily getWebhookInfo check, and the
+//   5. with what is left: retention once a day after 00:05 UTC, the daily getWebhookInfo check, the
 //      self-registration (getMe, setWebhook, setMyCommands, setMyDescription, setMyShortDescription) whenever the
-//      bot token, WEBHOOK_URL or the bot's texts change.
+//      bot token, WEBHOOK_URL or the bot's texts change, and on Mondays the summaries of the week before, WEEKLY_CHATS
+//      chats a tick (weekly.mjs).
 // A tick keeps inside its 55 s lease: no RPC request, message or late job starts after TICK_WORK_MS (each has an
 // 8 s timeout), and the commit is skipped after COMMIT_BY_MS (the next tick finds the same changes). The clock is
 // the Worker's Date.now, which moves on across I/O.
@@ -36,6 +37,7 @@ import { pollTick } from './poll.mjs';
 import { makeIdentify, makeReadProtocol } from './resolve.mjs';
 import { createChain, creditsToCommit } from './rpc.mjs';
 import * as store from './store.mjs';
+import { weeklyDue, weeklyStart, weeklyTick } from './weekly.mjs';
 import { ALLOWED_UPDATES, createApi, expectedWebhookSecret, handleWebhook, webhookSettings } from './telegram.mjs';
 
 /** Minutes after 00:00 UTC before the daily retention runs. */
@@ -44,6 +46,8 @@ export const RETENTION_MINUTE = 5;
 export const REGISTER_RETRY_MS = 15 * 60000;
 /** Subrequests the self-registration needs: five Bot API calls and the D1 write of the result. */
 export const REGISTER_COST = 6;
+/** Subrequests one page of weekly summaries needs: the D1 read and the D1 write. */
+export const WEEKLY_COST = 2;
 /** Subrequests the daily webhook check needs: getWebhookInfo and the D1 write of the result. */
 export const CHECK_COST = 2;
 /** No RPC request, message or late job starts once this long has passed since the tick started: with the 8 s
@@ -231,6 +235,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   const counts = { head: Number(meta.count_head) || 0, full: Number(meta.count_full) || 0 };
   const stride = String(nextStride({ counts, maxPollCalls: limits.maxPollCalls, mode: credits.mode }));
   if (stride !== (meta.stride ?? '1')) metaUpdates.stride = stride;
+  Object.assign(metaUpdates, weeklyStart(meta, now));
   if (tenth && String(polled.stats.calls) !== meta.calls_per_tick) metaUpdates.calls_per_tick = String(polled.stats.calls);
   const writing = polled.subjectUpdates.length > 0 || outboxRows.length > 0 || fanouts.length > 0 || fanoutUpdate !== null || Object.keys(metaUpdates).length > 0;
   // The claimed rows of beginTick wait out the claim if this tick stops here; nothing new is written.
@@ -250,6 +255,8 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
     outboxRows,
     fanouts,
     fanoutUpdate,
+    changes: polled.events,
+    counts: { alerts: fanned.length },
     meta: metaUpdates,
     credits: creditsToCommit(credits.used, { minute, writing }),
     now,
@@ -265,7 +272,7 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   }
 
   // 5. Daily and rare jobs, with what is left.
-  const jobs = { retention: false, checked: false, registered: null };
+  const jobs = { retention: false, weekly: 0, checked: false, registered: null };
   const minuteOfDay = Math.floor((now % DAY_MS) / 60000);
   if (meta.retention_day !== String(day) && minuteOfDay >= RETENTION_MINUTE && budget.left() >= 1 && inTime()) {
     d1();
@@ -297,6 +304,12 @@ export async function runTick(config, { now, minute = store.minuteOf(now), fetch
   if (Object.keys(lateMeta).length || lateRows.length) {
     d1();
     await store.commitTick(db, { meta: lateMeta, outboxRows: lateRows, now });
+  }
+  const week = weeklyDue(meta, now, limits.weeklyUtcHour);
+  if (week !== null && budget.left() >= WEEKLY_COST && inTime()) {
+    d1();
+    d1();
+    jobs.weekly = await weeklyTick(db, { week, afterChat: meta.weekly_after, now });
   }
 
   return summary('ok', {

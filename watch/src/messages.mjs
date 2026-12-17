@@ -988,6 +988,8 @@ export const BOT_COMMANDS = Object.freeze([
   { command: 'list', description: 'Show what this chat follows' },
   { command: 'unwatch', description: 'Stop following an address, the canary, or all' },
   { command: 'unfollow', description: 'Stop following a protocol' },
+  { command: 'weekly', description: 'Turn the summary on Mondays on or off' },
+  { command: 'request', description: 'Ask for access to the closed beta' },
   { command: 'canary', description: 'Show the devnet canary status' },
   { command: 'help', description: 'What Watch reads, evidence levels, limits, data kept' },
   { command: 'stop', description: "Delete this chat's watches and data" },
@@ -1014,6 +1016,8 @@ export function helpReply(limits) {
     '/unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays',
     '/list: what this chat follows',
     '/list &lt;protocol&gt;: the addresses followed for one protocol',
+    '/weekly on, /weekly off: a summary on Mondays of the changes in the week before; it is on at the start',
+    '/request &lt;team or protocol&gt;: ask for access while Watch is in its closed beta',
     '/canary: the canary status',
     "/stop: delete this chat's watches and data",
     "/id: this chat's id",
@@ -1027,7 +1031,7 @@ export function helpReply(limits) {
     'Latency: Watch reads finalized state about once a minute. With many addresses a full pass takes a few minutes; a change that is undone between two reads is not seen, and a scheduled read can be skipped.',
     REPLIES.groupAdmin(),
     'Free while in beta.',
-    "Stored: this chat's id and type, the addresses and protocols it follows, timestamps and counters. Not stored: names, usernames or message text. /stop deletes this chat's data; removing the bot or blocking it does too.",
+    "Stored: this chat's id and type, the addresses and protocols it follows, timestamps and counters, and the text after /request until it is answered, for at most 30 days. Not stored: names, usernames or other message text. /stop deletes this chat's data; removing the bot or blocking it does too.",
   ].join('\n');
 }
 
@@ -1037,9 +1041,10 @@ export const REPLIES = Object.freeze({
       '<b>Qanary Watch</b>',
       'Watch tells this chat when the authority over a Solana program, mint, multisig or stake pool changes, with the evidence level of every fact.',
       'Send /watch &lt;address&gt; to follow one address, /follow to see the protocols this chat can follow, or /help for what Watch reads and keeps.',
-      ...(open ? [] : ['Watch is in a closed beta: /watch and /follow need the invite link.']),
+      ...(open ? [] : ['Watch is in a closed beta: /watch and /follow work in a chat that has access. Send /request to ask for it.']),
     ].join('\n'),
-  closedBeta: () => 'Watch is in a closed beta: /watch and /follow need the invite link. Without one, try again once the beta ends.',
+  closedBeta: (protocol = null) =>
+    `Watch is in a closed beta: /watch and /follow work in a chat that has access. Send ${protocol ? code(`/request ${protocol}`) : '/request'} to ask for it. Watch tells this chat when the request is answered.`,
   inviteAccepted: () => 'Invite accepted. This chat can now use /watch and /follow.',
   inviteInvalid: () => 'This invite code is not valid.',
   inviteNotNeeded: () => 'Watch is open to every chat; no invite is needed.',
@@ -1054,31 +1059,114 @@ export const REPLIES = Object.freeze({
   capacityTotal: () => 'Watch follows as many addresses as it can for now; try again later.',
   readFailed: () => 'Watch could not read this address just now. Try again in a few minutes.',
   paused: () => 'Watch is paused for maintenance; /watch and /follow work again once it resumes.',
-  groupAdmin: () => 'In a group, /watch, /unwatch, /follow, /unfollow and /stop need a chat admin.',
+  groupAdmin: () => 'In a group, /watch, /unwatch, /follow, /unfollow, /weekly, /request and /stop need a chat admin.',
   removed: (a) => `Stopped watching ${a === 'canary' ? 'the canary' : code(a)}.`,
   notWatching: (a) => `This chat does not watch ${a === 'canary' ? 'the canary' : code(a)}.`,
   stopped: () => "Watch deleted this chat's watches and queued messages. Send /start to begin again.",
   canaryAlready: () => 'This chat already follows the canary. /canary shows its status.',
   tooMany: () => 'Too many commands from this chat; wait a minute.',
   unknown: () => 'Unknown command. /help lists the commands Watch understands.',
+  weekly: (on) =>
+    on
+      ? 'The weekly summary is on: each Monday Watch sends this chat, without a sound, how many addresses it follows and what changed at them in the week before. /weekly off stops it.'
+      : 'The weekly summary is off. Alerts still come as changes happen. /weekly on starts it again.',
   id: (chatId) => `This chat's id is ${code(String(chatId))}.`,
   opened: () => 'Watch is open: /watch and /follow work in every chat.',
-  closed: () => 'Watch is closed again: /watch and /follow need the beta invite.',
+  closed: () => 'Watch is closed again: /watch and /follow need access, through the invite link or an approved /request.',
   pausedNow: () => 'Watch is paused: ticks read nothing and send nothing, and /watch and /follow wait. /resume restarts them.',
   resumed: () => 'Watch resumed.',
 });
+
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const day = (ms) => DAY.format(ms);
+const answers = (no) => `/approve_${no} or /decline_${no}`;
+const CHAT_KIND = Object.freeze({ private: 'a private chat', group: 'a group', supergroup: 'a group' });
+const chatKind = (type) => CHAT_KIND[type] ?? 'a chat';
+
+/** The texts about access to the closed beta: for the chat that asks, and for the admin who answers. */
+export const REQUEST_TEXT = Object.freeze({
+  sent: (text) =>
+    [
+      'Request sent. Watch tells this chat when it is answered.',
+      text
+        ? `It says: ${escapeHtml(text)}`
+        : 'To say which team or protocol you work with, send /request with its name, such as /request Example DAO. That helps to answer it.',
+      'The admin of Watch sees that text and the kind of this chat, not your name. A request is deleted once it is answered, or after 30 days.',
+    ].join('\n'),
+  noted: (text) => `Added to your request: ${escapeHtml(text)}`,
+  waiting: ({ since, text }) =>
+    [
+      `This chat asked for access on ${day(since)}, and the request waits for an answer.`,
+      ...(text ? [`It says: ${escapeHtml(text)}`] : ['To say which team or protocol you work with, send /request with its name.']),
+    ].join('\n'),
+  hasAccess: () => 'This chat has access already. Send /follow for the protocols it can follow, or /watch &lt;address&gt; for one address.',
+  full: () => 'Many requests wait for an answer, so Watch takes no new one now. Try again in a few days.',
+  /** protocol: the listed protocol the request named, or null. */
+  approved: (protocol = null) =>
+    [
+      '<b>This chat has access to Qanary Watch</b>',
+      ...(protocol ? [`Send ${code(`/follow ${protocol.slug}`)} to follow the ${num(protocol.addresses.length)} listed addresses of ${escapeHtml(protocol.name)}.`] : []),
+      'Send /follow for the protocols this chat can follow, or /watch &lt;address&gt; for one address. /help says what Watch reads and keeps.',
+    ].join('\n'),
+  declined: () => 'Watch cannot give this chat access to the closed beta now. Its request is deleted; it can send a new one later.',
+  unknown: (no) => (no === null ? 'Send /approve or /decline with the number of a request. /requests shows those that wait.' : `No request with the number ${num(no)} waits. /requests shows those that do.`),
+  answered: (no, approve) => `Request ${num(no)} ${approve ? 'approved' : 'declined'}. Watch tells the chat.`,
+  list: ({ requests, total }) =>
+    total === 0
+      ? 'No request for access waits.'
+      : [
+          `<b>Requests for access: ${num(total)}</b>`,
+          ...requests.map((r) => `${num(r.asked_no)}. ${day(r.asked_at)}, ${chatKind(r.type)}: ${r.asked_for ? escapeHtml(r.asked_for) : 'no text'}. ${answers(r.asked_no)}`),
+          ...(total > requests.length ? [`${num(total - requests.length)} more, shown once these are answered.`] : []),
+        ].join('\n'),
+});
+
+/** How many addresses a weekly summary names. */
+const WEEKLY_ADDRESSES = 20;
+
+/**
+ * The weekly summary of a chat. { from, to } (ms): the days of the week; addresses: how many the chat follows; changes:
+ * [{ subject, type, n }], what Watch recorded at them in that week after the chat began to follow them.
+ */
+export function weeklySummary({ from, to, addresses, changes }) {
+  const bySubject = new Map();
+  for (const c of changes) bySubject.set(c.subject, [...(bySubject.get(c.subject) ?? []), c.n > 1 ? `${TITLES[c.type] ?? 'Changed'} (${num(c.n)} times)` : (TITLES[c.type] ?? 'Changed')]);
+  const total = changes.reduce((s, c) => s + c.n, 0);
+  const shown = [...bySubject].slice(0, WEEKLY_ADDRESSES);
+  const left = bySubject.size - shown.length;
+  return [
+    `<b>Your week with Qanary Watch: ${day(from)} to ${day(to)}</b>`,
+    `This chat follows ${addresses === 1 ? '1 address' : `${num(addresses)} addresses`}.`,
+    ...(total === 0
+      ? ['Watch found no change in that week, at what the chat follows or at the multisigs behind it.']
+      : [
+          `Watch found ${total === 1 ? '1 change' : `${num(total)} changes`} at ${bySubject.size === 1 ? '1 address' : `${num(bySubject.size)} addresses`}:`,
+          ...shown.map(([subject, what]) => `${code(subject)}: ${what.join(', ')} ${VERIFIED}`),
+          ...(left > 0 ? [`and ${num(left)} more.`] : []),
+        ]),
+    'An address counts from when the chat began to follow it, and a change that is undone between two reads is not seen. /list shows the addresses, /weekly off stops this summary.',
+  ].join('\n');
+}
+
+/** Counts by week as /stats shows them. */
+const weekText = (c = {}) => `${num(c.asked ?? 0)} asked, ${num(c.approved ?? 0)} approved, ${num(c.declined ?? 0)} declined; ${num(c.alerts ?? 0)} alert messages`;
 
 /** /stats for the admin. snapshot: store.statsSnapshot(); extras: { inviteLink, limits }. */
 export function statsReply(snapshot, { inviteLink = null, limits = {} } = {}) {
   const m = snapshot.meta ?? {};
   const kinds = ['program', 'program_v4', 'mint', 'squads_v4', 'squads_v3', 'coral_multisig', 'stake_pool', 'wallet'].map((k) => `${k} ${snapshot.subjects?.[k] ?? 0}`).join(', ');
   const total = Object.values(snapshot.subjects ?? {}).reduce((s, n) => s + n, 0);
+  const use = snapshot.use ?? {};
   const lines = [
     '<b>Watch stats</b>',
+    `Use: ${num(use.following ?? 0)} chats follow an address, ${num(use.kept ?? 0)} of them for a week or longer; ${num(use.quiet ?? 0)} turned the weekly summary off`,
+    `Access: ${num(use.waiting ?? 0)} requests wait (/requests)`,
+    `This week: ${weekText(use.thisWeek)}`,
+    `Last week: ${weekText(use.lastWeek)}`,
     `Subjects: ${total} (${kinds}); counts head ${escapeHtml(m.count_head ?? '0')}, full ${escapeHtml(m.count_full ?? '0')}, wallets ${escapeHtml(m.count_wallets ?? '0')}`,
     `Stride: ${escapeHtml(m.stride ?? 'not recorded yet')}; calls per tick: ${escapeHtml(m.calls_per_tick ?? 'not recorded yet')} (cap ${limits.maxPollCalls ?? '?'})`,
     `RPC: mode ${escapeHtml(m.rpc_mode ?? 'not recorded yet')}; Helius credits today ${escapeHtml(m.rpc_credits ?? '0')} of ${limits.dailyCreditCap ?? '?'}${m.backoff_until ? `; backoff until ${escapeHtml(new Date(Number(m.backoff_until)).toISOString())}` : ''}`,
-    `Chats: ${snapshot.chats} (${snapshot.betaChats} redeemed the invite); watches: ${snapshot.watches} (${snapshot.canaryWatches} on the canary); protocol follows: ${snapshot.follows}`,
+    `Chats: ${snapshot.chats} (${snapshot.betaChats} have access); watches: ${snapshot.watches} (${snapshot.canaryWatches} on the canary); protocol follows: ${snapshot.follows}`,
     `Outbox: ${snapshot.outbox} queued${snapshot.outboxOldest ? `, oldest from ${escapeHtml(new Date(snapshot.outboxOldest).toISOString())}` : ''}`,
     `Controllers: ${Object.entries(snapshot.controllers ?? {}).map(([k, n]) => `${escapeHtml(k)} ${n}`).join(', ') || 'none'}`,
     `Onboarding today: ${escapeHtml(m.onboard_count ?? '0')} of ${limits.onboardingPerDay ?? '?'}`,
@@ -1120,7 +1208,8 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
  *   two providers did not agree on it ('unconfirmed'), or there is no second provider ('no_second_provider'));
  * - webhook_drift: { url, updates } (index.mjs: the daily getWebhookInfo check found a webhook URL other than
  *   WEBHOOK_URL, or other update kinds; Watch registers the webhook again);
- * - webhook_error: { at (ms), message, pending } (getWebhookInfo reported a delivery error in the last 24 h).
+ * - webhook_error: { at (ms), message, pending } (getWebhookInfo reported a delivery error in the last 24 h);
+ * - access_request: { no, type, text } (a chat sent /request, or added its text to it).
  */
 export function adminNotice(notice, links) {
   switch (notice.code) {
@@ -1130,6 +1219,12 @@ export function adminNotice(notice, links) {
         `${escapeHtml(NOTICE_KIND[notice.kind] ?? 'Address')} ${code(notice.subject)}: ${NOT_READ_REASON[notice.reason] ?? NOT_READ_REASON.undecodable} (${EVIDENCE_TEXT.not_read}).`,
         'Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.',
         scanLine(notice.subject, links),
+      ].join('\n');
+    case 'access_request':
+      return [
+        `<b>Request for access ${num(notice.no)}</b>`,
+        `From ${chatKind(notice.type)}: ${notice.text ? escapeHtml(notice.text) : 'no text yet'}`,
+        `Answer with ${answers(notice.no)}. /requests shows all that wait.`,
       ].join('\n');
     case 'rpc_cap':
       return [

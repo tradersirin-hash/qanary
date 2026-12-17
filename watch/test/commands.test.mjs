@@ -5,7 +5,7 @@ import { followable, handleCommand, handleUpdate, inviteLink } from '../src/comm
 import { DEFAULT_LIMITS } from '../src/config.mjs';
 import { decodeFingerprint, fingerprint } from '../src/detectors.mjs';
 import { FOLLOW_LIST } from '../src/followList.mjs';
-import { FOLLOW_TEXT, MAX_MESSAGE, REPLIES } from '../src/messages.mjs';
+import { FOLLOW_TEXT, MAX_MESSAGE, REPLIES, REQUEST_TEXT } from '../src/messages.mjs';
 import { readProtocol } from '../src/resolve.mjs';
 import * as store from '../src/store.mjs';
 import { betaCode, parseUpdate } from '../src/telegram.mjs';
@@ -105,6 +105,77 @@ describe('beta gate', () => {
   it('builds the invite link from the bot username', async () => {
     assert.equal(await inviteLink(BOT_TOKEN, 'qanary_watch_test_bot'), `https://t.me/qanary_watch_test_bot?start=beta_${await betaCode(BOT_TOKEN)}`);
     assert.equal(await inviteLink(BOT_TOKEN, null), null);
+  });
+});
+
+describe('requests for access', () => {
+  const queued = (w, chatId) => w.db.peek('SELECT chat_id, text FROM outbox ORDER BY id').filter((r) => r.chat_id === chatId).map((r) => r.text);
+  const waiting = (w) => w.db.peek('SELECT chat_id, asked_no, asked_for FROM chats WHERE asked_no IS NOT NULL');
+
+  it('come from the link on the site or from /request, and the admin hears of each', async () => {
+    const w = await world();
+    assert.equal(w.textOf(await w.send('/start request')), REQUEST_TEXT.sent(null));
+    assert.equal(w.textOf(await w.send('/request  Example\n DAO & Co ', { chatId: 5555 })), REQUEST_TEXT.sent('Example DAO & Co'));
+    assert.deepEqual(waiting(w), [{ chat_id: 4242, asked_no: 1, asked_for: null }, { chat_id: 5555, asked_no: 2, asked_for: 'Example DAO & Co' }]);
+    const [first, second] = queued(w, ADMIN_CHAT);
+    assert.match(first, /Request for access 1.*\nFrom a private chat: no text yet\nAnswer with \/approve_1 or \/decline_1\./);
+    assert.match(second, /Example DAO &amp; Co\n/);
+  });
+
+  it('take their text later, once, and say what waits after that', async () => {
+    const w = await world();
+    await w.send('/request');
+    assert.match(w.textOf(await w.send('/request')), /^This chat asked for access on 20 November 2026/);
+    assert.equal(w.textOf(await w.send(`/request ${'x'.repeat(150)}`)), REQUEST_TEXT.noted('x'.repeat(100)));
+    assert.match(w.textOf(await w.send('/request another text')), /It says: x{100}$/);
+    assert.equal(queued(w, ADMIN_CHAT).length, 2, 'the request, and its text');
+    assert.match(w.textOf(await w.send('/follow jupiter')), /the request waits for an answer/, 'a refused /follow says so too');
+  });
+
+  it('open the beta to the chat when the admin taps the answer, and tell the chat', async () => {
+    const w = await world();
+    const slug = Object.keys(FOLLOW_LIST.protocols)[0];
+    await w.send(`/request ${slug}`);
+    await w.send('/request', { chatId: 5555 });
+    assert.match(w.textOf(await w.send('/requests', { chatId: ADMIN_CHAT })), /Requests for access: 2.*\n1\. .*\/approve_1 or \/decline_1\n2\. .*no text/);
+    assert.equal(w.textOf(await w.send('/approve_1', { chatId: ADMIN_CHAT })), REQUEST_TEXT.answered(1, true));
+    assert.equal(w.textOf(await w.send('/decline 2', { chatId: ADMIN_CHAT })), REQUEST_TEXT.answered(2, false));
+    assert.match(queued(w, 4242)[0], new RegExp(`<code>/follow ${slug}</code>`));
+    assert.deepEqual(queued(w, 5555), [REQUEST_TEXT.declined()]);
+    assert.deepEqual(waiting(w), []);
+    assert.match(w.textOf(await w.send(`/watch ${addr('p1')}`)), /Now watching/);
+    assert.equal(w.textOf(await w.send(`/watch ${addr('p1')}`, { chatId: 5555 })), REPLIES.closedBeta());
+    assert.equal(w.textOf(await w.send('/approve_1', { chatId: ADMIN_CHAT })), REQUEST_TEXT.unknown(1), 'an answered one is gone');
+    assert.equal(w.textOf(await w.send('/approve', { chatId: ADMIN_CHAT })), REQUEST_TEXT.unknown(null));
+  });
+
+  it('are answered by the admin chat alone', async () => {
+    const w = await world();
+    await w.send('/request');
+    for (const command of ['/approve_1', '/approve 1', '/decline_1', '/requests']) assert.equal(w.textOf(await w.send(command)), REPLIES.unknown(), command);
+    assert.equal(waiting(w).length, 1);
+  });
+
+  it('are not needed with access, need a chat admin in a group, and stop when too many wait', async () => {
+    const w = await world({ env: { MAX_REQUESTS: '1' }, chatAdmins: [7] });
+    assert.equal(w.textOf(await w.send('/request', { chatId: ADMIN_CHAT })), REQUEST_TEXT.hasAccess());
+    const group = { chatId: GROUP, chatType: 'supergroup' };
+    assert.equal(w.textOf(await w.send('/request Team A', { ...group, fromId: 8 })), REPLIES.groupAdmin());
+    assert.equal(w.textOf(await w.send('/request Team A', { ...group, fromId: 7 })), REQUEST_TEXT.sent('Team A'));
+    assert.equal(w.textOf(await w.send('/request Team B')), REQUEST_TEXT.full());
+    await w.send('/open', { chatId: ADMIN_CHAT });
+    assert.equal(w.textOf(await w.send('/request')), REQUEST_TEXT.hasAccess());
+  });
+});
+
+describe('/weekly', () => {
+  it('turns the summary off and on, and says how it stands', async () => {
+    const w = await world({ chatAdmins: [7] });
+    assert.equal(w.textOf(await w.send('/weekly')), REPLIES.weekly(true), 'on at the start');
+    assert.equal(w.textOf(await w.send('/weekly off')), REPLIES.weekly(false));
+    assert.equal(w.textOf(await w.send('/weekly')), REPLIES.weekly(false));
+    assert.equal(w.textOf(await w.send('/weekly ON')), REPLIES.weekly(true));
+    assert.equal(w.textOf(await w.send('/weekly off', { chatId: GROUP, chatType: 'supergroup', fromId: 8 })), REPLIES.groupAdmin());
   });
 });
 
@@ -523,7 +594,7 @@ describe('/follow and /unfollow', () => {
       assert.deepEqual([w.reads, w.watches(send.chatId ?? 4242)], [[], []], expected);
     };
     await shut({}, { paused: '1' }, REPLIES.paused());
-    await shut({}, { open: '0' }, REPLIES.closedBeta());
+    await shut({}, { open: '0' }, REPLIES.closedBeta('proto-a'));
     await shut({}, {}, REPLIES.groupAdmin(), { chatId: GROUP, chatType: 'supergroup', fromId: 55 });
     await shut({ env: { ONBOARDING_PER_DAY: '0' } }, {}, REPLIES.capacityToday());
     await shut({ env: { MAX_SUBJECTS: '3' } }, {}, REPLIES.capacityTotal());
@@ -808,7 +879,8 @@ describe('admin commands', () => {
     await w.send(`/watch ${addr('p1')}`);
     const text = w.textOf(await w.send('/stats', { chatId: ADMIN_CHAT }));
     assert.match(text, /^Subjects: 1 \(program 1, program_v4 0, mint 0, squads_v4 0, squads_v3 0, coral_multisig 0, stake_pool 0, wallet 0\); counts head 1, full 0, wallets 0$/m);
-    assert.match(text, /^Chats: 2 \(0 redeemed the invite\); watches: 1 \(0 on the canary\); protocol follows: 0$/m);
+    assert.match(text, /^Chats: 2 \(0 have access\); watches: 1 \(0 on the canary\); protocol follows: 0$/m);
+    assert.match(text, /^Use: 1 chats follow an address, 0 of them for a week or longer; 0 turned the weekly summary off$/m);
     assert.ok(text.includes(`Invite: https://t.me/${BOT_USERNAME}?start=beta_${await betaCode(BOT_TOKEN)}`));
   });
 

@@ -122,7 +122,7 @@ describe('shared program cards', () => {
     expect(fn('SharedCard')).toContain('<LiveCheck program={program} title={title} />');
     const check = fn('LiveCheck');
     expect(check).toContain('onClick={() => void run()}');
-    expect(check).toContain('await checkProgram(program, group, readProgram, abort)');
+    expect(check).toContain('await checkProgram(program, program.control.group ? GROUPS.get(program.control.group)! : null, readProgram, abort)');
     expect(check).toContain('setState(result)');
     // A disabled button loses the focus. This one says that it is busy and ignores a second press.
     expect(check).toContain('if (running.current) return;');

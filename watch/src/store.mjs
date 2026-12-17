@@ -2,12 +2,14 @@
 // retention. Every function takes the D1 binding and spends one D1 call (one subrequest) unless it says otherwise:
 // reads and writes that belong together go in one batch(), which D1 runs as one transaction.
 //
-// Stored: chat ids and types, the addresses and protocols chats follow, timestamps and counters. Not stored: names, usernames or
-// message text other than Watch's own queued messages, which the outbox deletes once sent (or after 24 h).
+// Stored: chat ids and types, the addresses and protocols chats follow, what a chat wrote with /request until it is answered,
+// the changes Watch reported in the last days, timestamps and counters. Not stored: names, usernames or any other message
+// text than that and Watch's own queued messages, which the outbox deletes once sent (or after 24 h).
 
 /** Version 2 added the subject kinds 'squads_v3' and 'coral_multisig' and controllers.multisig_kind; version 3 added the
- *  subject kind 'stake_pool'; version 4 added watches.source. */
-export const SCHEMA_VERSION = 4;
+ *  subject kind 'stake_pool'; version 4 added watches.source; version 5 added requests for access, the weekly summary and
+ *  the counts by week. */
+export const SCHEMA_VERSION = 5;
 
 /** The subject kinds that are multisigs. The addresses they sign as (Squads v4 vaults, Squads v3 authorities, the
  *  Coral signer) are verified controllers, and controllers.multisig_kind names the kind of multisig they belong to. */
@@ -30,6 +32,10 @@ const DAY_MS = 86400000;
 const OUTBOX_MAX_AGE_MS = DAY_MS;
 const OUTBOX_MAX_ATTEMPTS = 5;
 const CONTROLLER_MAX_AGE_MS = 7 * DAY_MS;
+/** A request for access nobody answered is deleted after this long. */
+export const REQUEST_MAX_AGE_MS = 30 * DAY_MS;
+/** Long enough for the summary of a week that ended up to a week ago. */
+const CHANGE_MAX_AGE_MS = 15 * DAY_MS;
 const BUCKETS = 64;
 
 const SCHEMA_V1 = [
@@ -142,6 +148,18 @@ const SCHEMA_V4 = [
   'CREATE INDEX IF NOT EXISTS watches_subject ON watches(subject)',
 ];
 
+// Version 5: a chat's request for access until it is answered (asked_no is the number the admin answers it by), whether the
+// chat wants the weekly summary, the changes that summary lists, and counts by week, which name no chat.
+const SCHEMA_V5 = [
+  'ALTER TABLE chats ADD COLUMN asked_no INTEGER',
+  'ALTER TABLE chats ADD COLUMN asked_at INTEGER',
+  'ALTER TABLE chats ADD COLUMN asked_for TEXT',
+  'ALTER TABLE chats ADD COLUMN weekly INTEGER NOT NULL DEFAULT 1',
+  'CREATE TABLE IF NOT EXISTS changes (id INTEGER PRIMARY KEY, subject TEXT NOT NULL, type TEXT NOT NULL, created_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS changes_subject ON changes(subject, created_at)',
+  'CREATE TABLE IF NOT EXISTS week_counts (week INTEGER NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (week, k)) WITHOUT ROWID',
+];
+
 /** The kind of multisig a controller row `c` belongs to, as SQL. A row with a multisig and no multisig_kind is a
  *  Squads v4 vault: migration 2 marks the rows version 1 wrote, but a Worker still on version 1 code during a deploy
  *  goes on inserting rows without the column after the migration. Rows without a multisig never reach the joins
@@ -149,16 +167,20 @@ const SCHEMA_V4 = [
 const CONTROLLER_KIND = "COALESCE(c.multisig_kind, 'squads_v4')";
 
 /** Statements that take the schema from version n − 1 to n. */
-const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1, 2: SCHEMA_V2, 3: SCHEMA_V3, 4: SCHEMA_V4 });
+const MIGRATIONS = Object.freeze({ 1: SCHEMA_V1, 2: SCHEMA_V2, 3: SCHEMA_V3, 4: SCHEMA_V4, 5: SCHEMA_V5 });
 
 /** meta rows every later query relies on. */
-const META_DEFAULTS = Object.freeze({ lease: '0', open: '0', paused: '0', count_head: '0', count_full: '0', count_wallets: '0', onboard_day: '0', onboard_count: '0' });
+const META_DEFAULTS = Object.freeze({ lease: '0', open: '0', paused: '0', count_head: '0', count_full: '0', count_wallets: '0', onboard_day: '0', onboard_count: '0', asked_seq: '0' });
 
 /** Whether a query failed because the schema is older than the code: a table or a column is not there yet. */
 export const isSchemaBehind = (e) => /no such (?:table|column)/i.test(String(e?.message ?? e));
 
 export const dayOf = (now) => Math.floor(now / DAY_MS);
 export const minuteOf = (now) => Math.floor(now / 60000);
+/** The number of the UTC week that `now` is in, counted from 1970; weeks start on Monday. */
+export const weekOf = (now) => Math.floor((dayOf(now) + 3) / 7);
+/** When the week with this number starts, in ms. */
+export const weekStart = (week) => (week * 7 - 3) * DAY_MS;
 
 const metaValue = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 const upsertMeta = (db, k, v) => db.prepare('INSERT INTO meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, metaValue(v));
@@ -442,19 +464,27 @@ export async function recordCredits(db, used, now) {
   if (statements.length) await db.batch(statements);
 }
 
+/** Statements that add to the counts of the week `now` is in: { k: n }, where an n of 0 writes nothing. They grow with what
+ *  happens and not with each tick: 'asked', 'approved', 'declined' (requests for access) and 'alerts' (messages queued). */
+function weekStatements(db, counts, now) {
+  return Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => db.prepare('INSERT INTO week_counts (week, k, n) VALUES (?1, ?2, ?3) ON CONFLICT(week, k) DO UPDATE SET n = n + excluded.n').bind(weekOf(now), k, n));
+}
+
 /**
  * Writes a tick's results in one batch, so new fingerprints and the alerts about them commit together (or not at
  * all): subjectUpdates (see subjectUpdateStatements), outboxRows [{ chatId, text, silent?, notBefore? }],
  * controllerUpdates [{ address, level, multisig?, vault_index?, detail?, related?, attempts?, next_at?,
  * checked_at? }], fanouts (alerts still to fan out: [{ events (JSON text), afterChat, createdAt }]), fanoutUpdate
- * ({ id, afterChat } to move an alert's cursor on, or { id, done: true } to delete it), meta { key: value } (objects
- * are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
+ * ({ id, afterChat } to move an alert's cursor on, or { id, done: true } to delete it), changes (the events to keep for the
+ * weekly summary: [{ subject, type }]), counts (see weekStatements), meta { key: value } (objects are stored as JSON) and `credits` (Helius credits to add, see creditStatements). Spends no
  * D1 call when there is nothing to write. Returns { statements, outbox }, where outbox holds the queued rows the way
  * beginTick's outboxDue shows them ({ id, chat_id, text, silent, created_at, attempts, not_before }), so the tick can
  * send them at once (a row the tick sends at once is queued with notBefore = now + CLAIM_MS, claimed like
  * outboxDue's).
  */
-export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], fanouts = [], fanoutUpdate = null, meta = {}, credits = 0, now = Date.now() } = {}) {
+export async function commitTick(db, { subjectUpdates = [], outboxRows = [], controllerUpdates = [], fanouts = [], fanoutUpdate = null, changes = [], counts = {}, meta = {}, credits = 0, now = Date.now() } = {}) {
   const before = subjectUpdates.flatMap((u) => subjectUpdateStatements(db, u));
   const fanoutStatements = fanouts.map((f) => db.prepare('INSERT INTO fanout (events, after_chat, created_at) VALUES (?1, ?2, ?3)').bind(f.events, f.afterChat ?? null, f.createdAt ?? now));
   if (fanoutUpdate?.done) fanoutStatements.push(db.prepare('DELETE FROM fanout WHERE id = ?1').bind(fanoutUpdate.id));
@@ -464,6 +494,10 @@ export async function commitTick(db, { subjectUpdates = [], outboxRows = [], con
     ...outboxRows.map((r) => insertOutbox(db, r, now, { returning: true })),
     ...controllerUpdates.map((c) => upsertController(db, c, now)),
     ...fanoutStatements,
+    ...(changes.length
+      ? [db.prepare("INSERT INTO changes (subject, type, created_at) SELECT value->>'subject', value->>'type', ?2 FROM json_each(?1)").bind(JSON.stringify(changes.map(({ subject, type }) => ({ subject, type }))), now)]
+      : []),
+    ...weekStatements(db, counts, now),
     ...Object.entries(meta).map(([k, v]) => upsertMeta(db, k, v)),
     ...creditStatements(db, credits, now),
   ];
@@ -533,8 +567,8 @@ function deleteChatStatements(db, chatId) {
 /** Moves a chat's rows to a new chat id (a group that became a supergroup). */
 function moveChatStatements(db, from, to) {
   return [
-    db.prepare(`INSERT OR IGNORE INTO chats (chat_id, type, beta, created_at, add_day, add_count)
-      SELECT ?2, 'supergroup', beta, created_at, add_day, add_count FROM chats WHERE chat_id = ?1`).bind(from, to),
+    db.prepare(`INSERT OR IGNORE INTO chats (chat_id, type, beta, created_at, add_day, add_count, asked_no, asked_at, asked_for, weekly)
+      SELECT ?2, 'supergroup', beta, created_at, add_day, add_count, asked_no, asked_at, asked_for, weekly FROM chats WHERE chat_id = ?1`).bind(from, to),
     db.prepare('UPDATE OR IGNORE watches SET chat_id = ?2 WHERE chat_id = ?1').bind(from, to),
     db.prepare('DELETE FROM watches WHERE chat_id = ?1').bind(from),
     db.prepare('UPDATE outbox SET chat_id = ?2 WHERE chat_id = ?1').bind(from, to),
@@ -603,7 +637,7 @@ export async function commandContext(db, { chatId, type, now, addresses = [] }) 
   const statements = [
     rateStatement(db, chatId, type, now),
     db.prepare('SELECT k, v FROM meta WHERE k IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(COMMAND_META)),
-    db.prepare('SELECT beta, add_day, add_count FROM chats WHERE chat_id = ?1').bind(chatId),
+    db.prepare('SELECT beta, add_day, add_count, asked_no, asked_at, asked_for, weekly FROM chats WHERE chat_id = ?1').bind(chatId),
     db.prepare('SELECT w.subject, w.source, s.kind FROM watches w LEFT JOIN subjects s ON s.address = w.subject WHERE w.chat_id = ?1').bind(chatId),
   ];
   if (addresses.length) statements.push(db.prepare('SELECT address, kind FROM subjects WHERE address IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(addresses)));
@@ -867,9 +901,92 @@ export async function listWatches(db, chatId, source = '') {
   return { watches: rowsOf(watches), followed: rowsOf(followed) };
 }
 
-/** Marks the chat as having redeemed the beta invite. */
+/** Marks the chat as having redeemed the beta invite, which answers its request for access. */
 export async function redeemBeta(db, chatId, type, now) {
-  await db.prepare('INSERT INTO chats (chat_id, type, created_at, beta) VALUES (?1, ?2, ?3, 1) ON CONFLICT(chat_id) DO UPDATE SET beta = 1').bind(chatId, type || 'private', now).run();
+  await db.prepare('INSERT INTO chats (chat_id, type, created_at, beta) VALUES (?1, ?2, ?3, 1) ON CONFLICT(chat_id) DO UPDATE SET beta = 1, asked_no = NULL, asked_at = NULL, asked_for = NULL').bind(chatId, type || 'private', now).run();
+}
+
+/**
+ * Stores a chat's request for access: a new one gets the next number, unless `maxPending` requests wait already; one that
+ * waits without a text takes `text`. Returns { no, added } with the number (null when nothing waits for this chat now).
+ */
+export async function askAccess(db, chatId, { text = null, maxPending, now }) {
+  const waiting = '(SELECT COUNT(*) FROM chats WHERE asked_no IS NOT NULL)';
+  const read = db.prepare('SELECT asked_no FROM chats WHERE chat_id = ?1').bind(chatId);
+  const results = await db.batch([
+    read,
+    db
+      .prepare(`UPDATE meta SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'asked_seq'
+        AND EXISTS (SELECT 1 FROM chats WHERE chat_id = ?1 AND asked_no IS NULL) AND ${waiting} < ?2`)
+      .bind(chatId, maxPending),
+    db
+      .prepare(`UPDATE chats SET asked_no = (SELECT CAST(v AS INTEGER) FROM meta WHERE k = 'asked_seq'), asked_at = ?3
+        WHERE chat_id = ?1 AND asked_no IS NULL AND ${waiting} < ?2`)
+      .bind(chatId, maxPending, now),
+    db.prepare('UPDATE chats SET asked_for = ?2 WHERE chat_id = ?1 AND asked_no IS NOT NULL AND asked_for IS NULL').bind(chatId, text),
+    read,
+  ]);
+  const [before, no] = [results[0], results.at(-1)].map((r) => rowsOf(r)[0]?.asked_no ?? null);
+  const added = before === null && no !== null;
+  if (added) await db.batch(weekStatements(db, { asked: 1 }, now));
+  return { no, added };
+}
+
+/** The oldest requests for access that wait, and how many wait in all: { requests: [{ asked_no, asked_at, asked_for, type }], total }. */
+export async function waitingRequests(db, limit) {
+  const [rows, total] = await db.batch([
+    db.prepare('SELECT asked_no, asked_at, asked_for, type FROM chats WHERE asked_no IS NOT NULL ORDER BY asked_no LIMIT ?1').bind(limit),
+    db.prepare('SELECT COUNT(*) AS n FROM chats WHERE asked_no IS NOT NULL'),
+  ]);
+  return { requests: rowsOf(rows), total: rowsOf(total)[0].n };
+}
+
+/** The request for access with this number, or null: { chat_id, type, asked_for }. */
+export const requestByNumber = (db, no) => db.prepare('SELECT chat_id, type, asked_for FROM chats WHERE asked_no = ?1').bind(no).first();
+
+/** Answers a request for access: opens the beta to the chat when `approve`, deletes the request with its text, queues `text`
+ *  for the chat and counts the answer. One batch. */
+export async function answerRequest(db, { no, chatId, approve, text, now }) {
+  await db.batch([
+    db.prepare('UPDATE chats SET beta = MAX(beta, ?2), asked_no = NULL, asked_at = NULL, asked_for = NULL WHERE asked_no = ?1').bind(no, approve ? 1 : 0),
+    insertOutbox(db, { chatId, text }, now),
+    ...weekStatements(db, { [approve ? 'approved' : 'declined']: 1 }, now),
+  ]);
+}
+
+/** Turns a chat's weekly summary on or off. */
+export async function setWeekly(db, chatId, on) {
+  await db.prepare('UPDATE chats SET weekly = ?2 WHERE chat_id = ?1').bind(chatId, on ? 1 : 0).run();
+}
+
+/**
+ * What the weekly summaries of one page of chats say: { chats: [{ chatId, addresses, changes: [{ subject, type, n }] }], more }
+ * for the week with the number `week`, at most `limit` chats with an id above `afterChat` (null: from the lowest). A chat is
+ * on it when it wants the summary and followed an address before the week ended, the canary aside. Its changes are those Watch
+ * recorded in the week at an address after the chat began to follow it, or at a multisig behind one: those it had an alert about.
+ */
+export async function weeklyPage(db, { week, afterChat = null, limit }) {
+  const start = weekStart(week);
+  const end = weekStart(week + 1);
+  const page = `c AS (SELECT chat_id FROM chats WHERE weekly = 1 AND (?1 IS NULL OR chat_id > ?1)
+      AND EXISTS (SELECT 1 FROM watches w WHERE w.chat_id = chats.chat_id AND w.subject <> 'canary' AND w.created_at < ?2) ORDER BY chat_id LIMIT ?3)`;
+  const [chats, changes] = await db.batch([
+    db.prepare(`WITH ${page} SELECT w.chat_id, COUNT(DISTINCT w.subject) AS n FROM watches w JOIN c ON c.chat_id = w.chat_id WHERE w.subject <> 'canary' GROUP BY 1 ORDER BY 1`).bind(afterChat, end, limit + 1),
+    db
+      .prepare(`WITH ${page},
+        r AS (SELECT chat_id, subject, MIN(created_at) AS since FROM (
+            SELECT w.chat_id, w.subject, w.created_at FROM watches w JOIN c ON c.chat_id = w.chat_id WHERE w.subject <> 'canary'
+            UNION ALL
+            SELECT w.chat_id, f.to_subject, w.created_at FROM watches w JOIN c ON c.chat_id = w.chat_id JOIN follows f ON f.from_subject = w.subject)
+          GROUP BY chat_id, subject)
+        SELECT r.chat_id, h.subject, h.type, COUNT(*) AS n FROM r JOIN changes h ON h.subject = r.subject AND h.created_at >= MAX(r.since, ?4) AND h.created_at < ?2
+        GROUP BY 1, 2, 3 ORDER BY 1, MIN(h.id)`)
+      .bind(afterChat, end, limit + 1, start),
+  ]);
+  const all = rowsOf(chats).map((c) => ({ chatId: c.chat_id, addresses: c.n, changes: [] }));
+  const byId = new Map(all.map((c) => [c.chatId, c]));
+  for (const { chat_id: chatId, subject, type, n } of rowsOf(changes)) byId.get(chatId)?.changes.push({ subject, type, n });
+  return { chats: all.slice(0, limit), more: all.length > limit };
 }
 
 export async function getMeta(db, keys) {
@@ -884,18 +1001,28 @@ export async function setMeta(db, entries) {
 }
 
 /** Numbers for the admin's /stats: subjects by kind, chats, beta chats, watches, followed protocols (each once per chat),
- *  the outbox and all of meta. */
-export async function statsSnapshot(db) {
-  const [kinds, chats, watches, outbox, controllers, meta] = await db.batch([
+ *  the outbox, all of meta, and how Watch is used: the requests that wait, the chats that follow an address, those that
+ *  began at least a week ago and those without the weekly summary, and the counts of this week and the one before. */
+export async function statsSnapshot(db, now) {
+  const week = weekOf(now);
+  const [kinds, chats, watches, outbox, controllers, meta, use, weeks] = await db.batch([
     db.prepare('SELECT kind, COUNT(*) AS n FROM subjects GROUP BY kind ORDER BY kind'),
-    db.prepare('SELECT COUNT(*) AS chats, COALESCE(SUM(beta), 0) AS beta FROM chats'),
+    db.prepare('SELECT COUNT(*) AS chats, COALESCE(SUM(beta), 0) AS beta, COUNT(asked_no) AS asked FROM chats'),
     db.prepare(`SELECT COALESCE(SUM(source = ''), 0) AS n, COALESCE(SUM(subject = 'canary'), 0) AS canary,
       (SELECT COUNT(*) FROM (SELECT DISTINCT chat_id, source FROM watches WHERE source <> '')) AS follows FROM watches`),
     db.prepare('SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM outbox'),
     db.prepare('SELECT level, COUNT(*) AS n FROM controllers GROUP BY level ORDER BY level'),
     db.prepare('SELECT k, v FROM meta'),
+    db
+      .prepare(`SELECT COUNT(*) AS following, COALESCE(SUM(f.since <= ?1), 0) AS week, COALESCE(SUM(c.weekly = 0), 0) AS quiet
+        FROM (SELECT chat_id, MIN(created_at) AS since FROM watches WHERE subject <> 'canary' GROUP BY chat_id) f LEFT JOIN chats c ON c.chat_id = f.chat_id`)
+      .bind(now - 7 * DAY_MS),
+    db.prepare('SELECT week, k, n FROM week_counts WHERE week >= ?1').bind(week - 1),
   ]);
+  const counts = (w) => Object.fromEntries(rowsOf(weeks).filter((r) => r.week === w).map((r) => [r.k, r.n]));
+  const { following = 0, week: kept = 0, quiet = 0 } = rowsOf(use)[0] ?? {};
   return {
+    use: { waiting: rowsOf(chats)[0]?.asked ?? 0, following, kept, quiet, thisWeek: counts(week), lastWeek: counts(week - 1) },
     subjects: Object.fromEntries(rowsOf(kinds).map((r) => [r.kind, r.n])),
     chats: rowsOf(chats)[0]?.chats ?? 0,
     betaChats: rowsOf(chats)[0]?.beta ?? 0,
@@ -919,7 +1046,9 @@ export async function statsSnapshot(db) {
  * - follows edges from subjects nobody watches, then subjects with no watches and no inbound follows;
  * - controller rows that are not_identified or inferred and older than 7 days: re-queued as pending when a subject
  *   still names them as its authority, else deleted (verified rows stay);
- * - chat rows with no watches, no redeemed invite and no command for a day;
+ * - requests for access older than REQUEST_MAX_AGE_MS, then chat rows with no watches, no access, no request and no command
+ *   for a day;
+ * - changes no weekly summary can list any more;
  * - the subject counts in meta, recounted.
  */
 export async function runRetention(db, now) {
@@ -934,7 +1063,9 @@ export async function runRetention(db, now) {
         WHERE ${oldController} AND address IN (SELECT authority FROM subjects WHERE authority IS NOT NULL)`)
       .bind(now - CONTROLLER_MAX_AGE_MS, now),
     db.prepare(`DELETE FROM controllers WHERE ${oldController}`).bind(now - CONTROLLER_MAX_AGE_MS),
-    db.prepare('DELETE FROM chats WHERE beta = 0 AND rl_minute < ?1 AND chat_id NOT IN (SELECT chat_id FROM watches)').bind(minuteOf(now) - 1440),
+    db.prepare('UPDATE chats SET asked_no = NULL, asked_at = NULL, asked_for = NULL WHERE asked_at < ?1').bind(now - REQUEST_MAX_AGE_MS),
+    db.prepare('DELETE FROM chats WHERE beta = 0 AND asked_no IS NULL AND rl_minute < ?1 AND chat_id NOT IN (SELECT chat_id FROM watches)').bind(minuteOf(now) - 1440),
+    db.prepare('DELETE FROM changes WHERE created_at < ?1').bind(now - CHANGE_MAX_AGE_MS),
     db.prepare("UPDATE meta SET v = (SELECT CAST(COUNT(*) AS TEXT) FROM subjects WHERE slice = 'head') WHERE k = 'count_head'"),
     db.prepare("UPDATE meta SET v = (SELECT CAST(COUNT(*) AS TEXT) FROM subjects WHERE slice = 'full') WHERE k = 'count_full'"),
     db.prepare("UPDATE meta SET v = (SELECT CAST(COUNT(*) AS TEXT) FROM subjects WHERE kind = 'wallet') WHERE k = 'count_wallets'"),
