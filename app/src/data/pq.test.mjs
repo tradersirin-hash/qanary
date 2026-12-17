@@ -6,7 +6,7 @@ import { PQ_ACCOUNT_PROGRAMS, SCHEMA } from '../../scripts/pq-migration.mjs';
 import { REGISTRY_PROGRAM_ID } from '../../scripts/pq-registry.mjs';
 import { riskWordingHits } from '../riskWording.ts';
 import { ATLAS, GROUPS } from './atlas.ts';
-import { PQ as last, PQ_HISTORY as history } from './pq.ts';
+import { PQ as last, PQ_HISTORY as history, pqChange } from './pq.ts';
 
 const text = readFileSync(new URL('./pq.json', import.meta.url), 'utf8');
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
@@ -36,6 +36,16 @@ describe('pq.json', () => {
       expect(sum(m.config_authority)).toBe(m.total);
       expect(m.with_a_post_quantum_member).toBeLessThanOrEqual(m.total);
       for (const step of Object.values(steps)) expect(sum(step)).toBe(programs.total);
+    }
+    // From schema 2 on: a multisig has a post-quantum member, has none, or is not determined; only the first are named.
+    for (const { schema, keys, multisigs: m, vaults } of history.filter((r) => r.schema >= 2)) {
+      expect(m.with_a_post_quantum_member + m.post_quantum_member_not_determined, `schema ${schema}`).toBeLessThanOrEqual(m.total);
+      expect(m.with_a_post_quantum_member_addresses).toHaveLength(m.with_a_post_quantum_member);
+      for (const address of m.with_a_post_quantum_member_addresses) expect(multisigs.some((g) => g.address === address)).toBe(true);
+      expect(rest(vaults.members)[1]).toBe(rest(vaults.members)[0]);
+      expect(vaults.total).toBeLessThanOrEqual(keys.other_address);
+      // With no address of unknown kind among the members, and none one level down, nothing is left undetermined.
+      if (keys.other_address === vaults.total && vaults.members.other_address === 0) expect(m.post_quantum_member_not_determined).toBe(0);
     }
   });
 
@@ -73,9 +83,30 @@ describe('pq.json', () => {
     for (const n of Object.values(counts)) expect(n === null).toBe(id === null);
   });
 
-  it('names no address and has no risk wording', () => {
-    for (const [word] of text.matchAll(/\b[1-9A-HJ-NP-Za-km-z]{32,}\b/g)) expect(word).toBe(last.registry.program_id);
-    for (const address of GROUPS.keys()) expect(text).not.toContain(address);
+  it('names no address but those of multisigs with a post-quantum member, and has no risk wording', () => {
+    const named = new Set(history.flatMap((r) => r.multisigs.with_a_post_quantum_member_addresses ?? []));
+    for (const [word] of text.matchAll(/\b[1-9A-HJ-NP-Za-km-z]{32,}\b/g)) expect(word === last.registry.program_id || named.has(word), word).toBe(true);
+    for (const address of GROUPS.keys()) if (!named.has(address)) expect(text).not.toContain(address);
     expect(riskWordingHits(text)).toEqual([]);
+  });
+});
+
+describe('pqChange', () => {
+  const read = (multisigs, schema = 2) => ({ ...last, schema, multisigs: { ...last.multisigs, ...multisigs }, registry: { ...last.registry, keys_registered: null } });
+  const v2 = (addresses, notDetermined = 0) => read({ with_a_post_quantum_member: addresses.length, post_quantum_member_not_determined: notDetermined, with_a_post_quantum_member_addresses: addresses });
+  const v1 = (n) => {
+    const { post_quantum_member_not_determined: _a, with_a_post_quantum_member_addresses: _b, ...m } = last.multisigs;
+    return { ...last, schema: 1, multisigs: { ...m, with_a_post_quantum_member: n } };
+  };
+
+  it('names the multisigs that got a post-quantum member and those that lost one', () => {
+    expect(pqChange(v2(['A', 'B']), v2(['B', 'C'], 1))).toMatchObject({ added: ['C'], removed: ['A'], with_a_post_quantum_member: 2, not_determined: 1, keys_registered: null });
+    expect(pqChange(v2([]), v2([]))).toMatchObject({ added: [], removed: [] });
+  });
+
+  it('takes a read before schema 2 that counted none as the empty list, and cannot say more for one that counted some', () => {
+    expect(pqChange(v1(0), v2(['C']))).toMatchObject({ added: ['C'], removed: [] });
+    expect(pqChange(v1(1), v2(['C']))).toMatchObject({ added: null, removed: null });
+    expect(pqChange(v1(0), v1(0))).toMatchObject({ added: [], removed: [], not_determined: null });
   });
 });

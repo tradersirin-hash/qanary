@@ -52,11 +52,13 @@ A multisig can have a post-quantum member and still answer "No" to "Ed25519 keys
 1. **Programs.** Each program, its upgrade authority and the kind of control come from the Atlas read, at `atlas_slot`. They are not read again.
 2. **Multisigs.** Each multisig and governance account is read again and decoded, and the authority has to derive from it. The script stops without writing anything when one no longer does, when a threshold, the number of members or voters, a time lock or the kind of config authority differs from the Atlas, or when the number of distinct signer keys does. A signer replaced by another one can pass: the counts then describe the new signer.
 3. **Members.** The account at the address of every member and config authority is read. A member is one of three kinds:
-   - `ed25519_key`: its address is on the Ed25519 curve, so a private key signs for it.
-   - `pq_account`: its address is off the curve and is an account of a reviewed post-quantum account program. The list of reviewed programs is empty today, so nothing counts as this kind.
+   - `ed25519_key`: its address is on the Ed25519 curve, so a private key signs for it. No program can sign for such an address, so it is never post-quantum.
+   - `pq_account`: its address is off the curve and is an account of a reviewed post-quantum account program, or the second address of such an account (step 4). The list of reviewed programs is empty today, so nothing counts as this kind.
    - `other_address`: anything else, such as the vault of another multisig or an address without an account. It never counts as post-quantum.
-4. **Acting alone.** The members that are Ed25519 keys can act alone when enough of them may vote to reach the threshold and at least one of them may propose and one may execute. This is the rule Scan uses (`memberKeysToAct` in `app/src/lib/authority/classify.mjs`).
-5. **Programs again.** Each program gets one of four states, and the states add up to all of them.
+4. **Members that hold no data.** A member off the curve that holds no data (no account, or one of the System Program without data) may be the vault of another multisig, or the second address of a post-quantum account (see "The system address" below). Reading the address shows neither, so the script works from the other side. It takes candidates from the member's own history: every account of its five oldest and five newest transactions that did not fail, the oldest within 3000 signatures. Transactions are not chosen by where Squads ran in them, because a vault or an account program calls Squads from inside its own instruction. A candidate counts only when the member's address derives from it: as the second address of an account of a reviewed program (`systemAddressOf`), or as the vault `i` of a Squads v4 multisig, or the authority `i` of a Squads v3 multisig, that decodes, for `i` from 0 to 15 (`vaultOf`). How the candidate was found does not matter: the derivation is the proof. The members of that multisig are then read and given a kind too. The script goes no deeper: a member down there that is not an Ed25519 key or a reviewed account, a vault included, leaves the answer "not determined". The vault itself stays `other_address` in `keys`: it is not an Ed25519 key.
+5. **Post-quantum member.** Each multisig gets one answer. `yes`: a member is a `pq_account`, or a vault whose multisig has one. `not_determined`: no member is post-quantum, and one is an `other_address` that step 4 did not resolve, or a vault whose multisig has such a member. `no`: every member is an Ed25519 key, or a vault whose members all are. A "no" therefore rests on addresses on the curve only, which a post-quantum key cannot sign for today.
+6. **Acting alone.** The members that are Ed25519 keys can act alone when enough of them may vote to reach the threshold and at least one of them may propose and one may execute. This is the rule Scan uses (`memberKeysToAct` in `app/src/lib/authority/classify.mjs`).
+7. **Programs again.** Each program gets one of four states, and the states add up to all of them.
 
 | State | When |
 |---|---|
@@ -65,7 +67,7 @@ A multisig can have a post-quantum member and still answer "No" to "Ed25519 keys
 | `not_determined` | A DAO or another program signs, or an address of unknown kind could decide |
 | `no_key` | Nobody can upgrade the program. There is no key to move, and the program cannot be updated later either |
 
-All reads are read-only requests to a public Solana RPC endpoint, at finalized commitment. No transaction is built or sent. The file names no program, multisig or key, and the script refuses to write one that holds the address of a member.
+All reads are read-only requests to a public Solana RPC endpoint, at finalized commitment. No transaction is built or sent. The file names no program or key. It names a multisig only when it has a post-quantum member: next to a name, "no" or "not determined" would read as a judgement of its team. The script refuses to write a file that holds the address of a member, of a member one level down, or of a multisig one level down.
 
 ## Fields of `pq.json`
 
@@ -73,11 +75,12 @@ The types are in `app/src/data/pq.ts`.
 
 | Field | Meaning |
 |---|---|
-| `schema` | The version of these fields and rules that the read was made with |
+| `schema` | The version of these fields and rules that the read was made with. Version 2 added step 4 (vaults, and second addresses of reviewed accounts), `post_quantum_member_not_determined`, `with_a_post_quantum_member_addresses` and `vaults`, and counts a vault whose multisig has a post-quantum member in `with_a_post_quantum_member` |
 | `read_at`, `slot` | When the read began, and the lowest slot at which the multisigs and the accounts of their members were read |
 | `atlas_slot` | The slot of the Atlas read |
 | `keys` | The distinct members of the multisigs, with or without the permission to vote: `total`, then how many are `ed25519_key`, `pq_account` and `other_address` |
-| `multisigs` | `total`; how many are `with_a_post_quantum_member`; `ed25519_members_can_act_alone` as `yes`, `no` or `not_determined`; and what the `config_authority` is: `none`, `ed25519_key`, `pq_account` or `other_address` |
+| `multisigs` | `total`; how many are `with_a_post_quantum_member` and how many are `post_quantum_member_not_determined` (step 5); `with_a_post_quantum_member_addresses`, the addresses of the first and of no others; `ed25519_members_can_act_alone` as `yes`, `no` or `not_determined`; and what the `config_authority` is: `none`, `ed25519_key`, `pq_account` or `other_address` |
+| `vaults` | `total`: members that are the vault of another multisig (step 4); `members`: the distinct members of those multisigs, with their `total` and how many are an `ed25519_key`, a `pq_account` or an `other_address`. From schema 2 on |
 | `programs` | `total` and the four states above: `ed25519_keys`, `post_quantum_signer_needed`, `not_determined` and `no_key` |
 | `steps` | For `keys_known`, `post_quantum_signer_added` and `ed25519_keys_removed`: how many programs answer `yes`, `no`, `not_determined` and `does_not_apply` |
 | `registry` | The `program_id` of the PQ Key Registry, and how many keys are registered (`keys_registered`), not registered (`keys_not_registered`) or not determined (`keys_not_determined`). All null while it has no program address |
@@ -173,7 +176,7 @@ A program goes on the reviewed list in `app/scripts/pq-migration.mjs` when all o
 4. **Who can upgrade both programs.** If one Ed25519 key can replace the account program or the checker, that is part of the answer.
 5. **A signature since the last upgrade.** An upgrade can change the layout and leave older accounts unable to sign. A member counts as able to sign when it has signed after the last upgrade of both programs, and as "not seen" otherwise.
 
-**The system address.** An account program can sign for a second address that derives from the account and holds no data. When that address is the member, reading it shows nothing, and it looks like any other empty program-derived address. The link can only be shown from the other side, by deriving the address from a known account. Until that is built, such a member is `other_address` and the answer is "not determined".
+**The system address.** An account program can sign for a second address that derives from the account and holds no data. When that address is the member, reading it shows nothing, and it looks like any other empty program-derived address. The link can only be shown from the other side, by deriving the address from a known account: step 4 does this for the reviewed programs whose entry gives `systemBump`, the offset of the bump that derives the second address from the account's own address. For any other program, such a member is `other_address` and the answer is "not determined". In the devnet transaction above, both approving members were second addresses of this kind.
 
 The key behind an account can also change while the address stays, so a kind has to be read again with every read.
 
@@ -182,6 +185,7 @@ The key behind an account can also change while the address stays, so a kind has
 - The members, the thresholds and the config authorities of these multisigs at `slot`, and the upgrade authorities at `atlas_slot`.
 - That a member's address is a point on the Ed25519 curve, so a private key can sign for it.
 - That no member is an account of a reviewed post-quantum account program. The list is empty today, so this says no more than the kinds do: when every member is an Ed25519 key, none of them is post-quantum.
+- For a member that is the vault of another multisig: that it derives from that multisig, and what kinds its members are.
 
 It does not prove who holds a key, how it is kept, whether it is still in use, or what a team plans.
 
@@ -209,6 +213,9 @@ It takes under a minute and about 20 requests. Each run adds one entry to `histo
 - It is a snapshot. A member, a threshold or an authority can change with one transaction.
 - It covers the programs of the Atlas and their upgrade authorities, not token authorities, admin keys inside a program's state, or wallets.
 - Behind a DAO or another program, no key is read. An upgrade authority that is itself an address of a post-quantum account program would show as "not determined".
-- An address off the curve without an account cannot be told apart from any other. It is never called post-quantum, and never called an Ed25519 key.
+- An address off the curve without an account cannot be told apart from any other, unless step 4 shows it to be a vault. It is never called post-quantum, and never called an Ed25519 key, and its multisig is counted as not determined.
+- Step 4 finds a vault or an account only when one of the transactions it looks at holds it. A member whose multisig or account is in none of them stays not determined. Vaults of other multisig programs than Squads v3 and v4, and nesting deeper than one level, are not followed. A member one level down is given a kind from its own account only: a second address down there stays not determined.
+- A post-quantum account program that nobody has reviewed is never counted, even when its accounts can be read. Its members are not determined.
+- A typed signer, as proposed for native post-quantum signatures, would be an address off the curve whose public key appears on the chain only when it first signs. Before that, its multisig is not determined.
 - A config authority that is an address without a private key can change the members of a multisig too. The answers count the members that can approve today, and the page says in how many multisigs this is so.
 - A post-quantum member does not change who pays the network fee. The fee payer signs with Ed25519.
