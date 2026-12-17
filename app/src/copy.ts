@@ -583,7 +583,7 @@ const copy = {
   helpSolCalm:
     'Nothing is broken, and nothing needs fixing today. Every standard Solana address is an Ed25519 public key, so every Solana wallet shows this.',
   helpSolPlan:
-    "There is no way to hide a Solana address's key. The Solana Foundation's plan (3 December 2026) targets the end of March 2027 for holders to register post-quantum recovery keys for their accounts.",
+    "There is no way to hide a Solana address's key. The Solana Foundation's timeline (17 December 2026) plans a registry for post-quantum backup keys in December 2026 and post-quantum signatures on mainnet in February 2027.",
   helpSolWatch:
     'Meanwhile, {canary}: an on-chain flag on devnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}.',
   helpSolWatchLive:
@@ -995,22 +995,28 @@ const copy = {
   migLimitHolder: 'It shows keys, not who holds them.',
   migLimitSnapshot:
     'A snapshot: the multisigs and their signer keys were read on {date} at slot {slot}, the upgrade authorities on {atlasDate} at slot {atlasSlot}. One transaction can change any of them.',
-  migRelated: 'Related work: {blueshift} checks Solana addresses, {pqtracker} follows 39 chains (read {date}), and {defillama} compares chains in a table.',
+  migRelated: 'Related work: {blueshift} checks Solana addresses, {pqtracker} follows 41 chains (read {date}), and {defillama} compares chains in a table.',
   migSourcesTitle: 'Plans and news, by source',
   migSourcesSub: 'What others state, as dated entries. Each has a link to the page it comes from.',
   pqSolanaTitle: 'Solana',
+  pqTimeline:
+    'Solana Foundation update: the target for post-quantum signatures on mainnet, starting with ML-DSA-44, moves from March to February 2027. A post-quantum finality signal for consensus (SIMD-0772) has the same target. The registry for backup keys and a public test cluster are planned for December 2026, and Quantumglow stays at the end of 2027. The timeline lists the Squads post-quantum multisig as live on mainnet. It does not name upgrade authorities.',
   pqRegistryCode:
     'The PQ Key Registry as of this date: its code is public, and its README calls it a demo. Nothing has been audited, and it has no fixed program address yet. A program-derived address, a multisig vault included, cannot register there. The members of a multisig can, each for their own key.',
   pqUpdateDecember:
-    'Solana Foundation update: post-quantum signing is used for swaps, transfers and app upgrades on devnet. The target of 31 March 2027 is unchanged.',
+    'Solana Foundation update: post-quantum signing is used for swaps, transfers and app upgrades on devnet. The target at the time was 31 March 2027.',
   pqWorkingGroup:
     'The Solana Foundation announced a Post-Quantum Working Group of developers, cryptographers, wallet teams, infrastructure providers and institutions, to test implementations and coordinate the migration.',
   pqSimd759:
     'SIMD-0759 (a Solana Improvement Document), opened on this date and still at the Idea stage, proposes letting transaction signers, including the fee payer, sign with ML-DSA-44, a post-quantum signature scheme. It does not migrate existing Ed25519 accounts: holders would move funds to new addresses. It does not name upgrade authorities.',
+  pqSimd772:
+    'SIMD-0772, opened on this date as a draft, proposes a second finality signal for consensus: validators would also sign finalized blocks with ML-DSA-44 keys. It covers consensus, not accounts or upgrade authorities.',
+  pqSquadsTest:
+    'The founder of Squads reports a test on mainnet: a multisig transaction that needs two of three signers was approved by an ML-DSA-44 key and a Falcon-512 key.',
   pqSquads:
     'Squads, a Solana multisig provider, says Falcon-512 signing works on Solana mainnet and plans a broader production rollout of post-quantum signing in the first quarter of 2027.',
   pqRecoveryKeys:
-    'Solana Foundation plan: core developers target 31 March 2027 for holders to register post-quantum recovery keys for their accounts on mainnet, under one or more of Falcon-512, ML-DSA-44 and SLH-DSA-128s, and the end of 2027 for hash-based signatures in consensus (Quantumglow).',
+    'Solana Foundation plan at the time: core developers targeted 31 March 2027 for holders to register post-quantum recovery keys for their accounts on mainnet, under one or more of Falcon-512, ML-DSA-44 and SLH-DSA-128s, and the end of 2027 for hash-based signatures in consensus (Quantumglow).',
   pqSeedProof:
     'The Solana Foundation says that owners whose keys come from a seed could still prove ownership after a break of Ed25519, with a proof named Ed25519-PoKoS. Keys imported without a seed get a separate path, with the details to follow. The post does not say how the network would use such a proof.',
   pqPlan:
@@ -1022,7 +1028,7 @@ const copy = {
   pqSimd461: 'SIMD-0461, which proposed letting programs verify Falcon signatures, was closed without being merged. Its author paused the work until there is more demand.',
   pqGapTitle: 'What these plans cover',
   pqGap:
-    "As of these dates, the plans cover wallets, the accounts holders control and, in Squads' case, multisig signing. None names upgrade authorities, the keys that can replace a program's code. The PQ Key Registry's specification expects that validators, once changed, would let a registered key sign for every authority its wallet holds. A program-derived address, such as a multisig vault, would stay under its program. The update of 14 December reports app upgrades signed with post-quantum keys on devnet, and does not say how upgrade authorities on mainnet would move. The top of this page shows which kinds of keys can approve upgrades today.",
+    "As of these dates, the plans by the Solana Foundation, Anza and Squads cover wallets, the accounts holders control, consensus and multisig signing. None names upgrade authorities, the keys that can replace a program's code. The PQ Key Registry's specification expects that validators, once changed, would let a registered key sign for every authority its wallet holds. A program-derived address, such as a multisig vault, would stay under its program. The update of 14 December reports app upgrades signed with post-quantum keys on devnet, and does not say how upgrade authorities on mainnet would move. Blueshift's roadmap does name them: it proposes to revoke an upgrade key or to move it to a post-quantum key. The top of this page shows which kinds of keys can approve upgrades today.",
   pqOtherTitle: 'Other chains',
   pqBitcoin: 'Bitcoin: BIP-360, a post-quantum proposal, is still a draft, at version 0.13.0.',
   pqEthereum:

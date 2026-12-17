@@ -5,7 +5,43 @@
    "number": 1,
    "slug": "2026-12-18",
    "period_to": "2026-12-15T22:05:44.864Z",
-   "news": []
+   "news": [
+    {
+     "date": "2026-12-17",
+     "text": "The Solana Foundation moved its target for post-quantum signatures on mainnet, starting with ML-DSA-44, from March to February 2027. A post-quantum finality signal for consensus has the same target. A registry for backup keys and a public test cluster are planned for December 2026.",
+     "url": "https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus"
+    },
+    {
+     "date": "2026-12-16",
+     "text": "SIMD-0772, a draft, proposes that validators also sign finalized blocks with ML-DSA-44 keys. It covers consensus, not accounts or upgrade authorities.",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/772"
+    },
+    {
+     "date": "2026-12-14",
+     "text": "The founder of Squads reported a test on mainnet: a multisig transaction that needs two of three signers was approved by an ML-DSA-44 key and a Falcon-512 key.",
+     "url": "https://x.com/SimkinStepan/status/2132535269802811651"
+    },
+    {
+     "date": "2026-12-14",
+     "text": "The Solana Foundation reported swaps, transfers and app upgrades signed with post-quantum keys on devnet.",
+     "url": "https://solana.com/news/post-quantum-update-december-14"
+    },
+    {
+     "date": "2026-12-09",
+     "text": "The Solana Foundation announced a Post-Quantum Working Group of developers, cryptographers, wallet teams, infrastructure providers and institutions.",
+     "url": "https://solana.com/news/announcing-solanas-post-quantum-working-group"
+    },
+    {
+     "date": "2026-12-08",
+     "text": "SIMD-0759, still an idea, proposes letting transaction signers, including the fee payer, sign with ML-DSA-44. It does not migrate existing accounts.",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/759"
+    },
+    {
+     "date": "2026-12-03",
+     "text": "Anza described the PQ Key Registry, a planned program in which a wallet links its Ed25519 key to post-quantum keys. Its code is public and its README calls it a demo.",
+     "url": "https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era"
+    }
+   ]
   }
  ]
 }

@@ -126,7 +126,7 @@ The last search was on 16 December 2026. It looked for pages of every protocol o
 
 ## The PQ Key Registry
 
-The [PQ Key Registry](https://github.com/solana-program/pq-key-registry) is a program in which the owner of an Ed25519 key can record a hash of post-quantum keys. Its README calls it a demo and says that nothing has been audited and that it has no fixed program address yet. The rules here are those of commit [`359cd0b`](https://github.com/solana-program/pq-key-registry/tree/359cd0b287ec8c6407c0c5d64109d40a0a21b041) (`359cd0b287ec8c6407c0c5d64109d40a0a21b041`), read on 16 December 2026. They have to be checked again when the registry is deployed.
+The [PQ Key Registry](https://github.com/solana-program/pq-key-registry) is a program in which the owner of an Ed25519 key can record a hash of post-quantum keys. Its README calls it a demo and says that nothing has been audited and that it has no fixed program address yet. The rules here are those of commit [`ebb7d73`](https://github.com/solana-program/pq-key-registry/tree/ebb7d735c98912594d6be158b09704afa50589ce) (`ebb7d735c98912594d6be158b09704afa50589ce`), read on 17 December 2026. They have to be checked again when the registry is deployed.
 
 A registration is one account of 114 bytes at the program-derived address of the seeds `"registry"` and the key:
 

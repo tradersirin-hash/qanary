@@ -3,7 +3,7 @@ import { REGISTRY_URL } from '../lib/links';
 
 /** The day every entry, the PQ Key Registry and the related sites were last checked against their pages. The texts of /qday
  *  and the Atlas that state this day take it from here: move it only after all of them were read again. */
-export const CHECKED = '2026-12-16';
+export const CHECKED = '2026-12-17';
 
 // Every entry carries its date and the page it came from. PqStatus.test.tsx pins the list of sources: add an entry only with
 // a dated, linked source.
@@ -25,14 +25,18 @@ export const ODDS = {
 };
 
 /** What /qday says about the PQ Key Registry comes from its README and, at this commit, its specification. */
-export const REGISTRY_SPEC_URL = 'https://github.com/solana-program/pq-key-registry/blob/359cd0b287ec8c6407c0c5d64109d40a0a21b041/docs/PROTOCOL.md';
+export const REGISTRY_SPEC_URL = 'https://github.com/solana-program/pq-key-registry/blob/ebb7d735c98912594d6be158b09704afa50589ce/docs/PROTOCOL.md';
 /** Anza's post of 3 December 2026 on the registry, which calls a halt of the network the worst case. */
 export const ANZA_REGISTRY_URL = 'https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era';
 
 /** Newest first in each group. A post has the day it was published, and a page that is kept up to date, such as a repository
- *  or a roadmap, the day of its last change that was read. SIMD-0759 has the day it was opened, which its text says. */
+ *  or a roadmap, the day of its last change that was read. The two SIMDs under way have the day they were opened, which their
+ *  texts say. */
 export const SOLANA_STATUS: Entry[] = [
-  { date: '2026-12-15', text: 'pqRegistryCode', url: REGISTRY_URL },
+  { date: '2026-12-17', text: 'pqTimeline', url: 'https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus' },
+  { date: '2026-12-17', text: 'pqRegistryCode', url: REGISTRY_URL },
+  { date: '2026-12-16', text: 'pqSimd772', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/772' },
+  { date: '2026-12-14', text: 'pqSquadsTest', url: 'https://x.com/SimkinStepan/status/2132535269802811651' },
   { date: '2026-12-14', text: 'pqUpdateDecember', url: 'https://solana.com/news/post-quantum-update-december-14' },
   { date: '2026-12-09', text: 'pqWorkingGroup', url: 'https://solana.com/news/announcing-solanas-post-quantum-working-group' },
   { date: '2026-12-08', text: 'pqSimd759', url: 'https://github.com/solana-foundation/solana-improvement-documents/pull/759' },

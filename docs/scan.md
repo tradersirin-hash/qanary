@@ -435,7 +435,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `actProgramState` | Check who holds the admin keys the program keeps in its own state. Scan does not read them. |
 | `actRetry` | Scan could not read who controls this, so it suggests no action. Try again in a moment. |
 | `helpSolCalm` | Nothing is broken, and nothing needs fixing today. Every standard Solana address is an Ed25519 public key, so every Solana wallet shows this. |
-| `helpSolPlan` | There is no way to hide a Solana address's key. The Solana Foundation's plan (3 December 2026) targets the end of March 2027 for holders to register post-quantum recovery keys for their accounts. |
+| `helpSolPlan` | There is no way to hide a Solana address's key. The Solana Foundation's timeline (17 December 2026) plans a registry for post-quantum backup keys in December 2026 and post-quantum signatures on mainnet in February 2027. |
 | `helpSolWatch` | Meanwhile, {canary}: an on-chain flag on devnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}. |
 | `helpSolWatchLive` | Meanwhile, {canary}: an on-chain flag on mainnet that flips once someone proves Ed25519 keys can be broken. You can also {vault} on {vaultCluster}. |
 | `helpCanaryLink` | watch the canary |

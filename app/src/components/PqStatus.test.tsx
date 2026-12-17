@@ -16,7 +16,10 @@ const VARS = { bits: RECORD.bits, target: RECORD.targetBits, value: ODDS.value, 
 describe('Solana post-quantum migration status (/qday)', () => {
   it('cites only the dated sources the page is built on', () =>
     expect(ALL.map((e) => e.url)).toEqual([
+      'https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus',
       'https://github.com/solana-program/pq-key-registry',
+      'https://github.com/solana-foundation/solana-improvement-documents/pull/772',
+      'https://x.com/SimkinStepan/status/2132535269802811651',
       'https://solana.com/news/post-quantum-update-december-14',
       'https://solana.com/news/announcing-solanas-post-quantum-working-group',
       'https://github.com/solana-foundation/solana-improvement-documents/pull/759',
@@ -62,11 +65,18 @@ describe('Solana post-quantum migration status (/qday)', () => {
     }
   });
 
-  it('says the day of the last check, and dates SIMD-0759 by its opening', () => {
+  it('says the day of the last check, and dates SIMD-0759 and SIMD-0772 by their opening', () => {
     expect(textOf(renderToStaticMarkup(<QdayPage />))).toContain(`Last checked ${longDate(CHECKED)}.`);
     for (const e of ALL) expect(e.date <= CHECKED, e.text).toBe(true);
     expect(SOLANA_STATUS.find((e) => e.text === 'pqSimd759')!.date).toBe('2026-12-08');
-    expect(t('pqSimd759')).toContain('opened on this date');
+    expect(SOLANA_STATUS.find((e) => e.text === 'pqSimd772')!.date).toBe('2026-12-16');
+    for (const key of ['pqSimd759', 'pqSimd772'] as const) expect(t(key)).toContain('opened on this date');
+  });
+
+  it('gives the February target as the current one and the March target as the one before it', () => {
+    expect(t('pqTimeline')).toContain('moves from March to February 2027');
+    for (const key of ['pqUpdateDecember', 'pqRecoveryKeys'] as const) expect(t(key), key).toMatch(/at the time.*31 March 2027/);
+    for (const key of KEYS.filter((k) => /March 2027/.test(t(k)))) expect(['pqUpdateDecember', 'pqRecoveryKeys'], key).toContain(key);
   });
 
   it('gives both cases of the ownership proof and what its source leaves open, and never hints that Qanary is in the working group', () => {

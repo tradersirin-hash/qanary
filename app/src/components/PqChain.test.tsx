@@ -127,7 +127,7 @@ describe('the part of /qday read from the chain', () => {
       'It shows keys, not who holds them.',
       `read on ${longDate(PQ.read_at)} at slot ${slotText(PQ.slot)}, the upgrade authorities on ${longDate(ATLAS.read_at)} at slot ${slotText(ATLAS.slot)}. One transaction can change any of them.`,
       // What pqtracker.xyz shows on the day of the last check: read it again before CHECKED moves.
-      `follows 39 chains (read ${longDate(CHECKED)})`,
+      `follows 41 chains (read ${longDate(CHECKED)})`,
     ]) expect(limits).toContain(sentence);
   });
 

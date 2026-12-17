@@ -50,7 +50,7 @@ describe('docs/pq-migration.md', () => {
   });
 
   it('pins the registry to one commit, and says that a registration is not protection', () => {
-    expect(new Set(pqDoc.match(/\b[0-9a-f]{40}\b/g))).toEqual(new Set(['359cd0b287ec8c6407c0c5d64109d40a0a21b041']));
+    expect(new Set(pqDoc.match(/\b[0-9a-f]{40}\b/g))).toEqual(new Set(['ebb7d735c98912594d6be158b09704afa50589ce']));
     expect(pqDoc).toContain('### Why a registration is not protection');
     expect(pqDoc).toContain('The Ed25519 key still signs alone.');
   });

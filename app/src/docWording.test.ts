@@ -43,9 +43,9 @@ describe('published docs', () => {
     expect([...list.matchAll(/`([^`]+)`/g)].map((m) => m[1])).toEqual(NAV.map((n) => PATHS[n.page]));
   });
 
-  it('the README states the Solana Foundation plan with its date, and the README and docs/scan.md never say Falcon was picked', () => {
+  it('the README states the Solana Foundation timeline with its date, and the README and docs/scan.md never say Falcon was picked', () => {
     for (const [name, text] of [['README.md', readme], ['docs/scan.md', scanDoc]]) expect(text, name).not.toMatch(/picked Falcon/i);
-    expect(readme).toMatch(/The Solana Foundation's plan \(3 December 2026\) targets post-quantum recovery keys/);
+    expect(readme).toMatch(/The Solana Foundation's timeline \(17 December 2026\) targets post-quantum signatures on mainnet in February 2027/);
   });
 
   it('the README and docs/scan.md name /qday by its current title, not the old Q-Day page or clock', () => {

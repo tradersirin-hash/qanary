@@ -1,6 +1,6 @@
 // Accounts of the PQ Key Registry (github.com/solana-program/pq-key-registry), for pq-migration.mjs: where the account of
 // a key is, what it holds, and when it counts as a registration. The layout and the lookup rules are those of commit
-// 359cd0b287ec8c6407c0c5d64109d40a0a21b041, read on 16 December 2026: interface/src/state.rs, interface/src/lib.rs and
+// ebb7d735c98912594d6be158b09704afa50589ce, read on 17 December 2026: interface/src/state.rs, interface/src/lib.rs and
 // clients/registry-cli/src/chain.rs. One rule is stricter: the project's own tool treats an account with any other owner
 // as not registered. The project calls itself a demo and has no program address yet, so nothing here runs on chain data
 // until REGISTRY_PROGRAM_ID is set. docs/pq-migration.md says why a registration is not protection.

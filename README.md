@@ -4,7 +4,7 @@
 
 **Live:** https://qanary.xyz (Scan on mainnet, read-only; Vault and Bounty on devnet) · **X:** [@Qanaryxyz](https://x.com/Qanaryxyz)
 
-Every standard Solana address *is* an Ed25519 public key. Google Quantum AI estimated in March 2026 that 256-bit elliptic-curve keys could fall to fewer than 500,000 physical qubits. The Solana Foundation's plan (3 December 2026) targets post-quantum recovery keys for accounts by the end of March 2027 and does not name upgrade authorities, and nobody gets warned when the threat arrives. Qanary does three things:
+Every standard Solana address *is* an Ed25519 public key. Google Quantum AI estimated in March 2026 that 256-bit elliptic-curve keys could fall to fewer than 500,000 physical qubits. The Solana Foundation's timeline (17 December 2026) targets post-quantum signatures on mainnet in February 2027 and does not name upgrade authorities, and nobody gets warned when the threat arrives. Qanary does three things:
 
 | Part | What it does | Code |
 |---|---|---|
