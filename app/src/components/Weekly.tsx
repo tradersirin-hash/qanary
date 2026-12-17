@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
 import { t } from '../copy';
-import { ATLAS, protocolsOn, type Protocol } from '../data/atlas';
+import { ATLAS, GROUPS, protocolsOn, type Protocol } from '../data/atlas';
 import type { Period } from '../data/history';
-import { ISSUES } from '../data/weekly';
+import { ISSUES, type IssuePq } from '../data/weekly';
 import { longDate } from '../lib/format';
-import { botUrl, REPO_URL, SITE_URL, WATCH_BOT } from '../lib/links';
+import { botUrl, REPO_URL, SITE_URL, solscan, WATCH_BOT } from '../lib/links';
 import { issuePath, Link, PATHS, protocolPath, useSlug } from '../lib/router';
-import { runnerOf } from './atlasFacts';
+import { programBehind, runnerOf } from './atlasFacts';
 import { ChangeRows, ProgramLink, programOf } from './ChangeRecords';
 import { CopyLink } from './CopyLink';
 import { ArrowRight } from './icons';
-import { Callout, DotList, ExternalLink, Part, PROSE, Section, SourceLink } from './ui';
+import { AddressChip, Callout, DotList, ExternalLink, Part, PROSE, Section, SourceLink } from './ui';
 import { BotLink } from './WatchButton';
 
 type Team = { protocol: Protocol | null; items: Period['redeployed'] };
@@ -32,6 +32,73 @@ export function farReaching(period: Period): Pick<Period, 'redeployed' | 'author
 }
 
 const None = ({ children }: { children: ReactNode }) => <p className="q-panel mt-6 text-sm leading-6 text-fg-muted">{children}</p>;
+
+const PQ_LISTS = [
+  ['added', 'weeklyPqAdded'],
+  ['removed', 'weeklyPqRemoved'],
+  ['entered', 'weeklyPqEntered'],
+  ['left', 'weeklyPqLeft'],
+  ['not_shown', 'weeklyPqNotShown'],
+] as const;
+
+/** Post-quantum members in one issue: how many multisigs have one, which got or lost one, and what the read cannot show.
+ *  While no program is reviewed, it says so where the counts are. */
+export function PqPart({ pq }: { pq: IssuePq }) {
+  const rows = PQ_LISTS.flatMap(([list, label]) => pq[list].map((multisig) => ({ list, label, multisig })));
+  const group = (multisig: string) => GROUPS.get(multisig);
+  return (
+    <Part id="weekly-pq" title={t('weeklyPqTitle')} sub={t('weeklyPqSub')}>
+      <ul className="q-metrics mt-6">
+        <li>
+          <strong>{pq.with_a_post_quantum_member}</strong>
+          <span>{t('weeklyPqWith', { n: pq.total })}</span>
+        </li>
+        <li>
+          <strong>{pq.not_determined ?? 0}</strong>
+          <span>{t('weeklyPqNotDetermined')}</span>
+        </li>
+      </ul>
+      {pq.reviewed_programs.length === 0 ? (
+        <Callout tone="info" className="mt-6 max-w-3xl">
+          {t('weeklyPqReviewedNone')}
+        </Callout>
+      ) : (
+        <p className="q-note mt-4">{t('weeklyPqReviewed', { n: pq.reviewed_programs.length })}</p>
+      )}
+      {rows.length > 0 ? (
+        <div className="q-panel mt-6">
+          <ul>
+            {rows.map(({ list, label, multisig }) => {
+              const g = group(multisig);
+              return (
+                <li key={`${list}-${multisig}`} className="q-record q-change">
+                  <div>
+                    {g && <ProgramLink id={programBehind(g).id} />}
+                    <small>
+                      <AddressChip value={multisig} href={solscan(multisig)} />
+                    </small>
+                  </div>
+                  <span className="q-token">{t(label)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : (
+        <None>{t(pq.with_a_post_quantum_member === 0 ? 'weeklyPqNoneYet' : 'weeklyPqNoChange')}</None>
+      )}
+      <p className="q-note mt-4">
+        {pq.before_read_at === null ? t('weeklyPqReadOnce', { now: longDate(pq.read_at) }) : t('weeklyPqReads', { now: longDate(pq.read_at), before: longDate(pq.before_read_at) })}
+        {!pq.comparable && pq.before_read_at !== null && ` ${t('weeklyPqMethod')}`}
+      </p>
+      {REPO_URL && (
+        <p className="mt-5 text-sm">
+          <ExternalLink href={`${REPO_URL}/blob/main/docs/pq-migration.md`}>{t('weeklyPqHow')}</ExternalLink>
+        </p>
+      )}
+    </Part>
+  );
+}
 
 /** One issue of Qanary Weekly: what changed between two reads of the listed programs, and the dated news on the move to
  *  post-quantum signatures. /weekly shows the newest issue; each issue keeps its own address. */
@@ -127,6 +194,8 @@ export function Weekly({ slug }: { slug?: string }) {
         )}
         {added > 0 && <p className="q-note mt-4">{t('weeklyNew', { n: added })}</p>}
       </Part>
+
+      {issue.pq && <PqPart pq={issue.pq} />}
 
       <Part id="weekly-quantum" title={t('weeklyQuantumTitle')} sub={t('weeklyQuantumSub')}>
         {news.length > 0 ? (

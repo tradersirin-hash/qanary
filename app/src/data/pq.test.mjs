@@ -78,13 +78,16 @@ describe('pq.json', () => {
 
   it('counts a post-quantum account only under a reviewed program, and a registration only under the registry', () => {
     if (PQ_ACCOUNT_PROGRAMS.length === 0) expect([last.keys.pq_account, last.multisigs.with_a_post_quantum_member, last.programs.post_quantum_signer_needed]).toEqual([0, 0, 0]);
+    // Each read says which programs it counted with, so that a read with other ones is not compared as if nothing changed.
+    expect(last.reviewed_programs).toEqual(PQ_ACCOUNT_PROGRAMS.map((e) => e.program).sort());
+    for (const r of history.filter((h) => h.schema >= 2 && h.reviewed_programs.length === 0)) expect([r.keys.pq_account, r.multisigs.with_a_post_quantum_member]).toEqual([0, 0]);
     expect(last.registry.program_id).toBe(REGISTRY_PROGRAM_ID);
     const { program_id: id, ...counts } = last.registry;
     for (const n of Object.values(counts)) expect(n === null).toBe(id === null);
   });
 
-  it('names no address but those of multisigs with a post-quantum member, and has no risk wording', () => {
-    const named = new Set(history.flatMap((r) => r.multisigs.with_a_post_quantum_member_addresses ?? []));
+  it('names no address but those of multisigs with a post-quantum member and of reviewed programs, and has no risk wording', () => {
+    const named = new Set(history.flatMap((r) => [...(r.multisigs.with_a_post_quantum_member_addresses ?? []), ...(r.reviewed_programs ?? [])]));
     for (const [word] of text.matchAll(/\b[1-9A-HJ-NP-Za-km-z]{32,}\b/g)) expect(word === last.registry.program_id || named.has(word), word).toBe(true);
     for (const address of GROUPS.keys()) if (!named.has(address)) expect(text).not.toContain(address);
     expect(riskWordingHits(text)).toEqual([]);
@@ -92,21 +95,55 @@ describe('pq.json', () => {
 });
 
 describe('pqChange', () => {
-  const read = (multisigs, schema = 2) => ({ ...last, schema, multisigs: { ...last.multisigs, ...multisigs }, registry: { ...last.registry, keys_registered: null } });
-  const v2 = (addresses, notDetermined = 0) => read({ with_a_post_quantum_member: addresses.length, post_quantum_member_not_determined: notDetermined, with_a_post_quantum_member_addresses: addresses });
+  const read = (multisigs, extra = {}) => ({ ...last, schema: 2, reviewed_programs: [], multisigs: { ...last.multisigs, ...multisigs }, registry: { ...last.registry, keys_registered: null }, ...extra });
+  const v2 = (addresses, notDetermined = 0, extra = {}) =>
+    read({ with_a_post_quantum_member: addresses.length, post_quantum_member_not_determined: notDetermined, with_a_post_quantum_member_addresses: addresses }, extra);
   const v1 = (n) => {
     const { post_quantum_member_not_determined: _a, with_a_post_quantum_member_addresses: _b, ...m } = last.multisigs;
-    return { ...last, schema: 1, multisigs: { ...m, with_a_post_quantum_member: n } };
+    const { reviewed_programs: _c, vaults: _d, ...r } = last;
+    return { ...r, schema: 1, multisigs: { ...m, with_a_post_quantum_member: n } };
   };
+  const both = { before: ['A', 'B', 'C', 'D'], now: ['A', 'B', 'C', 'D'] };
+  const lists = ({ added, removed, entered, left, not_shown }) => ({ added, removed, entered, left, not_shown });
+  const none = { added: [], removed: [], entered: [], left: [], not_shown: [] };
 
-  it('names the multisigs that got a post-quantum member and those that lost one', () => {
-    expect(pqChange(v2(['A', 'B']), v2(['B', 'C'], 1))).toMatchObject({ added: ['C'], removed: ['A'], with_a_post_quantum_member: 2, not_determined: 1, keys_registered: null });
-    expect(pqChange(v2([]), v2([]))).toMatchObject({ added: [], removed: [] });
+  it('names a multisig that got or lost a post-quantum member only when both reads are certain about it', () => {
+    expect(lists(pqChange(v2(['A', 'B']), v2(['B', 'C']), both))).toEqual({ ...none, added: ['C'], removed: ['A'] });
+    expect(pqChange(v2([]), v2([]), both)).toMatchObject({ comparable: true, ...none });
   });
 
-  it('takes a read before schema 2 that counted none as the empty list, and cannot say more for one that counted some', () => {
-    expect(pqChange(v1(0), v2(['C']))).toMatchObject({ added: ['C'], removed: [] });
-    expect(pqChange(v1(1), v2(['C']))).toMatchObject({ added: null, removed: null });
-    expect(pqChange(v1(0), v1(0))).toMatchObject({ added: [], removed: [], not_determined: null });
+  // Regression: a multisig going between "yes" and "not determined" is not a change that the reads can show.
+  it('does not call a move from "yes" to "not determined" a removal, or the reverse an addition', () => {
+    expect(lists(pqChange(v2(['A']), v2([], 1), both))).toEqual({ ...none, not_shown: ['A'] });
+    expect(lists(pqChange(v2([], 1), v2(['A']), both))).toEqual({ ...none, not_shown: ['A'] });
+    // Not determined elsewhere still leaves the one change unproven: this read cannot say which multisig it was.
+    expect(lists(pqChange(v2(['A'], 1), v2(['A', 'B'], 0), both))).toEqual({ ...none, not_shown: ['B'] });
+    expect(lists(pqChange(v2(['A', 'B'], 0), v2(['A'], 1), both))).toEqual({ ...none, not_shown: ['B'] });
+  });
+
+  it('keeps multisigs that came into the list or went out of it apart from changes of their members', () => {
+    const moved = { before: ['A', 'B', 'X'], now: ['A', 'B', 'Y'] };
+    expect(lists(pqChange(v2(['X']), v2(['Y']), moved))).toEqual({ ...none, entered: ['Y'], left: ['X'] });
+    expect(lists(pqChange(v2(['X'], 1), v2(['Y'], 1), moved))).toEqual({ ...none, entered: ['Y'], left: ['X'] });
+  });
+
+  it('shows no change on the chain when the method changed: another schema or other reviewed programs', () => {
+    expect(pqChange(v1(0), v2(['C']), both)).toMatchObject({ comparable: false, ...none, not_shown: ['C'] });
+    expect(pqChange(v1(1), v2(['C']), both)).toMatchObject({ comparable: false, ...none, not_shown: ['C'] });
+    expect(pqChange(v1(0), v1(0), both)).toMatchObject({ comparable: true, ...none, not_determined: null, reviewed_programs: [] });
+    const reviewed = v2(['C'], 0, { reviewed_programs: ['P'] });
+    expect(pqChange(v2([]), reviewed, both)).toMatchObject({ comparable: false, ...none, not_shown: ['C'], reviewed_programs: ['P'] });
+    expect(pqChange(reviewed, v2([]), both)).toMatchObject({ comparable: false, ...none, not_shown: ['C'], reviewed_programs: [] });
+  });
+
+  it('puts every multisig whose answer changed in exactly one list', () => {
+    const cases = [[v2(['A', 'B']), v2(['C', 'Y'], 1)], [v2(['A'], 1), v2(['C', 'Y'])], [v1(0), v2(['A', 'Y'])]];
+    for (const [before, now] of cases) {
+      const change = pqChange(before, now, { before: ['A', 'B', 'C'], now: ['A', 'B', 'C', 'Y'] });
+      const named = Object.values(lists(change)).flat();
+      const was = before.multisigs.with_a_post_quantum_member_addresses ?? [];
+      const is = now.multisigs.with_a_post_quantum_member_addresses;
+      expect(named.sort()).toEqual([...was.filter((a) => !is.includes(a)), ...is.filter((a) => !was.includes(a))].sort());
+    }
   });
 });

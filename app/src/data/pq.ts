@@ -22,6 +22,9 @@ export type PqRead = {
   slot: number;
   /** The slot of the Atlas read, which the programs and their upgrade authorities come from. */
   atlas_slot: number;
+  /** The post-quantum account programs that were reviewed when the read was made. Empty: none was, so no member could count
+   *  as post-quantum. From schema 2 on; the list was empty before. */
+  reviewed_programs?: string[];
   /** The distinct members of the multisigs, with or without the permission to vote. */
   keys: { total: number } & ByKind;
   multisigs: {
@@ -55,33 +58,4 @@ export const PQ: PqRead = last;
 /** Every read of this list, oldest first, the last one included. */
 export const PQ_HISTORY: PqRead[] = history;
 
-/** What changed from one read to a later one, for the Weekly. */
-export type PqChange = {
-  /** Multisigs that have a post-quantum member now and had none before, by address. Null when the earlier read cannot say:
-   *  it was made before schema 2 and counted one. */
-  added: string[] | null;
-  /** Multisigs that had a post-quantum member before and have none now. Null as for `added`. */
-  removed: string[] | null;
-  with_a_post_quantum_member: number;
-  /** Null for a read before schema 2, which did not count it. */
-  not_determined: number | null;
-  total: number;
-  /** Null while the PQ Key Registry has no program address. */
-  keys_registered: number | null;
-};
-
-/** The change between two reads. A read before schema 2 names no multisig; when it counted none with a post-quantum member,
- *  that is still a list: the empty one. */
-export function pqChange(before: PqRead, now: PqRead): PqChange {
-  const list = (r: PqRead) => r.multisigs.with_a_post_quantum_member_addresses ?? (r.multisigs.with_a_post_quantum_member === 0 ? [] : null);
-  const was = list(before);
-  const is = list(now);
-  return {
-    added: was && is ? is.filter((a) => !was.includes(a)) : null,
-    removed: was && is ? was.filter((a) => !is.includes(a)) : null,
-    with_a_post_quantum_member: now.multisigs.with_a_post_quantum_member,
-    not_determined: now.multisigs.post_quantum_member_not_determined ?? null,
-    total: now.multisigs.total,
-    keys_registered: now.registry.keys_registered,
-  };
-}
+export { pqChange, type PqChange } from './pqChange';

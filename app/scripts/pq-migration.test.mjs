@@ -152,6 +152,7 @@ describe('countPq', () => {
 
   it('counts each signer once, each multisig once, and every program', () => {
     expect(countPq(input())).toEqual({
+      reviewed_programs: [PROGRAM],
       keys: { total: 5, ed25519_key: 3, pq_account: 2, other_address: 0 },
       multisigs: {
         total: 2,
@@ -177,6 +178,7 @@ describe('countPq', () => {
     expect(counts.keys).toEqual({ total: 5, ed25519_key: 3, pq_account: 0, other_address: 2 });
     expect(counts.programs.post_quantum_signer_needed).toBe(0);
     // The addresses off the curve could be anything: "none found" is not "none".
+    expect(counts.reviewed_programs).toEqual([]);
     expect(counts.multisigs).toMatchObject({ with_a_post_quantum_member: 0, post_quantum_member_not_determined: 1, with_a_post_quantum_member_addresses: [] });
   });
 

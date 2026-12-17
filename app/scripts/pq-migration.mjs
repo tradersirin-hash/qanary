@@ -33,7 +33,7 @@ const OUT = new URL('../src/data/pq.json', import.meta.url);
 /** The version of the file's fields and rules. Raise it when a count starts to mean something else. Each read in `history`
  *  keeps the version it was made with. Version 2 follows a member that is the vault of another multisig one level down,
  *  counts the second address of a reviewed post-quantum account as one, counts the multisigs whose answer is not determined,
- *  and names the multisigs that have a post-quantum member. */
+ *  names the multisigs that have a post-quantum member, and lists the reviewed programs it counted with. */
 export const SCHEMA = 2;
 
 /** The highest vault index of a Squads multisig that is tried when a member may be one of its vaults. The Squads app uses 0. */
@@ -220,6 +220,8 @@ export function countPq({ atlas, facts, accounts, registry, reviewed = PQ_ACCOUN
   const pq = multisigs.map((f) => multisigPq(f, kindOf, used));
   const below = [...new Set([...used.values()].flatMap((v) => v.facts.members.map((m) => m.address)))];
   return {
+    // The rules a read was made with, beside `schema`: a read with other reviewed programs can count other members.
+    reviewed_programs: reviewed.map((e) => e.program).sort(),
     keys: { total: keys.length, ...tally(KINDS, keys.map(kindOf)) },
     multisigs: {
       total: multisigs.length,

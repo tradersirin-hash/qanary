@@ -76,6 +76,7 @@ The types are in `app/src/data/pq.ts`.
 | Field | Meaning |
 |---|---|
 | `schema` | The version of these fields and rules that the read was made with. Version 2 added step 4 (vaults, and second addresses of reviewed accounts), `post_quantum_member_not_determined`, `with_a_post_quantum_member_addresses` and `vaults`, and counts a vault whose multisig has a post-quantum member in `with_a_post_quantum_member` |
+| `reviewed_programs` | The post-quantum account programs on the reviewed list when the read was made. Empty: none was reviewed, so no member could count as post-quantum, and a multisig with such a member shows as not determined at best. Two reads with different lists, or different schemas, are not compared as a change on the chain. From schema 2 on |
 | `read_at`, `slot` | When the read began, and the lowest slot at which the multisigs and the accounts of their members were read |
 | `atlas_slot` | The slot of the Atlas read |
 | `keys` | The distinct members of the multisigs, with or without the permission to vote: `total`, then how many are `ed25519_key`, `pq_account` and `other_address` |
