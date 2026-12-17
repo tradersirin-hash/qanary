@@ -294,11 +294,11 @@ describe('the Follow button', () => {
     expect(texts.length).toBeGreaterThan(9);
     const says = (html: string) => [...texts, 'Qanary Watch', 'Telegram', 't.me/'].filter((text) => html.includes(text) || textOf(html).includes(text));
     if (!WATCH_BOT) expect(says(HTML)).toEqual([]);
-    expect(says(cardHtml(indexHtml, PAGE_CARDS.find((c) => c.page === 'atlas')!))).toEqual([]);
+    expect(says(cardHtml(indexHtml, PAGE_CARDS.find((c) => c.path === '/atlas')!))).toEqual([]);
   });
 
-  it('stands inside each entry, between the note and the programs', () => {
-    expect(fn('ProtocolEntry')).toMatch(/\n {8}\)\}\n {8}<FollowBlock protocol=\{protocol\} \/>\n {8}\{controlBlocks\(protocol\)/);
+  it('stands inside each entry, between the link to its own page and the programs', () => {
+    expect(fn('ProtocolEntry')).toMatch(/\n {8}<\/p>\n {8}<FollowBlock protocol=\{protocol\} \/>\n {8}\{controlBlocks\(protocol\)/);
     expect(fn('FollowBlock')).toMatch(/^\nexport function FollowBlock\(\{ protocol, bot = WATCH_BOT \}/);
   });
 

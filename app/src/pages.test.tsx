@@ -6,20 +6,23 @@ import { Atlas } from './components/Atlas';
 import { HowItWorks } from './components/HowItWorks';
 import { NotFound } from './components/NotFound';
 import { QdayPage } from './components/PqStatus';
+import { ProtocolPage } from './components/ProtocolPage';
 import { Readiness } from './components/Readiness';
 import { Roadmap } from './components/Roadmap';
 import { Watch } from './components/Watch';
+import { Weekly } from './components/Weekly';
 import { KEYS, t, type Key } from './copy';
+import { ISSUES } from './data/weekly';
 import { PATHS, type Route } from './lib/router';
-import { NAV, PAGE_META } from './pages';
+import { NAV, PAGE_META, pageTitle } from './pages';
 import { escapeRe, textOf } from './testText';
 
 describe('pages', () => {
   it('links every page once from the header, in order', () =>
-    expect(NAV.map((n) => n.page)).toEqual(['home', 'atlas', 'readiness', 'qday', 'watch', 'how', 'vault', 'bounty', 'roadmap']));
+    expect(NAV.map((n) => n.page)).toEqual(['home', 'atlas', 'readiness', 'qday', 'watch', 'weekly', 'how', 'vault', 'bounty', 'roadmap']));
 
   it('keeps the main pages in the header and puts the others in its More menu', () =>
-    expect(NAV.filter((n) => n.more).map((n) => n.page)).toEqual(['how', 'vault', 'bounty', 'roadmap']));
+    expect(NAV.filter((n) => n.more).map((n) => n.page)).toEqual(['weekly', 'how', 'vault', 'bounty', 'roadmap']));
 
   it('names the Readiness page in the header and its document title', () => {
     expect(t('navReadiness')).toBe('Readiness');
@@ -31,11 +34,19 @@ describe('pages', () => {
   it('covers every path', () => expect(new Set(NAV.map((n) => n.page))).toEqual(new Set(Object.keys(PATHS))));
 
   it('gives every route an h1 id and a title', () => {
-    expect(Object.keys(PAGE_META).sort()).toEqual([...Object.keys(PATHS), 'notFound'].sort());
+    expect(Object.keys(PAGE_META).sort()).toEqual([...Object.keys(PATHS), 'protocol', 'notFound'].sort());
     for (const meta of Object.values(PAGE_META)) {
       expect(meta.heading).toMatch(/^[a-z]+-title$/);
       expect(KEYS).toContain(meta.title);
     }
+  });
+
+  it('names the protocol and the issue in the title of their pages', () => {
+    expect(pageTitle({ route: 'home', slug: null })).toBe(t('pageTitleHome'));
+    expect(pageTitle({ route: 'atlas', slug: null })).toBe('Shared control on Solana · Qanary');
+    expect(pageTitle({ route: 'protocol', slug: 'jupiter' })).toBe('Jupiter: who can upgrade its programs · Qanary');
+    expect(pageTitle({ route: 'weekly', slug: null })).toBe('Qanary Weekly · Qanary');
+    expect(pageTitle({ route: 'weekly', slug: ISSUES.at(-1)!.slug })).toMatch(/^Qanary Weekly 1, \d+ \w+ 202\d · Qanary$/);
   });
 });
 
@@ -48,10 +59,12 @@ const SLICE = Object.fromEntries(PAGE_CALLS) as Record<string, string>;
 /** The routes App renders as one component, the component, and a line that page shows and no other page does. */
 const COMPONENT_PAGES: Partial<Record<Route, { name: string; render: () => ReactElement; marker: Key }>> = {
   atlas: { name: 'Atlas', render: () => <Atlas />, marker: 'atlasSharedTitle' },
+  protocol: { name: 'ProtocolPage', render: () => <ProtocolPage slug="jupiter" />, marker: 'protocolUpgradesTitle' },
   readiness: { name: 'Readiness', render: () => <Readiness />, marker: 'censusHashLabel' },
   how: { name: 'HowItWorks', render: () => <HowItWorks />, marker: 'knowSub' },
   qday: { name: 'QdayPage', render: () => <QdayPage />, marker: 'pqGapTitle' },
   watch: { name: 'Watch', render: () => <Watch />, marker: 'listSub' },
+  weekly: { name: 'Weekly', render: () => <Weekly />, marker: 'weeklySharedTitle' },
   roadmap: { name: 'Roadmap', render: () => <Roadmap />, marker: 'fundingTitle' },
   notFound: { name: 'NotFound', render: () => <NotFound />, marker: 'notFoundLink' },
 };
@@ -88,7 +101,7 @@ describe('routes to pages', () => {
       const heading = PAGE_META[route as Route].heading;
       // Either the h1 itself, or a Section, whose h1 id is the Section id plus "-title".
       expect(SLICE[route], route).toMatch(new RegExp(`id="${heading}"|<Section\\s+id="${heading.replace(/-title$/, '')}"`));
-      expect(SLICE[route], route).not.toMatch(/<(Atlas|PqStatus|Readiness|HowItWorks|Roadmap|QdayPage|Watch|NotFound)\b/);
+      expect(SLICE[route], route).not.toMatch(/<(Atlas|ProtocolPage|Weekly|PqStatus|Readiness|HowItWorks|Roadmap|QdayPage|Watch|NotFound)\b/);
     }
   });
 });

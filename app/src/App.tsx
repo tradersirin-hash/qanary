@@ -2,12 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { flushSync } from 'react-dom';
 import { CanaryArt } from './canary/CanaryArt';
 import { Atlas } from './components/Atlas';
+import { runnerOf } from './components/atlasFacts';
+import { shortName } from './components/atlasMap';
 import { EvmResult } from './components/EvmResult';
 import { HowItWorks } from './components/HowItWorks';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Lock, Search, ShieldCheck } from './components/icons';
 import { NotFound } from './components/NotFound';
 import { Overview } from './components/Overview';
 import { QdayPage } from './components/PqStatus';
+import { ProtocolPage } from './components/ProtocolPage';
 import { Readiness } from './components/Readiness';
 import { REPORT_TITLE } from './components/ReportHead';
 import { Roadmap } from './components/Roadmap';
@@ -21,19 +24,20 @@ import { Button, LiveTag, Section } from './components/ui';
 import { WalletBar } from './components/WalletBar';
 import { Watch } from './components/Watch';
 import { FollowLink, WatchButton } from './components/WatchButton';
+import { Weekly } from './components/Weekly';
 import { DEPLOYMENT, t, tOn, type Key } from './copy';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
 import { detectAddress } from './lib/detect';
 import type { EvmReport } from './lib/evm';
 import { canFollow } from './lib/follow';
 import { SITE_URL } from './lib/links';
-import { parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
+import { Link, parseRoute, pathOf, protocolPath, showSection, useLocation, type Route } from './lib/router';
 import { countScan } from './lib/scanCount';
 import { addressFromUrl, addressOnHashChange, onScannerOpen, urlWithAddress } from './lib/scanLink';
 import type { ScanStage, SolanaReport } from './lib/solana';
 import { knownCanary, useCanary } from './lib/useCanary';
 import { useWallet } from './lib/useWallet';
-import { PAGE_META } from './pages';
+import { PAGE_META, pageTitle } from './pages';
 
 // The Vault and Bounty panels pull in @solana/kit, bip39 and LM-OTS; they load as their own chunks.
 const VaultPanel = lazy(() => import('./components/VaultPanel').then((m) => ({ default: m.VaultPanel })));
@@ -91,7 +95,8 @@ const SAME_CLUSTER = CANARY_CLUSTER === VAULT_CLUSTER;
 const CANARY_PAGES: ReadonlySet<Route> = new Set(SAME_CLUSTER ? ['home', 'vault', 'bounty'] : ['home', 'bounty']);
 
 export default function App() {
-  const route = useRoute();
+  const { route, slug } = useLocation();
+  const path = pathOf({ route, slug });
   // A shared scan link (#a=) belongs to the scanner page only.
   const [input, setInput] = useState(() => (route === 'home' ? readQuery() : ''));
   const [result, setResult] = useState<Result | null>(null);
@@ -120,28 +125,27 @@ export default function App() {
   const [visited, setVisited] = useState<ReadonlySet<Route>>(() => new Set([route]));
   if (!visited.has(route)) setVisited(new Set(visited).add(route));
 
-  // null until the first layout effect has run.
-  const prevRoute = useRef<Route | null>(null);
+  // undefined until the first layout effect has run; null for the not-found page. Two protocols are one route and two pages.
+  const prevPath = useRef<string | null | undefined>(undefined);
   // Layout effect: the jump to the top happens before the new page is painted.
   useLayoutEffect(() => {
-    const meta = PAGE_META[route];
-    document.title = route === 'home' ? t('pageTitleHome') : `${t(meta.title)} · ${t('pageSuffix')}`;
-    const url = route === 'notFound' ? null : SITE_URL + PATHS[route];
+    document.title = pageTitle({ route, slug });
+    const url = path && SITE_URL + path;
     setHeadTag('link[rel="canonical"]', () => newHeadEl('link', 'rel', 'canonical'), 'href', url);
     setHeadTag('meta[property="og:url"]', () => newHeadEl('meta', 'property', 'og:url'), 'content', url);
     setHeadTag('meta[name="robots"]', () => newHeadEl('meta', 'name', 'robots'), 'content', route === 'notFound' ? 'noindex' : null);
-    if (prevRoute.current === route) return;
-    const firstLoad = prevRoute.current === null;
-    prevRoute.current = route;
+    if (prevPath.current === path) return;
+    const firstLoad = prevPath.current === undefined;
+    prevPath.current = path;
     // A link to a section of a page (/how#how-we-know), followed in the app or opened directly, opens at that section
     // and moves focus to its heading.
     if (showSection(window.location.hash) || firstLoad) return;
     // Client-side page change: open at the top and move focus to the new page's title for screen readers. On the scanner
     // page that is the title of the report it still shows.
     toTop();
-    const heading = (route === 'home' && document.getElementById(REPORT_TITLE)) || document.getElementById(meta.heading);
+    const heading = (route === 'home' && document.getElementById(REPORT_TITLE)) || document.getElementById(PAGE_META[route].heading);
     heading?.focus({ preventScroll: true });
-  }, [route]);
+  }, [route, slug, path]);
 
   // Fetch the Vault and Bounty panel chunks once the first page is idle, so opening either later is instant.
   useEffect(() => {
@@ -297,6 +301,7 @@ export default function App() {
   };
 
   const program = result?.chain === 'solana' && result.report.kind === 'program' ? result.report : null;
+  const listed = program && runnerOf(program.address);
   const followable = result?.chain === 'solana' && canFollow(result.report) ? result.report.address : null;
   const reportActions = (
     <>
@@ -307,6 +312,11 @@ export default function App() {
         <span aria-live="polite">{t(copyState ?? 'share')}</span>
       </button>
       {program && <ShareButton report={program} />}
+      {listed && (
+        <Link to={protocolPath(listed.slug)} className="q-action">
+          {t('protocolReport', { protocol: shortName(listed) })} <ArrowRight />
+        </Link>
+      )}
     </>
   );
 
@@ -443,11 +453,15 @@ export default function App() {
 
         {page('atlas', <Atlas />)}
 
+        {page('protocol', <ProtocolPage />)}
+
         {page('readiness', <Readiness />)}
 
         {page('qday', <QdayPage />)}
 
         {page('watch', <Watch />)}
+
+        {page('weekly', <Weekly />)}
 
         {page('how', <HowItWorks />)}
 

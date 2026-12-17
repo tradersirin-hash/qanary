@@ -764,6 +764,44 @@
   a.q-record-name:hover {
     color: var(--color-canary);
   }
+  /* A list in two columns: a team or a day on the left, what belongs to it on the right. */
+  .q-week {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 8px 24px;
+    padding: 17px 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .q-week:first-child {
+    padding-top: 0;
+  }
+  .q-week:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .q-week h3 {
+    color: #f4f4f6;
+    font-size: 15px;
+    font-weight: 550;
+  }
+  .q-week li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 16px;
+  }
+  .q-week li + li {
+    margin-top: 8px;
+  }
+  .q-week li > span {
+    color: #a0a3ae;
+    font: 400 12px/1.6 var(--font-mono);
+  }
+  .q-week .q-record-name {
+    font-size: 15px;
+    font-weight: 450;
+  }
   .q-record small {
     display: block;
     margin-top: 5px;
@@ -1615,6 +1653,16 @@
     }
     .q-record {
       gap: 10px;
+    }
+    .q-week {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .q-change {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .q-change > .q-token {
+      max-width: 100%;
     }
     .q-record-name {
       font-size: 14px;

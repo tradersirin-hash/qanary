@@ -196,7 +196,7 @@ const of = (m: number, n: number) => t('censusOf', { n: m, total: n });
 const lockValue = (seconds: number | null) => (seconds ? durationText(seconds) : t('atlasNoValue'));
 
 /** What changed on a multisig since the earlier read, in sentences. The approvals are always stated. */
-export function changeLines({ group: g, before: b }: Extract<Change, { kind: 'signers' }>): string[] {
+export function changeLines({ group: g, before: b }: { group: Counts & Pick<Group, 'signers_changed' | 'signers_added' | 'signers_removed'>; before: Counts }): string[] {
   const lines: string[] = [];
   if (g.signers_changed) {
     const known = g.signers_added !== null && g.signers_removed !== null;

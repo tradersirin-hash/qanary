@@ -1,15 +1,22 @@
 import atlas from './data/atlas.json' with { type: 'json' };
+import history from './data/history.json' with { type: 'json' };
+import weekly from './data/weekly.json' with { type: 'json' };
+import { longDate } from './lib/format.ts';
 import { SITE_URL } from './lib/links.ts';
-import type { Page } from './lib/router.tsx';
 
 // The link cards (Open Graph and X) of the pages that have their own. A link crawler runs no JavaScript, so it never
 // sees the title App sets: the build writes one HTML file per entry of PAGE_CARDS, a copy of index.html with that page's
-// tags (vite.config.ts), and vercel.json serves it at the page's path. Every other page keeps the card of index.html.
-// A new card is an entry here, its image in public/ and two rewrites in vercel.json; pageCards.test.mjs names what is missing.
+// tags (vite.config.ts). Every other page keeps the card of index.html. Every protocol and every issue of Qanary Weekly has
+// one: their files are named <path>/index.html, which Vercel serves at the path before it looks at a rewrite. Only atlas.html
+// needs its two rewrites in vercel.json. After a new protocol, issue or figure run scripts/og-card.mjs, which draws the images
+// that are missing or out of date; pageCards.test.mjs names them.
 // No React and no import.meta.env here: vite.config.ts and scripts/og-card.mjs load this file in Node.
 
+/** The words on an image, which scripts/og-card.mjs draws. */
+export type CardImage = { name: string; figure: string; line: string; url: string };
+
 export type PageCard = {
-  page: Page;
+  path: string;
   /** The same text as the document title App gives the page. */
   title: string;
   /** About 150 characters at most; apps cut a longer one. */
@@ -17,32 +24,72 @@ export type PageCard = {
   /** A PNG of CARD_SIZE in public/. */
   image: string;
   alt: string;
+  words: CardImage;
 };
 
 export const CARD_SIZE = { width: 1200, height: 630 };
 
 const { protocols, protocols_using_another_teams_program: onAnother } = atlas.totals;
 
-/** The words on public/og-atlas.png, which scripts/og-card.mjs draws. */
-export const ATLAS_IMAGE = {
+export const ATLAS_IMAGE: CardImage = {
   name: 'Qanary Atlas',
   figure: `${onAnother} of ${protocols}`,
   line: 'large DeFi protocols on Solana rely on a program that another team runs',
   url: 'qanary.xyz/atlas',
 };
 
+const altOf = ({ name, figure, line, url }: CardImage, colon = ':') => `${name}: ${figure}${colon} ${line}. ${url}`;
+
+/** One card per protocol of the Atlas. No figure stands on the image, so it outlives the next read. */
+const PROTOCOL_CARDS = atlas.protocols.map(({ name, slug, programs }): PageCard => {
+  const words = { name: 'Qanary Atlas', figure: name, line: 'Who can upgrade its programs, who shares them and what changed', url: 'qanary.xyz' };
+  const which = programs.length === 1 ? `the program ${name} runs or relies on` : `the ${programs.length} programs ${name} runs or relies on`;
+  return {
+    path: `/protocol/${slug}`,
+    title: `${name}: who can upgrade its programs · Qanary`,
+    description: `Who can upgrade ${which}, who shares them and what changed.`,
+    image: `og/${slug}.png`,
+    alt: altOf(words),
+    words,
+  };
+});
+
+/** One card per issue of Qanary Weekly. /weekly shows the newest issue and has its image. */
+const ISSUE_CARDS = weekly.issues.map(({ number, slug, period_to }): PageCard => {
+  const period = history.periods.find((p) => p.to === period_to)!;
+  const [n, total] = [period.redeployed.length, period.programs_compared];
+  const words = {
+    name: `Qanary Weekly ${number}`,
+    figure: `${n} of ${total}`,
+    line: 'programs behind large DeFi protocols on Solana were redeployed',
+    url: 'qanary.xyz/weekly',
+  };
+  return {
+    path: `/weekly/${slug}`,
+    title: `Qanary Weekly ${number}, ${longDate(slug)} · Qanary`,
+    description: 'Solana Security Monitor: which programs were redeployed, which upgrade authorities and multisig signers changed, and the quantum migration news.',
+    image: `og/weekly-${slug}.png`,
+    alt: altOf(words, ''),
+    words,
+  };
+});
+
 export const PAGE_CARDS: PageCard[] = [
   {
-    page: 'atlas',
+    path: '/atlas',
     title: 'Shared control on Solana · Qanary',
     description: `${onAnother} of ${protocols} large DeFi protocols on Solana rely on a program that another team runs. The Atlas shows the shared programs and who can upgrade them.`,
     image: 'og-atlas.png',
-    alt: `${ATLAS_IMAGE.name}: ${ATLAS_IMAGE.figure} ${ATLAS_IMAGE.line}. ${ATLAS_IMAGE.url}`,
+    alt: altOf(ATLAS_IMAGE, ''),
+    words: ATLAS_IMAGE,
   },
+  { ...ISSUE_CARDS[0], path: '/weekly', title: 'Qanary Weekly · Qanary' },
+  ...ISSUE_CARDS,
+  ...PROTOCOL_CARDS,
 ];
 
 /** The file the build writes for a card, beside index.html. */
-export const cardFile = (card: PageCard) => `${card.page}.html`;
+export const cardFile = ({ path }: PageCard) => (path === '/atlas' ? 'atlas.html' : `${path.slice(1)}/index.html`);
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -56,7 +103,7 @@ function replaceOne(html: string, pattern: RegExp, name: string, value: string):
 /** The built index.html with a page's own title, description, image, canonical link and og:url. App keeps the title, the
  *  canonical link and og:url up to date when a visitor goes on to another page; the rest is read by crawlers only. */
 export function cardHtml(indexHtml: string, card: PageCard): string {
-  const url = `${SITE_URL}/${card.page}`;
+  const url = SITE_URL + card.path;
   const image = `${SITE_URL}/${card.image}`;
   const tags: [attr: 'name' | 'property', key: string, value: string][] = [
     ['name', 'description', card.description],

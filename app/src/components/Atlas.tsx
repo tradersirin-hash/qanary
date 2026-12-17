@@ -6,7 +6,7 @@ import { FOLLOW } from '../data/follow';
 import { CHECKED } from '../data/qday';
 import { longDate, short, utcMinute } from '../lib/format';
 import { followUrl, REGISTRY_URL, REPO_URL, solscan, WATCH_BOT } from '../lib/links';
-import { Link, parseRoute, PATHS, sectionId, showSection } from '../lib/router';
+import { Link, parseRoute, PATHS, protocolPath, sectionId, showSection } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import type { scanSolana } from '../lib/solana';
 import {
@@ -32,7 +32,7 @@ import {
   type ControlBlock,
   type Shared,
 } from './atlasFacts';
-import { ArrowUpRight, Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
+import { ArrowRight, ArrowUpRight, Branch, Check as CheckIcon, ChevronRight, Info, Key as KeyIcon, Lock } from './icons';
 import { ProgramHistory } from './ProgramHistory';
 import { ProtocolMap, ProtocolSelect, usePlace } from './ProtocolMap';
 import {
@@ -320,8 +320,9 @@ function ProgramRow({ program, runs, entry }: { program: Program; runs: boolean;
   );
 }
 
-/** Some of a protocol's programs, under the controller that can upgrade them. `entry`: the protocol's slug. */
-function Block({ block: { control, address, group, programs }, entry }: { block: ControlBlock; entry: string }) {
+/** Some of a protocol's programs, under the controller that can upgrade them. `entry`: the protocol's slug. `level`: h3 on the
+ *  protocol's own page, where no name stands between the part's title and the block. */
+export function Block({ block: { control, address, group, programs }, entry, level: Heading = 'h4' }: { block: ControlBlock; entry: string; level?: 'h3' | 'h4' }) {
   const lock = timeLockText(control);
   const signers = group && signersText(group);
   const notes = [
@@ -332,7 +333,7 @@ function Block({ block: { control, address, group, programs }, entry }: { block:
   ];
   return (
     <div className="border-t border-line px-4 py-5 sm:px-5">
-      <h4 className={EYEBROW}>{t(programs.length > 1 ? 'atlasWhoMany' : 'atlasWho')}</h4>
+      <Heading className={EYEBROW}>{t(programs.length > 1 ? 'atlasWhoMany' : 'atlasWho')}</Heading>
       <ControlName control={control} address={address} />
       <Facts className="mt-1.5 text-sm leading-6 text-fg-muted" items={[approvalText(control), ...(lock ? [lock] : [])]} />
       {notes.length > 0 && <DotList dense className={cn('mt-2', NOTE)} items={notes} />}
@@ -411,6 +412,12 @@ export function ProtocolEntry({ protocol, hidden }: { protocol: Protocol; hidden
             )}
           </div>
         )}
+        <p className="border-t border-line px-4 py-3 text-sm sm:px-5">
+          <Link to={protocolPath(protocol.slug)} onClick={() => markPlace(`#${protocol.slug}`)} className={INLINE_LINK}>
+            {t('protocolPage')}
+            <span className="sr-only">: {protocol.name}</span> <span aria-hidden>→</span>
+          </Link>
+        </p>
         <FollowBlock protocol={protocol} />
         {controlBlocks(protocol).map((block) => (
           <Block key={block.programs[0].program.id} block={block} entry={protocol.slug} />
@@ -574,6 +581,11 @@ export function Atlas() {
             <ChangeRow key={`${c.kind}-${c.program.id}`} change={c} onOpen={clearFilter} />
           ))}
         </ul>
+        <p className="mt-5">
+          <Link to={PATHS.weekly} className="q-link">
+            {t('atlasWeekly')} <ArrowRight />
+          </Link>
+        </p>
         <ProgramHistory />
       </Part>
 

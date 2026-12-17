@@ -1,4 +1,6 @@
-import { useSyncExternalStore, type ComponentProps } from 'react';
+import { useState, useSyncExternalStore, type ComponentProps } from 'react';
+import atlas from '../data/atlas.json';
+import weekly from '../data/weekly.json';
 import { addressHash, hasAddress } from './scanLink';
 
 /** Every page has its own path. app/vercel.json rewrites every path outside /assets/ and /api/ to index.html, so a new page loads directly with no change there (router.test.ts checks it). A page with a link card of its own is served from its own file instead (src/pageCards.ts). */
@@ -11,16 +13,40 @@ export const PATHS = {
   bounty: '/bounty',
   qday: '/qday',
   watch: '/watch',
+  weekly: '/weekly',
   roadmap: '/roadmap',
 } as const;
 export type Page = keyof typeof PATHS;
-export type Route = Page | 'notFound';
+export type Route = Page | 'protocol' | 'notFound';
 
-export function parseRoute(pathname: string): Route {
+/** A route and, for a page that stands for many, which one: a protocol of the Atlas, or an issue of Qanary Weekly. The
+ *  slug is null on every other page, and on /weekly, which shows the newest issue. */
+export type Place = { route: Route; slug: string | null };
+
+const SLUGS: Readonly<Record<'protocol' | 'weekly', ReadonlySet<string>>> = {
+  protocol: new Set(atlas.protocols.map((p) => p.slug)),
+  weekly: new Set(weekly.issues.map((i) => i.slug)),
+};
+
+export const protocolPath = (slug: string): string => `/protocol/${slug}`;
+export const issuePath = (slug: string): string => `${PATHS.weekly}/${slug}`;
+
+export function parsePlace(pathname: string): Place {
   // /atlas.html: the file a page with its own link card is built to.
   const path = pathname.toLowerCase().replace(/\/index\.html$/, '/').replace(/(\w)\.html$/, '$1').replace(/\/+$/, '') || '/';
-  for (const [page, p] of Object.entries(PATHS)) if (p === path) return page as Page;
-  return 'notFound';
+  for (const [page, p] of Object.entries(PATHS)) if (p === path) return { route: page as Page, slug: null };
+  const [, route, slug] = /^\/(protocol|weekly)\/([a-z0-9-]+)$/.exec(path) ?? [];
+  if ((route === 'protocol' || route === 'weekly') && SLUGS[route].has(slug)) return { route, slug };
+  return { route: 'notFound', slug: null };
+}
+
+export const parseRoute = (pathname: string): Route => parsePlace(pathname).route;
+
+/** The one path of a place; null for the not-found page, which has none. */
+export function pathOf({ route, slug }: Place): string | null {
+  if (route === 'notFound') return null;
+  if (route === 'protocol') return protocolPath(slug!);
+  return route === 'weekly' && slug ? issuePath(slug) : PATHS[route];
 }
 
 // Links from the old one-page site pointed at sections: /#vault and so on.
@@ -29,22 +55,22 @@ const LEGACY_HASH: Record<string, Page> = { '#scan': 'home', '#how': 'how', '#va
 /** The URL a page load settles on: old section links, /index.html, /atlas.html, trailing slashes and odd casing become the page's
  *  own path; an older scan link's ?a= moves into the fragment (#a=), and other pages drop the scanned address. */
 export function normalizedUrl(pathname: string, search: string, hash: string): string {
-  let route = parseRoute(pathname);
+  let place = parsePlace(pathname);
   let nextHash = hash;
-  if (route === 'home' && LEGACY_HASH[hash]) {
-    route = LEGACY_HASH[hash];
+  if (place.route === 'home' && LEGACY_HASH[hash]) {
+    place = { route: LEGACY_HASH[hash], slug: null };
     nextHash = '';
   }
   const params = new URLSearchParams(search);
   const legacy = params.get('a');
   params.delete('a');
-  if (route !== 'home') {
+  if (place.route !== 'home') {
     if (hasAddress(nextHash)) nextHash = '';
   } else if (legacy && !hasAddress(nextHash)) {
     nextHash = addressHash(legacy);
   }
   const query = params.toString();
-  return (route === 'notFound' ? pathname : PATHS[route]) + (query ? `?${query}` : '') + nextHash;
+  return (pathOf(place) ?? pathname) + (query ? `?${query}` : '') + nextHash;
 }
 
 /** Runs once before the first render, so the address bar shows the normalized URL. */
@@ -67,8 +93,14 @@ function subscribe(onChange: () => void) {
 
 const currentPath = () => window.location.pathname;
 
-export function useRoute(): Route {
-  return parseRoute(useSyncExternalStore(subscribe, currentPath));
+export const useLocation = (): Place => parsePlace(useSyncExternalStore(subscribe, currentPath, () => '/'));
+
+/** Which protocol or issue a page shows. A page stays mounted while another one is open, and keeps its slug then. */
+export function useSlug(route: 'protocol' | 'weekly'): string | null {
+  const place = useLocation();
+  const [slug, setSlug] = useState(place.route === route ? place.slug : null);
+  if (place.route === route && place.slug !== slug) setSlug(place.slug);
+  return place.route === route ? place.slug : slug;
 }
 
 function subscribeHash(onChange: () => void) {
@@ -110,7 +142,7 @@ export function navigate(to: string) {
   const [path, fragment = ''] = to.split('#', 2);
   const hash = fragment ? `#${fragment}` : '';
   // The link to the page already shown: no new history entry, just back to its top, or to the section it names.
-  if (parseRoute(path) === parseRoute(window.location.pathname)) {
+  if (pathOf(parsePlace(path)) === pathOf(parsePlace(window.location.pathname))) {
     if (hash) window.history.replaceState(null, '', path + window.location.search + hash);
     else if (path !== window.location.pathname) window.history.replaceState(null, '', path + window.location.search + window.location.hash);
     if (!showSection(hash)) window.scrollTo({ top: 0, behavior: 'instant' });

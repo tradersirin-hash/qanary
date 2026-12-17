@@ -99,8 +99,8 @@ describe('opening the scanner page', () => {
 
   it('App shows a report in place of the form: at its top, with the focus on its title, also when the page is opened again', () => {
     const src = appSource.replace(/\r\n/g, '\n');
-    const opened = src.match(/if \(showSection\(window\.location\.hash\) \|\| firstLoad\) return;\n([\s\S]*?)\n {2}\}, \[route\]\);/)?.[1];
-    expect(opened).toMatch(/toTop\(\);\n\s+const heading = \(route === 'home' && document\.getElementById\(REPORT_TITLE\)\) \|\| document\.getElementById\(meta\.heading\);/);
+    const opened = src.match(/if \(showSection\(window\.location\.hash\) \|\| firstLoad\) return;\n([\s\S]*?)\n {2}\}, \[route, slug, path\]\);/)?.[1];
+    expect(opened).toMatch(/toTop\(\);\n\s+const heading = \(route === 'home' && document\.getElementById\(REPORT_TITLE\)\) \|\| document\.getElementById\(PAGE_META\[route\]\.heading\);/);
     const done = src.match(/useLayoutEffect\(\(\) => \{\n {4}if \(!result [^\n]+\n([\s\S]*?)\n {2}\}, \[result\]\);/)?.[1];
     expect(done).toContain('toTop();');
     expect(done).toContain('document.getElementById(REPORT_TITLE)?.focus({ preventScroll: true });');

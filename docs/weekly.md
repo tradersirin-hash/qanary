@@ -1,0 +1,53 @@
+# Qanary Weekly and the protocol pages: method
+
+[Qanary Weekly](https://qanary.xyz/weekly), the Solana Security Monitor, says what changed on the programs of the [Atlas](atlas.md) between two reads: which programs were redeployed, which upgrade authorities are new, which multisigs have other signers or settings, and which of these changes reach protocols that another team runs. It adds the dated news on Solana's move to post-quantum signatures. Each protocol of the Atlas also has a page of its own, such as [qanary.xyz/protocol/jupiter](https://qanary.xyz/protocol/jupiter), with its programs, who can upgrade them, its dependency map and its changes.
+
+A change is not a security problem by itself. Teams redeploy programs and rotate signers as part of normal work. Neither page rates a protocol, a program or a change.
+
+## Where the data comes from
+
+Both pages read `app/src/data/history.json`. `app/scripts/history.mjs` writes it from `atlas.json` and reads nothing from the chain: how each fact is read stands in [docs/atlas.md](atlas.md). `atlas.json` knows its last two reads only. The history keeps one period per pair of reads, newest first, and a period starts where the one before it ended.
+
+**A period**
+
+| Field | Meaning |
+|---|---|
+| `from`, `from_slot`, `to`, `to_slot` | When the two reads began, and their slots |
+| `protocols`, `programs` | How many the later read has |
+| `programs_compared`, `multisigs_compared` | How many of them the earlier read has too. A program that is new on the list has nothing to compare |
+| `signers_not_determined` | Multisigs whose transactions did not settle whether they have other signers |
+| `redeployed` | Programs whose deploy slot moved: `program`, and the `date` and `slot` of the last deploy |
+| `authorities` | Programs with a new upgrade authority: `program`, and who controlled it `before` and `now` |
+| `multisigs` | Multisigs with other signers or settings: `multisig`, its `type`, the listed `programs` it can upgrade, `signers_changed`, how many were `added` and `removed`, and its counts `before` and `now` |
+
+An issue of the Weekly is one entry of `app/src/data/weekly.json`: its `number`, its `slug` (the day it was published), the period it covers (`period_to`) and its `news`. The news are written by hand. Each entry has the date of its source and a link to it.
+
+## What it does not show
+
+- A program that was redeployed several times in a period counts once, with its last date.
+- A change that was reversed between the two reads does not show.
+- A new deploy slot does not prove that the code changed: extending the program's account moves the slot too.
+- The list is a part of Solana's DeFi protocols, not all of them, and the admin keys a program keeps in its own state are not read.
+- No signer is named. The file holds counts, and the addresses of programs, multisigs and upgrade authorities.
+
+## How to make an issue
+
+Run these from `app/`. The first three steps are those of [docs/atlas.md](atlas.md#how-to-rerun-it), with the results of the last published read as `--before`.
+
+```bash
+# 1. Read the programs again, then build the Atlas from that read and the one before it.
+node scripts/readiness.mjs --in ../docs/readiness/inputs-2026-11.json --out now.json
+node scripts/atlas.mjs --inputs ../docs/readiness/inputs-2026-11.json --results now.json --before last.json
+
+# 2. Add the period to the history.
+node scripts/history.mjs
+
+# 3. Add the issue and its news to src/data/weekly.json by hand, then draw its link card.
+node scripts/og-card.mjs
+
+# 4. Print the texts of the posts about it. Nothing is sent.
+node scripts/weekly-post.mjs
+
+# 5. Check everything.
+npm test
+```

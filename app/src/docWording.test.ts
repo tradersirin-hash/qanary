@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
 import atlasDoc from '../../docs/atlas.md?raw';
 import pqDoc from '../../docs/pq-migration.md?raw';
+import weeklyDoc from '../../docs/weekly.md?raw';
 import scanDoc from '../../docs/scan.md?raw';
 import submission from '../../docs/SUBMISSION.md?raw';
 import watchReadme from '../../watch/README.md?raw';
@@ -17,6 +18,7 @@ const DOCS: [string, string][] = [
   ['docs/scan.md', scanDoc],
   ['docs/atlas.md', atlasDoc],
   ['docs/pq-migration.md', pqDoc],
+  ['docs/weekly.md', weeklyDoc],
   ...Object.entries(CENSUS).map(([p, s]): [string, string] => [p.replace('../../', ''), s]),
 ];
 

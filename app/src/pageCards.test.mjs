@@ -4,18 +4,19 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { describe, expect, it } from 'vitest';
-import { atlasCardHtml, pngInfo, withText } from '../scripts/og-card.mjs';
+import { imageHtml, pngInfo, withText } from '../scripts/og-card.mjs';
 import vercel from '../vercel.json' with { type: 'json' };
 import { t } from './copy.ts';
 import atlas from './data/atlas.json' with { type: 'json' };
-import { PATHS } from './lib/router.tsx';
+import weekly from './data/weekly.json' with { type: 'json' };
+import { parsePlace, PATHS, pathOf } from './lib/router.tsx';
 import { ATLAS_IMAGE, CARD_SIZE, cardFile, cardHtml, PAGE_CARDS } from './pageCards.ts';
-import { PAGE_META } from './pages.ts';
+import { pageTitle } from './pages.ts';
 import { riskWordingHits } from './riskWording.ts';
 
 const file = (path) => new URL(path, import.meta.url);
 const INDEX = readFileSync(file('../index.html'), 'utf8');
-const ATLAS = PAGE_CARDS.find((c) => c.page === 'atlas');
+const ATLAS = PAGE_CARDS.find((c) => c.path === '/atlas');
 const { protocols, protocols_using_another_teams_program: onAnother } = atlas.totals;
 
 /** The content of every named meta tag, the title and the canonical link. */
@@ -26,8 +27,15 @@ function headTags(html) {
   return { ...Object.fromEntries(tags), title: head.match(/<title>([^<]*)<\/title>/)?.[1], canonical: head.match(/<link rel="canonical" href="([^"]*)"/)?.[1] };
 }
 
-describe.each(PAGE_CARDS)('the link card of $page', (card) => {
-  it('has the title App gives the page', () => expect(card.title).toBe(`${t(PAGE_META[card.page].title)} · ${t('pageSuffix')}`));
+it('every protocol, every issue, /weekly and /atlas have a card, each path once', () => {
+  const paths = [...atlas.protocols.map((p) => `/protocol/${p.slug}`), ...weekly.issues.map((i) => `/weekly/${i.slug}`), '/atlas', '/weekly'];
+  expect(PAGE_CARDS.map((c) => c.path).sort()).toEqual(paths.sort());
+});
+
+describe.each(PAGE_CARDS)('the link card of $path', (card) => {
+  it('is for a page of the site, under its one path', () => expect(pathOf(parsePlace(card.path))).toBe(card.path));
+
+  it('has the title App gives the page', () => expect(card.title).toBe(pageTitle(parsePlace(card.path))));
 
   it('has a short description, and words that rate nothing', () => {
     expect(card.description.length).toBeLessThanOrEqual(150);
@@ -40,12 +48,17 @@ describe.each(PAGE_CARDS)('the link card of $page', (card) => {
   it('has a PNG of the size the tags state, drawn from the words and figures of its alt text', () => {
     const png = pngInfo(readFileSync(file(`../public/${card.image}`)));
     expect({ width: png.width, height: png.height }).toEqual(CARD_SIZE);
-    // When this fails after atlas.json changed: node scripts/og-card.mjs (docs/atlas.md, "How to rerun it").
+    // When this fails after the data changed: node scripts/og-card.mjs (docs/atlas.md, "How to rerun it").
     expect(png.text.Description).toBe(card.alt);
   });
 
-  it('is served at the path of its page by vercel.json, with and without a trailing slash, before the rewrite of every other path', () => {
-    const path = PATHS[card.page];
+  it('is served at the path of its page: as the file Vercel looks up before a rewrite, or by a rewrite of its own', () => {
+    const { path } = card;
+    if (path !== PATHS.atlas) {
+      expect(cardFile(card)).toBe(`${path.slice(1)}/index.html`);
+      expect(vercel.rewrites.some((r) => r.source !== '/((?!assets/|api/).*)' && r.source.startsWith(path))).toBe(false);
+      return;
+    }
     expect(cardFile(card)).toBe(`${path.slice(1)}.html`);
     for (const source of [path, `${path}/`]) {
       expect(vercel.rewrites.find((r) => new RegExp(`^${r.source}$`).test(source)), source).toEqual({ source, destination: `/${cardFile(card)}` });
@@ -56,7 +69,7 @@ describe.each(PAGE_CARDS)('the link card of $page', (card) => {
 
   it('sets every tag of index.html that describes a page, and leaves the others', () => {
     const before = headTags(INDEX);
-    const url = `https://qanary.xyz${PATHS[card.page]}`;
+    const url = `https://qanary.xyz${card.path}`;
     const image = `https://qanary.xyz/${card.image}`;
     expect(headTags(cardHtml(INDEX, card))).toEqual({
       ...before,
@@ -96,7 +109,7 @@ describe('the Atlas card', () => {
   });
 
   it('draws the words of its alt text, in that order', () => {
-    const html = atlasCardHtml(ATLAS_IMAGE, '<svg></svg>');
+    const html = imageHtml(ATLAS_IMAGE, '<svg></svg>');
     const shown = html.slice(html.indexOf('<header>')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     expect(shown).toBe(`${ATLAS_IMAGE.name} ${ATLAS_IMAGE.url} ${ATLAS_IMAGE.figure} ${ATLAS_IMAGE.line}`);
   });

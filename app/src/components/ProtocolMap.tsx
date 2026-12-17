@@ -5,7 +5,7 @@ import { ATLAS, protocolsOn, PROGRAMS } from '../data/atlas';
 import { FOLLOW } from '../data/follow';
 import { short } from '../lib/format';
 import { followUrl, WATCH_BOT } from '../lib/links';
-import { Link, PATHS, useHash } from '../lib/router';
+import { Link, PATHS, protocolPath, useHash } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import { isMultisig, typeName } from './atlasFacts';
 import { firstProgram, mapHash, placeOf, programName, shortName, startPlace, wirePath, type Box, type Place } from './atlasMap';
@@ -46,8 +46,10 @@ export function ProtocolSelect({ place, go }: { place: Place; go: (next: Place) 
   );
 }
 
-/** One program between the protocol it was chosen from and the others that run or use it. */
-export function ProtocolMap({ place: { protocol, program }, go }: { place: Place; go: (next: Place) => void }) {
+/** One program between the protocol it was chosen from and the others that run or use it. `ids`: the start of its heading ids,
+ *  as the Atlas and a protocol's page can be mounted together. `follow`: false on the protocol's own page, which has the
+ *  Follow button itself and needs no link to itself. */
+export function ProtocolMap({ place: { protocol, program }, go, ids = 'map', follow = true }: { place: Place; go: (next: Place) => void; ids?: string; follow?: boolean }) {
   const graph = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLDivElement>(null);
   const choices = useRef<HTMLUListElement>(null);
@@ -91,9 +93,9 @@ export function ProtocolMap({ place: { protocol, program }, go }: { place: Place
   return (
     <div>
       <div className="q-atlasgrid">
-        <section aria-labelledby="map-programs" className="q-panel q-catalog">
+        <section aria-labelledby={`${ids}-programs`} className="q-panel q-catalog">
           <div className="q-panelhead">
-            <h2 id="map-programs" className="q-h2">
+            <h2 id={`${ids}-programs`} className="q-h2">
               {t('censusStatPrograms')}
             </h2>
             <span className="q-token">{protocol.programs.length}</span>
@@ -114,12 +116,18 @@ export function ProtocolMap({ place: { protocol, program }, go }: { place: Place
             })}
           </ul>
           <WatchAllButton ids={protocol.programs.map((x) => x.id)} />
-          {WATCH_BOT && FOLLOW.protocols[protocol.slug] && <BotLink href={followUrl(WATCH_BOT, protocol.slug)} label={t('atlasFollow')} name={protocol.name} />}
+          {follow && WATCH_BOT && FOLLOW.protocols[protocol.slug] && <BotLink href={followUrl(WATCH_BOT, protocol.slug)} label={t('atlasFollow')} name={protocol.name} />}
+          {follow && (
+            <Link to={protocolPath(protocol.slug)} className="q-action">
+              {t('protocolPage')}
+              <span className="sr-only">: {protocol.name}</span> <ArrowRight />
+            </Link>
+          )}
         </section>
 
-        <section aria-labelledby="map-connections" className="q-panel q-graphpanel">
+        <section aria-labelledby={`${ids}-connections`} className="q-panel q-graphpanel">
           <div className="q-panelhead">
-            <h2 id="map-connections" className="q-h2">
+            <h2 id={`${ids}-connections`} className="q-h2">
               {t('mapConnections')}
             </h2>
             <span className="q-token">{t('mapLinked', { n: peers.length + 1 })}</span>

@@ -69,7 +69,7 @@ function rpcPolicy(env: RpcEnv): Plugin {
 }
 
 /** Writes one more HTML file for every page with a link card of its own (src/pageCards.ts): the finished index.html with
- *  that page's tags. vercel.json serves it at the page's path. */
+ *  that page's tags. Vercel serves it at the page's path. */
 function pageCards(): Plugin {
   return {
     name: 'qanary-page-cards',

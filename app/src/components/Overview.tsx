@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { DEPLOYMENT, t, type Key } from '../copy';
 import { ATLAS } from '../data/atlas';
+import { ISSUES } from '../data/weekly';
 import { longDate } from '../lib/format';
 import { Link, PATHS } from '../lib/router';
 import { CountUp } from './CountUp';
@@ -68,6 +69,9 @@ export function Overview() {
             {t('overviewRead', { date: longDate(ATLAS.read_at) })}
           </span>
           <span>{DEPLOYMENT.heroLive}</span>
+          <Link to={PATHS.weekly} className="q-link">
+            {t('overviewWeekly', { n: ISSUES[0].number })} <ArrowRight />
+          </Link>
         </p>
       </div>
     </section>

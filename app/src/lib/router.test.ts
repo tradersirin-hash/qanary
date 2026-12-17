@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import vercel from '../../vercel.json' with { type: 'json' };
+import { ATLAS } from '../data/atlas';
+import { ISSUES } from '../data/weekly';
 import { CANARY_KEY_ID } from './constants';
 import { addressHash } from './scanLink';
-import { navigate, normalizedUrl, parseRoute, PATHS, sectionId, showSection } from './router';
+import { issuePath, navigate, normalizedUrl, parsePlace, parseRoute, PATHS, pathOf, protocolPath, sectionId, showSection } from './router';
 
 describe('router', () => {
   it('maps every path to its page, whatever the case, a trailing slash, /index.html or .html', () => {
@@ -16,6 +18,22 @@ describe('router', () => {
         expect(normalizedUrl(`${path}.html`, '?x=1', '#a-section'), path).toBe(`${path}?x=1#a-section`);
       }
     }
+  });
+
+  it('has one path per protocol of the Atlas and per issue of the Weekly, whatever the case, a trailing slash or index.html', () => {
+    const places = [...ATLAS.protocols.map((p) => ['protocol', p.slug, protocolPath(p.slug)]), ...ISSUES.map((i) => ['weekly', i.slug, issuePath(i.slug)])];
+    for (const [route, slug, path] of places) {
+      for (const way of [path, path.toUpperCase(), `${path}/`, `${path}/index.html`]) expect(parsePlace(way), way).toEqual({ route, slug });
+      expect(pathOf(parsePlace(path))).toBe(path);
+      expect(normalizedUrl(`${path}/index.html`, '?x=1', '#protocol-map')).toBe(`${path}?x=1#protocol-map`);
+      expect(normalizedUrl(path, `?a=${CANARY_KEY_ID}`, `#a=${CANARY_KEY_ID}`)).toBe(path);
+    }
+    expect(parsePlace('/weekly')).toEqual({ route: 'weekly', slug: null });
+    expect(pathOf(parsePlace('/nowhere'))).toBeNull();
+  });
+
+  it('sends a protocol and an issue it does not have to the not-found page', () => {
+    for (const path of ['/protocol', '/protocol/', '/protocol/nobody', '/protocol/jupiter/x', '/weekly/1999-01-01', '/atlas/jupiter', '/protocol/constructor', '/protocol/__proto__']) expect(parseRoute(path), path).toBe('notFound');
   });
 
   it('keeps /qday, so old links to the page still work', () => expect(PATHS.qday).toBe('/qday'));
@@ -93,6 +111,17 @@ describe('links to a section of a page', () => {
     const b = fakeBrowser('/how');
     expect(showSection('#how-we-know')).toBe(true);
     expect(b.calls).toEqual(['scroll how-we-know', 'focus know-title']);
+  });
+
+  it('opens another protocol as a new page, and the one already shown at its top', () => {
+    const b = fakeBrowser('/protocol/jupiter');
+    const pushed: string[] = [];
+    window.history.pushState = (_: unknown, __: string, to?: string | URL | null) => void pushed.push(String(to));
+    navigate(protocolPath('jupiter'));
+    expect(pushed).toEqual([]);
+    expect(b.calls).toEqual(['scroll top']);
+    navigate(protocolPath('orca'));
+    expect(pushed).toEqual(['/protocol/orca']);
   });
 
   it('on the page already shown, goes to the section instead of the top', () => {

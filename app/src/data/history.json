@@ -1,0 +1,236 @@
+{
+ "schema": 1,
+ "periods": [
+  {
+   "from": "2026-11-07T08:24:12.596Z",
+   "from_slot": 466443963,
+   "to": "2026-12-15T22:05:44.864Z",
+   "to_slot": 481966839,
+   "protocols": 25,
+   "programs": 62,
+   "programs_compared": 62,
+   "multisigs_compared": 21,
+   "signers_not_determined": 0,
+   "redeployed": [
+    {
+     "program": "1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78",
+     "date": "2026-11-24",
+     "slot": 473418297
+    },
+    {
+     "program": "41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB",
+     "date": "2026-11-17",
+     "slot": 470617388
+    },
+    {
+     "program": "5TAiuAh3YGDbwjEruC1ZpXTJWdNDS7Ur7VeqNNiHMmGV",
+     "date": "2026-11-25",
+     "slot": 473883523
+    },
+    {
+     "program": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+     "date": "2026-12-04",
+     "slot": 477469970
+    },
+    {
+     "program": "8eqh8wppT9c5rw4ERqNCffvU6cNFJWff9WmkcYtmGiqC",
+     "date": "2026-11-17",
+     "slot": 470617418
+    },
+    {
+     "program": "CCiTPESGEevd7TBU8EGBKrcxuRq7jx3YtW6tPidnscaZ",
+     "date": "2026-11-17",
+     "slot": 470617450
+    },
+    {
+     "program": "Ccip842gzYHhvdDkSyi2YVCoAWPbYJoApMFzSxQroE9C",
+     "date": "2026-11-17",
+     "slot": 470542742
+    },
+    {
+     "program": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+     "date": "2026-11-13",
+     "slot": 468782174
+    },
+    {
+     "program": "FEESngU3neckdwib9X3KWqdL7Mjmqk9XNp3uh5JbP4KP",
+     "date": "2026-11-13",
+     "slot": 468783128
+    },
+    {
+     "program": "FarmuwXPWXvefWUeqFAa5w6rifLkq5X6E8bimYvrhCB1",
+     "date": "2026-11-13",
+     "slot": 468783280
+    },
+    {
+     "program": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+     "date": "2026-12-07",
+     "slot": 478596751
+    },
+    {
+     "program": "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj",
+     "date": "2026-12-07",
+     "slot": 478594274
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "date": "2026-12-05",
+     "slot": 477642367
+    },
+    {
+     "program": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
+     "date": "2026-11-16",
+     "slot": 469964062
+    },
+    {
+     "program": "SPMBzsVUuoHA4Jm6KunbsotaahvVikZs1JyTW6iJvbn",
+     "date": "2026-11-16",
+     "slot": 469964029
+    },
+    {
+     "program": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+     "date": "2026-11-15",
+     "slot": 469669929
+    },
+    {
+     "program": "Stewardf95sJbmtcZsyagb2dg4Mo8eVQho8gpECvLx8",
+     "date": "2026-12-01",
+     "slot": 476335525
+    },
+    {
+     "program": "jupZ4m2GqUCJ5iueMfzQf8khFfH31d4XAQt3RzCT9Vd",
+     "date": "2026-11-25",
+     "slot": 473720900
+    },
+    {
+     "program": "jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi",
+     "date": "2026-11-25",
+     "slot": 473721033
+    },
+    {
+     "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+     "date": "2026-12-04",
+     "slot": 477469907
+    }
+   ],
+   "authorities": [
+    {
+     "program": "MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky",
+     "before": {
+      "kind": "squads_v3",
+      "address": "7ZyDFzet6sKgZLN4D89JLfo7chu2n7nYdkFt5RCFk8Sf",
+      "threshold": 4,
+      "voters": 7,
+      "inferred": false
+     },
+     "now": {
+      "kind": "squads_v3",
+      "address": "CoEsykatDegLB7pcMJia79JSriDdi71nPnjgeSfw623k",
+      "threshold": 4,
+      "voters": 7,
+      "inferred": false
+     }
+    }
+   ],
+   "multisigs": [
+    {
+     "multisig": "2AD4x72wXvjZVxSQPCt77NYZGXNdMbFvtD5F3mcUAtcN",
+     "type": "squads_v4",
+     "programs": [
+      "onreuGhHHgVzMWSkj2oQDLDtvvGvoepBPkqyaubFcwe"
+     ],
+     "signers_changed": true,
+     "added": 1,
+     "removed": 0,
+     "before": {
+      "threshold": 4,
+      "voters": 7,
+      "members": 7,
+      "time_lock_seconds": 21600,
+      "config_authority_kind": null
+     },
+     "now": {
+      "threshold": 4,
+      "voters": 8,
+      "members": 8,
+      "time_lock_seconds": 21600,
+      "config_authority_kind": null
+     }
+    },
+    {
+     "multisig": "2yMoQqQrtbhq3nQ3wFoQQawWS65qcqUXcwHEYha4rshW",
+     "type": "squads_v4",
+     "programs": [
+      "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+      "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+     ],
+     "signers_changed": true,
+     "added": 3,
+     "removed": 3,
+     "before": {
+      "threshold": 3,
+      "voters": 4,
+      "members": 4,
+      "time_lock_seconds": 0,
+      "config_authority_kind": null
+     },
+     "now": {
+      "threshold": 3,
+      "voters": 4,
+      "members": 4,
+      "time_lock_seconds": 0,
+      "config_authority_kind": null
+     }
+    },
+    {
+     "multisig": "7qipzLR9j1JcvdxE1XJEFgvoyFmgBpgw5hMdHBMPcJtM",
+     "type": "squads_v4",
+     "programs": [
+      "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH"
+     ],
+     "signers_changed": true,
+     "added": 1,
+     "removed": 1,
+     "before": {
+      "threshold": 4,
+      "voters": 6,
+      "members": 7,
+      "time_lock_seconds": 3600,
+      "config_authority_kind": null
+     },
+     "now": {
+      "threshold": 4,
+      "voters": 6,
+      "members": 7,
+      "time_lock_seconds": 3600,
+      "config_authority_kind": null
+     }
+    },
+    {
+     "multisig": "BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF",
+     "type": "squads_v4",
+     "programs": [
+      "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+     ],
+     "signers_changed": true,
+     "added": 3,
+     "removed": 4,
+     "before": {
+      "threshold": 5,
+      "voters": 9,
+      "members": 13,
+      "time_lock_seconds": 86400,
+      "config_authority_kind": null
+     },
+     "now": {
+      "threshold": 5,
+      "voters": 9,
+      "members": 12,
+      "time_lock_seconds": 86400,
+      "config_authority_kind": null
+     }
+    }
+   ]
+  }
+ ]
+}
