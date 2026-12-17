@@ -287,7 +287,8 @@ describe('the Follow button', () => {
   it('is not on the page while WATCH_BOT names no bot, and neither the page nor its HTML file says a word about it', () => {
     for (const p of ATLAS.protocols) expect(block(p.slug, null), p.name).toBe('');
     expect(note(null)).toBe('');
-    expect(HTML.split('?start=p_').length - 1).toBe(WATCH_BOT ? ATLAS.protocols.length : 0);
+    // One in each entry, and one beside the map for the protocol it shows.
+    expect(HTML.split('?start=p_').length - 1).toBe(WATCH_BOT ? ATLAS.protocols.length + 1 : 0);
     // What each text says besides its counts and names. The name a screen reader adds is nothing but such a name.
     const texts = KEYS.filter((k) => k.startsWith('atlasFollow') && k !== 'atlasFollowName').flatMap((k) => t(k).split(/\{\w+\}/)).filter((s) => s.trim());
     expect(texts.length).toBeGreaterThan(9);

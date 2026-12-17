@@ -245,6 +245,7 @@ node watch/scripts/check-text.mjs        # message templates and this README sta
 node watch/scripts/build-protocol-use.mjs   # rewrites src/protocolUse.mjs from the census list (local files alone)
 node watch/scripts/read-pools.mjs        # rewrites data/pools.json: who manages the listed stake pools, and the multisigs behind them (read-only RPC)
 node watch/scripts/build-follow-list.mjs   # rewrites src/followList.mjs and app/src/data/follow.json from the Atlas and data/pools.json (local files alone)
+node watch/scripts/build-example.mjs     # rewrites app/src/data/watch-example.json, the sample messages on the site, from the templates (local files alone)
 node watch/scripts/record-fixtures.mjs   # re-records the public accounts the tests replay (read-only RPC); a name records one set: mainnet, stake-pools or devnet
 ```
 

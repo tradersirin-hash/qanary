@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { t } from '../copy';
 import { ATLAS, PROGRAMS } from '../data/atlas';
+import { FOLLOW } from '../data/follow';
+import EXAMPLE from '../data/watch-example.json';
 import { longDate, short } from '../lib/format';
 import { botUrl, WATCH_BOT } from '../lib/links';
 import { Link, PATHS } from '../lib/router';
@@ -9,19 +11,16 @@ import { MAX_WATCHED, useWatchlist } from '../lib/watchlist';
 import { LiveCheck } from './Atlas';
 import { sharedPrograms } from './atlasFacts';
 import { programName } from './atlasMap';
-import { ArrowRight, Bell, Copy } from './icons';
+import { ArrowRight, Bookmark, ChevronDown, Copy } from './icons';
 import { RecordName } from './ProgramHistory';
 import { toast } from './Toast';
 import { ExternalLink, Section } from './ui';
-import { WatchButton } from './WatchButton';
+import { BotLink, FollowLink, WatchButton } from './WatchButton';
 
 /** What an empty list offers: the programs most protocols rely on. */
 const SUGGESTED = sharedPrograms()
   .slice(0, 3)
   .map((s) => s.program);
-
-/** How many bot commands show at first. */
-const FIRST = 3;
 
 function nameOf(id: string): string {
   const program = PROGRAMS.get(id);
@@ -34,7 +33,7 @@ function Watched({ id }: { id: string }) {
   const name = `watch-${id}`;
   return (
     <li className="border-b border-line last:border-b-0">
-      <div className="q-record border-b-0">
+      <div className="q-record q-watched border-b-0">
         {program ? (
           <RecordName program={program} id={name} />
         ) : (
@@ -46,7 +45,10 @@ function Watched({ id }: { id: string }) {
             <small>{t('listUnlisted')}</small>
           </div>
         )}
-        <WatchButton small id={id} name={nameOf(id)} />
+        <div className="q-actions">
+          <FollowLink small id={id} name={nameOf(id)} />
+          <WatchButton small id={id} name={nameOf(id)} />
+        </div>
       </div>
       {program && (
         <div className="-mt-5 pb-4">
@@ -78,11 +80,32 @@ function Command({ id }: { id: string }) {
   );
 }
 
-/** The programs a visitor follows. The list never leaves the browser; alerts come only from the Telegram bot. */
+const STEPS = [
+  ['botStep1', 'botStep1Body'],
+  ['botStep2', 'botStep2Body'],
+  ['botStep3', 'botStep3Body'],
+] as const;
+
+type Line = readonly { readonly text: string; readonly as?: string }[];
+
+/** A message of the bot, from the lines its own templates gave (watch/scripts/build-example.mjs). Its links stay plain text. */
+function Sample({ title, lines }: { title: string; lines: readonly Line[] }) {
+  return (
+    <figure className="q-sample">
+      <figcaption>{title}</figcaption>
+      <blockquote>
+        {lines.map((line, i) => (
+          <p key={i}>{line.map(({ text, as }, j) => (as === 'b' ? <b key={j}>{text}</b> : as === 'code' ? <code key={j}>{text}</code> : text))}</p>
+        ))}
+      </blockquote>
+    </figure>
+  );
+}
+
+/** The Telegram bot, with a list of the programs a visitor saved. That list never leaves the browser, and alerts come from the bot
+ *  alone. */
 export function Watch() {
   const list = useWatchlist();
-  const [all, setAll] = useState(false);
-  const commands = all ? list : list.slice(0, FIRST);
   const title = useRef<HTMLHeadingElement>(null);
   const pressed = useRef(false);
 
@@ -97,18 +120,39 @@ export function Watch() {
       id="watch"
       eyebrow={t('listEyebrow')}
       title={t('listTitle')}
-      sub={t('listSub', { before: longDate(ATLAS.before_read_at), after: longDate(ATLAS.read_at) })}
+      sub={t('listSub')}
       aside={
         <div className="q-actions">
-          <Link to={PATHS.atlas} className="q-action q-action-primary">
-            {t('listAdd')} <ArrowRight />
-          </Link>
+          <BotLink primary href={botUrl(WATCH_BOT!, 'request')} label={t('botRequest')} />
         </div>
       }
     >
-      <div className="q-panel">
+      <section aria-labelledby="watch-steps" className="q-panel">
         <div className="q-panelhead">
-          <h2 ref={title} tabIndex={-1} className="q-h2 focus:outline-hidden">
+          <h2 id="watch-steps" className="q-h2">
+            {t('botStepsTitle')}
+          </h2>
+          <span className="q-token">{t('botStatus')}</span>
+        </div>
+        <ol className="q-watchsteps">
+          {STEPS.map(([name, body], i) => (
+            <li key={name}>
+              <span aria-hidden>{i + 1}</span>
+              <h3>{t(name)}</h3>
+              <p>{t(body, { limit: FOLLOW.addresses_per_chat })}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="q-samples">
+          <Sample title={t('botSampleAlert')} lines={EXAMPLE.alert} />
+          <Sample title={t('botSampleWeekly')} lines={EXAMPLE.weekly} />
+        </div>
+        <p className="q-note mt-4">{t('botSampleNote')}</p>
+      </section>
+
+      <section aria-labelledby="watch-saved" className="q-panel mt-[18px]">
+        <div className="q-panelhead">
+          <h2 ref={title} id="watch-saved" tabIndex={-1} className="q-h2 focus:outline-hidden">
             {t('listSaved')}
           </h2>
           <span className="q-token">{t('listCount', { n: list.length, max: MAX_WATCHED })}</span>
@@ -116,10 +160,10 @@ export function Watch() {
         <div aria-hidden className="q-bar">
           <i style={{ width: `${(100 * list.length) / MAX_WATCHED}%` }} />
         </div>
-        <p className="q-note mt-4">{t('listNote')}</p>
+        <p className="q-note mt-4">{t('listNote', { before: longDate(ATLAS.before_read_at), after: longDate(ATLAS.read_at) })}</p>
         {list.length === 0 && (
           <div className="q-empty">
-            <Bell />
+            <Bookmark />
             <h3 className="q-h2">{t('listEmptyTitle')}</h3>
             <p className="max-w-md text-sm leading-6 text-fg-muted">{t('listEmptyBody')}</p>
           </div>
@@ -134,29 +178,26 @@ export function Watch() {
                 </li>
               ))}
         </ul>
-      </div>
-
-      <section aria-labelledby="watch-bot" className="q-panel mt-[18px]">
-        <div className="q-panelhead">
-          <h2 id="watch-bot" className="q-h2">
-            {t('botTitle')}
-          </h2>
-          <span className="q-token">{t('botStatus')}</span>
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link to={PATHS.atlas} className="q-action q-action-small">
+            {t('listAdd')} <ArrowRight />
+          </Link>
         </div>
-        <p className="max-w-3xl text-sm leading-6 text-fg-muted">{t('botBody')}</p>
-        <p className="mt-4 text-sm leading-6 text-fg-muted">{t(list.length > 0 ? 'botHow' : 'botNone')}</p>
-        <ul>
-          {commands.map((id) => (
-            <Command key={id} id={id} />
-          ))}
-        </ul>
-        {commands.length < list.length && (
-          <button type="button" onClick={() => setAll(true)} className="q-action q-action-small mt-3">
-            {t('histMore', { n: list.length })}
-          </button>
+        {list.length > 0 && (
+          <details className="q-fold">
+            <summary>
+              {t('botGroup')} <ChevronDown />
+            </summary>
+            <p className="q-note">{t('botHow')}</p>
+            <ul>
+              {list.map((id) => (
+                <Command key={id} id={id} />
+              ))}
+            </ul>
+          </details>
         )}
-        <p className="mt-5 text-sm">
-          <ExternalLink href={botUrl(WATCH_BOT!)}>{t('botOpen')}</ExternalLink>
+        <p className="q-note mt-5">
+          {t('botListNote')} <ExternalLink href={botUrl(WATCH_BOT!, 'list')}>{t('botList')}</ExternalLink>
         </p>
       </section>
     </Section>

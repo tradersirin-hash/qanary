@@ -20,11 +20,12 @@ import { Toaster } from './components/Toast';
 import { Button, LiveTag, Section } from './components/ui';
 import { WalletBar } from './components/WalletBar';
 import { Watch } from './components/Watch';
-import { WatchButton } from './components/WatchButton';
+import { FollowLink, WatchButton } from './components/WatchButton';
 import { DEPLOYMENT, t, tOn, type Key } from './copy';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from './lib/constants';
 import { detectAddress } from './lib/detect';
 import type { EvmReport } from './lib/evm';
+import { canFollow } from './lib/follow';
 import { SITE_URL } from './lib/links';
 import { parseRoute, PATHS, showSection, useRoute, type Route } from './lib/router';
 import { countScan } from './lib/scanCount';
@@ -296,9 +297,11 @@ export default function App() {
   };
 
   const program = result?.chain === 'solana' && result.report.kind === 'program' ? result.report : null;
+  const followable = result?.chain === 'solana' && canFollow(result.report) ? result.report.address : null;
   const reportActions = (
     <>
       {program && <WatchButton id={program.address} />}
+      {followable && <FollowLink id={followable} />}
       <button type="button" onClick={() => void copyLink()} className="q-action">
         {copyState === 'copied' ? <Check /> : <Copy />}
         <span aria-live="polite">{t(copyState ?? 'share')}</span>

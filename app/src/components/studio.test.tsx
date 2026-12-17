@@ -16,6 +16,8 @@ import { cardFacts, reportTitle } from './report';
 import { cardText } from './ShareCard';
 import { SiteHeader } from './SiteHeader';
 import { Watch } from './Watch';
+import CONTROLLERS from '../data/controllers.json';
+import EXAMPLE from '../data/watch-example.json';
 import { WhatChanged } from './WhatChanged';
 
 const KEY = { address: 'BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG' as Address, kind: 'exposed' } as Authority;
@@ -117,13 +119,26 @@ describe('what changed, on the Readiness page', () => {
 });
 
 describe('the Watch page', () => {
+  const html = renderToStaticMarkup(<Watch />);
+
   it('opens empty with three programs to begin with, and calls the bot a closed beta', () => {
-    const html = renderToStaticMarkup(<Watch />);
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(3);
     const text = textOf(html);
     expect(text).toContain(t('listEmptyTitle'));
     expect(text).toContain(t('botStatus'));
     // The invite is given by hand; the page must not carry it.
-    expect(html).not.toMatch(/t\.me\/[A-Za-z]+\?start/);
+    expect([...html.matchAll(/t\.me\/([A-Za-z]+\?start=[^"]*)"/g)].map((m) => m[1])).toEqual(['QanaryWatchBot?start=request', 'QanaryWatchBot?start=list']);
+  });
+
+  it('shows both sample messages whole, as made up, and links nothing in them', () => {
+    const text = textOf(html);
+    for (const lines of [EXAMPLE.alert, EXAMPLE.weekly]) for (const line of lines) expect(text).toContain(textOf(line.map((p) => p.text).join('')));
+    expect(text).toContain(t('botSampleNote'));
+    const [, samples] = html.split('class="q-samples"');
+    expect(samples.slice(0, samples.lastIndexOf('</figure>'))).not.toContain('<a ');
+    // No address of a real protocol, program or multisig.
+    const shown = new Set(JSON.stringify(EXAMPLE).match(/[1-9A-HJ-NP-Za-km-z]{43,44}/g));
+    for (const address of shown) expect(JSON.stringify([ATLAS, CONTROLLERS])).not.toContain(address);
+    expect(shown.size).toBe(3);
   });
 });

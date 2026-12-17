@@ -14,6 +14,8 @@ export const WATCH_BOT: string | null = 'QanaryWatchBot';
 export const botUrl = (bot: string, payload?: string) => `https://t.me/${bot}${payload ? `?start=${payload}` : ''}`;
 /** Start makes the bot follow the protocol with this slug. */
 export const followUrl = (bot: string, slug: string) => botUrl(bot, `p_${slug}`);
+/** Start makes the bot follow one program, mint, multisig or stake pool. */
+export const watchUrl = (bot: string, address: string) => botUrl(bot, `w_${address}`);
 /** The PQ Key Registry: its README gives its status, and no program address yet. */
 export const REGISTRY_URL = 'https://github.com/solana-program/pq-key-registry';
 /** Solana's web faucet for devnet SOL, for when the RPC airdrop is rate-limited. */

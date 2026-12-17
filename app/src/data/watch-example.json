@@ -1,0 +1,99 @@
+{
+ "alert": [
+  [
+   {
+    "text": "Squads multisig changed",
+    "as": "b"
+   }
+  ],
+  [
+   {
+    "text": "Multisig: "
+   },
+   {
+    "text": "9Svfnp5Ae6sTY6k1LFHQj3Tb7aauCNKwMD3BcT68qBF9",
+    "as": "code"
+   }
+  ],
+  [
+   {
+    "text": "Threshold: 4 of 7 → 4 of 8 (verified on-chain)"
+   }
+  ],
+  [
+   {
+    "text": "Added: "
+   },
+   {
+    "text": "CkakPjeYMMPRtcsHbteBXavHz8pFmiGcx8njeenSEv8Q",
+    "as": "code"
+   },
+   {
+    "text": ", one Ed25519 key; can initiate, vote, execute (verified on-chain)"
+   }
+  ],
+  [
+   {
+    "text": "You follow this multisig through program "
+   },
+   {
+    "text": "3Zo9wJj3tdLruW8JEMjKYywe762zi9g466RnzZMCA7so",
+    "as": "code"
+   },
+   {
+    "text": "."
+   }
+  ],
+  [
+   {
+    "text": "Read at slot 388000000 (finalized)."
+   }
+  ],
+  [
+   {
+    "text": "Scan: https://qanary.xyz/#a=9Svfnp5Ae6sTY6k1LFHQj3Tb7aauCNKwMD3BcT68qBF9"
+   }
+  ]
+ ],
+ "weekly": [
+  [
+   {
+    "text": "Your week with Qanary Watch: 7 December 2026 to 13 December 2026",
+    "as": "b"
+   }
+  ],
+  [
+   {
+    "text": "This chat follows 18 addresses."
+   }
+  ],
+  [
+   {
+    "text": "Watch found 3 changes at 2 addresses:"
+   }
+  ],
+  [
+   {
+    "text": "3Zo9wJj3tdLruW8JEMjKYywe762zi9g466RnzZMCA7so",
+    "as": "code"
+   },
+   {
+    "text": ": Program redeployed (2 times) (verified on-chain)"
+   }
+  ],
+  [
+   {
+    "text": "9Svfnp5Ae6sTY6k1LFHQj3Tb7aauCNKwMD3BcT68qBF9",
+    "as": "code"
+   },
+   {
+    "text": ": Squads multisig changed (verified on-chain)"
+   }
+  ],
+  [
+   {
+    "text": "An address counts from when the chat began to follow it, and a change that is undone between two reads is not seen. /list shows the addresses, /weekly off stops this summary."
+   }
+  ]
+ ]
+}

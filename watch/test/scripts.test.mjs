@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LOADER_UPGRADEABLE } from '../../app/src/lib/authority/constants.mjs';
 import { addressBytes, findProgramAddress } from '../../app/src/lib/authority/keys.mjs';
+import { buildExample, EXAMPLE_OUTPUT, parseMessage } from '../scripts/build-example.mjs';
 import { APP_OUTPUT, buildFollowList, followCounts, followList, MODULE_OUTPUT, multisigOf, readSource, SOURCES } from '../scripts/build-follow-list.mjs';
 import { buildProtocolUse, INPUTS, moduleText, OUTPUT, protocolUse } from '../scripts/build-protocol-use.mjs';
 import { problemsIn } from '../scripts/check-imports.mjs';
@@ -128,6 +129,18 @@ describe('build-protocol-use', () => {
     assert.throws(() => protocolUse(list(entry('one', [a], [], undefined), entry('one', [b], []))), /names a protocol twice/);
     assert.throws(() => protocolUse(list(entry('one', ['not an id'], []))), /not a program id/);
     assert.throws(() => protocolUse(list()), /empty/);
+  });
+});
+
+describe('build-example', () => {
+  it('the committed sample messages are what the templates give now', () => {
+    const committed = readFileSync(new URL(`../../${EXAMPLE_OUTPUT}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(committed, buildExample(), 'run node watch/scripts/build-example.mjs');
+  });
+
+  it('keeps every word of a message, and refuses a tag the page does not show', () => {
+    assert.deepEqual(parseMessage('<b>A &amp; B</b>: <code>x</code> &lt;1&gt;\nend'), [[{ text: 'A & B', as: 'b' }, { text: ': ' }, { text: 'x', as: 'code' }, { text: ' <1>' }], [{ text: 'end' }]]);
+    assert.throws(() => parseMessage('see <a href="https://qanary.xyz">this</a>'), /a tag the page does not show/);
   });
 });
 

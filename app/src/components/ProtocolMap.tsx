@@ -2,13 +2,15 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../copy';
 import { ATLAS, protocolsOn, PROGRAMS } from '../data/atlas';
+import { FOLLOW } from '../data/follow';
 import { short } from '../lib/format';
+import { followUrl, WATCH_BOT } from '../lib/links';
 import { Link, PATHS, useHash } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import { isMultisig, typeName } from './atlasFacts';
 import { firstProgram, mapHash, placeOf, programName, shortName, startPlace, wirePath, type Box, type Place } from './atlasMap';
 import { ArrowRight, Diamond } from './icons';
-import { WatchAllButton, WatchButton } from './WatchButton';
+import { BotLink, WatchAllButton, WatchButton } from './WatchButton';
 
 /** The place the map shows, and a way to move it. It is kept in the URL's fragment, so a place can be linked to; another
  *  fragment, such as a protocol's entry, leaves the map where it was. */
@@ -112,6 +114,7 @@ export function ProtocolMap({ place: { protocol, program }, go }: { place: Place
             })}
           </ul>
           <WatchAllButton ids={protocol.programs.map((x) => x.id)} />
+          {WATCH_BOT && FOLLOW.protocols[protocol.slug] && <BotLink href={followUrl(WATCH_BOT, protocol.slug)} label={t('atlasFollow')} name={protocol.name} />}
         </section>
 
         <section aria-labelledby="map-connections" className="q-panel q-graphpanel">

@@ -51,7 +51,7 @@ const COMPONENT_PAGES: Partial<Record<Route, { name: string; render: () => React
   readiness: { name: 'Readiness', render: () => <Readiness />, marker: 'censusHashLabel' },
   how: { name: 'HowItWorks', render: () => <HowItWorks />, marker: 'knowSub' },
   qday: { name: 'QdayPage', render: () => <QdayPage />, marker: 'pqGapTitle' },
-  watch: { name: 'Watch', render: () => <Watch />, marker: 'listNote' },
+  watch: { name: 'Watch', render: () => <Watch />, marker: 'listSub' },
   roadmap: { name: 'Roadmap', render: () => <Roadmap />, marker: 'fundingTitle' },
   notFound: { name: 'NotFound', render: () => <NotFound />, marker: 'notFoundLink' },
 };

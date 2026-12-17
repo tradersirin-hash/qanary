@@ -108,16 +108,17 @@ describe('scan copy', () => {
     for (const key of KEYS) expect(t(key), key).not.toMatch(/picked Falcon|Falcon (was|has been) (picked|chosen|selected)/i);
   });
 
-  it('calls the monitor Qanary Watch, a closed beta that answers invited chats only', () => {
+  it('calls the monitor Qanary Watch, a closed beta in which a chat follows nothing before it has access', () => {
     expect(t('roadWatchTitle')).toBe('Qanary Watch');
-    expect(t('roadWatchBody')).toMatch(/It runs as a closed beta and answers invited chats only; it is not open to the public\.$/);
+    expect(t('roadWatchBody')).toMatch(/It runs as a closed beta: a team asks the bot for access\.$/);
     expect(t('phaseBeta')).toBe('Closed beta');
     expect(t('botStatus')).toBe('Closed beta');
-    expect(t('botBody')).toMatch(/It is in a closed beta and answers invited chats only\.$/);
+    expect(t('listEyebrow')).toMatch(/closed beta$/);
+    expect(t('botStep1Body')).toMatch(/Until then the bot follows nothing for you\.$/);
     // Nothing may say that anyone can use the bot, or that the list on the page sends alerts.
     for (const key of KEYS.filter((k) => /^(road|phase|funding|list|bot)/.test(k))) expect(t(key), key).not.toMatch(/open beta|public beta|free for everyone|anyone can use|we will alert|get alerts/i);
     expect(t('listNote')).toContain('It sends no alerts.');
-    // The site links the bot: the texts above then have to say that it answers chats with access only.
+    // The site links the bot: the texts above then have to say that a chat needs access.
     expect(WATCH_BOT).toBe('QanaryWatchBot');
   });
 });
