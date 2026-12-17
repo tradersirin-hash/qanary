@@ -692,6 +692,12 @@
     color: var(--color-fg-muted);
     font-size: 14px;
   }
+  /* A long word for the controller breaks before the program's name has to. */
+  .q-record > .q-token {
+    flex: none;
+    max-width: 52%;
+    white-space: normal;
+  }
   .q-lines b {
     color: #f4f4f6;
     font-weight: 550;
