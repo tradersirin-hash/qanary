@@ -107,8 +107,11 @@ describe('what changed on a program', () => {
 
   it('is listed with the changed programs first', () => {
     const html = renderToStaticMarkup(<ProgramHistory />);
-    expect(html.match(/<li class="q-record">/g)).toHaveLength(8);
+    const rows = html.split('<li class="q-record">').slice(1);
+    expect(rows).toHaveLength(8);
     expect(textOf(html)).toContain(t('histMore', { n: ATLAS.programs.length }));
-    expect(textOf(html)).not.toContain(t('histNothing'));
+    // After a quiet week fewer than eight programs have changed.
+    const changed = ATLAS.programs.filter((p) => changeKinds(p).length > 0).length;
+    for (const row of rows.slice(0, changed)) expect(textOf(row)).not.toContain(t('histNothing'));
   });
 });

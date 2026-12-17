@@ -59,7 +59,7 @@ describe.each(ISSUES.map((i) => [i.number, i] as const))('issue %i of Qanary Wee
     const teams = byTeam(period.redeployed);
     expect(teams.flatMap((x) => x.items).map((x) => x.program).sort()).toEqual(period.redeployed.map((x) => x.program).sort());
     for (const { protocol, items } of teams) for (const x of items) expect(runnerOf(x.program), x.program).toBe(protocol);
-    expect(section(html, 'weekly-programs').match(/class="q-record-name"/g)).toHaveLength(period.redeployed.length);
+    expect(section(html, 'weekly-programs').match(/class="q-record-name"/g) ?? []).toHaveLength(period.redeployed.length);
   });
 
   it('puts a change under the shared ones only when a protocol relies on the program without running it', () => {
