@@ -1,0 +1,7 @@
+{
+  "name": "qanary-atlas-examples",
+  "private": true,
+  "type": "module",
+  "description": "Examples of reading the Qanary Atlas. No dependencies: run each file with Node 22.18 or newer.",
+  "license": "Apache-2.0"
+}
