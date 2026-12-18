@@ -115,7 +115,7 @@ export const PAGE_CARDS: PageCard[] = [
 ];
 
 /** Every page of the site. Those without a card of their own answer with index.html. */
-export const SITE_PATHS = ['/', '/how', '/vault', '/bounty', '/roadmap', ...PAGE_CARDS.map((card) => card.path)];
+export const SITE_PATHS = ['/', '/how', '/vault', '/bounty', '/roadmap', '/developers', ...PAGE_CARDS.map((card) => card.path)];
 
 /** The sitemap.xml the build writes, which public/robots.txt names. */
 export const sitemap = () =>

@@ -13,6 +13,7 @@ export const NAV: { page: Page; label: Key; more?: true }[] = [
   { page: 'watch', label: 'navWatch' },
   { page: 'weekly', label: 'navWeekly', more: true },
   { page: 'how', label: 'navHow', more: true },
+  { page: 'developers', label: 'navDevelopers', more: true },
   { page: 'vault', label: 'navVault', more: true },
   { page: 'bounty', label: 'navBounty', more: true },
   { page: 'roadmap', label: 'navRoadmap', more: true },
@@ -32,6 +33,7 @@ export const PAGE_META: Record<Route, { heading: string; title: Key }> = {
   watch: { heading: 'watch-title', title: 'listTitle' },
   weekly: { heading: 'weekly-title', title: 'weeklyName' },
   roadmap: { heading: 'roadmap-title', title: 'navRoadmap' },
+  developers: { heading: 'developers-title', title: 'navDevelopers' },
   notFound: { heading: 'notfound-title', title: 'notFoundTitle' },
 };
 

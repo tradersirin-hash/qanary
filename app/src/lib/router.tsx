@@ -15,6 +15,7 @@ export const PATHS = {
   watch: '/watch',
   weekly: '/weekly',
   roadmap: '/roadmap',
+  developers: '/developers',
 } as const;
 export type Page = keyof typeof PATHS;
 export type Route = Page | 'protocol' | 'notFound';
@@ -93,7 +94,10 @@ function subscribe(onChange: () => void) {
 
 const currentPath = () => window.location.pathname;
 
-export const useLocation = (): Place => parsePlace(useSyncExternalStore(subscribe, currentPath, () => '/'));
+/** The path of the page shown; '/' when rendered outside a browser. */
+export const usePathname = (): string => useSyncExternalStore(subscribe, currentPath, () => '/');
+
+export const useLocation = (): Place => parsePlace(usePathname());
 
 /** Which protocol or issue a page shows. A page stays mounted while another one is open, and keeps its slug then. */
 export function useSlug(route: 'protocol' | 'weekly'): string | null {
