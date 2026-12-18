@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { clusterConfig, parseCluster, type Cluster, type RpcEnv } from './src/lib/cluster.ts';
 import { allowsConnect, connectSources } from './src/lib/csp.ts';
+import { badgeFiles } from './src/badge/badge.ts';
+import atlas from './src/data/atlas.json' with { type: 'json' };
+import type { Atlas } from './src/data/atlas.ts';
+import { LISTED } from './src/data/listed.ts';
 import { cardFile, cardHtml, PAGE_CARDS, sitemap } from './src/pageCards.ts';
 import vercel from './vercel.json' with { type: 'json' };
 
@@ -85,7 +89,21 @@ function pageCards(): Plugin {
   };
 }
 
+/** Writes the Qanary Badge files (src/badge/badge.ts) to /badge/: every listed protocol in each design and three themes,
+ *  and the neutral badge for a protocol the Atlas listed before (src/data/listed.ts). They depend on atlas.json alone, not
+ *  on the day of the build: every badge says "as of" before the date of its read. */
+function badges(): Plugin {
+  return {
+    name: 'qanary-badges',
+    apply: 'build',
+    generateBundle() {
+      const files = badgeFiles(atlas as Atlas, { retired: LISTED.map((p) => p.slug) });
+      for (const { file, svg } of files) this.emitFile({ type: 'asset', fileName: file, source: svg });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
-  return { plugins: [react(), tailwindcss(), clusters(env), rpcPolicy(env), pageCards()] };
+  return { plugins: [react(), tailwindcss(), clusters(env), rpcPolicy(env), pageCards(), badges()] };
 });

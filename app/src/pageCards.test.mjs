@@ -28,7 +28,7 @@ function headTags(html) {
 }
 
 it('every protocol, every issue and the pages people are sent to have a card, each path once', () => {
-  const paths = [...atlas.protocols.map((p) => `/protocol/${p.slug}`), ...weekly.issues.map((i) => `/weekly/${i.slug}`), '/atlas', '/weekly', '/watch', '/qday', '/readiness'];
+  const paths = [...atlas.protocols.map((p) => `/protocol/${p.slug}`), ...weekly.issues.map((i) => `/weekly/${i.slug}`), '/atlas', '/weekly', '/watch', '/qday', '/readiness', '/developers'];
   expect(PAGE_CARDS.map((c) => c.path).sort()).toEqual(paths.sort());
   // /weekly and its newest issue share an image; nothing else does.
   expect(new Set(PAGE_CARDS.map((c) => c.image)).size).toBe(PAGE_CARDS.length - 1);

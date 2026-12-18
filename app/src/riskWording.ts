@@ -1,6 +1,6 @@
 /** Wording Qanary never publishes about a program, token or protocol: risk labels, scores, ratings, grades and rankings,
  *  calling something vulnerable or unsafe, and calling anything quantum-proof. copy.test.ts applies it to every copy key,
- *  docWording.test.ts to README.md, docs/scan.md, docs/atlas.md, docs/pq-migration.md, docs/weekly.md and every census in docs/readiness/. A negation ("no
+ *  docWording.test.ts to README.md, docs/scan.md, docs/atlas.md, docs/pq-migration.md, docs/weekly.md, docs/developers/README.md and every census in docs/readiness/. A negation ("no
  *  score", "not exploitable", "does not make ... quantum-proof") is allowed.
  *
  *  It is narrower than the word list copy.test.ts applies to the Scan result keys (danger, risk, critical, safe, secure,

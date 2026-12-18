@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { flushSync } from 'react-dom';
 import { CanaryArt } from './canary/CanaryArt';
 import { Atlas } from './components/Atlas';
+import { Developers } from './components/Developers';
 import { runnerOf } from './components/atlasFacts';
 import { shortName } from './components/atlasMap';
 import { EvmResult } from './components/EvmResult';
@@ -496,6 +497,8 @@ export default function App() {
         )}
 
         {page('roadmap', <Roadmap />)}
+
+        {page('developers', <Developers />)}
 
         {page('notFound', <NotFound />)}
       </main>

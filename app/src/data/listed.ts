@@ -1,0 +1,61 @@
+// Every protocol the Atlas has listed, by slug and name. One that leaves the Atlas stays here: its badge then says it is
+// not in the current Atlas, and its old page (/protocol/<slug>) says the same, so the links projects copied keep working.
+// listed.test.ts checks that every protocol of atlas.json is here. No React here: vite.config.ts loads this file in Node.
+export const LISTED: readonly { slug: string; name: string }[] = [
+  { slug: 'allez-labs', name: 'Allez Labs' },
+  { slug: 'aster', name: 'Aster' },
+  { slug: 'binance-staked-sol', name: 'Binance Staked SOL (BNSOL)' },
+  { slug: 'bitget-sol', name: 'Bitget SOL (BGSOL)' },
+  { slug: 'blazestake', name: 'BlazeStake (bSOL)' },
+  { slug: 'bybit-staked-sol', name: 'Bybit Staked SOL (bbSOL)' },
+  { slug: 'chainlink', name: 'Chainlink CCIP' },
+  { slug: 'definity-staked-sol', name: 'Definity Staked SOL (definSOL)' },
+  { slug: 'dfdv-staked-sol', name: 'DFDV Staked SOL (dfdvSOL)' },
+  { slug: 'drift', name: 'Drift' },
+  { slug: 'exponent', name: 'Exponent' },
+  { slug: 'forward-industries-sol', name: 'Forward Industries SOL (fwdSOL)' },
+  { slug: 'gate', name: 'Gate (GTSOL)' },
+  { slug: 'gmtrade', name: 'GMTrade (GMX on Solana)' },
+  { slug: 'helius-staked-sol', name: 'Helius Staked SOL (hSOL)' },
+  { slug: 'huma', name: 'Huma' },
+  { slug: 'hylo', name: 'Hylo' },
+  { slug: 'jagpool-staked-sol', name: 'JagPool (jagSOL)' },
+  { slug: 'japan-staked-sol', name: 'Japan Staked SOL (japanSOL)' },
+  { slug: 'jito', name: 'Jito' },
+  { slug: 'jpool', name: 'JPool (JSOL)' },
+  { slug: 'jupiter', name: 'Jupiter' },
+  { slug: 'kamino', name: 'Kamino' },
+  { slug: 'layerzero', name: 'LayerZero' },
+  { slug: 'loopscale', name: 'Loopscale' },
+  { slug: 'lulo', name: 'Lulo' },
+  { slug: 'marinade', name: 'Marinade' },
+  { slug: 'meteora', name: 'Meteora' },
+  { slug: 'neutral-trade', name: 'Neutral Trade' },
+  { slug: 'onre', name: 'OnRe' },
+  { slug: 'orca', name: 'Orca' },
+  { slug: 'pacifica', name: 'Pacifica' },
+  { slug: 'perena', name: 'Perena' },
+  { slug: 'phantom-sol', name: 'Phantom SOL (PSOL)' },
+  { slug: 'phase-cc', name: 'Phase.cc' },
+  { slug: 'phoenix', name: 'Phoenix' },
+  { slug: 'portal', name: 'Portal (Wormhole)' },
+  { slug: 'project-0', name: 'Project 0 (formerly marginfi)' },
+  { slug: 'pump', name: 'Pump (pump.fun)' },
+  { slug: 'raydium', name: 'Raydium' },
+  { slug: 're7-labs', name: 'Re7 Labs' },
+  { slug: 'rockawayx', name: 'RockawayX' },
+  { slug: 'sanctum', name: 'Sanctum' },
+  { slug: 'save', name: 'Save (formerly Solend)' },
+  { slug: 'sentora', name: 'Sentora' },
+  { slug: 'serum', name: 'Serum' },
+  { slug: 'sol-strategies', name: 'SOL Strategies (STKESOL)' },
+  { slug: 'solstice', name: 'Solstice (USX)' },
+  { slug: 'steakhouse-financial', name: 'Steakhouse Financial' },
+  { slug: 'the-vault', name: 'The Vault (vSOL)' },
+];
+
+/** A protocol the Atlas listed before and lists no longer; null for one it lists, and for a slug it never had. */
+export function retiredProtocol(slug: string, current: readonly { slug: string }[]): { slug: string; name: string } | null {
+  if (current.some((p) => p.slug === slug)) return null;
+  return LISTED.find((p) => p.slug === slug) ?? null;
+}

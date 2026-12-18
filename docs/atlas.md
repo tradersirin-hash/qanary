@@ -4,6 +4,8 @@ The [Atlas page](https://qanary.xyz/atlas) shows which programs several Solana p
 
 Sharing a program or a signer is normal practice and not a flaw. Who can change each program is read from the chain. Which protocol runs or uses which program comes from a list Qanary compiled from documentation and repositories, with a source for each entry. The Atlas does not rate any protocol, program or multisig.
 
+To show these facts in a wallet, an explorer or an app, see [Qanary data for developers](developers/README.md): how to read the file, what each value means and how to word it, with examples that run as they are.
+
 ## Where the data comes from
 
 Everything on the page comes from one file, `app/src/data/atlas.json`. `app/scripts/atlas.mjs` writes it from three inputs:

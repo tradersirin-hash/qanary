@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import appSource from './App.tsx?raw';
 import { Atlas } from './components/Atlas';
+import { Developers } from './components/Developers';
 import { HowItWorks } from './components/HowItWorks';
 import { NotFound } from './components/NotFound';
 import { QdayPage } from './components/PqStatus';
@@ -19,10 +20,10 @@ import { escapeRe, textOf } from './testText';
 
 describe('pages', () => {
   it('links every page once from the header, in order', () =>
-    expect(NAV.map((n) => n.page)).toEqual(['home', 'atlas', 'readiness', 'qday', 'watch', 'weekly', 'how', 'vault', 'bounty', 'roadmap']));
+    expect(NAV.map((n) => n.page)).toEqual(['home', 'atlas', 'readiness', 'qday', 'watch', 'weekly', 'how', 'developers', 'vault', 'bounty', 'roadmap']));
 
   it('keeps the main pages in the header and puts the others in its More menu', () =>
-    expect(NAV.filter((n) => n.more).map((n) => n.page)).toEqual(['weekly', 'how', 'vault', 'bounty', 'roadmap']));
+    expect(NAV.filter((n) => n.more).map((n) => n.page)).toEqual(['weekly', 'how', 'developers', 'vault', 'bounty', 'roadmap']));
 
   it('names the Readiness page in the header and its document title', () => {
     expect(t('navReadiness')).toBe('Readiness');
@@ -66,6 +67,7 @@ const COMPONENT_PAGES: Partial<Record<Route, { name: string; render: () => React
   watch: { name: 'Watch', render: () => <Watch />, marker: 'listSub' },
   weekly: { name: 'Weekly', render: () => <Weekly />, marker: 'weeklySharedTitle' },
   roadmap: { name: 'Roadmap', render: () => <Roadmap />, marker: 'fundingTitle' },
+  developers: { name: 'Developers', render: () => <Developers />, marker: 'devQuickTitle' },
   notFound: { name: 'NotFound', render: () => <NotFound />, marker: 'notFoundLink' },
 };
 
@@ -101,7 +103,7 @@ describe('routes to pages', () => {
       const heading = PAGE_META[route as Route].heading;
       // Either the h1 itself, or a Section, whose h1 id is the Section id plus "-title".
       expect(SLICE[route], route).toMatch(new RegExp(`id="${heading}"|<Section\\s+id="${heading.replace(/-title$/, '')}"`));
-      expect(SLICE[route], route).not.toMatch(/<(Atlas|ProtocolPage|Weekly|PqStatus|Readiness|HowItWorks|Roadmap|QdayPage|Watch|NotFound)\b/);
+      expect(SLICE[route], route).not.toMatch(/<(Atlas|ProtocolPage|Weekly|PqStatus|Readiness|HowItWorks|Roadmap|QdayPage|Watch|NotFound|Developers)\b/);
     }
   });
 });
