@@ -4,7 +4,7 @@ import type { Atlas as GuideAtlas } from '../../../docs/developers/examples/atla
 import { explorerRows, walletNotice } from '../../../docs/developers/examples/describe.ts';
 import quickstartFile from '../../../docs/developers/examples/quickstart.ts?raw';
 import atlasFile from '../data/atlas.json?raw';
-import { htmlCode, markdownCode, summarize } from '../badge/badge';
+import { badge, htmlCode, markdownCode, summarize } from '../badge/badge';
 import { t } from '../copy';
 import { ATLAS } from '../data/atlas';
 import { textOf } from '../testText';
@@ -27,8 +27,13 @@ describe('the Developers page', () => {
     expect(unescape(html)).toContain(htmlCode(s, 'shield', 'auto'));
     expect(unescape(html)).toContain(markdownCode(s, 'shield', 'auto'));
     expect(text).toContain(s.sentence);
-    // The previews are the badges themselves, drawn in the page from the same code as the files.
-    expect(html).toMatch(/<img src="data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+    // The previews are the badges themselves, drawn in the page from the same code as the files: the shield, and the
+    // compact shield its HTML shows on a narrow screen, on a light and on a dark page.
+    const previews = [...html.matchAll(/<img src="(data:image\/svg\+xml[^"]*)"/g)].map((m) => decodeURIComponent(unescape(m[1])));
+    expect(previews).toEqual(
+      [false, true].flatMap((dark) => ['shield', 'compact'].map((d) => `data:image/svg+xml;charset=utf-8,${badge(d as 'shield' | 'compact', dark ? 'dark' : 'light', s, ATLAS)}`)),
+    );
+    expect(text).toContain(t('devNarrow', { width: 480 }));
   });
 
   it("shows the guide's quick start as it is in the guide", () => {
@@ -39,7 +44,10 @@ describe('the Developers page', () => {
   it('shows in the wallet and explorer frames what describe.ts writes', () => {
     const atlas = ATLAS as unknown as GuideAtlas;
     const first = ATLAS.programs.find((p) => unescape(html).includes(`explorer.example/program/${p.id}`))!;
-    for (const line of walletNotice(atlas, [first.id]).slice(1, -1)) expect(unescape(html)).toContain(line.trim());
+    for (const line of walletNotice(atlas, [first.id]).slice(1, -1)) expect(unescape(html)).toContain(line.trim().replace(/^Who can change it: /, ''));
+    // Under the title "Who can change this program" the wallet frame does not ask the question again.
+    expect(text).toContain(t('devWalletBlock'));
+    expect(text).not.toContain('Who can change it:');
     for (const [label, value] of explorerRows(atlas, first.id)!) {
       expect(unescape(html)).toContain(label);
       expect(unescape(html)).toContain(value);

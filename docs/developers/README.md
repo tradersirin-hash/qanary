@@ -4,7 +4,7 @@ Qanary's Atlas records who can upgrade the programs that 50 large Solana DeFi pr
 
 There is no API. The data is one JSON file in Qanary's public repository, under the Apache-2.0 license. You download it, keep a copy and look programs up in it. No key, no account and no request per user are needed.
 
-This guide covers the file, its fields, how to show each fact, how to check a fact against the chain, and what the data does not say. Every example runs as it is, with Node 22.18 or newer and no packages.
+This guide covers the file, its fields, how to show each fact, the badge, how to check a fact against the chain, and what the data does not say. Every example runs as it is, with Node 22.18 or newer and no packages.
 
 ## Contents
 
@@ -14,13 +14,14 @@ This guide covers the file, its fields, how to show each fact, how to check a fa
 4. [Showing who can upgrade a program](#showing-who-can-upgrade-a-program)
 5. [In a wallet](#in-a-wallet)
 6. [In an explorer](#in-an-explorer)
-7. [Unknown, missing and not covered](#unknown-missing-and-not-covered)
-8. [Freshness](#freshness)
-9. [Checking a fact against the chain](#checking-a-fact-against-the-chain)
-10. [End to end: SanctumSpl](#end-to-end-sanctumspl)
-11. [Limits](#limits)
-12. [License and attribution](#license-and-attribution)
-13. [Files in this folder](#files-in-this-folder)
+7. [Qanary Badge](#qanary-badge)
+8. [Unknown, missing and not covered](#unknown-missing-and-not-covered)
+9. [Freshness](#freshness)
+10. [Checking a fact against the chain](#checking-a-fact-against-the-chain)
+11. [End to end: SanctumSpl](#end-to-end-sanctumspl)
+12. [Limits](#limits)
+13. [License and attribution](#license-and-attribution)
+14. [Files in this folder](#files-in-this-folder)
 
 ## Quick start
 
@@ -317,6 +318,48 @@ On a multisig's page, the entry in `groups` gives the listed programs it can upg
 | Qanary Watch: follow a protocol's programs, stake pools and the multisigs behind them | `https://t.me/QanaryWatchBot?start=p_<slug>` |
 
 The Scan link keeps the address after `#`, so the browser does not send it to qanary.xyz. Qanary Watch is in closed beta: a chat without access is told how to ask for it. Watching one program sends a message when it is redeployed or its upgrade authority changes; following a protocol also covers its other programs, its stake pools and their multisigs. A program that nobody can upgrade has nothing to watch.
+
+## Qanary Badge
+
+A badge shows one fact from the Atlas in a README or on a web page: who can upgrade a protocol's programs, and the date of the read, linked to the protocol's page. It is an SVG file that qanary.xyz serves for each protocol of the Atlas; nothing is computed when it is requested. [qanary.xyz/developers](https://qanary.xyz/developers) shows the badge of each protocol and gives its code to copy.
+
+| Design | For | Address |
+|---|---|---|
+| Shield | A README: one line, 20 px high | `https://qanary.xyz/badge/shield/<slug>.svg` |
+| Compact shield | A narrow screen: the shield's words on two lines, narrow enough for a 320 px phone | `https://qanary.xyz/badge/compact/<slug>.svg` |
+| Card | A web page: 320 px wide, on as many lines as it takes | `https://qanary.xyz/badge/card/<slug>.svg` |
+
+The slug is the protocol's `slug`. Each address has three files: `<slug>.svg` follows the reader's system theme, with its two sets of colours in a `<style>`, and `<slug>-light.svg` and `<slug>-dark.svg` have fixed colours.
+
+In a README, use the HTML. It follows GitHub's own light or dark theme, and on a screen up to 480 px wide, such as GitHub on a phone, it shows the compact shield:
+
+```html
+<a href="https://qanary.xyz/protocol/sanctum">
+  <picture>
+    <source media="(max-width: 480px) and (prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/compact/sanctum-dark.svg">
+    <source media="(max-width: 480px)" srcset="https://qanary.xyz/badge/compact/sanctum-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/shield/sanctum-dark.svg">
+    <img src="https://qanary.xyz/badge/shield/sanctum-light.svg" alt="Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read" style="max-width:100%;height:auto">
+  </picture>
+</a>
+```
+
+The `<img>` has no width or height of its own: GitHub drops the `style` but would keep a height, and draw the two-line compact shield at the shield's height. The Markdown is shorter, but it cannot switch to the compact shield, and its colours follow the reader's system theme rather than GitHub's:
+
+```md
+[![Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read](https://qanary.xyz/badge/shield/sanctum.svg)](https://qanary.xyz/protocol/sanctum)
+```
+
+What a badge says:
+
+- **Who can upgrade the protocol's own programs**: the approvals of a single multisig ("6 of 11"), a DAO vote, one key, another program, or that they are not upgradeable; with several controllers, how many. The card adds the kind of controller, the time lock and how many programs cannot be upgraded.
+- **Its own programs, not those it relies on.** The card names the programs of other teams that a protocol relies on as not counted. A protocol that runs no program of its own, such as a liquid staking token on another team's stake pool program, has a badge that says "Relies on" and names that program.
+- **"Inferred"**, in every design, for a controller that was inferred from past transactions rather than read from an account.
+- **"as of" and the date of the read.** Each new read writes the files again at the same addresses. Until then a badge stays true as dated, however long that takes.
+- **No date and no number in the alternative text**, so the code you copy stays true when the badge changes. The SVG's title holds the whole fact, with its date.
+- **A protocol that leaves the Atlas** keeps a badge at its address that says it is not in the current Atlas, and its page on qanary.xyz says so too. Any other name under `/badge/` gets the same neutral badge rather than an error.
+
+A badge states a fact. It does not call a protocol verified, safe or certified, and its yellow is Qanary's mark, not a colour for good or bad. The files are sent with `Cache-Control: public, max-age=3600` and `Cross-Origin-Resource-Policy: cross-origin`, so another site can show them, and with a Content-Security-Policy that allows nothing but their own styles. [`app/src/badge/badge.ts`](../../app/src/badge/badge.ts) writes them when the site is built.
 
 ## Unknown, missing and not covered
 

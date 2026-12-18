@@ -89,15 +89,15 @@ function pageCards(): Plugin {
   };
 }
 
-/** Writes the Qanary Badge files (src/badge/badge.ts) to /badge/: every listed protocol in both designs and three themes,
- *  and the neutral badge for a protocol the Atlas listed before (src/data/listed.ts). A badge made from a read older than
- *  30 days says "as of" before its date, so each build checks the age of the read again. */
+/** Writes the Qanary Badge files (src/badge/badge.ts) to /badge/: every listed protocol in each design and three themes,
+ *  and the neutral badge for a protocol the Atlas listed before (src/data/listed.ts). They depend on atlas.json alone, not
+ *  on the day of the build: every badge says "as of" before the date of its read. */
 function badges(): Plugin {
   return {
     name: 'qanary-badges',
     apply: 'build',
     generateBundle() {
-      const files = badgeFiles(atlas as Atlas, { now: new Date(), retired: LISTED.map((p) => p.slug) });
+      const files = badgeFiles(atlas as Atlas, { retired: LISTED.map((p) => p.slug) });
       for (const { file, svg } of files) this.emitFile({ type: 'asset', fileName: file, source: svg });
     },
   };

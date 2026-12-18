@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ATLAS } from '../data/atlas';
 import { LISTED, retiredProtocol } from '../data/listed';
 import { riskWordingHits } from '../riskWording';
+import guide from '../../../docs/developers/README.md?raw';
 import vercel from '../../vercel.json';
 import {
   altOf,
@@ -17,6 +18,7 @@ import {
   markdownCode,
   MEASURED,
   MISSING,
+  NARROW,
   summarize,
   textWidth,
   THEMES,
@@ -24,9 +26,7 @@ import {
   type Summary,
 } from './badge';
 
-const READ = new Date(ATLAS.read_at);
-const day = 86400000;
-const all = ATLAS.protocols.map((p) => summarize(ATLAS, p.slug, { now: READ })!);
+const all = ATLAS.protocols.map((p) => summarize(ATLAS, p.slug)!);
 const of = (slug: string) => all.find((s) => s.slug === slug)!;
 /** The words a badge draws, from its <text> elements. */
 const drawn = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
@@ -36,7 +36,7 @@ const sizeOf = (svg: string) => {
 };
 
 describe('what a badge says', () => {
-  it('has a badge for every protocol of the Atlas, in both designs and three themes', () => {
+  it('has a badge for every protocol of the Atlas, in each design and three themes', () => {
     expect(all).toHaveLength(ATLAS.protocols.length);
     for (const s of all) for (const design of DESIGNS) for (const theme of THEMES) expect(badge(design, theme, s, ATLAS)).toMatch(/^<svg [^>]*role="img"/);
   });
@@ -52,8 +52,9 @@ describe('what a badge says', () => {
 
   it('says a multisig by its threshold, and the date of the read', () => {
     const s = of('sanctum');
-    expect(drawn(badge('shield', 'light', s, ATLAS))).toEqual(['Qanary', 'Upgrade authority · 6 of 11', '17 Dec 2026']);
-    expect(drawn(badge('card', 'light', s, ATLAS))).toEqual(['QANARY ATLAS', 'Read 17 Dec 2026', 'Upgrade authority: 6 of 11', 'Sanctum · 4 programs · Squads v3 multisig', 'no time lock']);
+    expect(drawn(badge('shield', 'light', s, ATLAS))).toEqual(['Qanary', 'Upgrade authority · 6 of 11', 'as of 17 Dec 2026']);
+    expect(drawn(badge('compact', 'light', s, ATLAS))).toEqual(['Qanary', 'as of 17 Dec 2026', 'Upgrade authority · 6 of 11']);
+    expect(drawn(badge('card', 'light', s, ATLAS))).toEqual(['QANARY ATLAS', 'As of 17 Dec 2026', 'Upgrade authority: 6 of 11', 'Sanctum · 4 programs · Squads v3 multisig', 'no time lock']);
     expect(s.sentence).toBe(
       "Qanary Atlas, read 17 December 2026: Sanctum's 4 programs: an upgrade needs 6 of the 11 voting members of one Squads v3 multisig; no time lock.",
     );
@@ -102,10 +103,10 @@ describe('what a badge says', () => {
       protocols: [{ name: 'Test', slug: 'test', category: 'Test', note: null, programs: [{ id: v4.id, relation: 'own' as const }] }],
       programs: [{ ...v4, control: { ...v4.control, time_lock_seconds: null } }],
     };
-    const s = summarize(atlas, 'test', { now: READ })!;
+    const s = summarize(atlas, 'test')!;
     expect(s.lock).toBe('time lock not determined');
     expect(badgeWords(s, atlas).join(' ')).not.toMatch(/no time lock/);
-    const none = summarize({ ...atlas, programs: [{ ...v4, control: { ...v4.control, time_lock_seconds: 0 } }] }, 'test', { now: READ })!;
+    const none = summarize({ ...atlas, programs: [{ ...v4, control: { ...v4.control, time_lock_seconds: 0 } }] }, 'test')!;
     expect(none.lock).toBe('no time lock');
   });
 });
@@ -121,10 +122,14 @@ describe('fit on a phone', () => {
     }
   });
 
-  it('keeps every shield within 420 px, and the one-multisig shield within 343 px, the width of a 375 px phone less its margins', () => {
-    const widths = all.map((s) => ({ slug: s.slug, w: sizeOf(badge('shield', 'light', s, ATLAS)).w }));
-    for (const { slug, w } of widths) expect(w, slug).toBeLessThanOrEqual(420);
-    for (const s of all.filter((x) => /^\d+ of \d+$/.test(x.value) && x.scope === 'own')) expect(sizeOf(badge('shield', 'light', s, ATLAS)).w, s.slug).toBeLessThanOrEqual(343);
+  it('keeps every shield narrower than a README above the narrow screen, and the compact one within a 320 px phone', () => {
+    for (const s of [...all, null]) {
+      // A README on GitHub leaves the screen less 32 px; a 320 px phone leaves 288 px, and the Developers page 261 px.
+      expect(sizeOf(badge('shield', 'light', s, ATLAS)).w, s?.slug).toBeLessThanOrEqual(NARROW - 32);
+      const compact = sizeOf(badge('compact', 'light', s, ATLAS));
+      expect(compact.w, s?.slug).toBeLessThanOrEqual(261);
+      expect(compact.h).toBe(36);
+    }
   });
 
   it('breaks a card line between the parts of a list, and never inside a name', () => {
@@ -169,12 +174,14 @@ describe('themes', () => {
 });
 
 describe('freshness and old links', () => {
-  it('writes "as of" before the date of a read more than 30 days old', () => {
-    const fresh = summarize(ATLAS, 'sanctum', { now: new Date(READ.getTime() + 29 * day) })!;
-    const old = summarize(ATLAS, 'sanctum', { now: new Date(READ.getTime() + 31 * day) })!;
-    expect(drawn(badge('shield', 'light', fresh, ATLAS))[2]).toBe('17 Dec 2026');
-    expect(drawn(badge('shield', 'light', old, ATLAS))[2]).toBe('as of 17 Dec 2026');
-    expect(drawn(badge('card', 'light', old, ATLAS))[1]).toBe('As of 17 Dec 2026');
+  it('writes "as of" before the date in every design, so a badge stays true until the next read, and the files do not depend on the day of the build', () => {
+    for (const s of [...all, null]) {
+      for (const design of DESIGNS) {
+        const words = drawn(badge(design, 'light', s, ATLAS));
+        expect(words.filter((w) => w.includes('17 Dec 2026')), `${design} ${s?.slug}`).toEqual([design === 'card' ? 'As of 17 Dec 2026' : 'as of 17 Dec 2026']);
+      }
+    }
+    expect(JSON.stringify(badgeFiles(ATLAS))).toBe(JSON.stringify(badgeFiles(ATLAS)));
   });
 
   it('lists every protocol of the Atlas among those it has ever listed', () => {
@@ -188,15 +195,15 @@ describe('freshness and old links', () => {
     expect(retiredProtocol('sanctum', atlas.protocols)).toEqual({ slug: 'sanctum', name: 'Sanctum' });
     expect(retiredProtocol('sanctum', ATLAS.protocols)).toBeNull();
     expect(retiredProtocol('never-listed', atlas.protocols)).toBeNull();
-    const files = badgeFiles(atlas, { now: READ, retired: LISTED.map((p) => p.slug) });
+    const files = badgeFiles(atlas, { retired: LISTED.map((p) => p.slug) });
     const shield = files.find((f) => f.file === 'badge/shield/sanctum.svg')!;
-    expect(drawn(shield.svg)).toEqual(['Qanary', 'Not in the current Atlas', '17 Dec 2026']);
+    expect(drawn(shield.svg)).toEqual(['Qanary', 'Not in the current Atlas', 'as of 17 Dec 2026']);
     expect(files.find((f) => f.file === 'badge/card/sanctum-dark.svg')).toBeDefined();
     expect(files.find((f) => f.file === `badge/shield/${MISSING}.svg`)).toBeDefined();
   });
 
   it('writes every file once: each protocol, design and theme, and the neutral badge', () => {
-    const files = badgeFiles(ATLAS, { now: READ, retired: LISTED.map((p) => p.slug) });
+    const files = badgeFiles(ATLAS, { retired: LISTED.map((p) => p.slug) });
     expect(files).toHaveLength((ATLAS.protocols.length + 1) * DESIGNS.length * THEMES.length);
     expect(new Set(files.map((f) => f.file)).size).toBe(files.length);
   });
@@ -210,7 +217,7 @@ describe('the code a project copies', () => {
       expect(x.alt, x.slug).toBe(altOf(x.name));
       expect(x.alt.replace(x.name, ''), x.slug).not.toMatch(/\d|Dec|Jan|of \d/);
     }
-    for (const design of DESIGNS) {
+    for (const design of ['shield', 'card'] as const) {
       for (const theme of THEMES) {
         for (const code of [markdownCode(s, design, theme), htmlCode(s, design, theme)]) {
           expect(code).not.toMatch(/2026|6 of 11|17 Dec/);
@@ -220,15 +227,33 @@ describe('the code a project copies', () => {
     }
   });
 
-  it('links each theme to its file, and the automatic HTML to both through <picture>', () => {
+  it('links each theme to its file, the automatic HTML to both through <picture>, and the shield to the compact one on a narrow screen', () => {
     expect(markdownCode(s, 'shield', 'auto')).toBe(
       '[![Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read](https://qanary.xyz/badge/shield/sanctum.svg)](https://qanary.xyz/protocol/sanctum)',
     );
     const html = htmlCode(s, 'card', 'auto');
     expect(html).toContain(`<source media="(prefers-color-scheme: dark)" srcset="${badgeUrl('card', 'sanctum', 'dark')}">`);
     expect(html).toContain(`<img src="${badgeUrl('card', 'sanctum', 'light')}"`);
-    expect(htmlCode(s, 'shield', 'dark')).toBe(
-      `<a href="https://qanary.xyz/protocol/sanctum">\n  <img src="https://qanary.xyz/badge/shield/sanctum-dark.svg" alt="${s.alt}" height="20" style="max-width:100%;height:auto">\n</a>`,
+    expect(htmlCode(s, 'card', 'dark')).toBe(
+      `<a href="https://qanary.xyz/protocol/sanctum">\n  <img src="https://qanary.xyz/badge/card/sanctum-dark.svg" alt="${s.alt}" width="320" style="max-width:100%;height:auto">\n</a>`,
     );
+    expect(htmlCode(s, 'shield', 'auto')).toBe(
+      [
+        '<a href="https://qanary.xyz/protocol/sanctum">',
+        '  <picture>',
+        '    <source media="(max-width: 480px) and (prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/compact/sanctum-dark.svg">',
+        '    <source media="(max-width: 480px)" srcset="https://qanary.xyz/badge/compact/sanctum-light.svg">',
+        '    <source media="(prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/shield/sanctum-dark.svg">',
+        `    <img src="https://qanary.xyz/badge/shield/sanctum-light.svg" alt="${s.alt}" style="max-width:100%;height:auto">`,
+        '  </picture>',
+        '</a>',
+      ].join('\n'),
+    );
+    // The developer guide shows this code as the site writes it.
+    expect(guide.replace(/\r\n/g, '\n')).toContain(`\`\`\`html\n${htmlCode(s, 'shield', 'auto')}\n\`\`\``);
+    expect(guide.replace(/\r\n/g, '\n')).toContain(`\`\`\`md\n${markdownCode(s, 'shield', 'auto')}\n\`\`\``);
+    // GitHub drops the style and keeps a height, which would draw the 36 px compact shield at 20 px.
+    expect(htmlCode(s, 'shield', 'light')).not.toMatch(/height="|width="/);
+    expect(htmlCode(s, 'shield', 'light')).toContain('<source media="(max-width: 480px)" srcset="https://qanary.xyz/badge/compact/sanctum-light.svg">');
   });
 });

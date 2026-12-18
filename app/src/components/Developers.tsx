@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { Atlas as GuideAtlas } from '../guide/atlas.ts';
 import { describeProgram, explorerRows, walletNotice } from '../guide/describe.ts';
 import QUICKSTART from '../guide/quickstart.ts.txt?raw';
-import { badge, dataUrl, htmlCode, markdownCode, STALE_DAYS, summarize, type Design, type Summary, type Theme } from '../badge/badge';
+import { badge, dataUrl, htmlCode, markdownCode, NARROW, summarize, type Design, type Summary, type Theme } from '../badge/badge';
 import { t, type Key } from '../copy';
 import { ATLAS, PROGRAMS } from '../data/atlas';
 import { FOLLOW } from '../data/follow';
@@ -85,6 +85,11 @@ function Surface({ dark, label, children }: { dark: boolean; label: string; chil
   );
 }
 
+/** A caption on a Surface, in its colours. */
+const SurfaceNote = ({ dark, children }: { dark: boolean; children: ReactNode }) => (
+  <span className={cn('mt-1 text-[11px] leading-4', dark ? 'text-[#8b949e]' : 'text-[#57606a]')}>{children}</span>
+);
+
 const age = (days: number) => (days < 1 ? t('devToday') : days < 2 ? t('devDayAgo') : t('devDaysAgo', { n: days }));
 
 /** What the chosen badge counts and leaves out, its inferred controllers and the age of its read. */
@@ -98,7 +103,7 @@ function Says({ s, now }: { s: Summary; now: Date }) {
       t('devCountsOwn', { protocol: s.name, programs: plural(s.programs, 'own program'), others: s.notCounted.join(', ') }),
     s.scope === 'uses' && t('devCountsUses', { protocol: s.name, programs: plural(s.programs, 'program'), them: s.programs === 1 ? 'it' : 'them' }),
     s.inferred > 0 && t('devInferredNote'),
-    t(s.stale ? 'devReadStale' : 'devReadFresh', { date: longDate(s.readAt), days: age(days), stale: STALE_DAYS }),
+    t('devRead', { date: longDate(s.readAt), days: age(days) }),
   ].filter((x): x is string => Boolean(x));
   return (
     <div className="q-panel min-w-0 p-5 lg:self-start">
@@ -120,17 +125,28 @@ const THEME_LABEL: Record<Theme, Key> = { auto: 'devThemeAuto', light: 'devTheme
 
 function BadgeBuilder() {
   const [slug, setSlug] = useState('sanctum');
-  const [design, setDesign] = useState<Design>('shield');
+  const [design, setDesign] = useState<Exclude<Design, 'compact'>>('shield');
   const [theme, setTheme] = useState<Theme>('auto');
   const now = new Date();
-  const s = summarize(ATLAS, slug, { now })!;
+  const s = summarize(ATLAS, slug)!;
   // On each page the file the code would show there: with Auto, the light one on a light page and the dark one on a dark page.
   const shown = (dark: boolean): Theme => (theme === 'auto' ? (dark ? 'dark' : 'light') : theme);
-  const preview = (dark: boolean) => (
+  const image = (d: Design, dark: boolean) => (
     <a href={s.link} target="_blank" rel="noreferrer" aria-label={t('devPreviewLink', { protocol: s.name })} className="block w-fit max-w-full">
-      <img src={dataUrl(badge(design, shown(dark), s, ATLAS))} alt={s.alt} className="block h-auto max-w-full" />
+      <img src={dataUrl(badge(d, shown(dark), s, ATLAS))} alt={s.alt} className="block h-auto max-w-full" />
     </a>
   );
+  // A shield, then the compact shield its HTML shows on a narrow screen.
+  const preview = (dark: boolean) =>
+    design === 'card' ? (
+      image('card', dark)
+    ) : (
+      <>
+        {image('shield', dark)}
+        <SurfaceNote dark={dark}>{t('devNarrow', { width: NARROW })}</SurfaceNote>
+        {image('compact', dark)}
+      </>
+    );
   return (
     <>
       <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4">
@@ -172,7 +188,10 @@ function BadgeBuilder() {
         <div className="flex min-w-0 flex-col gap-3">
           <CodeBlock title={t('devHtml')} code={htmlCode(s, design, theme)} wrap />
           <CodeBlock title={t('devMarkdown')} code={markdownCode(s, design, theme)} wrap />
-          <p className={NOTE}>{theme === 'auto' ? t('devHintAuto') : t('devHintFixed', { theme: t(THEME_LABEL[theme]).toLowerCase() })}</p>
+          <p className={NOTE}>
+            {theme === 'auto' ? t('devHintAuto') : t('devHintFixed', { theme: t(THEME_LABEL[theme]).toLowerCase() })}
+            {design === 'shield' && ` ${t('devHintNarrow', { width: NARROW })}`}
+          </p>
         </div>
       </div>
 
@@ -272,8 +291,9 @@ function Integration() {
                   <span className="rounded bg-canary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">Qanary</span>
                 </div>
                 <ul className="mt-2 space-y-1 text-fg-muted">
+                  {/* The box's title asks who can change the program, so the first line gives the answer without asking again. */}
                   {notice.slice(1, -1).map((line) => (
-                    <li key={line}>{line.trim()}</li>
+                    <li key={line}>{line.trim().replace(/^Who can change it: /, '')}</li>
                   ))}
                 </ul>
                 <p className="mt-2 text-[11px] text-fg-subtle">{notice.at(-1)}</p>

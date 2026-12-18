@@ -91,6 +91,13 @@ const PLAIN_CARDS: PageCard[] = [
     words: { name: 'Qanary', figure: 'Post-quantum migration', line: 'Solana\'s dated plans, and the keys that can upgrade its large DeFi programs', url: 'qanary.xyz/qday' },
   },
   {
+    path: '/developers',
+    title: 'Build on the Atlas · Qanary',
+    description: `Who can upgrade the programs behind ${protocols} Solana protocols, in one public JSON file: a badge, wallet and explorer examples, and the docs.`,
+    image: 'og/developers.png',
+    words: { name: 'Qanary Developers', figure: 'Build on the Atlas', line: 'A badge for a README, wallet and explorer examples, and one public JSON file', url: 'qanary.xyz/developers' },
+  },
+  {
     path: '/readiness',
     title: 'Solana quantum readiness, November 2026 · Qanary',
     description: 'Who can change large DeFi programs and tokens on Solana, and with which keys. Read from the chain on 7 November 2026, in counts only.',
@@ -115,7 +122,7 @@ export const PAGE_CARDS: PageCard[] = [
 ];
 
 /** Every page of the site. Those without a card of their own answer with index.html. */
-export const SITE_PATHS = ['/', '/how', '/vault', '/bounty', '/roadmap', '/developers', ...PAGE_CARDS.map((card) => card.path)];
+export const SITE_PATHS = ['/', '/how', '/vault', '/bounty', '/roadmap', ...PAGE_CARDS.map((card) => card.path)];
 
 /** The sitemap.xml the build writes, which public/robots.txt names. */
 export const sitemap = () =>

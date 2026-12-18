@@ -9,13 +9,15 @@ import { durationText, longDate } from '../lib/format.ts';
 import { SITE_URL } from '../lib/links.ts';
 import WIDTHS from './verdana-widths.json' with { type: 'json' };
 
-export type Design = 'shield' | 'card';
+/** 'shield': one line, 20 px high, for a README. 'compact': the shield's words on two lines, which the HTML of a shield
+ *  shows on a narrow screen. 'card': a fixed width and as many lines as it takes, for a web page. */
+export type Design = 'shield' | 'compact' | 'card';
 export type Theme = 'auto' | 'light' | 'dark';
-export const DESIGNS: readonly Design[] = ['shield', 'card'];
+export const DESIGNS: readonly Design[] = ['shield', 'compact', 'card'];
 export const THEMES: readonly Theme[] = ['auto', 'light', 'dark'];
-/** A badge made from a read older than this says "as of" before the date. */
-export const STALE_DAYS = 30;
 export const CARD_WIDTH = 320;
+/** The HTML of a shield shows the compact one up to this screen width. The widest shield fits a README above it. */
+export const NARROW = 480;
 /** The file name a protocol's badge takes when the Atlas does not list it. */
 export const MISSING = '_missing';
 
@@ -106,9 +108,8 @@ export type Summary = {
   /** Counted programs that nobody can upgrade, beside the ones a controller can. */
   fixed: number;
   readAt: string;
-  /** "17 Dec 2026". */
+  /** "17 Dec 2026". Every design writes it after "as of": a badge stays true until the next read, whenever that is. */
   date: string;
-  stale: boolean;
   link: string;
   /** One whole sentence with the date and every number: the SVG's title, which updates with the file. */
   sentence: string;
@@ -116,7 +117,7 @@ export type Summary = {
   alt: string;
 };
 
-export function summarize(atlas: Atlas, slug: string, { now = new Date(), staleDays = STALE_DAYS }: { now?: Date; staleDays?: number } = {}): Summary | null {
+export function summarize(atlas: Atlas, slug: string): Summary | null {
   const protocol = atlas.protocols.find((p) => p.slug === slug);
   if (!protocol) return null;
   const byId = new Map(atlas.programs.map((p) => [p.id, p]));
@@ -193,7 +194,6 @@ export function summarize(atlas: Atlas, slug: string, { now = new Date(), staleD
     if (inferred) detail += `; ${inferred === m ? `every one of them was` : `${inferred} of them ${inferred === 1 ? 'was' : 'were'}`} inferred from past transactions, not confirmed`;
   }
 
-  const stale = (now.getTime() - new Date(atlas.read_at).getTime()) / 86400000 > staleDays;
   const tail = [m === 1 && lock ? lock : null, notCounted.length ? `${protocol.name} also relies on ${list(notCounted)}, which this badge does not count` : null].filter(Boolean);
   const s: Summary = {
     slug,
@@ -213,7 +213,6 @@ export function summarize(atlas: Atlas, slug: string, { now = new Date(), staleD
     fixed,
     readAt: atlas.read_at,
     date: shortDate(atlas.read_at),
-    stale,
     link: `${SITE_URL}/protocol/${slug}`,
     sentence: `Qanary Atlas, read ${longDate(atlas.read_at)}: ${whose}: ${detail}${tail.length ? `; ${tail.join('; ')}` : ''}.`,
     alt: altOf(protocol.name),
@@ -227,7 +226,7 @@ export const altOf = (name: string) => `Qanary Atlas badge for ${name}: who can 
 // --- What each design writes -------------------------------------------------------------------------------------
 
 /** The words of one badge: the shield's middle part, the card's bold lines and its muted paragraphs, and the date. */
-type Face = { sentence: string; fact: string; head: string; sub: string[]; date: string; stale: boolean };
+type Face = { sentence: string; fact: string; head: string; sub: string[]; date: string };
 
 /** "another program, inferred", "3 controllers, 1 inferred": an inferred controller is said wherever the value is. */
 function valueText(s: Summary): string {
@@ -252,7 +251,7 @@ function faceOf(s: Summary): Face {
     sub.push(which ? `${which} inferred, not\u00a0confirmed` : 'Inferred from past transactions, not\u00a0confirmed');
   }
   if (s.notCounted.length) sub.push(`Not counted: ${list(s.notCounted.map(nb))}, ${nb(`which ${s.name} relies on`)}`);
-  return { sentence: s.sentence, fact, head: `Upgrade authority: ${value}`, sub, date: s.date, stale: s.stale };
+  return { sentence: s.sentence, fact, head: `Upgrade authority: ${value}`, sub, date: s.date };
 }
 
 /** The badge at the address of a protocol the Atlas no longer lists: a plain line and the date, never a broken image. */
@@ -263,7 +262,6 @@ function missingFace(atlas: Atlas): Face {
     head: 'Not in the current Atlas',
     sub: ['qanary.xyz/atlas lists the protocols it covers'],
     date: shortDate(atlas.read_at),
-    stale: false,
   };
 }
 
@@ -271,6 +269,7 @@ function missingFace(atlas: Atlas): Face {
 
 /** Colours by design and theme. The canary yellow is Qanary's mark and nothing else: no colour means good or bad. */
 const PALETTE = {
+  // The compact shield has the shield's colours.
   shield: {
     light: { brand: '#0b0d10', brandText: '#ffffff', mark: '#ffda43', value: '#eef0f2', valueText: '#0b0d10', date: '#ffffff', dateText: '#55585f', edge: '#c9ccd2' },
     dark: { brand: '#ffda43', brandText: '#0b0d10', mark: '#0b0d10', value: '#24262c', valueText: '#f6f6f5', date: '#16171b', dateText: '#aeb0b7', edge: '#3d3f47' },
@@ -284,7 +283,7 @@ const PALETTE = {
 /** Paints by role. A light or dark badge carries its colours as attributes; the automatic one names classes and carries
  *  both sets in a <style>, the dark one under prefers-color-scheme. */
 function painter(design: Design, theme: Theme) {
-  const { light, dark } = PALETTE[design];
+  const { light, dark } = PALETTE[design === 'card' ? 'card' : 'shield'];
   if (theme === 'auto') {
     const rules = (p: Record<string, string>) => Object.entries(p).map(([k, v]) => `.${k}{fill:${v}}.${k}-line{stroke:${v}}`).join('');
     return {
@@ -306,12 +305,16 @@ function text(paint: Paint, x: number, y: number, s: string, size: number, role:
 const svg = (w: number, h: number, face: Face, paint: Paint, body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(face.sentence)}"><title>${esc(face.sentence)}</title>${paint.style}<g font-family="${FONT}">${body}</g></svg>\n`;
 
+const asOf = (face: Face) => `as of ${face.date}`;
+/** The width of the shield's first part: the Qanary mark and name. */
+const BRAND = r1(5 + 13 + 4 + textWidth('Qanary', 11, true) + 6);
+
 /** The shield: 20 px high, in three parts: the Qanary mark and name, the fact, and the date of the read. */
 function drawShield(face: Face, theme: Theme): string {
   const paint = painter('shield', theme);
   const h = 20;
-  const date = face.stale ? `as of ${face.date}` : face.date;
-  const w1 = r1(5 + 13 + 4 + textWidth('Qanary', 11, true) + 6);
+  const date = asOf(face);
+  const w1 = BRAND;
   const w2 = r1(7 + textWidth(face.fact, 11) + 7);
   const w3 = r1(7 + textWidth(date, 11) + 7);
   const w = Math.ceil(w1 + w2 + w3);
@@ -324,6 +327,28 @@ function drawShield(face: Face, theme: Theme): string {
     text(paint, 22, 14, 'Qanary', 11, 'brandText', { bold: true }),
     text(paint, w1 + 7, 14, face.fact, 11, 'valueText'),
     text(paint, x3 + 7, 14, date, 11, 'dateText'),
+  ].join('');
+  return svg(w, h, face, paint, body);
+}
+
+/** The compact shield: the shield's words on two lines of 18 px, the mark, the name and the date above the fact. Its
+ *  width is that of the longer line, so it fits a phone where the one-line shield would shrink. */
+function drawCompact(face: Face, theme: Theme): string {
+  const paint = painter('compact', theme);
+  const row = 18;
+  const h = row * 2;
+  const date = asOf(face);
+  const w1 = BRAND;
+  const w = Math.ceil(Math.max(w1 + 7 + textWidth(date, 11) + 7, 7 + textWidth(face.fact, 11) + 7));
+  const body = [
+    `<clipPath id="q"><rect width="${w}" height="${h}" rx="3"/></clipPath>`,
+    `<g clip-path="url(#q)"><rect width="${w1}" height="${row}" ${paint.fill('brand')}/><rect x="${w1}" width="${r1(w - w1)}" height="${row}" ${paint.fill('date')}/><rect y="${row}" width="${w}" height="${row}" ${paint.fill('value')}/></g>`,
+    `<path d="M0 ${row}.5H${w}" ${paint.stroke('edge')}/>`,
+    `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="2.5" ${paint.stroke('edge')}/>`,
+    `<g ${paint.fill('mark')} transform="translate(5 2.5) scale(0.203)">${MARK}</g>`,
+    text(paint, 22, 13, 'Qanary', 11, 'brandText', { bold: true }),
+    text(paint, w1 + 7, 13, date, 11, 'dateText'),
+    text(paint, 7, row + 13, face.fact, 11, 'valueText'),
   ].join('');
   return svg(w, h, face, paint, body);
 }
@@ -365,7 +390,7 @@ function drawCard(face: Face, theme: Theme): string {
   const paint = painter('card', theme);
   const w = CARD_WIDTH;
   const eyebrow = 'QANARY ATLAS';
-  const date = face.stale ? `As of ${face.date}` : `Read ${face.date}`;
+  const date = `As of ${face.date}`;
   // The bold line breaks after "Upgrade authority:" when the value does not fit beside it.
   const head = textWidth(face.head, 13, true) <= CARD_TEXT ? [face.head] : face.head.split(/(?<=:) /).flatMap((x) => wrap(x, CARD_TEXT, 13, true));
   const sub = face.sub.map((p) => wrap(p, CARD_TEXT, 11));
@@ -400,7 +425,7 @@ function drawCard(face: Face, theme: Theme): string {
 /** A protocol's badge; the neutral one when `s` is null, for a protocol the Atlas does not list. */
 export function badge(design: Design, theme: Theme, s: Summary | null, atlas: Atlas): string {
   const face = s ? faceOf(s) : missingFace(atlas);
-  return design === 'shield' ? drawShield(face, theme) : drawCard(face, theme);
+  return design === 'shield' ? drawShield(face, theme) : design === 'compact' ? drawCompact(face, theme) : drawCard(face, theme);
 }
 
 /** Every word a badge shows, for the wording checks. */
@@ -417,26 +442,38 @@ export const badgeUrl = (design: Design, slug: string, theme: Theme) => `${SITE_
 
 /** Every file under /badge/: each listed protocol in both designs and three themes, the neutral badge at the slug of
  *  each protocol the Atlas listed before, and at MISSING, where vercel.json sends any other name. */
-export function badgeFiles(atlas: Atlas, { now = new Date(), retired = [] as readonly string[] } = {}): { file: string; svg: string }[] {
+export function badgeFiles(atlas: Atlas, { retired = [] as readonly string[] } = {}): { file: string; svg: string }[] {
   const out: { file: string; svg: string }[] = [];
   const slugs = [...atlas.protocols.map((p) => p.slug), ...retired.filter((slug) => !atlas.protocols.some((p) => p.slug === slug)), MISSING];
   for (const slug of slugs) {
-    const s = summarize(atlas, slug, { now });
+    const s = summarize(atlas, slug);
     for (const design of DESIGNS) for (const theme of THEMES) out.push({ file: badgeFile(design, slug, theme), svg: badge(design, theme, s, atlas) });
   }
   return out;
 }
 
 /** The Markdown for a README: the badge, linked to the protocol's page. */
-export const markdownCode = (s: Summary, design: Design, theme: Theme) => `[![${s.alt}](${badgeUrl(design, s.slug, theme)})](${s.link})`;
+export const markdownCode = (s: Summary, design: Exclude<Design, 'compact'>, theme: Theme) => `[![${s.alt}](${badgeUrl(design, s.slug, theme)})](${s.link})`;
 
-/** The HTML for a web page or a README. With the automatic theme it is a <picture>, which follows the reader's system
- *  theme on a web page and GitHub's own light or dark theme in a README. */
-export function htmlCode(s: Summary, design: Design, theme: Theme): string {
-  const size = design === 'shield' ? ' height="20"' : ` width="${CARD_WIDTH}"`;
-  const img = (t: Theme) => `<img src="${badgeUrl(design, s.slug, t)}" alt="${esc(s.alt)}"${size} style="max-width:100%;height:auto">`;
-  if (theme !== 'auto') return `<a href="${s.link}">\n  ${img(theme)}\n</a>`;
-  return `<a href="${s.link}">\n  <picture>\n    <source media="(prefers-color-scheme: dark)" srcset="${badgeUrl(design, s.slug, 'dark')}">\n    ${img('light')}\n  </picture>\n</a>`;
+/** The HTML for a web page or a README: a <picture>. A shield's shows the compact shield on a screen up to NARROW px
+ *  wide. With the automatic theme it follows the reader's system theme on a web page and GitHub's own light or dark theme
+ *  in a README. The shield's <img> has no size of its own, which GitHub would keep while it drops the style, so the
+ *  compact one is not drawn at the height of the shield. */
+export function htmlCode(s: Summary, design: Exclude<Design, 'compact'>, theme: Theme): string {
+  const url = (d: Design, t: Theme) => badgeUrl(d, s.slug, t);
+  const narrow = `(max-width: ${NARROW}px)`;
+  const dark = '(prefers-color-scheme: dark)';
+  const fixed = theme === 'auto' ? 'light' : theme;
+  const sources: [string, string][] = [];
+  if (design === 'shield') {
+    if (theme === 'auto') sources.push([`${narrow} and ${dark}`, url('compact', 'dark')]);
+    sources.push([narrow, url('compact', fixed)]);
+  }
+  if (theme === 'auto') sources.push([dark, url(design, 'dark')]);
+  const size = design === 'card' ? ` width="${CARD_WIDTH}"` : '';
+  const img = `<img src="${url(design, fixed)}" alt="${esc(s.alt)}"${size} style="max-width:100%;height:auto">`;
+  if (!sources.length) return `<a href="${s.link}">\n  ${img}\n</a>`;
+  return `<a href="${s.link}">\n  <picture>\n${sources.map(([media, src]) => `    <source media="${media}" srcset="${src}">\n`).join('')}    ${img}\n  </picture>\n</a>`;
 }
 
 /** A badge as a data: URL, for an <img> on the Developers page. */

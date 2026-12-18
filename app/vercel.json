@@ -4,6 +4,7 @@
     { "source": "/atlas", "destination": "/atlas.html" },
     { "source": "/atlas/", "destination": "/atlas.html" },
     { "source": "/badge/shield/:file", "destination": "/badge/shield/_missing.svg" },
+    { "source": "/badge/compact/:file", "destination": "/badge/compact/_missing.svg" },
     { "source": "/badge/card/:file", "destination": "/badge/card/_missing.svg" },
     { "source": "/((?!assets/|api/|badge/).*)", "destination": "/index.html" }
   ],

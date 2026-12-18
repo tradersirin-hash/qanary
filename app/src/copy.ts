@@ -1334,8 +1334,8 @@ const copy = {
   devCountsUses: '{protocol} runs no program of its own: the badge counts the {programs} it relies on, and names {them}.',
   devInferredNote:
     'Marked as inferred: a controller that signed for the upgrade authority in past transactions, which nothing read confirms.',
-  devReadFresh: 'Read on {date}, {days}. After {stale} days the badge writes "as of" before the date.',
-  devReadStale: 'Read on {date}, {days}, so the badge writes "as of" before the date.',
+  devRead: 'Read on {date}, {days}. The badge writes "as of" before the date, so it stays true until the next read.',
+  devNarrow: 'On a screen up to {width} px wide, the HTML shows the compact shield:',
   devToday: 'today',
   devDaysAgo: '{n} days ago',
   devDayAgo: '1 day ago',
@@ -1348,9 +1348,10 @@ const copy = {
   devHintAuto:
     "Auto: in a GitHub README the HTML follows GitHub's own light or dark theme, and on a web page the reader's system theme. The Markdown follows the reader's system theme.",
   devHintFixed: 'This code always shows the {theme} badge.',
+  devHintNarrow: 'The HTML shows the compact shield on a screen up to {width} px wide, such as GitHub on a phone. Markdown cannot switch: it always shows the one-line shield.',
   devRuleDatedTitle: 'Dated',
   devRuleDated:
-    'Every badge carries the date of the read it comes from. Each build of qanary.xyz writes the files again from atlas.json, so the same address shows the newest read.',
+    'Every badge says "as of" and the date of the read it comes from. Each new read of the Atlas writes the files again, so the same address shows the newest read.',
   devRuleLinksTitle: 'Stable links',
   devRuleLinks:
     'The address of a badge never changes. A protocol that leaves the Atlas keeps a neutral badge there, and its page says it is no longer listed.',
@@ -1417,7 +1418,7 @@ const copy = {
   devShow6: 'No score, no traffic-light colour and no verdict.',
   devVerifyTitle: 'Checking it against the chain',
   devVerify:
-    "Three getAccountInfo calls confirm an entry: the program, its ProgramData account and the multisig. The guide's verify.ts decodes each one and compares the multisig's signer fingerprint. Keep the address of a private RPC endpoint out of logs: it often holds the API key.",
+    "The guide's verify.ts compares an entry with the chain in up to three getAccountInfo calls: the program, its ProgramData account (upgrade authority, last deploy) and, for a Squads v4 or v3 multisig, the multisig (threshold, members, signer fingerprint, and the time lock of a v4). It does not check that the upgrade authority derives from the multisig, does not decode Coral or SPL Governance accounts, and cannot confirm a controlling program: it lists what it left out. A difference means that the chain changed or that the account needs a closer look, not that anything is wrong. Keep a private RPC endpoint's address out of logs: it often holds the API key.",
   devLimitsTitle: 'Limits',
   devLimits:
     '{protocols} protocols and {programs} programs, not all of Solana. Each read is a snapshot, and its date says when it was made. A fact here says who can change the code, not whether anyone will: it is not an audit.',

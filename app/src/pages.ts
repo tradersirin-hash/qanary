@@ -33,7 +33,7 @@ export const PAGE_META: Record<Route, { heading: string; title: Key }> = {
   watch: { heading: 'watch-title', title: 'listTitle' },
   weekly: { heading: 'weekly-title', title: 'weeklyName' },
   roadmap: { heading: 'roadmap-title', title: 'navRoadmap' },
-  developers: { heading: 'developers-title', title: 'navDevelopers' },
+  developers: { heading: 'developers-title', title: 'devTitle' },
   notFound: { heading: 'notfound-title', title: 'notFoundTitle' },
 };
 
