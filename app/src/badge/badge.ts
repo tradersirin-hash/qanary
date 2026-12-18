@@ -17,8 +17,8 @@ export const DESIGNS: readonly Design[] = ['shield', 'compact', 'card'];
 export const THEMES: readonly Theme[] = ['auto', 'light', 'dark'];
 export const CARD_WIDTH = 320;
 /** The HTML of a shield asks for the compact one up to this screen width. A browser follows the query on a web page, and
- *  a GitHub comment preview kept it on 18 December 2026; a README file and the GitHub mobile app are not tried yet. The
- *  widest shield fits a README above it. */
+ *  so does a README on github.com, at phone widths too (tried on 18 December 2026); the GitHub mobile app is not tried
+ *  yet. The widest shield fits a README above it. */
 export const NARROW = 480;
 /** The file name a protocol's badge takes when the Atlas does not list it. */
 export const MISSING = '_missing';

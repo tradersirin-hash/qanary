@@ -51,7 +51,7 @@ Its code:
 </a>
 ```
 
-It follows GitHub's light or dark theme, and on a web page up to 480 px wide it shows a compact two-line shield. A GitHub comment preview keeps that switch; a README file and the GitHub mobile app are not tried yet. The Markdown is shorter, but it stays on one line and follows the reader's system theme:
+It follows GitHub's light or dark theme, and on a web page up to 480 px wide it shows a compact two-line shield. On github.com this README switches too; the GitHub mobile app is not tried yet. The Markdown is shorter, but it stays on one line and follows the reader's system theme:
 
 ```md
 [![Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read](https://qanary.xyz/badge/shield/sanctum.svg)](https://qanary.xyz/protocol/sanctum)
