@@ -23,6 +23,42 @@ Every standard Solana address *is* an Ed25519 public key. Google Quantum AI esti
                                                      Qanary Bounty (canary)
 ```
 
+## Developers
+
+The Atlas is one public JSON file, [`app/src/data/atlas.json`](app/src/data/atlas.json): who can upgrade 110 programs of 50 Solana protocols, read on chain, with the date and slot of the read. A wallet, an explorer or a dashboard can use it with no API key and no package. [qanary.xyz/developers](https://qanary.xyz/developers) makes a badge and shows the wallet and explorer examples; the [developer guide](docs/developers/README.md) gives the fields, the examples and how to check an entry on chain.
+
+The **Qanary Badge** shows one fact from the Atlas and the date of the read, linked to the protocol's page. It says who can upgrade the programs and rates nothing. Sanctum's badge, served from qanary.xyz:
+
+<a href="https://qanary.xyz/protocol/sanctum">
+  <picture>
+    <source media="(max-width: 480px) and (prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/compact/sanctum-dark.svg">
+    <source media="(max-width: 480px)" srcset="https://qanary.xyz/badge/compact/sanctum-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/shield/sanctum-dark.svg">
+    <img src="https://qanary.xyz/badge/shield/sanctum-light.svg" alt="Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read" style="max-width:100%;height:auto">
+  </picture>
+</a>
+
+Its code:
+
+```html
+<a href="https://qanary.xyz/protocol/sanctum">
+  <picture>
+    <source media="(max-width: 480px) and (prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/compact/sanctum-dark.svg">
+    <source media="(max-width: 480px)" srcset="https://qanary.xyz/badge/compact/sanctum-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://qanary.xyz/badge/shield/sanctum-dark.svg">
+    <img src="https://qanary.xyz/badge/shield/sanctum-light.svg" alt="Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read" style="max-width:100%;height:auto">
+  </picture>
+</a>
+```
+
+It follows GitHub's light or dark theme, and on a web page up to 480 px wide it shows a compact two-line shield. A GitHub comment preview keeps that switch; a README file and the GitHub mobile app are not tried yet. The Markdown is shorter, but it stays on one line and follows the reader's system theme:
+
+```md
+[![Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read](https://qanary.xyz/badge/shield/sanctum.svg)](https://qanary.xyz/protocol/sanctum)
+```
+
+For another protocol, put the name from its page (`qanary.xyz/protocol/<name>`) in place of `sanctum`. A name the Atlas does not list shows a neutral badge. The guide's [badge section](docs/developers/README.md#qanary-badge) lists the designs and themes.
+
 ## Design notes
 
 - **Signature scheme.** LM-OTS with SHA-256/192 and Winternitz w = 8: 26 hash chains, 652-byte signatures, security resting only on SHA-256. That fits a normal 1,232-byte Solana transaction, so ordinary wallets (Phantom, Solflare, Backpack) can pay the fee and submit it. Verification runs in the program with the `sol_sha256` syscall. To keep compute low, the browser derives 64 candidate randomizers deterministically from the secret seed and the message and signs with the one that is cheapest to verify, so the same request always yields the same signature. Verification costs about 135 compute units per hash step; even the worst case any signature can need (26 chains of 255 steps) is about 0.9M CU, under the 1.4M transaction limit (a test measures and extrapolates this).

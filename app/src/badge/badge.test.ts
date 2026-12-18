@@ -3,6 +3,7 @@ import { ATLAS } from '../data/atlas';
 import { LISTED, retiredProtocol } from '../data/listed';
 import { riskWordingHits } from '../riskWording';
 import guide from '../../../docs/developers/README.md?raw';
+import readme from '../../../README.md?raw';
 import vercel from '../../vercel.json';
 import {
   altOf,
@@ -252,6 +253,11 @@ describe('the code a project copies', () => {
     // The developer guide shows this code as the site writes it.
     expect(guide.replace(/\r\n/g, '\n')).toContain(`\`\`\`html\n${htmlCode(s, 'shield', 'auto')}\n\`\`\``);
     expect(guide.replace(/\r\n/g, '\n')).toContain(`\`\`\`md\n${markdownCode(s, 'shield', 'auto')}\n\`\`\``);
+    // So does the repository's README, which also shows the badge itself with the same HTML.
+    const front = readme.replace(/\r\n/g, '\n');
+    expect(front).toContain(`\`\`\`html\n${htmlCode(s, 'shield', 'auto')}\n\`\`\``);
+    expect(front).toContain(`\`\`\`md\n${markdownCode(s, 'shield', 'auto')}\n\`\`\``);
+    expect(front.split(htmlCode(s, 'shield', 'auto')).length - 1).toBe(2);
     // GitHub drops the style and keeps a height, which would draw the 36 px compact shield at 20 px.
     expect(htmlCode(s, 'shield', 'light')).not.toMatch(/height="|width="/);
     expect(htmlCode(s, 'shield', 'light')).toContain('<source media="(max-width: 480px)" srcset="https://qanary.xyz/badge/compact/sanctum-light.svg">');
