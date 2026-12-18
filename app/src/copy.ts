@@ -1335,7 +1335,7 @@ const copy = {
   devInferredNote:
     'Marked as inferred: a controller that signed for the upgrade authority in past transactions, which nothing read confirms.',
   devRead: 'Read on {date}, {days}. The badge writes "as of" before the date, so it stays true until the next read.',
-  devNarrow: 'On a screen up to {width} px wide, the HTML shows the compact shield:',
+  devNarrow: 'On a web page up to {width} px wide, the HTML shows the compact shield:',
   devToday: 'today',
   devDaysAgo: '{n} days ago',
   devDayAgo: '1 day ago',
@@ -1348,7 +1348,8 @@ const copy = {
   devHintAuto:
     "Auto: in a GitHub README the HTML follows GitHub's own light or dark theme, and on a web page the reader's system theme. The Markdown follows the reader's system theme.",
   devHintFixed: 'This code always shows the {theme} badge.',
-  devHintNarrow: 'The HTML shows the compact shield on a screen up to {width} px wide, such as GitHub on a phone. Markdown cannot switch: it always shows the one-line shield.',
+  devHintNarrow:
+    'On a web page up to {width} px wide, the HTML shows the compact shield. Whether a GitHub README on a phone switches too is not confirmed: GitHub documents <picture> only for its light and dark themes, and without the switch the one-line shield is scaled down. Markdown cannot switch.',
   devRuleDatedTitle: 'Dated',
   devRuleDated:
     'Every badge says "as of" and the date of the read it comes from. Each new read of the Atlas writes the files again, so the same address shows the newest read.',

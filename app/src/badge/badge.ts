@@ -16,7 +16,8 @@ export type Theme = 'auto' | 'light' | 'dark';
 export const DESIGNS: readonly Design[] = ['shield', 'compact', 'card'];
 export const THEMES: readonly Theme[] = ['auto', 'light', 'dark'];
 export const CARD_WIDTH = 320;
-/** The HTML of a shield shows the compact one up to this screen width. The widest shield fits a README above it. */
+/** The HTML of a shield asks for the compact one up to this screen width, which a browser follows on a web page; that
+ *  GitHub keeps the query in a README is not confirmed. The widest shield fits a README above it. */
 export const NARROW = 480;
 /** The file name a protocol's badge takes when the Atlas does not list it. */
 export const MISSING = '_missing';
@@ -455,7 +456,7 @@ export function badgeFiles(atlas: Atlas, { retired = [] as readonly string[] } =
 /** The Markdown for a README: the badge, linked to the protocol's page. */
 export const markdownCode = (s: Summary, design: Exclude<Design, 'compact'>, theme: Theme) => `[![${s.alt}](${badgeUrl(design, s.slug, theme)})](${s.link})`;
 
-/** The HTML for a web page or a README: a <picture>. A shield's shows the compact shield on a screen up to NARROW px
+/** The HTML for a web page or a README: a <picture>. A shield's asks for the compact shield on a screen up to NARROW px
  *  wide. With the automatic theme it follows the reader's system theme on a web page and GitHub's own light or dark theme
  *  in a README. The shield's <img> has no size of its own, which GitHub would keep while it drops the style, so the
  *  compact one is not drawn at the height of the shield. */

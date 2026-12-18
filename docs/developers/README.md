@@ -331,7 +331,7 @@ A badge shows one fact from the Atlas in a README or on a web page: who can upgr
 
 The slug is the protocol's `slug`. Each address has three files: `<slug>.svg` follows the reader's system theme, with its two sets of colours in a `<style>`, and `<slug>-light.svg` and `<slug>-dark.svg` have fixed colours.
 
-In a README, use the HTML. It follows GitHub's own light or dark theme, and on a screen up to 480 px wide, such as GitHub on a phone, it shows the compact shield:
+In a README, use the HTML. It follows GitHub's own light or dark theme, and its first two `<source>` elements ask for the compact shield on a screen up to 480 px wide:
 
 ```html
 <a href="https://qanary.xyz/protocol/sanctum">
@@ -344,7 +344,7 @@ In a README, use the HTML. It follows GitHub's own light or dark theme, and on a
 </a>
 ```
 
-The `<img>` has no width or height of its own: GitHub drops the `style` but would keep a height, and draw the two-line compact shield at the shield's height. The Markdown is shorter, but it cannot switch to the compact shield, and its colours follow the reader's system theme rather than GitHub's:
+A browser follows the width query on a web page. GitHub documents `<picture>` only for its light and dark themes, and it is not confirmed that a README there keeps the width query and switches on a phone. Where it does not, the HTML shows the one-line shield, scaled down to the width of the screen. The `<img>` has no width or height of its own: GitHub drops the `style` but would keep a height, and draw the two-line compact shield at the shield's height. The Markdown is shorter, but it cannot switch to the compact shield, and its colours follow the reader's system theme rather than GitHub's:
 
 ```md
 [![Qanary Atlas badge for Sanctum: who can upgrade the programs it runs on, and the date of the read](https://qanary.xyz/badge/shield/sanctum.svg)](https://qanary.xyz/protocol/sanctum)
