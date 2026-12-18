@@ -1349,7 +1349,7 @@ const copy = {
     "Auto: in a GitHub README the HTML follows GitHub's own light or dark theme, and on a web page the reader's system theme. The Markdown follows the reader's system theme.",
   devHintFixed: 'This code always shows the {theme} badge.',
   devHintNarrow:
-    'On a web page up to {width} px wide, the HTML shows the compact shield. Whether a GitHub README on a phone switches too is not confirmed: GitHub documents <picture> only for its light and dark themes, and without the switch the one-line shield is scaled down. Markdown cannot switch.',
+    'On a web page up to {width} px wide, the HTML shows the compact shield. In a GitHub comment preview the switch works too; it is not tried yet in a README file or in the GitHub mobile app. Without the switch the one-line shield is scaled down. Markdown cannot switch.',
   devRuleDatedTitle: 'Dated',
   devRuleDated:
     'Every badge says "as of" and the date of the read it comes from. Each new read of the Atlas writes the files again, so the same address shows the newest read.',
