@@ -4,6 +4,10 @@
 import { groupOf, programOf, type Atlas } from './atlas.ts';
 
 export const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com';
+
+/** How to name an RPC endpoint in a log: the public one by its address, any other without it, because a provider's
+ *  address often holds the API key, in the path, the query or the host. */
+export const rpcLabel = (rpc: string): string => (rpc === PUBLIC_RPC ? PUBLIC_RPC : 'your RPC endpoint (address not shown)');
 const LOADER_UPGRADEABLE = 'BPFLoaderUpgradeab1e11111111111111111111111';
 const SQUADS_V4 = 'SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf';
 const SQUADS_V3 = 'SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu';

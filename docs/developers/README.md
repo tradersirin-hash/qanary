@@ -366,7 +366,7 @@ const result = await verifyProgram(atlas, 'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxd
 
 It does not check that the upgrade authority derives from the multisig, does not decode Coral or SPL Governance accounts, and cannot confirm a controller of kind `program`; it lists what it left out in `notChecked`. Scan on qanary.xyz derives the address and reads those accounts too.
 
-A check that differs means that the chain changed since the read, or that the account needs a closer look. It does not mean that anything is wrong. Use your own RPC endpoint in production: the public one limits requests.
+A check that differs means that the chain changed since the read, or that the account needs a closer look. It does not mean that anything is wrong. Use your own RPC endpoint in production: the public one limits requests. A provider's endpoint address often holds its API key, so keep it out of logs: the examples name it with `rpcLabel`, which shows only the public endpoint's address.
 
 ## End to end: SanctumSpl
 
@@ -412,8 +412,8 @@ Atlas read at 2026-12-17T18:10:30.421Z (slot 482701144); 110 programs, 50 protoc
    Source                 https://qanary.xyz/protocol/sanctum
    Watch in Telegram      https://t.me/QanaryWatchBot?start=w_SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY
 
-4. Checked on chain (https://api.mainnet-beta.solana.com)
-   read at slot 482796576
+4. Checked on chain, with https://api.mainnet-beta.solana.com
+   read at slot 482798963
    same    upgrade authority    atlas 47SND7bGKvNXrqfP1bjsLCbwTgZhFBzAgmZ42QSkRScz | chain 47SND7bGKvNXrqfP1bjsLCbwTgZhFBzAgmZ42QSkRScz
    same    last deploy slot     atlas 469964062 | chain 469964062
    same    threshold            atlas 6 | chain 6

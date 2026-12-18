@@ -3,7 +3,7 @@
 // Run with Node 22.18 or newer: node sanctum.ts [rpc url]
 import { groupOf, links, loadAtlas, programOf, protocolsOf } from './atlas.ts';
 import { explorerRows, walletNotice } from './describe.ts';
-import { PUBLIC_RPC, verifyProgram } from './verify.ts';
+import { PUBLIC_RPC, rpcLabel, verifyProgram } from './verify.ts';
 
 const SANCTUM_SPL = 'SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY';
 const rpc = process.argv[2] ?? PUBLIC_RPC;
@@ -31,7 +31,7 @@ for (const [label, value] of explorerRows(atlas, SANCTUM_SPL) ?? []) console.log
 console.log(`   ${'Watch in Telegram'.padEnd(22)} ${links.watch(SANCTUM_SPL)}`);
 
 // 4. The chain now: the same facts, read again.
-console.log(`\n4. Checked on chain (${rpc})`);
+console.log(`\n4. Checked on chain, with ${rpcLabel(rpc)}`);
 const result = await verifyProgram(atlas, SANCTUM_SPL, rpc);
 console.log(`   read at slot ${result.slot}`);
 for (const c of result.checks) console.log(`   ${c.same ? 'same   ' : 'differs'} ${c.field.padEnd(20)} atlas ${c.atlas} | chain ${c.chain}`);

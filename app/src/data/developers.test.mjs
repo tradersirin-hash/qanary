@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { links } from '../../../docs/developers/examples/atlas.ts';
 import { describeProgram, durationText, explorerRows, walletNotice } from '../../../docs/developers/examples/describe.ts';
-import { decodeProgram, decodeProgramData, decodeSquadsV3, decodeSquadsV4, signerFingerprint } from '../../../docs/developers/examples/verify.ts';
+import { decodeProgram, decodeProgramData, decodeSquadsV3, decodeSquadsV4, PUBLIC_RPC, rpcLabel, signerFingerprint } from '../../../docs/developers/examples/verify.ts';
 import { base64ToBytes } from '../lib/authority/bytes.mjs';
 import { decodeProgramAccount, decodeProgramData as engineProgramData } from '../lib/authority/program.mjs';
 import { decodeSquadsV3 as engineV3, decodeSquadsV4 as engineV4, SQUADS_PERMISSIONS } from '../lib/authority/squads.mjs';
@@ -85,6 +85,14 @@ describe('the examples', () => {
 
   it('state a time lock as the site does', () => {
     for (const s of [0, 1, 59, 60, 3599, 3600, 3661, 21600, 86400, 90061, 172799, 172800, 183600, 604800]) expect(durationText(s), String(s)).toBe(siteDuration(s));
+  });
+
+  it('never print the address of a private RPC endpoint, which often holds an API key', () => {
+    expect(rpcLabel(PUBLIC_RPC)).toBe(PUBLIC_RPC);
+    expect(rpcLabel('https://key-in-host.example-rpc.com/v2/SECRET?api-key=SECRET')).not.toMatch(/SECRET|example-rpc/);
+    for (const file of ['sanctum.ts', 'verify.ts', 'describe.ts', 'atlas.ts']) {
+      expect(read(`../../../docs/developers/examples/${file}`), file).not.toMatch(/(console\.\w+|Error)\([^\n]*\$\{rpc\}/);
+    }
   });
 
   it('link to the pages the site serves', () => {
