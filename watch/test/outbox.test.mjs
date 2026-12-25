@@ -45,10 +45,10 @@ describe('fanOut', () => {
       { chatId: 5, subject: A.multisig, via: A.program },
     ]).map((r) => r.text.split('\n').filter((l) => l.includes('address is on')));
     assert.deepEqual(texts, [
-      ['This address is on the list of a protocol you follow.'],
-      ['This address is on the lists of 2 protocols you follow.'],
+      ['This address is on a list you follow.'],
+      ['This address is on 2 lists you follow.'],
       [],
-      ['That address is on the list of a protocol you follow.'],
+      ['That address is on a list you follow.'],
       [],
     ]);
   });

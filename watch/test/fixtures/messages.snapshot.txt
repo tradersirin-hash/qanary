@@ -216,6 +216,35 @@ Rent collector: none → <code>Cy895zZAgTiTQfDY9cZUtNbBPyAyXfLSh6PfuvYsdmr6</cod
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 
+=== event.squadsPqMember
+<b>Squads multisig changed: post-quantum key added</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Threshold: 3 of 6 → 3 of 7 (verified on-chain)
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a post-quantum key, held by an account of <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>; can initiate, vote, execute (verified on-chain)
+This address is on a list you follow.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.squadsUnnamedMembers
+<b>Squads multisig changed</b>
+Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Threshold: 3 of 6 → 3 of 9 (verified on-chain)
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a program-derived address; can initiate, vote, execute (verified on-chain)
+Added: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address; can vote (verified on-chain)
+Added: <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>, Squads v4 vault 1 of <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>, so the members of that multisig sign for it; can vote (verified on-chain)
+What signs for <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code> is not identified. No Ed25519 key signs for them directly: each one can be the vault of a multisig Watch does not know, or an account with a key of another kind.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
+=== event.upgradeToPqAccount
+<b>Upgrade authority changed: post-quantum key</b>
+Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
+Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
+After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: a post-quantum key, held by an account of <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code> (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
+
 === event.squadsConfigRemoved
 <b>Squads multisig changed</b>
 Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
@@ -340,6 +369,18 @@ Owner set sequence number: 1 → 2; it goes up each time the owner list is repla
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
 
+=== event.coralMembersNamed
+<b>Coral multisig changed</b>
+Multisig: <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
+Threshold: 6 of 13 → 6 of 16 (verified on-chain)
+Added owner: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>, so the members of that multisig sign for it (verified on-chain)
+Added owner: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, the signer of Coral multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>, so the owners of that multisig sign for it (verified on-chain)
+Added owner: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a program-derived address (verified on-chain)
+What signs for <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code> is not identified. No Ed25519 key signs for it directly: it can be the vault of a multisig Watch does not know, or an account with a key of another kind.
+Owner set sequence number: 1 → 2; it goes up each time the owner list is replaced (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
+
 === event.coralFromOne
 <b>Coral multisig changed</b>
 Multisig: <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>
@@ -402,7 +443,7 @@ Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Last-deployed slot: 370000000 → 379999999 (verified on-chain)
 Upgrade authority unchanged: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
-This address is on the list of a protocol you follow.
+This address is on a list you follow.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
@@ -410,7 +451,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Stake pool closed</b>
 Stake pool: <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
 The stake pool account no longer exists (verified on-chain: 2 consecutive reads)
-This address is on the lists of 2 protocols you follow.
+This address is on 2 lists you follow.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 
@@ -419,7 +460,7 @@ Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
 Threshold: 3 of 6 → 4 of 6 (verified on-chain)
 You follow this multisig through program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>.
-That address is on the list of a protocol you follow.
+That address is on a list you follow.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 
@@ -428,7 +469,7 @@ Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 Multisig: <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
 Threshold: 4 of 6 → 3 of 6 (verified on-chain)
 You follow this multisig through stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>.
-That address is on the lists of 3 protocols you follow.
+That address is on 3 lists you follow.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 
@@ -934,6 +975,29 @@ Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: the accoun
 Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
 Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 
+=== admin.newSigner
+<b>A multisig got a signer to look at</b>
+Multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, which no Ed25519 key signs for directly (verified on-chain)
+Its account: owned by program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (verified on-chain). Whether a post-quantum key signs for it is not identified: docs/pq-migration.md lists what a review has to settle.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun
+
+=== admin.newSignerNoAccount
+<b>A multisig got a signer to look at</b>
+Multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, which no Ed25519 key signs for directly (verified on-chain)
+Its account: none (verified on-chain). Whether a post-quantum key signs for it is not identified: docs/pq-migration.md lists what a review has to settle.
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun
+
+=== admin.newSignerPq
+<b>A multisig got a post-quantum key</b>
+Multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, a post-quantum key, held by an account of <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun
+
 === admin.rpcCap
 <b>Helius credit cap reached</b>
 Watch counted 15000 of 15000 Helius credits today (UTC). Mainnet reads go to the public RPCs until 00:00 UTC, and the stride doubles.
@@ -1007,20 +1071,20 @@ Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;addres
 
 === list.protocols
 <b>This chat follows 8 of 100 addresses</b>
-<b>Protocols</b>
+<b>Lists</b>
 Proto A: 3 addresses, <code>/list proto-a</code> shows them
 Proto B: 1 address; its list differs by 1 address. <code>/follow proto-b</code> reads the list again and names what it leaves out
 Proto C: 5 addresses; its list differs by 2 addresses. <code>/follow proto-c</code> reads the list again and names what it leaves out
-proto-old: 4 addresses; no longer on the list of protocols, <code>/unfollow proto-old</code> stops it
-An address counts once, also when several protocols share it.
+proto-old: 4 addresses; no longer a list Watch has, <code>/unfollow proto-old</code> stops it
+An address counts once, also when several lists share it.
 
 Facts are from the latest finalized read. Scan: https://qanary.xyz/#a=&lt;address&gt;
 
 === list.protocolsAndWatches
 <b>This chat follows 8 of 100 addresses</b> and the canary
-<b>Protocols</b>
+<b>Lists</b>
 Proto A: 3 addresses, <code>/list proto-a</code> shows them
-An address counts once, also when several protocols share it.
+An address counts once, also when several lists share it.
 
 <b>Watched by address</b>
 Mint <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>: mint authority none; freeze authority <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code> (verified on-chain)
@@ -1048,6 +1112,7 @@ Stake pools: Watch follows the manager, the staker and the stake deposit authori
 /unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following
 /follow: the protocols this chat can follow, and how many addresses it follows and may follow
 /follow &lt;protocol&gt;: follow the programs and stake pools on a protocol's list, and the multisigs behind them
+/follow key-tracker: follow the multisigs of the key tracker, qanary.xyz/keys, and see what kind of key each new signer is
 /unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays
 /list: what this chat follows
 /list &lt;protocol&gt;: the addresses followed for one protocol
@@ -1293,6 +1358,35 @@ Watch follows the programs and stake pools on the list of a protocol, its own an
 Each address counts once, also when several protocols share it. The multisigs behind them do not count.
 This chat follows 12 of 100 addresses.
 
+=== follow.guideTracker
+<b>Protocols this chat can follow</b>
+Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. A stake pool is an account through which many holders stake their SOL together. List of 7 November 2026.
+
+<code>/follow proto-a</code>  Proto A &amp; Co: 12 addresses
+
+<code>/follow key-tracker</code>  Key tracker: the 57 multisigs of qanary.xyz/keys, followed. Watch reports each new signer and what kind of key it is.
+
+Each address counts once, also when several protocols share it. The multisigs behind them do not count.
+This chat follows 57 of 100 addresses.
+
+=== follow.tracker
+<b>Now following Key tracker</b>
+57 multisigs, as qanary.xyz/keys listed them on 28 December 2026. Each can change at least one program.
+Watch reports a new signer and what kind of key it is: an Ed25519 key, the vault of another multisig, a post-quantum key of an account program Qanary has reviewed, or not identified.
+This chat follows 57 of 100 addresses.
+Watch reads finalized state about once a minute and reports changes after they execute.
+<code>/unfollow key-tracker</code> stops it.
+
+=== follow.trackerAgain
+<b>Now following Key tracker</b>
+57 multisigs, as qanary.xyz/keys listed them on 28 December 2026. Each can change at least one program.
+Watch reports a new signer and what kind of key it is: an Ed25519 key, the vault of another multisig, a post-quantum key of an account program Qanary has reviewed, or not identified.
+This follow no longer covers 1 address it had before.
+2 multisigs here are also followed for another reason and count once.
+This chat follows 60 of 100 addresses.
+Watch reads finalized state about once a minute and reports changes after they execute.
+<code>/unfollow key-tracker</code> stops it.
+
 === follow.one
 <b>Now following Proto A &amp; Co</b>
 1 program (verified on-chain)
@@ -1371,7 +1465,7 @@ This chat follows 3 of 100 addresses.
 This chat follows 3 of 100 addresses.
 
 === follow.notFollowing
-This chat does not follow Proto A &amp; Co. /follow shows the protocols it can follow.
+This chat does not follow Proto A &amp; Co. /follow shows what it can follow.
 
 === follow.usageUnfollow
 Send /unfollow &lt;protocol&gt;, with a name that /list shows.

@@ -10,7 +10,8 @@
 //   is sent, and the next read that decodes is compared with the state before the gap.
 //
 // diff() is pure. describeEvents() then adds what the alerts say about new authorities (key kinds, SPL Token
-// multisigs, verified multisig controllers: Squads v4 vaults, Squads v3 authorities, Coral signers), which costs curve
+// multisigs, verified multisig controllers: Squads v4 vaults, Squads v3 authorities, Coral signers) and new multisig
+// members (the same controllers, and accounts of a reviewed post-quantum account program), which costs curve
 // checks (at most 40 a tick; past them a key is shown as "not checked", so no alert waits for the budget), an RPC
 // call per 100 addresses to read and one D1 call per tick.
 
@@ -19,6 +20,7 @@ import { base64ToBytes, hexToBytes, maskBytes } from '../../app/src/lib/authorit
 import { CORAL_KEEP, decodeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
 import { keyKind, SMALL_ORDER } from '../../app/src/lib/authority/keys.mjs';
+import { isPqAccount, PQ_ACCOUNT_PROGRAMS } from '../../app/src/lib/authority/pq.mjs';
 import { decodeLoaderV4, decodeProgramData, LOADER_V4_KEEP, PROGRAMDATA_KEEP } from '../../app/src/lib/authority/program.mjs';
 import { RpcError } from '../../app/src/lib/authority/rpc.mjs';
 import { decodeSquadsV3Kept, decodeSquadsV4Kept, SQUADS_PERMISSIONS, SQUADS_V3_KEEP, SQUADS_V4_KEEP } from '../../app/src/lib/authority/squads.mjs';
@@ -49,6 +51,9 @@ export const MISSES_TO_CLOSE = 2;
 export const NOT_POLLED = -1;
 /** The slice an SPL Token multisig needs: m, n, the flag and 11 signer slots. */
 export const MULTISIG_SLICE = Object.freeze({ offset: 0, length: 355 });
+/** The slice of an address that no Ed25519 key signs for: more than any account of a post-quantum key is expected to hold.
+ *  A rule asks for an exact length, so a longer account never matches one. */
+export const SIGNER_SLICE = Object.freeze({ offset: 0, length: 4096 });
 
 /** Where each kind's kept bytes end (Infinity: the whole read). */
 const KEEP_END = Object.freeze(Object.fromEntries(Object.entries(KEEP).map(([kind, keep]) => [kind, Math.max(...keep.map(([, end]) => end))])));
@@ -567,10 +572,15 @@ export function multisigController(vault, kinds) {
  *   it; any other new authority, or none, removes the edge of that role (a program that moved to loader v4
  *   included), and a controller of a multisig nobody watches gets the hint to watch it. A closed program loses its
  *   edge too.
- * deps: { subjects (by address or a list), chain, db, budget, keep, rotate } (keep: subrequests to leave for later
- * steps). Returns { deferred: number }.
+ * - Added multisig members off the curve: the same D1 read names the ones a known multisig signs as. No edge follows.
+ * - What no known multisig signs as, among the added members off the curve and, once a post-quantum account program was
+ *   reviewed, the new authorities: one read of these addresses ({0, 4096}). An account of a reviewed post-quantum account program gets the controller { type: 'pq_account',
+ *   program }; for a member, anything else gets { type: 'not_identified', owner } (the program that owns the account,
+ *   null without one).
+ * deps: { subjects (by address or a list), chain, db, budget, keep, rotate, reviewed } (keep: subrequests to leave for
+ * later steps; reviewed: the post-quantum account programs, pq.mjs). Returns { deferred: number }.
  */
-export async function describeEvents(results, { subjects, chain, db, budget, keep = 0, rotate = 0 }) {
+export async function describeEvents(results, { subjects, chain, db, budget, keep = 0, rotate = 0, reviewed = PQ_ACCOUNT_PROGRAMS }) {
   const byAddress = subjects instanceof Map ? subjects : new Map((subjects ?? []).map((s) => [s.address, s]));
   const kinds = kindMemo(budget);
   let deferred = 0;
@@ -640,11 +650,13 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
   }
   // A key whose kind was not checked may still be a known vault: it is looked up too, so its edge is not dropped.
   const mayBeVault = (auth) => auth.kind === 'pda' || auth.kind === KIND_NOT_CHECKED;
-  const pdas = [...new Set(changes.filter((c) => !c.r.deferred && mayBeVault(c.auth)).map((c) => c.auth.address))];
+  const members = live.flatMap((r) => r.events.flatMap((e) => (e.added ?? []).filter(mayBeVault).map((m) => ({ r, m }))));
+  const pdas = [...new Set([...changes.filter((c) => !c.r.deferred && mayBeVault(c.auth)).map((c) => c.auth.address), ...members.filter((x) => !x.r.deferred).map((x) => x.m.key)])];
   let vaults = new Map();
   if (pdas.length) {
     if (budget && !budget.take('d1', 1, { keep })) {
       for (const c of changes) if (pdas.includes(c.auth.address)) defer(c.r);
+      for (const x of members) defer(x.r);
     } else {
       vaults = await vaultControllers(db, pdas);
     }
@@ -659,6 +671,29 @@ export async function describeEvents(results, { subjects, chain, db, budget, kee
     if (vault) auth.kind = 'pda';
     if (auth.kind === 'pda') auth.controller = vault ? multisigController(vault, kinds) : { type: 'not_identified' };
     follow(r, role, vault?.followed ? vault.multisig : null);
+  }
+  for (const { r, m } of members) {
+    const vault = r.deferred ? null : vaults.get(m.key);
+    if (vault) Object.assign(m, { kind: 'pda', controller: multisigController(vault, kinds) });
+  }
+
+  // 4. What signs for the other addresses off the curve. A key that was not checked can be on it, so it is left alone.
+  const unnamed = [
+    ...changes.filter((c) => reviewed.length && !c.r.deferred && c.auth.controller?.type === 'not_identified').map((c) => ({ r: c.r, address: c.auth.address, name: (controller) => controller.type === 'pq_account' && (c.auth.controller = controller) })),
+    ...members.filter(({ r, m }) => !r.deferred && m.kind === 'pda' && !m.controller).map(({ r, m }) => ({ r, address: m.key, name: (controller) => (m.controller = controller) })),
+  ];
+  for (const part of chunks([...new Set(unnamed.map((u) => u.address))], MAX_MULTIPLE_ACCOUNTS)) {
+    const asked = unnamed.filter((u) => part.includes(u.address));
+    try {
+      const read = await chain.mainnet.getMultiple(part, { dataSlice: SIGNER_SLICE, keep });
+      for (const u of asked) {
+        const account = read.accounts[part.indexOf(u.address)];
+        u.name(isPqAccount(account, reviewed) ? { type: 'pq_account', program: account.owner } : { type: 'not_identified', owner: account?.owner ?? null });
+      }
+    } catch (e) {
+      if (!(e instanceof BudgetError) && !(e instanceof RpcError)) throw e;
+      for (const u of asked) defer(u.r);
+    }
   }
   return { deferred };
 }

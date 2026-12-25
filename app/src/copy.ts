@@ -119,7 +119,7 @@ const copy = {
   botStep1: 'Request access',
   botStep1Body: 'Open the bot and press Start. Then send /request with the name of your team or protocol. The answer comes in the same chat. Until then the bot follows nothing for you.',
   botStep2: 'Choose what to follow',
-  botStep2Body: 'A whole protocol from its entry in the Atlas, or one program from a scan report or from your saved programs below. One chat can follow {limit} addresses.',
+  botStep2Body: 'A whole protocol from its entry in the Atlas, every multisig of the key tracker from its page, or one program from a scan report or from your saved programs below. One chat can follow {limit} addresses.',
   botStep3: 'Read what changed',
   botStep3Body: 'A message for each change, with the state before and after it and the evidence for it. On Mondays the bot sums up the week, also when nothing changed.',
   botList: 'Show what the bot follows for me',
@@ -981,6 +981,9 @@ const copy = {
   keysExpectTitle: 'Ed25519 is the normal case today',
   keysExpect:
     "Solana wallets sign with Ed25519 today, so an Ed25519 key here is not a flaw. A large enough quantum computer could derive its private key; no such machine exists today. The Solana Foundation's timeline (17 December 2026) targets post-quantum signatures on mainnet in February 2027. This page is here to show when the keys start to move.",
+  keysFollowTitle: 'Get a message when a signer changes',
+  keysFollow:
+    'Qanary Watch, a Telegram bot, follows all {n} multisigs of this page in one step. When one of them gets a new signer, the message says which kind of key it is. The bot runs as a closed beta: it tells a chat without access how to ask for it. One chat can follow {limit} addresses, and each multisig counts as one.',
   keysListTitle: 'Program by program',
   keysListSub: 'Who has to approve an upgrade, and with which kind of key. Read on {date} at slot {slot}. A program name opens a fresh scan.',
   keysFilter: 'Filter by team, program name or full address',
@@ -1315,12 +1318,15 @@ const copy = {
   roadAtlasTitle: 'Qanary Atlas',
   roadAtlasBody:
     'Names {protocols} large DeFi protocols and the programs they run or share, and rates none of them. Who can upgrade each program was read from the chain on {date}. For the same programs, the PQ migration page counts which kinds of keys can approve an upgrade. Those counts name no protocol.',
+  roadKeysTitle: 'Key tracker',
+  roadKeysBody:
+    'Who has to approve an upgrade of {programs} programs that much of Solana builds on, and with which kind of key. The page counts the multisigs that have a post-quantum key again from the chain each time it opens. The full read is from {date}.',
   roadCensusTitle: 'Readiness census',
   roadCensusBody:
     "Who can change the programs behind Solana's largest DeFi protocols, and who can mint or freeze large tokens, in aggregates only, from an open script anyone can re-run. The first edition is from November 2026; the plan is a new edition every quarter.",
   roadWatchTitle: 'Qanary Watch',
   roadWatchBody:
-    'Telegram alerts for the programs and tokens a team depends on but does not run: an upgrade, an authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read. It runs as a closed beta: a team asks the bot for access.',
+    'Telegram alerts for the programs and tokens a team depends on but does not run: an upgrade, an authority handed to another key, or a multisig that changes its members or threshold. Each alert states what changed and how it was read, and for a new signer which kind of key it is. One command follows every multisig of the key tracker. It runs as a closed beta: a team asks the bot for access.',
   roadCanaryTitle: 'Qanary Bounty (the canary)',
   roadCanaryBody:
     'A SOL bounty behind an Ed25519 key nobody holds. Claiming it flips a public on-chain flag that any program can read. It runs on devnet and moves to mainnet only if a grant pays for it.',
@@ -1331,8 +1337,14 @@ const copy = {
     'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. It stays a devnet demo, and research is paused until an audit is funded.',
   roadVaultBodyMainnet:
     'SOL behind hash-based one-time signatures (LM-OTS), opened with one 24-word phrase. Live on mainnet and unaudited: use only amounts you can afford to lose. New work is paused until an audit is funded.',
+  roadWorkTitle: 'In progress',
+  roadWorkReview:
+    'Post-quantum account programs: reading each one that appears on mainnet against the published criteria. None has met them so far, so the key tracker and Watch count none yet.',
+  roadWorkWeekly: 'Qanary Weekly: what changed on the listed programs since the read before, and the dated news on the migration.',
+  roadWorkCensus: 'The second edition of the readiness census, from the same open script as the first.',
+  roadWorkBadge: 'The badge: helping projects show in their README who can upgrade their programs.',
   fundingTitle: 'Funding and independence',
-  fundingFree: 'Free and open source: the code is Apache-2.0, and Scan, the Atlas, the census, the canary and the vault demo are free to use.',
+  fundingFree: 'Free and open source: the code is Apache-2.0, and Scan, the Atlas, the key tracker, the census, the canary and the vault demo are free to use.',
   fundingPrizes: 'So far Qanary has been funded by small prizes.',
   fundingGrants: 'Qanary is applying for grants.',
   fundingNoPaid: 'No paid tiers are offered, and nothing here is for sale.',

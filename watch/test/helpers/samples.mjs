@@ -104,6 +104,22 @@ export const EVENTS = {
       rentCollector: [null, A.rent],
     },
   ],
+  squadsPqMember: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [3, 3], members: [6, 7], added: [{ key: A.memberPda, mask: 7, kind: 'pda', controller: { type: 'pq_account', program: A.program } }] }, { lists: 1 }],
+  squadsUnnamedMembers: [
+    {
+      type: 'squads_changed',
+      subject: A.multisig,
+      slot: SLOT,
+      threshold: [3, 3],
+      members: [6, 9],
+      added: [
+        { key: A.memberPda, mask: 7, kind: 'pda', controller: { type: 'not_identified', owner: null } },
+        { key: A.unknownPda, mask: 2, kind: 'pda', controller: { type: 'not_identified', owner: A.program } },
+        { key: A.vault2, mask: 2, kind: 'pda', controller: { ...vaultController, vault_index: 1, multisig: A.coralMultisig } },
+      ],
+    },
+  ],
+  upgradeToPqAccount: [{ type: 'upgrade_authority_changed', subject: A.program, slot: SLOT, before: { address: A.key1, kind: 'single_key', slot: 370000000 }, after: { address: A.unknownPda, kind: 'pda', controller: { type: 'pq_account', program: A.poolProgram } } }],
   squadsConfigRemoved: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, threshold: [2, 3], members: [5, 5], configAuthority: [A.config, null], rentCollector: [A.rent, null] }],
   squadsViaProgram: [{ type: 'squads_changed', subject: A.multisig, slot: SLOT, timeLock: [0, 3600] }, { via: A.program }],
   squadsClosed: [{ type: 'squads_closed', subject: A.multisig, slot: SLOT }],
@@ -131,6 +147,21 @@ export const EVENTS = {
   squadsV3Closed: [{ type: 'squads_v3_closed', subject: A.v3Multisig, slot: SLOT }],
   coralChanged: [
     { type: 'coral_changed', subject: A.coralMultisig, slot: SLOT, threshold: [6, 5], members: [13, 13], added: [{ key: A.member1, kind: 'single_key' }], removed: [{ key: A.member2 }], ownerSetSeqno: [1, 2] },
+  ],
+  coralMembersNamed: [
+    {
+      type: 'coral_changed',
+      subject: A.coralMultisig,
+      slot: SLOT,
+      threshold: [6, 6],
+      members: [13, 16],
+      added: [
+        { key: A.v3Authority, kind: 'pda', controller: { type: 'squads_v3_authority', authority_index: 1, multisig: A.v3Multisig, ...V3_SUMMARY } },
+        { key: A.coralSigner, kind: 'pda', controller: { type: 'coral_signer', multisig: A.multisig, ...CORAL_SUMMARY } },
+        { key: A.memberPda, kind: 'pda', controller: { type: 'not_identified', owner: null } },
+      ],
+      ownerSetSeqno: [1, 2],
+    },
   ],
   coralFromOne: [{ type: 'coral_changed', subject: A.coralMultisig, slot: SLOT, threshold: [1, 2], members: [3, 3], ownerSetSeqno: [7, 8] }, { via: A.mint, viaKind: 'mint' }],
   coralClosed: [{ type: 'coral_closed', subject: A.coralMultisig, slot: SLOT }],
@@ -220,6 +251,7 @@ function followSamples() {
   const a = { slug: 'proto-a', name: 'Proto A & Co' };
   const b = { slug: 'proto-b', name: 'Proto B' };
   const c = { slug: 'proto-c', name: 'Proto C' };
+  const k = { slug: 'key-tracker', name: 'Key tracker' };
   const read = (programs, pools, left = []) => ({
     subjects: Array.from({ length: programs + pools }, (_, i) => addr(`listed-${i}`)),
     rows: Array.from({ length: pools }, () => ({ kind: 'stake_pool' })),
@@ -230,6 +262,9 @@ function followSamples() {
   const left = ['fixed', 'no_pool'].flatMap((why) => [1, 2, 3].map((i) => ({ address: addr(`left-${why}-${i}`), why })));
   return {
     'follow.guide': t.guide({ date: '7 November 2026', protocols: [{ ...a, addresses: 12, followed: true }, { ...b, addresses: 1, followed: false }] }, { total: 12, limit: 100 }),
+    'follow.guideTracker': t.guide({ date: '7 November 2026', protocols: [{ ...a, addresses: 12, followed: false }], tracker: { ...k, addresses: 57, followed: true } }, { total: 57, limit: 100 }),
+    'follow.tracker': t.followingTracker({ ...k, date: '28 December 2026' }, { read: { subjects: Array.from({ length: 57 }) }, stored: { dropped: 0, total: 57 }, shared: 0, limit: 100 }),
+    'follow.trackerAgain': t.followingTracker({ ...k, date: '28 December 2026' }, { read: { subjects: Array.from({ length: 57 }) }, stored: { dropped: 1, total: 60 }, shared: 2, limit: 100 }),
     'follow.one': t.following(a, { read: read(1, 0), stored: { multisigs: 1, programs: 1, roles: 0, dropped: 0, total: 1 }, shared: 0, limit: 100 }),
     'follow.oneKey': t.following(a, { read: read(1, 0), stored: { multisigs: 0, programs: 0, roles: 0, dropped: 1, total: 1 }, shared: 1, limit: 100 }),
     'follow.several': t.following(b, { read: read(9, 2, [left[0], left[3]]), stored: { multisigs: 4, programs: 7, roles: 5, dropped: 0, total: 20 }, shared: 1, limit: 100 }),
@@ -321,6 +356,10 @@ export function renderAll() {
   out['admin.notReadAppeared'] = m.adminNotice({ code: 'not_read', subject: A.program, kind: 'program', reason: 'authority_appeared' });
   out['admin.notReadCoral'] = m.adminNotice({ code: 'not_read', subject: A.coralMultisig, kind: 'coral_multisig', reason: 'undecodable' });
   out['admin.notReadStakePool'] = m.adminNotice({ code: 'not_read', subject: A.pool, kind: 'stake_pool', reason: 'undecodable' });
+  const signer = { code: 'new_signer', subject: A.multisig, key: A.memberPda, slot: SLOT };
+  out['admin.newSigner'] = m.adminNotice({ ...signer, controller: { type: 'not_identified', owner: A.program } });
+  out['admin.newSignerNoAccount'] = m.adminNotice({ ...signer, controller: { type: 'not_identified', owner: null } });
+  out['admin.newSignerPq'] = m.adminNotice({ ...signer, controller: { type: 'pq_account', program: A.program } });
   out['admin.rpcCap'] = m.adminNotice({ code: 'rpc_cap', used: 15000, cap: 15000 });
   out['admin.rpcBackoff'] = m.adminNotice({ code: 'rpc_backoff', until: Date.UTC(2026, 10, 20, 13, 0) });
   out['admin.rpcRefused'] = m.adminNotice({ code: 'rpc_refused', status: 401, until: Date.UTC(2026, 10, 20, 13, 0) });

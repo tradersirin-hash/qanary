@@ -169,7 +169,7 @@ The specification also says what a registered key would sign for after that rest
 
 No Solana transaction is signed with a post-quantum key itself today. A post-quantum key acts through a program: an account program keeps the public key or a hash of it, a checker program verifies the signature, and the account program then signs for an address of its own. That address can be a member of a multisig. An example on devnet: in transaction `5pXBQhk4c8ZsUvhKvmGb2B6DNx9jvTVk5zL1FxLYgW512VGAZEBYMBvAnTuQaNoT57SUvHf9tbmwjhFBqFU2coMe` (9 December 2026), two addresses of an account program approved a Squads v4 proposal that upgraded a program. Read again on 16 December 2026, that multisig has one member, an Ed25519 key.
 
-A program goes on the reviewed list in `app/scripts/pq-migration.mjs` when all of these are settled, with a source for each:
+A program goes on the reviewed list in `app/src/lib/authority/pq.mjs`, which [Qanary Watch](../watch/README.md) reads too, when all of these are settled, with a source for each:
 
 1. **The account program.** Its source is published and the deployed program was built from it.
 2. **The account.** The member's address is off the curve and the program owns its account. The owner alone is not enough. The account must have a known length and a nonce that is not zero, because the same program can own accounts of another type, or an account nobody has finished.

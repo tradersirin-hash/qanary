@@ -113,13 +113,13 @@ What Qanary adds:
 
 ## Funding and independence
 
-Qanary is free and open source under the Apache-2.0 license, and everything it runs is free to use: Scan, the Atlas, the readiness census, the devnet canary and the devnet vault demo. No paid tiers are offered, and nothing is for sale.
+Qanary is free and open source under the Apache-2.0 license, and everything it runs is free to use: Scan, the Atlas, the key tracker, the readiness census, the devnet canary and the devnet vault demo. No paid tiers are offered, and nothing is for sale.
 
 So far Qanary has been funded by small prizes. It is applying for grants. The census publishes aggregates only and does not rate any single protocol or token. The Atlas names protocols and programs, states who can change each program, and rates none of them.
 
 Qanary does not sell a token. Holding any token that uses the Qanary name, $QANARY included, gives no claim on Qanary, its code or any revenue.
 
-The plan, with no dates promised: a readiness census every quarter; Scan v2, which leads each result with who can change the address; the Atlas, which names DeFi protocols and shows who can upgrade their programs, and the migration page, which covers the same programs; Qanary Watch as a closed pilot beta, not open to the public; the canary on devnet, moving to mainnet only if a grant pays for it; and the Vault as a devnet demo, with research paused until an audit is funded. The site's Roadmap page shows the same plan.
+The plan, with no dates promised: a readiness census every quarter; Scan v2, which leads each result with who can change the address; the Atlas, which names DeFi protocols and shows who can upgrade their programs, and the migration page, which covers the same programs; the key tracker, which shows when a post-quantum key joins those that approve an upgrade, with a review of each post-quantum account program that appears on mainnet; Qanary Watch as a closed pilot beta, not open to the public; the canary on devnet, moving to mainnet only if a grant pays for it; and the Vault as a devnet demo, with research paused until an audit is funded. The site's Roadmap page shows the same plan.
 
 ## Honest claims
 

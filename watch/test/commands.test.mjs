@@ -719,7 +719,7 @@ describe('/follow and /unfollow', () => {
     const w = await following();
     await w.say('/follow proto-a');
     delete w.p.list.protocols['proto-a'];
-    assert.match(await w.say('/list'), /^proto-a: 4 addresses; no longer on the list of protocols, <code>\/unfollow proto-a<\/code> stops it$/m);
+    assert.match(await w.say('/list'), /^proto-a: 4 addresses; no longer a list Watch has, <code>\/unfollow proto-a<\/code> stops it$/m);
     assert.equal(await w.say('/follow proto-a'), FOLLOW_TEXT.unknown());
     assert.match(await w.say('/list proto-a'), /^<b>proto-a: 4 addresses<\/b>\n/);
     assert.equal(await w.say('/unfollow proto-a'), FOLLOW_TEXT.stopped({ slug: 'proto-a', name: 'proto-a' }, { removed: 4, stayed: 0, total: 0 }, 100));
@@ -775,10 +775,10 @@ describe('/follow and /unfollow', () => {
     const whole = (await w.say('/list')).split('\n');
     assert.deepEqual(whole.slice(0, 8), [
       '<b>This chat follows 6 of 100 addresses</b> and the canary',
-      '<b>Protocols</b>',
+      '<b>Lists</b>',
       'Proto A: 4 addresses, <code>/list proto-a</code> shows them',
       'Proto B: 2 addresses, <code>/list proto-b</code> shows them',
-      'An address counts once, also when several protocols share it.',
+      'An address counts once, also when several lists share it.',
       '',
       '<b>Watched by address</b>',
       whole[7],
@@ -832,6 +832,36 @@ describe('/follow and /unfollow', () => {
     assert.match(w.textOf(await w.send('/unfollow proto-b')), /\n1 address removed\. 1 stays, /);
     assert.deepEqual(w.watches(4242), [p.at('shared')]);
     assert.deepEqual(w.db.peek('SELECT fp, slot FROM subjects WHERE address = ?1', p.at('shared')), [{ fp: 'fp-old', slot: 7 }]);
+  });
+
+  it('follows every multisig of the key tracker at once without a read, by command and by deep link', async () => {
+    const p = protocols();
+    p.list.tracker = { slug: 'key-tracker', name: 'Key tracker', date: '28 December 2026', multisigs: [V4.address, CORAL.address].sort() };
+    const T = p.list.tracker;
+    const w = await following({ protocols: p });
+    assert.match(await w.say('/follow'), /\n<code>\/follow key-tracker<\/code>  Key tracker: the 2 multisigs of qanary\.xyz\/keys\. Watch reports each new signer and what kind of key it is\.\n/);
+    const text = await w.say('/follow key-tracker');
+    assert.match(text, /^<b>Now following Key tracker<\/b>\n2 multisigs, as qanary\.xyz\/keys listed them on 28 December 2026\./);
+    assert.match(text, /\nThis chat follows 2 of 100 addresses\.\n/);
+    assert.equal(await w.say('/start p_key-tracker', { chatId: 5 }), text);
+    assert.deepEqual([w.reads, w.watches(4242)], [[], T.multisigs]);
+    assert.deepEqual(w.db.peek('SELECT address, kind, slice, fp FROM subjects ORDER BY address'), T.multisigs.map((address) => ({ address, kind: p.list.multisigs[address].kind, slice: 'full', fp: null })));
+    assert.match(await w.say('/follow'), /multisigs of qanary\.xyz\/keys, followed\. /);
+    assert.match(await w.say('/list'), /\nKey tracker: 2 addresses, <code>\/list key-tracker<\/code> shows them\n/);
+
+    // Behind a protocol the same multisigs are followed without a place of their own, and /unfollow leaves them there.
+    assert.match(await w.say('/follow proto-a'), /\nThis chat follows 6 of 100 addresses\./);
+    assert.equal(await w.say('/unfollow key-tracker'), FOLLOW_TEXT.stopped(T, { removed: 2, stayed: 0, total: 4 }, 100));
+    assert.equal(w.db.peek('SELECT COUNT(*) AS n FROM subjects WHERE address IN (?1, ?2)', ...T.multisigs)[0].n, 2);
+    assert.equal(await w.say('/unfollow key-tracker'), FOLLOW_TEXT.notFollowing(T));
+  });
+
+  it('refuses the key tracker whole when it does not fit', async () => {
+    const p = protocols();
+    p.list.tracker = { slug: 'key-tracker', name: 'Key tracker', date: '28 December 2026', multisigs: [V4.address, CORAL.address] };
+    const w = await following({ protocols: p, env: { MAX_WATCHES_PER_CHAT: '1' } });
+    assert.equal(await w.say('/follow key-tracker'), FOLLOW_TEXT.noRoom(p.list.tracker, { missing: 2, total: 0, limit: 1 }));
+    assert.deepEqual(w.watches(4242), []);
   });
 
   it('holds every listed protocol in the places of one chat, and all together with more places', async () => {

@@ -1,5 +1,8 @@
 {
  "addresses_per_chat": 100,
+ "key_tracker": {
+  "multisigs": 57
+ },
  "protocols": {
   "allez-labs": {
    "programs": 1,

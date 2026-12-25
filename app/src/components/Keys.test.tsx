@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import keysDoc from '../../../docs/keys.md?raw';
 import { KEYS, t } from '../copy';
 import { ATLAS } from '../data/atlas';
+import { FOLLOW, KEY_TRACKER_SLUG } from '../data/follow';
 import { TRACKER, type TrackedMultisig } from '../data/keys';
 import raw from '../data/keys.json';
 import type { ControllerFacts, MemberKind } from '../lib/authority/index.mjs';
 import { longDate } from '../lib/format';
+import { followUrl, WATCH_BOT } from '../lib/links';
 import { signerFingerprint } from '../lib/signerFingerprint';
 import { riskWordingHits } from '../riskWording';
 import { textOf } from '../testText';
@@ -22,6 +24,12 @@ describe('the key tracker page', () => {
   it('opens with the count of the file, its date, and that it is being read again', () => {
     expect(TEXT).toContain(`${M.with_a_post_quantum_member} of ${M.total}${t('keysCountLine')}${t('keysReading', { date: longDate(TRACKER.read_at) })}`);
     expect(TEXT).not.toMatch(/\{\w+\}|undefined|NaN/);
+  });
+
+  it('has a button that follows every multisig of the page in Telegram, and says how access works', () => {
+    expect(HTML).toContain(`href="${followUrl(WATCH_BOT!, KEY_TRACKER_SLUG)}"`);
+    expect(TEXT).toContain(t('keysFollow', { n: M.total, limit: FOLLOW.addresses_per_chat }));
+    expect(TEXT).toContain('closed beta');
   });
 
   it('shows every program once, with who approves and the kind of key', () => {

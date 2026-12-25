@@ -155,7 +155,7 @@ describe('build-follow-list', () => {
     const built = await buildFollowList();
     for (const path of [MODULE_OUTPUT, APP_OUTPUT]) assert.equal(text(path), built[path], 'run node watch/scripts/build-follow-list.mjs');
     assert.deepEqual(FOLLOW_LIST, await followList(sources()));
-    for (const part of [FOLLOW_LIST, FOLLOW_LIST.protocols, FOLLOW_LIST.programData, FOLLOW_LIST.multisigs]) assert.ok(Object.isFrozen(part));
+    for (const part of [FOLLOW_LIST, FOLLOW_LIST.protocols, FOLLOW_LIST.tracker, FOLLOW_LIST.programData, FOLLOW_LIST.multisigs]) assert.ok(Object.isFrozen(part));
   });
 
   it('holds the protocols of the Atlas, sorted by name, and the day of the census list', () => {
@@ -190,6 +190,16 @@ describe('build-follow-list', () => {
     }
   });
 
+  it('lists the multisigs of the key tracker under their kinds, with the day keys.json was read', () => {
+    const { keys } = sources();
+    const { slug, name, date, multisigs } = FOLLOW_LIST.tracker;
+    assert.deepEqual([slug, name], ['key-tracker', 'Key tracker']);
+    assert.equal(new Date(`${date} UTC`).toISOString().slice(0, 10), keys.read_at.slice(0, 10));
+    assert.deepEqual(multisigs, keys.multisigs.map((m) => m.address).sort());
+    assert.ok(multisigs.length > 0 && multisigs.length <= DEFAULT_LIMITS.maxWatchesPerChat);
+    for (const { address, type } of keys.multisigs) assert.equal(FOLLOW_LIST.multisigs[address].kind, type === 'coral' ? 'coral_multisig' : type);
+  });
+
   it('knows every multisig of the Atlas, and the kind the Atlas gives it', () => {
     const kinds = { squads_v4: 'squads_v4', squads_v3: 'squads_v3', coral: 'coral_multisig' };
     for (const { authority, control } of atlas.programs.filter((p) => kinds[p.control.kind])) {
@@ -203,6 +213,7 @@ describe('build-follow-list', () => {
   it('gives the site the counts and the limit of the Worker, and no address or name', () => {
     const counts = JSON.parse(text(APP_OUTPUT));
     assert.equal(counts.addresses_per_chat, DEFAULT_LIMITS.maxWatchesPerChat);
+    assert.deepEqual(counts.key_tracker, { multisigs: FOLLOW_LIST.tracker.multisigs.length });
     assert.deepEqual(Object.keys(counts.protocols), Object.keys(FOLLOW_LIST.protocols));
     const groups = (slug) => atlas.protocols.find((p) => p.slug === slug).programs.map(({ id }) => atlas.programs.find((p) => p.id === id).control);
     for (const [slug, { programs, pools: n, multisigs }] of Object.entries(counts.protocols)) {
@@ -224,9 +235,13 @@ describe('build-follow-list', () => {
     await assert.rejects(changed((s) => (s.atlas.protocols[0].slug = 'another-name')), /not hold the same protocols/);
     const [pool] = Object.keys(pools.pools);
     await assert.rejects(changed((s) => delete s.pools.pools[pool]), new RegExp(`${pool} was not read: run node watch/scripts/read-pools\\.mjs`));
+    await assert.rejects(changed((s) => (s.keys.multisigs[0].type = 'another')), /of a type Watch does not follow: another/);
     const [authority, multisig] = Object.entries(pools.controllers)[0];
     await assert.rejects(changed((s) => (s.pools.controllers[authority] = pool)), new RegExp(`${pool} does not sign with ${authority}`));
-    const without = await changed((s) => delete s.pools.controllers[authority]);
+    const without = await changed((s) => {
+      delete s.pools.controllers[authority];
+      s.keys.multisigs = s.keys.multisigs.filter((m) => m.address !== multisig);
+    });
     assert.equal(Object.hasOwn(without.multisigs, multisig), false);
   });
 });

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../copy';
+import { FOLLOW, KEY_TRACKER_SLUG } from '../data/follow';
 import { TRACKER, type TrackedProgram } from '../data/keys';
 import { longDate, utcMinute } from '../lib/format';
-import { REPO_URL } from '../lib/links';
+import { followUrl, REPO_URL, WATCH_BOT } from '../lib/links';
 import { Link, PATHS, protocolPath } from '../lib/router';
 import { addressHash } from '../lib/scanLink';
 import { liveCount, matchTeams, stateText, whoText, type LiveCount, type Part as ListPart } from './keysFacts';
 import { Button, Callout, cn, DotList, ExternalLink, FIELD, FIELD_LABEL, INLINE_LINK, Part, PROSE, rich, Section, Spinner, Stat, StatGrid } from './ui';
+import { BotLink } from './WatchButton';
 
 const { programs: P, multisigs: M, keys: K } = TRACKER.totals;
 const SLOT = TRACKER.slot.toLocaleString('en-US');
@@ -119,6 +121,14 @@ export function Keys() {
       <Callout tone="info" title={t('keysExpectTitle')} className="mt-6 max-w-3xl">
         {t('keysExpect')}
       </Callout>
+
+      {WATCH_BOT && (
+        <Part id="keys-follow" title={t('keysFollowTitle')} sub={t('keysFollow', { n: FOLLOW.key_tracker.multisigs, limit: FOLLOW.addresses_per_chat })}>
+          <div className="q-actions mt-5">
+            <BotLink primary href={followUrl(WATCH_BOT, KEY_TRACKER_SLUG)} label={t('atlasFollow')} name={t('keysTitle')} />
+          </div>
+        </Part>
+      )}
 
       <Part id="keys-programs" title={t('keysListTitle')} sub={t('keysListSub', { date: DATE, slot: SLOT })}>
         <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-4">

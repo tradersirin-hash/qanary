@@ -40,10 +40,11 @@ const parseJson = (s) => {
   }
 };
 
-/** The entry of `list` (followList.mjs) that a chat names, whatever its case: { slug, name, programs, pools, addresses },
- *  or null. */
+/** The entry of `list` (followList.mjs) that a chat names, whatever its case: { slug, name, programs, pools, addresses } of a
+ *  protocol, { slug, name, date, multisigs, addresses } of the key tracker, or null. */
 function protocolOf(list, name = '') {
   const slug = name.toLowerCase();
+  if (slug === list.tracker?.slug) return { ...list.tracker, addresses: list.tracker.multisigs };
   if (!Object.hasOwn(list.protocols, slug)) return null;
   const entry = list.protocols[slug];
   return { slug, ...entry, addresses: [...entry.programs, ...entry.pools] };
@@ -305,7 +306,7 @@ async function watch(env, arg) {
 
 /**
  * /follow <protocol>: follows what a key can change of the protocol's list, as it is now, or answers why not and adds
- * nothing. Sent again, it changes nothing or moves the follow to a new list. /follow alone shows the list.
+ * nothing. /follow key-tracker follows the multisigs of the key tracker in the same way. Sent again, it changes nothing or moves the follow to a new list. /follow alone shows the list.
  */
 async function follow(env, arg) {
   const { cmd, deps, ctx, list, reply } = env;
@@ -313,8 +314,10 @@ async function follow(env, arg) {
   const limit = config.limits.maxWatchesPerChat;
   if (!arg) {
     const followed = new Set(ctx.rows.map((r) => r.source));
-    const protocols = named(list, Object.keys(list.protocols)).map((p) => ({ slug: p.slug, name: p.name, addresses: p.addresses.length, followed: followed.has(p.slug) }));
-    return reply(FOLLOW_TEXT.guide({ date: list.date, protocols }, { total: ctx.watchCount, limit }));
+    const shown = (p) => ({ slug: p.slug, name: p.name, addresses: p.addresses.length, followed: followed.has(p.slug) });
+    const protocols = named(list, Object.keys(list.protocols)).map(shown);
+    const tracker = list.tracker && shown(protocolOf(list, list.tracker.slug));
+    return reply(FOLLOW_TEXT.guide({ date: list.date, protocols, tracker }, { total: ctx.watchCount, limit }));
   }
   const protocol = protocolOf(list, arg);
   if (!protocol) return reply(FOLLOW_TEXT.unknown());
@@ -347,7 +350,8 @@ async function follow(env, arg) {
   if (stored.gone) return null;
   // Another command of the chat took the room since the context was read.
   if (!stored.added) return reply(FOLLOW_TEXT.noRoom(protocol, { ...stored, limit }));
-  return reply(FOLLOW_TEXT.following(protocol, { read, stored, shared: read.subjects.filter((a) => others.has(a)).length, limit }));
+  const text = protocol.multisigs ? FOLLOW_TEXT.followingTracker : FOLLOW_TEXT.following;
+  return reply(text(protocol, { read, stored, shared: read.subjects.filter((a) => others.has(a)).length, limit }));
 }
 
 /** /unfollow <protocol>: works while Watch is paused and in the closed beta, as /unwatch does. */

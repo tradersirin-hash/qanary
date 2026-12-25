@@ -4,6 +4,8 @@ import { describe, it } from 'node:test';
 import { CORAL_MULTISIG, LOADER_UPGRADEABLE, LOADER_V4, SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../../app/src/lib/authority/constants.mjs';
 import { coralSignerFromNonce, decodeCoral, summarizeCoral } from '../../app/src/lib/authority/coral.mjs';
 import { KIND_NOT_CHECKED } from '../../app/src/lib/authority/evidence.mjs';
+import { addressBytes } from '../../app/src/lib/authority/keys.mjs';
+import { RpcError } from '../../app/src/lib/authority/rpc.mjs';
 import { decodeSquadsV3, decodeSquadsV4, summarizeSquadsV3, summarizeSquadsV4, v3AuthorityPda } from '../../app/src/lib/authority/squads.mjs';
 import { decodeStakePoolHead } from '../../app/src/lib/authority/stakePool.mjs';
 import { splMultisigSummary, decodeSplMultisig } from '../../app/src/lib/authority/token.mjs';
@@ -881,8 +883,93 @@ describe('describeEvents', () => {
     const base = { createKey: addr('ck'), threshold: 1, members: [{ key: KEY_A, mask: 7 }] };
     const s = subject('squads_v4', squadsV4(base), { address: MS });
     const results = [diff(s, read(squadsV4({ ...base, members: [...base.members, { key: PDA, mask: 2 }, { key: KEY_B, mask: 1 }] })))];
-    await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db: null, budget: createBudget() });
-    assert.deepEqual(results[0].events[0].added, [{ key: PDA, mask: 2, kind: 'pda' }, { key: KEY_B, mask: 1, kind: 'single_key' }]);
+    await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db: await freshDb(), budget: createBudget() });
+    assert.deepEqual(results[0].events[0].added, [{ key: PDA, mask: 2, kind: 'pda', controller: { type: 'not_identified', owner: null } }, { key: KEY_B, mask: 1, kind: 'single_key' }]);
+  });
+
+  describe('added members that no Ed25519 key signs for', () => {
+    const MS = addr('ms-signers');
+    const PROGRAM = addr('pq-account-program');
+    const CHECKER = addr('pq-checker');
+    const REVIEWED = [{ program: PROGRAM, layouts: [{ length: 80, nonce: 8, checker: 40 }], checkers: new Set([CHECKER]) }];
+    const base = { createKey: addr('ck-signers'), threshold: 1, members: [{ key: KEY_A, mask: 7 }] };
+    const pqAccount = ({ owner = PROGRAM, checker = CHECKER, nonce = 1, length = 80 } = {}) => {
+      const bytes = new Uint8Array(length);
+      bytes[8] = nonce;
+      bytes.set(addressBytes(checker), 40);
+      return { owner, executable: false, lamports: 1, space: length, bytes };
+    };
+    const grow = (...keys) => {
+      const s = subject('squads_v4', squadsV4(base), { address: MS });
+      return { s, results: [diff(s, read(squadsV4({ ...base, members: [...base.members, ...keys.map((key) => ({ key, mask: 2 }))] })))] };
+    };
+
+    it('names a reviewed post-quantum account, in the title too', async () => {
+      const { s, results } = grow(PDA);
+      const chain = stubChain(new Map([[PDA, pqAccount()]]));
+      await describeEvents(results, { subjects: [s], chain, db: await freshDb(), budget: createBudget(), reviewed: REVIEWED });
+      const [e] = results[0].events;
+      assert.deepEqual(e.added[0].controller, { type: 'pq_account', program: PROGRAM });
+      assert.deepEqual(chain.calls.map((c) => c.addrs), [[PDA]]);
+      const text = renderEvent(e);
+      assert.match(text, /^<b>Squads multisig changed: post-quantum key added<\/b>\n/);
+      assert.ok(text.includes(`Added: <code>${PDA}</code>, a post-quantum key, held by an account of <code>${PROGRAM}</code>; can vote (verified on-chain)`));
+      assert.doesNotMatch(text, /not identified/);
+    });
+
+    it('calls nothing post-quantum without a review, a known length, a nonce and a reviewed checker', async () => {
+      const cases = [[pqAccount(), []], [pqAccount({ owner: KEY_B }), REVIEWED], [pqAccount({ length: 81 }), REVIEWED], [pqAccount({ nonce: 0 }), REVIEWED], [pqAccount({ checker: KEY_B }), REVIEWED], [systemAccount(), REVIEWED]];
+      for (const [account, reviewed] of cases) {
+        const { s, results } = grow(PDA);
+        await describeEvents(results, { subjects: [s], chain: stubChain(new Map([[PDA, account]])), db: await freshDb(), budget: createBudget(), reviewed });
+        const [e] = results[0].events;
+        assert.deepEqual(e.added[0].controller, { type: 'not_identified', owner: account.owner });
+        const text = renderEvent(e);
+        assert.match(text, /^<b>Squads multisig changed<\/b>\n/);
+        assert.ok(text.includes(`What signs for <code>${PDA}</code> is not identified. No Ed25519 key signs for it directly: it can be the vault of a multisig Watch does not know, or an account with a key of another kind.`));
+      }
+    });
+
+    it('never calls a key on the curve post-quantum, whatever its account holds, and reads no account for it', async () => {
+      const { s, results } = grow(KEY_B);
+      const chain = stubChain(new Map([[KEY_B, pqAccount()]]));
+      await describeEvents(results, { subjects: [s], chain, db: null, budget: createBudget(), reviewed: REVIEWED });
+      assert.deepEqual(results[0].events[0].added, [{ key: KEY_B, mask: 2, kind: 'single_key' }]);
+      assert.equal(chain.calls.length, 0);
+    });
+
+    it('names the vault of a multisig that Watch knows, without reading the address', async () => {
+      const db = await freshDb();
+      const other = at('squads_v4_multisig');
+      const otherAddress = addressOf('mainnet-accounts.json', 'squads_v4_multisig');
+      await addWatch(db, 1, otherAddress, { now: 1, row: { kind: 'squads_v4', poll_address: otherAddress, slice: 'full', fp: fingerprint('squads_v4', other), slot: 1 }, controllers: [{ address: PDA, level: 'verified', multisig: otherAddress, vault_index: 1, multisig_kind: 'squads_v4' }] });
+      const { s, results } = grow(PDA);
+      const chain = stubChain(new Map());
+      await describeEvents(results, { subjects: [s], chain, db, budget: createBudget(), reviewed: REVIEWED });
+      assert.equal(chain.calls.length, 0);
+      assert.ok(renderEvent(results[0].events[0]).includes(`Added: <code>${PDA}</code>, Squads v4 vault 1 of <code>${otherAddress}</code>, so the members of that multisig sign for it; can vote (verified on-chain)`));
+      assert.equal(results[0].update.follows, undefined, 'a member adds no edge');
+    });
+
+    it('waits for the next tick when the address cannot be read', async () => {
+      const { s, results } = grow(PDA);
+      const failing = { mainnet: { getMultiple: async () => { throw new RpcError('down', { method: 'getMultipleAccounts' }); } } };
+      const out = await describeEvents(results, { subjects: [s], chain: failing, db: await freshDb(), budget: createBudget() });
+      assert.deepEqual([out.deferred, results[0].update, results[0].events], [1, null, []]);
+    });
+
+    it('names a new upgrade authority that is a post-quantum account, and reads it only after a program was reviewed', async () => {
+      for (const reviewed of [REVIEWED, []]) {
+        const s = subject('program', programData({ authority: KEY_A }));
+        const results = [diff(s, read(programData({ authority: PDA })))];
+        const chain = stubChain(new Map([[PDA, pqAccount()]]));
+        await describeEvents(results, { subjects: [s], chain, db: await freshDb(), budget: createBudget(), reviewed });
+        const text = renderEvent(results[0].events[0]);
+        assert.equal(chain.calls.length, reviewed.length);
+        assert.match(text, reviewed.length ? /^<b>Upgrade authority changed: post-quantum key<\/b>\n/ : /^<b>Upgrade authority changed<\/b>\n/);
+        assert.match(text, reviewed.length ? /Controller of <code>[^<]+<\/code>: a post-quantum key, held by an account of <code>[^<]+<\/code> \(verified on-chain\)/ : /: not identified\. If you know the multisig/);
+      }
+    });
   });
 
   it('never holds an alert back for the curve budget: the new authority is checked first, and a key past the budget reads "not checked"', async () => {
@@ -904,7 +991,7 @@ describe('describeEvents', () => {
     const changed = squadsV4({ ...base, timeLock: 0, members: [...base.members, ...added] });
     const results = [diff(s, read(changed))];
     const budget = createBudget();
-    const out = await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db: null, budget });
+    const out = await describeEvents(results, { subjects: [s], chain: stubChain(new Map()), db: await freshDb(), budget });
     assert.equal(out.deferred, 0);
     const e = results[0].events[0];
     assert.deepEqual(e.timeLock, [86400, 0], 'the time lock change goes out with the members');
@@ -926,7 +1013,7 @@ describe('describeEvents', () => {
     const victim = subject('program', programData({ authority: KEY_A }), { address: addr('victim'), poll_address: addr('victim-pd', 'pda') });
     const flood = squadsV4({ ...base, members: [...base.members, ...Array.from({ length: 40 }, (_, i) => ({ key: addr(`flood-${i}`), mask: 2 }))] });
     const results = [diff(busy, read(flood)), diff(victim, read(programData({ authority: KEY_B })))];
-    const out = await describeEvents(results, { subjects: [busy, victim], chain: stubChain(new Map()), db: null, budget: createBudget() });
+    const out = await describeEvents(results, { subjects: [busy, victim], chain: stubChain(new Map()), db: await freshDb(), budget: createBudget() });
     assert.equal(out.deferred, 0);
     assert.equal(results[1].events[0].after.kind, 'single_key', "the victim's new authority is checked");
     assert.equal(results[1].events[0].before.kind, 'single_key');

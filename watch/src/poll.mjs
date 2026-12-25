@@ -10,6 +10,9 @@ import { describeEvents, diff, KINDS } from './detectors.mjs';
  *  acknowledgement (3) and the Telegram sends (12). */
 export const POLL_KEEP = 15;
 
+/** What signs for an added member when the admin is told about it. */
+const NEW_SIGNER = new Set(['pq_account', 'not_identified']);
+
 /** The getMultipleAccounts calls for `subjects` (rows with poll_address and slice): [{ slice, dataSlice, addresses }],
  *  head calls first, each address once. */
 export function planBatches(subjects) {
@@ -73,7 +76,9 @@ export async function pollSubjects(subjects, chain, budget, { maxCalls = 8, keep
  * { subjectUpdates, events, notices, stats }:
  * - subjectUpdates for store.commitTick (fingerprints, slots, misses, authorities, follows edges);
  * - events for watchersOf / fanOut, each about the subject it names (the watched address);
- * - notices for the admin: [{ code: 'not_read', subject, kind, reason }], once per subject and episode;
+ * - notices for the admin: [{ code: 'not_read', subject, kind, reason }], once per subject and episode, and
+ *   [{ code: 'new_signer', subject, key, slot, controller }], one for each added multisig member that is an account of a
+ *   reviewed post-quantum account program, or that no Ed25519 key signs for and Watch cannot name;
  * - stats: { subjects, unknown, calls, skipped, errors, stale, changed, events, deferred, notRead }.
  * A row of a kind this code does not know (a newer version wrote it, before a rollback or while two versions overlap
  * during a deploy) is left alone: not read, not compared and not changed, and counted in stats.unknown, so the other
@@ -93,6 +98,7 @@ export async function pollTick({ subjects: due, chain, budget, db, maxCalls = 8,
     if (r.deferred) continue;
     if (r.update) subjectUpdates.push(r.update);
     events.push(...r.events);
+    for (const e of r.events) for (const a of e.added ?? []) if (NEW_SIGNER.has(a.controller?.type)) notices.push({ code: 'new_signer', subject: e.subject, key: a.key, slot: e.slot, controller: a.controller });
     if (r.notRead) notices.push({ code: 'not_read', subject: r.address, kind: kindOf.get(r.address), reason: r.notRead.reason });
   }
   return {

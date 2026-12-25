@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { t, type Key } from '../copy';
 import { ATLAS } from '../data/atlas';
+import { TRACKER } from '../data/keys';
 import { CANARY_CLUSTER, VAULT_CLUSTER } from '../lib/constants';
 import { longDate } from '../lib/format';
-import { Bell, Branch, FileText, Lock, Radar } from './icons';
+import { Bell, Branch, FileText, Key as KeyIcon, Lock, Radar } from './icons';
 import { Callout, Card, cn, DotList, Section } from './ui';
 
 type Phase = 'live' | 'beta' | 'devnet' | 'paused';
@@ -27,6 +28,13 @@ const ITEMS: Item[] = [
     body: 'roadAtlasBody',
     vars: { protocols: ATLAS.totals.protocols, date: longDate(ATLAS.read_at) },
   },
+  {
+    phase: 'live',
+    icon: <KeyIcon className="h-5 w-5" />,
+    title: 'roadKeysTitle',
+    body: 'roadKeysBody',
+    vars: { programs: TRACKER.totals.programs.total, date: longDate(TRACKER.read_at) },
+  },
   { phase: 'live', icon: <FileText className="h-5 w-5" />, title: 'roadCensusTitle', body: 'roadCensusBody' },
   { phase: 'beta', icon: <Bell className="h-5 w-5" />, title: 'roadWatchTitle', body: 'roadWatchBody' },
   {
@@ -42,6 +50,9 @@ const ITEMS: Item[] = [
     body: VAULT_CLUSTER === 'mainnet' ? 'roadVaultBodyMainnet' : 'roadVaultBody',
   },
 ];
+
+// What the work goes into now. No dates, and nothing here is a promise of a release.
+const IN_PROGRESS: Key[] = ['roadWorkReview', 'roadWorkWeekly', 'roadWorkCensus', 'roadWorkBadge'];
 
 const FUNDING: Key[] = ['fundingFree', 'fundingPrizes', 'fundingGrants', 'fundingNoPaid', 'fundingAggregates'];
 
@@ -89,6 +100,13 @@ export function Roadmap() {
           );
         })}
       </ol>
+
+      <section aria-labelledby="work-title" className="mt-12">
+        <h2 id="work-title" className="text-xl font-semibold tracking-tight">
+          {t('roadWorkTitle')}
+        </h2>
+        <DotList className="mt-4 max-w-2xl text-sm leading-6 text-fg-muted" items={IN_PROGRESS.map((k) => t(k))} />
+      </section>
 
       <section aria-labelledby="funding-title" className="mt-12">
         <h2 id="funding-title" className="text-xl font-semibold tracking-tight">

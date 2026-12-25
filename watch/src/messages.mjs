@@ -65,7 +65,9 @@ const LATENCY = 'Watch reads finalized state about once a minute and reports cha
 //   { type: 'squads_v3_authority', authority_index, multisig, followed?, ...summarizeSquadsV3(d) } (authority 0 is
 //   the multisig's own address), { type: 'coral_signer', multisig, followed?, ...summarizeCoral(d) },
 //   { type: 'stake_pool_default', pool } (the default stake deposit authority of that pool; /watch alone checks for
-//   it), or { type: 'not_identified' }.
+//   it), { type: 'pq_account', program } (an account of a post-quantum account program Qanary has reviewed: pq.mjs), or
+//   { type: 'not_identified' }. An added multisig member off the curve has the same controller; its not_identified one
+//   also has owner, the program that owns the account (null without one).
 
 const authorityKind = (a) => a.kind ?? keyKind(a.address);
 const authorityText = (a) => (a?.address ? `${code(a.address)}, ${factText(keyFacts(authorityKind(a)))}` : 'no authority');
@@ -97,6 +99,8 @@ function coralSignerLines(c, prefix) {
   return lines;
 }
 
+const pqAccountText = (c) => `a post-quantum key, held by an account of ${code(c.program)}`;
+
 /** Controller lines for an authority (none for a plain key, an SPL Token multisig or no authority). */
 function controllerLines(a, { of = null } = {}) {
   const c = a?.controller;
@@ -106,6 +110,7 @@ function controllerLines(a, { of = null } = {}) {
   if (c.type === 'squads_v3_authority') return v3AuthorityLines(c, prefix);
   if (c.type === 'coral_signer') return coralSignerLines(c, prefix);
   if (c.type === 'stake_pool_default') return [`${prefix}the stake pool program, which derives this address from the pool as its default stake deposit authority (${EVIDENCE_TEXT.verified}: derived from ${code(c.pool)})`];
+  if (c.type === 'pq_account') return [`${prefix}${pqAccountText(c)} ${VERIFIED}`];
   return [`${prefix}${EVIDENCE_TEXT.not_identified}. ${NOT_IDENTIFIED_HINT}`];
 }
 
@@ -215,6 +220,29 @@ const closedLine = (slot) => `Closed: no account${slot !== null && slot !== unde
 const arrow = (pair, show = num) => `${show(pair[0])} → ${show(pair[1])}`;
 
 const MEMBER_KIND = Object.freeze({ single_key: 'one Ed25519 key', pda: 'a program-derived address', burned: 'a small-order address', [KIND_NOT_CHECKED]: 'key kind not checked' });
+/** What signs for an added multisig member, as the "Added" line says it. */
+function memberText(a) {
+  const c = a.controller;
+  switch (c?.type) {
+    case 'squads_v4_vault':
+      return `Squads v4 vault ${c.vault_index} of ${code(c.multisig)}, so the members of that multisig sign for it`;
+    case 'squads_v3_authority':
+      return `Squads v3 authority ${c.authority_index} of ${code(c.multisig)}, so the members of that multisig sign for it`;
+    case 'coral_signer':
+      return `the signer of Coral multisig ${code(c.multisig)}, so the owners of that multisig sign for it`;
+    case 'pq_account':
+      return pqAccountText(c);
+    default:
+      return MEMBER_KIND[a.kind ?? keyKind(a.key)];
+  }
+}
+/** One line for the added members that no Ed25519 key signs for and that Watch cannot name, or none. */
+function unnamedLines(e) {
+  const unnamed = (e.added ?? []).filter((a) => a.controller?.type === 'not_identified').map((a) => code(a.key));
+  if (!unnamed.length) return [];
+  const one = unnamed.length === 1;
+  return [`What signs for ${unnamed.join(', ')} is ${EVIDENCE_TEXT.not_identified}. No Ed25519 key signs for ${one ? 'it' : 'them'} directly: ${one ? 'it' : 'each one'} can be the vault of a multisig Watch does not know, or an account with a key of another kind.`];
+}
 const permissionsText = (mask) => {
   const names = permissionNames(mask);
   return names.length ? `can ${names.join(', ')}` : 'no permissions';
@@ -231,7 +259,8 @@ function squadsLines(e) {
   const m = e.members ?? [];
   if (t.length === 2 && m.length === 2 && (t[0] !== t[1] || m[0] !== m[1])) lines.push(`Threshold: ${t[0]} of ${m[0]} → ${t[1]} of ${m[1]} ${VERIFIED}`);
   if (e.timeLock && e.timeLock[0] !== e.timeLock[1]) lines.push(`Time lock: ${e.timeLock[0]} s → ${e.timeLock[1]} s ${VERIFIED}`);
-  for (const a of e.added ?? []) lines.push(`Added: ${code(a.key)}, ${MEMBER_KIND[a.kind ?? keyKind(a.key)]}; ${permissionsText(a.mask)} ${VERIFIED}`);
+  for (const a of e.added ?? []) lines.push(`Added: ${code(a.key)}, ${memberText(a)}; ${permissionsText(a.mask)} ${VERIFIED}`);
+  lines.push(...unnamedLines(e));
   for (const r of e.removed ?? []) lines.push(`Removed: ${code(r.key)} ${VERIFIED}`);
   for (const p of e.permissions ?? []) lines.push(`Permissions of ${code(p.key)}: ${permissionList(p.before)} → ${permissionList(p.after)} ${VERIFIED}`);
   if (e.configAuthority && e.configAuthority[0] !== e.configAuthority[1]) {
@@ -261,7 +290,8 @@ function thresholdLines(e) {
  *  ' owner' (Coral's word for a member). */
 function keyLines(e, noun) {
   return [
-    ...(e.added ?? []).map((a) => `Added${noun}: ${code(a.key)}, ${MEMBER_KIND[a.kind ?? keyKind(a.key)]} ${VERIFIED}`),
+    ...(e.added ?? []).map((a) => `Added${noun}: ${code(a.key)}, ${memberText(a)} ${VERIFIED}`),
+    ...unnamedLines(e),
     ...(e.removed ?? []).map((r) => `Removed${noun}: ${code(r.key)} ${VERIFIED}`),
   ];
 }
@@ -401,6 +431,13 @@ export function protocolUseLine(program, table = PROTOCOL_USE) {
   return n ? `${num(n)} of the ${num(table.protocols)} protocols in Qanary's census list of ${table.date} ${n === 1 ? 'uses' : 'use'} this program (a fixed list, not on-chain data).` : null;
 }
 
+/** The title of an alert. It says so when the change brings in a post-quantum key. */
+function titleOf(e) {
+  const isPq = (a) => a?.controller?.type === 'pq_account';
+  if ((e.added ?? []).some(isPq)) return `${TITLES[e.type]}: post-quantum key added`;
+  return [e.after, ...Object.keys(POOL_AUTHORITY).map((field) => e[field]?.after)].some(isPq) ? `${TITLES[e.type]}: post-quantum key` : TITLES[e.type];
+}
+
 const VIA_LABEL = Object.freeze({ program: 'program', mint: 'mint', stake_pool: 'stake pool' });
 
 /** One recipient's text for an event. recipient: { via?, viaKind?: 'program' | 'mint' | 'stake_pool', lists?, admin? }:
@@ -409,7 +446,7 @@ const VIA_LABEL = Object.freeze({ program: 'program', mint: 'mint', stake_pool: 
  *  their names; `admin` adds the admin extras of canary events. */
 export function renderEvent(event, recipient = {}, links) {
   if (event.type.startsWith('canary_')) return canaryAlert(event, recipient, links);
-  const lines = [`<b>${TITLES[event.type]}</b>`, ...eventBody(event)];
+  const lines = [`<b>${titleOf(event)}</b>`, ...eventBody(event)];
   const use = subjectGroup(event.type) === 'program' ? protocolUseLine(event.subject) : null;
   if (use) lines.push(use);
   if (recipient.via) lines.push(`You follow this multisig through ${VIA_LABEL[recipient.viaKind] ?? 'program'} ${code(recipient.via)}.`);
@@ -894,14 +931,16 @@ const capacityLine = (total, limit) => `This chat follows ${total} of ${limit} a
 /** Every text about followed protocols. `protocol` is { slug, name }. Names appear in the answers to /follow, /unfollow,
  *  /list, /watch and /unwatch alone; an alert gives a count (alert). */
 export const FOLLOW_TEXT = Object.freeze({
-  /** /follow. list: { date, protocols: [{ slug, name, addresses, followed }] }. */
-  guide: ({ date, protocols }, { total, limit }) =>
+  /** /follow. list: { date, protocols: [{ slug, name, addresses, followed }], tracker }, tracker (the key tracker's list) as
+   *  one of the protocols, or none. */
+  guide: ({ date, protocols, tracker }, { total, limit }) =>
     [
       '<b>Protocols this chat can follow</b>',
       `Watch follows the programs and stake pools on the list of a protocol, its own and those of other teams it uses, and the multisigs behind them. A multisig is an account that several keys control together. A stake pool is an account through which many holders stake their SOL together. List of ${date}.`,
       '',
       ...protocols.map((p) => `${code(`/follow ${p.slug}`)}  ${escapeHtml(p.name)}: ${addresses(p.addresses)}${p.followed ? ', followed' : ''}`),
       '',
+      ...(tracker ? [`${code(`/follow ${tracker.slug}`)}  ${escapeHtml(tracker.name)}: the ${countText(tracker.addresses, 'multisig', 'multisigs')} of qanary.xyz/keys${tracker.followed ? ', followed' : ''}. Watch reports each new signer and what kind of key it is.`, ''] : []),
       'Each address counts once, also when several protocols share it. The multisigs behind them do not count.',
       capacityLine(total, limit),
     ].join('\n'),
@@ -941,6 +980,18 @@ export const FOLLOW_TEXT = Object.freeze({
       `${code(`/unfollow ${protocol.slug}`)} stops it.`,
     ].join('\n');
   },
+  /** /follow key-tracker. protocol: { slug, name, date }; the other arguments as for following(). */
+  followingTracker: (protocol, { read, stored, shared, limit }) =>
+    [
+      `<b>Now following ${escapeHtml(protocol.name)}</b>`,
+      `${countText(read.subjects.length, 'multisig', 'multisigs')}, as qanary.xyz/keys listed them on ${escapeHtml(protocol.date)}. Each can change at least one program.`,
+      'Watch reports a new signer and what kind of key it is: an Ed25519 key, the vault of another multisig, a post-quantum key of an account program Qanary has reviewed, or not identified.',
+      ...(stored.dropped ? [`This follow no longer covers ${addresses(stored.dropped)} it had before.`] : []),
+      ...(shared ? [`${countText(shared, 'multisig here is', 'multisigs here are')} also followed for another reason and ${shared === 1 ? 'counts' : 'count'} once.`] : []),
+      capacityLine(stored.total, limit),
+      LATENCY,
+      `${code(`/unfollow ${protocol.slug}`)} stops it.`,
+    ].join('\n'),
   noRoom: (protocol, { missing, total, limit }) =>
     `Following ${escapeHtml(protocol.name)} needs ${countText(missing, 'more address', 'more addresses')}, and this chat has ${Math.max(0, limit - total)} left: it follows ${total} of ${limit}. Nothing was added. /unwatch &lt;address&gt; and /unfollow &lt;protocol&gt; make room.`,
   readFailed: (protocol) => `Watch could not read the accounts of ${escapeHtml(protocol.name)} just now, and nothing was added. Try again in a few minutes.`,
@@ -953,7 +1004,7 @@ export const FOLLOW_TEXT = Object.freeze({
       `${addresses(removed)} removed.${stayed ? ` ${stayed} ${stayed === 1 ? 'stays' : 'stay'}, because another followed protocol or a /watch of this chat needs ${stayed === 1 ? 'it' : 'them'}.` : ''}`,
       capacityLine(total, limit),
     ].join('\n'),
-  notFollowing: (protocol) => `This chat does not follow ${escapeHtml(protocol.name)}. /follow shows the protocols it can follow.`,
+  notFollowing: (protocol) => `This chat does not follow ${escapeHtml(protocol.name)}. /follow shows what it can follow.`,
   usageUnfollow: () => 'Send /unfollow &lt;protocol&gt;, with a name that /list shows.',
   /** /watch of an address the chat follows through `protocols`. */
   watchedToo: (a, protocols) => `This chat already follows ${code(a)} as part of ${namesOf(protocols)}. It now has its own watch too, so it stays after ${unfollowOf(protocols)}. It still counts once.`,
@@ -966,16 +1017,16 @@ export const FOLLOW_TEXT = Object.freeze({
   },
   /** The lines of /list for `protocols` (see listReply). */
   list: (protocols) => [
-    '<b>Protocols</b>',
+    '<b>Lists</b>',
     ...protocols.map((p) => {
       const head = `${escapeHtml(p.name)}: ${addresses(p.addresses)}`;
-      if (p.differ === null) return `${head}; no longer on the list of protocols, ${unfollowOf([p])} stops it`;
+      if (p.differ === null) return `${head}; no longer a list Watch has, ${unfollowOf([p])} stops it`;
       return p.differ ? `${head}; its list differs by ${addresses(p.differ)}. ${code(`/follow ${p.slug}`)} reads the list again and names what it leaves out` : `${head}, ${code(`/list ${p.slug}`)} shows them`;
     }),
-    'An address counts once, also when several protocols share it.',
+    'An address counts once, also when several lists share it.',
   ],
   /** The line of an alert; through: whether it is about the address a multisig is followed through. */
-  alert: (lists, through) => `${through ? 'That' : 'This'} address is on the ${lists === 1 ? 'list of a protocol' : `lists of ${lists} protocols`} you follow.`,
+  alert: (lists, through) => `${through ? 'That' : 'This'} address is on ${lists === 1 ? 'a list' : `${lists} lists`} you follow.`,
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1013,6 +1064,7 @@ export function helpReply(limits) {
     '/unwatch &lt;address&gt;, /unwatch canary, /unwatch all: stop following',
     '/follow: the protocols this chat can follow, and how many addresses it follows and may follow',
     "/follow &lt;protocol&gt;: follow the programs and stake pools on a protocol's list, and the multisigs behind them",
+    '/follow key-tracker: follow the multisigs of the key tracker, qanary.xyz/keys, and see what kind of key each new signer is',
     '/unfollow &lt;protocol&gt;: stop following a protocol; an address that another followed protocol or a /watch needs stays',
     '/list: what this chat follows',
     '/list &lt;protocol&gt;: the addresses followed for one protocol',
@@ -1209,7 +1261,9 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
  * - webhook_drift: { url, updates } (index.mjs: the daily getWebhookInfo check found a webhook URL other than
  *   WEBHOOK_URL, or other update kinds; Watch registers the webhook again);
  * - webhook_error: { at (ms), message, pending } (getWebhookInfo reported a delivery error in the last 24 h);
- * - access_request: { no, type, text } (a chat sent /request, or added its text to it).
+ * - access_request: { no, type, text } (a chat sent /request, or added its text to it);
+ * - new_signer: { subject, key, slot, controller } (poll.mjs: a member that no Ed25519 key signs for joined a followed
+ *   multisig, and it is an account of a reviewed post-quantum account program or nothing Watch can name).
  */
 export function adminNotice(notice, links) {
   switch (notice.code) {
@@ -1220,6 +1274,18 @@ export function adminNotice(notice, links) {
         'Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.',
         scanLine(notice.subject, links),
       ].join('\n');
+    case 'new_signer': {
+      const { controller: c } = notice;
+      const pq = c.type === 'pq_account';
+      return [
+        `<b>${pq ? 'A multisig got a post-quantum key' : 'A multisig got a signer to look at'}</b>`,
+        `Multisig ${code(notice.subject)}`,
+        `Added: ${code(notice.key)}, ${pq ? pqAccountText(c) : 'which no Ed25519 key signs for directly'} ${VERIFIED}`,
+        ...(pq ? [] : [`Its account: ${c.owner ? `owned by program ${code(c.owner)}` : 'none'} ${VERIFIED}. Whether a post-quantum key signs for it is ${EVIDENCE_TEXT.not_identified}: docs/pq-migration.md lists what a review has to settle.`]),
+        readLine(notice.slot),
+        scanLine(notice.key, links),
+      ].join('\n');
+    }
     case 'access_request':
       return [
         `<b>Request for access ${num(notice.no)}</b>`,

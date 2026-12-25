@@ -36,6 +36,10 @@ When the page opens, the browser reads all of these multisigs again from a publi
 
 When a request fails, or an account is no multisig any more, the page shows the count of the file with its date, and says that the chain could not be read. The table below the count is always that of the file.
 
+## Messages when a signer changes
+
+`/follow key-tracker` in [Qanary Watch](../watch/README.md#key-tracker), or the button on the page, follows every multisig of `keys.json`. Watch reads them about once a minute. When a member is added, the message says what signs for it: an Ed25519 key, the vault of another multisig, a post-quantum key, or not identified. The rule for a post-quantum key is the same as here (`app/src/lib/authority/pq.mjs`).
+
 ## Fields of `keys.json`
 
 | Field | Meaning |
@@ -59,7 +63,7 @@ node scripts/readiness.mjs --in <programs.json> --out <read.json>
 node scripts/keys.mjs --list ../docs/readiness/infrastructure-2026-12.json --results <read.json>
 ```
 
-The first command finds what controls each program of the second list, from the history of its upgrade authority, and takes several minutes. `<programs.json>` holds `{ "programs": [{ "id", "label" }] }`. The second command reads every program and every multisig again in one run of about a minute. It stops when an upgrade authority is not the one of its inputs; then the Atlas or the first command has to run again. A changed threshold or a new member does not stop it: the file takes what was read last, and can be newer than the Atlas page in that.
+The first command finds what controls each program of the second list, from the history of its upgrade authority, and takes several minutes. `<programs.json>` holds `{ "programs": [{ "id", "label" }] }`. Then `node watch/scripts/build-follow-list.mjs`, from the root of the repository, puts the multisigs of the new file on the list of Watch. The second command reads every program and every multisig again in one run of about a minute. It stops when an upgrade authority is not the one of its inputs; then the Atlas or the first command has to run again. A changed threshold or a new member does not stop it: the file takes what was read last, and can be newer than the Atlas page in that.
 
 All reads are read-only requests to a public Solana RPC endpoint, at finalized commitment. No transaction is built or sent.
 

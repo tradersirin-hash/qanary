@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t, type Key } from '../copy';
 import { ATLAS } from '../data/atlas';
+import { TRACKER } from '../data/keys';
 import { longDate } from '../lib/format';
 import { textOf } from '../testText';
 import { Roadmap } from './Roadmap';
@@ -10,13 +11,13 @@ const html = renderToStaticMarkup(<Roadmap />);
 const text = textOf(html);
 
 describe('Roadmap page', () => {
-  it('shows the plan: Scan, the Atlas, the census, Watch, the canary and the vault, with their default phases', () => {
+  it('shows the plan: Scan, the Atlas, the key tracker, the census, Watch, the canary and the vault, with their default phases', () => {
     for (const k of [
       'roadScanTitle', 'roadScanBody', 'roadCensusTitle', 'roadCensusBody', 'roadWatchTitle', 'roadWatchBody', 'roadCanaryTitle', 'roadCanaryBody',
       'roadVaultTitle', 'roadVaultBody', 'phaseLive', 'phaseBeta', 'phaseDevnet', 'phasePaused',
     ] as Key[]) expect(text, k).toContain(t(k));
     const phases = [...html.matchAll(/<li class="flex">(.*?)<\/li>/g)].map(([, card]) => textOf(card.replace(/<h2.*/, '')));
-    expect(phases).toEqual(['01Live', '02Live', '03Live', '04Closed beta', '05Devnet', '06Paused']);
+    expect(phases).toEqual(['01Live', '02Live', '03Live', '04Live', '05Closed beta', '06Devnet', '07Paused']);
   });
 
   it('has an entry for the Atlas, with its count and day from the data, that names the migration page as the header does', () => {
@@ -28,6 +29,17 @@ describe('Roadmap page', () => {
     expect(card).toContain(`the ${t('navQday')} page`);
     expect(t('roadAtlasBody')).not.toMatch(/\d/);
     expect(text).not.toMatch(/\{\w+\}/);
+  });
+
+  it('has an entry for the key tracker, with its count and day from the data', () => {
+    expect(text).toContain(t('roadKeysBody', { programs: TRACKER.totals.programs.total, date: longDate(TRACKER.read_at) }));
+    expect(t('roadKeysBody')).not.toMatch(/\d/);
+  });
+
+  // The first point says that no post-quantum account program was accepted. Once one is on the list, it needs another sentence.
+  it('says what is in progress, and that no post-quantum account program is on the reviewed list while that holds', () => {
+    for (const k of ['roadWorkTitle', 'roadWorkReview', 'roadWorkWeekly', 'roadWorkCensus', 'roadWorkBadge'] as Key[]) expect(text, k).toContain(t(k));
+    expect(TRACKER.reviewed_programs).toEqual([]);
   });
 
   it('shows Funding and independence with the token note', () => {

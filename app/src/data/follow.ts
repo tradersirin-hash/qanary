@@ -17,8 +17,13 @@ export type FollowCounts = {
 export type Follow = {
   /** How many addresses one chat can follow. */
   addresses_per_chat: number;
+  /** What a follow of the key tracker covers: each multisig takes one of those addresses. */
+  key_tracker: { multisigs: number };
   /** By the slug of atlas.json. */
   protocols: Partial<Record<string, FollowCounts>>;
 };
+
+/** The name under which the bot follows the key tracker (watch/scripts/build-follow-list.mjs). */
+export const KEY_TRACKER_SLUG = 'key-tracker';
 
 export const FOLLOW: Follow = raw;

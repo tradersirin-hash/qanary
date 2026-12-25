@@ -21,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 import { isBytes } from '../src/lib/authority/bytes.mjs';
 import { controllerOfAccount, memberKeysToAct } from '../src/lib/authority/classify.mjs';
 import { SYSTEM_PROGRAM } from '../src/lib/authority/constants.mjs';
-import { addrAt, addressBytes, createProgramAddress, keyKind } from '../src/lib/authority/keys.mjs';
+import { addressBytes, createProgramAddress, keyKind } from '../src/lib/authority/keys.mjs';
+import { isPqAccount, PQ_ACCOUNT_PROGRAMS } from '../src/lib/authority/pq.mjs';
 import { createReaders, createRpc } from '../src/lib/authority/rpc.mjs';
 import { v3AuthorityPda, v4VaultPda } from '../src/lib/authority/squads.mjs';
 import { confirmControllers, countsOf, MAINNET_BETA, readAccounts, refuseSignerKeys } from './atlas.mjs';
@@ -39,16 +40,7 @@ export const SCHEMA = 2;
 /** The highest vault index of a Squads multisig that is tried when a member may be one of its vaults. The Squads app uses 0. */
 export const MAX_VAULT_INDEX = 15;
 
-/**
- * Post-quantum account programs someone has reviewed. Empty: none has been. An entry is
- * { program, layouts: [{ length, nonce, checker, systemBump? }], checkers }: the accounts the program keeps, by their exact
- * length, with the byte offsets of the 32-byte nonce and of the address of the program that checks the signature, and the
- * Set of those checkers that were reviewed too. `systemBump`, when the program signs for the account through a second
- * address as well: the offset of the bump that derives that address from the account's own (seeds: the account's address and
- * the bump, under `program`). Such an address keeps no data, so only the derivation shows whose it is. docs/pq-migration.md
- * lists what a review has to settle before an entry goes in.
- */
-export const PQ_ACCOUNT_PROGRAMS = Object.freeze([]);
+export { PQ_ACCOUNT_PROGRAMS };
 
 const KINDS = ['ed25519_key', 'pq_account', 'other_address'];
 const ALONE = ['yes', 'no', 'not_determined'];
@@ -66,17 +58,6 @@ const tally = (names, values) => Object.fromEntries(names.map((name) => [name, v
 
 // ---------------------------------------------------------------------------------------------------------------
 // Rules
-
-/** True for a finished account of a reviewed post-quantum account program: a known length, a nonce that is not zero, and a
- *  reviewed program that checks its signatures. The owner alone is not enough: the same program can own accounts of
- *  another type, and an account can name a checker that checks nothing. */
-function isPqAccount(account, reviewed) {
-  const entry = reviewed.find((e) => e.program === account?.owner);
-  if (!entry || !isBytes(account.bytes)) return false;
-  const layout = entry.layouts.find((l) => l.length === account.bytes.length);
-  if (!layout) return false;
-  return account.bytes.subarray(layout.nonce, layout.nonce + 32).some((b) => b !== 0) && entry.checkers.has(addrAt(account.bytes, layout.checker));
-}
 
 /**
  * What can sign for an address:

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ATLAS, PROGRAMS } from './atlas';
-import { FOLLOW } from './follow';
+import { FOLLOW, KEY_TRACKER_SLUG } from './follow';
+import { TRACKER } from './keys';
 
-// follow.json against atlas.json, whose entries show the two side by side. watch/test/scripts.test.mjs checks the file
-// against its script; this one fails when only the Atlas has new data.
+// follow.json against atlas.json, whose entries show the two side by side, and keys.json. watch/test/scripts.test.mjs checks
+// the file against its script; this one fails when only the Atlas or the key tracker has new data.
 
 describe('follow.json', () => {
   it('has the protocols of the Atlas and no other', () => {
@@ -20,8 +21,14 @@ describe('follow.json', () => {
     }
   });
 
+  it('covers every multisig of the key tracker with one follow, within the limit of one chat', () => {
+    expect(FOLLOW.key_tracker).toEqual({ multisigs: TRACKER.multisigs.length });
+    expect(TRACKER.multisigs.length).toBeLessThanOrEqual(FOLLOW.addresses_per_chat);
+    expect(FOLLOW.protocols).not.toHaveProperty(KEY_TRACKER_SLUG);
+  });
+
   it('holds counts alone, and a limit that every protocol fits', () => {
-    expect(Object.keys(FOLLOW)).toEqual(['addresses_per_chat', 'protocols']);
+    expect(Object.keys(FOLLOW)).toEqual(['addresses_per_chat', 'key_tracker', 'protocols']);
     for (const [slug, counts] of Object.entries(FOLLOW.protocols)) {
       expect(Object.keys(counts!), slug).toEqual(['programs', 'pools', 'multisigs']);
       for (const n of Object.values(counts!)) expect(Number.isInteger(n) && n >= 0, slug).toBe(true);

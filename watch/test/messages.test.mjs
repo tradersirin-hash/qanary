@@ -75,7 +75,7 @@ describe('templates', () => {
   });
 
   it('end every fact line of an alert with its evidence level', () => {
-    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Stake pool: |Account: |You follow |(?:This|That) address is on the list|Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |An alert does not check |Controller of .*: not identified\. If you know)/;
+    const notFacts = /^(<b>|Program: |Mint: |Multisig: |Stake pool: |Account: |You follow |(?:This|That) address is on |What signs for .*: (?:it|each one) can be |Read at slot |Scan: |Watch now reads |Watch does not follow |A finalized |A retracted |An alert does not check |Controller of .*: not identified\. If you know)/;
     let recreated = 0;
     for (const [name, [event]] of Object.entries(EVENTS)) {
       if (event.type.startsWith('canary_')) continue;
@@ -137,12 +137,12 @@ describe('templates', () => {
     assert.match(rendered['event.squadsViaStakePool'], new RegExp(`^You follow this multisig through stake pool <code>${A.pool}</code>\\.$`, 'm'));
   });
 
-  it('say on how many lists of followed protocols an address is, for the address itself and for what a multisig is followed through', () => {
-    const line = (name) => rendered[`event.${name}`].split('\n').filter((l) => /address is on the list/.test(l));
-    assert.deepEqual(line('redeployedListed'), ['This address is on the list of a protocol you follow.']);
-    assert.deepEqual(line('stakePoolListed'), ['This address is on the lists of 2 protocols you follow.']);
-    assert.deepEqual(line('squadsViaListedProgram'), ['That address is on the list of a protocol you follow.']);
-    assert.deepEqual(line('squadsViaListedStakePool'), ['That address is on the lists of 3 protocols you follow.']);
+  it('say on how many followed lists an address is, for the address itself and for what a multisig is followed through', () => {
+    const line = (name) => rendered[`event.${name}`].split('\n').filter((l) => /address is on /.test(l));
+    assert.deepEqual(line('redeployedListed'), ['This address is on a list you follow.']);
+    assert.deepEqual(line('stakePoolListed'), ['This address is on 2 lists you follow.']);
+    assert.deepEqual(line('squadsViaListedProgram'), ['That address is on a list you follow.']);
+    assert.deepEqual(line('squadsViaListedStakePool'), ['That address is on 3 lists you follow.']);
     const all = rendered['event.squadsViaListedProgram'].split('\n');
     assert.match(all[all.indexOf(line('squadsViaListedProgram')[0]) - 1], /^You follow this multisig through program /, 'right after the line it speaks of');
     for (const [name, [, recipient]] of Object.entries(EVENTS)) if (!recipient?.lists) assert.deepEqual(line(name), [], name);
@@ -158,7 +158,8 @@ describe('templates', () => {
 
   it('the list of every protocol, all of them followed, fits one message', () => {
     const protocols = Object.entries(FOLLOW_LIST.protocols).map(([slug, p]) => ({ slug, name: p.name, addresses: p.programs.length + p.pools.length, followed: true }));
-    const text = m.FOLLOW_TEXT.guide({ date: FOLLOW_LIST.date, protocols }, { total: 100, limit: 100 });
+    const { slug, name, multisigs } = FOLLOW_LIST.tracker;
+    const text = m.FOLLOW_TEXT.guide({ date: FOLLOW_LIST.date, protocols, tracker: { slug, name, addresses: multisigs.length, followed: true } }, { total: 100, limit: 100 });
     assert.ok(text.length <= m.MAX_MESSAGE, `${text.length} characters`);
     for (const p of protocols) assert.ok(text.includes(`<code>/follow ${p.slug}</code>`), p.slug);
   });

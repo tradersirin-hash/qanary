@@ -316,10 +316,15 @@ const listedControllers = (multisigs) =>
  * - left: [{ address, why }] for what is not followed: 'fixed', a program that no key can change (final or closed), or
  *   'no_pool', an address that holds no stake pool;
  * - slot: the slot of the first call.
+ * The key tracker's entry (its `multisigs`) needs no read: each multisig is a subject, and its row has no fingerprint either.
+ * `slot` is null then.
  * The authority read now decides, not the one the list was built from. Throws as identifyAddress does, also when one
  * account alone does not decode: a follow is added whole or not at all.
  */
 export async function readProtocol(entry, list, chain) {
+  const unread = (address) => ({ address, kind: list.multisigs[address].kind, poll_address: address, slice: 'full', fp: null, slot: null, authority: null });
+  const controllers = listedControllers(list.multisigs);
+  if (entry.multisigs) return { subjects: entry.multisigs, rows: entry.multisigs.map(unread), edges: [], controllers, left: [], slot: null };
   const at = new Map();
   const readAll = async (addresses) => {
     const { accounts, slot } = await chain.mainnet.getMultiple(addresses, { dataSlice: PROTOCOL_SLICE });
@@ -356,9 +361,8 @@ export async function readProtocol(entry, list, chain) {
   }
   const subjects = rows.map((r) => r.address);
   const behind = multisigBySigner(list.multisigs);
-  for (const address of new Set(edges.map((e) => behind.get(e.authority)).filter(Boolean)))
-    rows.push({ address, kind: list.multisigs[address].kind, poll_address: address, slice: 'full', fp: null, slot: null, authority: null });
-  return { subjects, rows, edges, controllers: listedControllers(list.multisigs), left, slot };
+  for (const address of new Set(edges.map((e) => behind.get(e.authority)).filter(Boolean))) rows.push(unread(address));
+  return { subjects, rows, edges, controllers, left, slot };
 }
 
 /** Runs `read(chain, budget)` for one webhook update: it reads the RPC meta (one D1 call) so a command follows the tick's

@@ -58,7 +58,9 @@ Watch reads the programs and the pools before it adds them, and links them to th
 
 **It stays while something needs it.** `/unfollow <protocol>` removes the protocol's addresses, except those that another followed protocol or a `/watch` of the chat needs. `/unwatch <address>` removes the chat's own watch; when a followed protocol needs the address, Watch keeps following it and says which one.
 
-**An alert names no protocol.** It says "This address is on the list of a protocol you follow", or on how many lists it is, unless the chat also watches that address itself. The names appear in the answers to commands.
+**An alert names no protocol.** It says "This address is on a list you follow", or on how many lists it is, unless the chat also watches that address itself. The names appear in the answers to commands.
+
+<a id="key-tracker"></a>**The key tracker is one more list.** `/follow key-tracker` follows the multisigs of [qanary.xyz/keys](https://qanary.xyz/keys): those that can change the programs of the [key tracker](../docs/keys.md). It works like a protocol's list, with two differences: each multisig takes one of the chat's places, and Watch reads nothing when it adds them, since the next read stores their state.
 
 What a follow does not do:
 
@@ -90,6 +92,7 @@ Telling a key from a program-derived address costs CPU, so one tick, or one `/wa
 ## What Watch reads
 
 - Account data of the addresses chats follow, with `getMultipleAccounts` at finalized commitment: 100 accounts per call for programs, mints and wallets (bytes 0 to 82), 50 per call for Squads v4, Squads v3 and Coral multisigs and stake pools (bytes 0 to 4096).
+- When a followed multisig gets a member that no Ed25519 key signs for directly, the account at that address (bytes 0 to 4096), unless it is an address that a multisig Watch knows signs as. The same goes for a new authority once a post-quantum account program is on the reviewed list.
 - Mainnet reads go to Helius while the daily credit cap allows, and to the public RPCs (`solana-mainnet.gateway.tatum.io`, then `solana-rpc.publicnode.com`, which answers at most 10 accounts per call) without a Helius key, after the cap, or for an hour after Helius answers with a rate limit.
 - The devnet canary on Helius devnet, and the same accounts on a public devnet RPC (`rpc.magicblock.app/devnet`) to confirm a change of status and the daily line. Solana's own public RPCs refuse requests from Cloudflare Workers.
 - Telegram updates of two kinds: commands sent to the bot, and the bot's own membership in a chat. In groups, privacy mode stays on, so Watch sees commands and not the conversation.
@@ -141,7 +144,8 @@ After the update that brings it, summaries begin with the week that starts next,
 | `/unwatch <address>`, `/unwatch canary`, `/unwatch all` | Stops following |
 | `/follow` | The protocols the chat can follow, and how many addresses it follows already |
 | `/follow <protocol>` | Follows a protocol's programs and stake pools and the multisigs behind them; sent again, it moves the follow to the current list |
-| `/unfollow <protocol>` | Stops following a protocol |
+| `/follow key-tracker` | Follows the multisigs of the [key tracker](#key-tracker) |
+| `/unfollow <protocol>` | Stops following a protocol, or `key-tracker` |
 | `/list` | What the chat follows: one line for each protocol, then the addresses it watches by themselves, with key facts and the slot since which Watch has seen no change (that of the read that stored the address, or of the one that found the latest change). A list longer than one Telegram message comes in parts: `/list 2` gives the second one, and each part says whether there is another. |
 | `/list <protocol>` | The addresses followed for one protocol, with the same facts; `/list <protocol> 2` gives the second part |
 | `/weekly`, `/weekly on`, `/weekly off` | Whether the chat gets the [weekly summary](#the-weekly-summary), which is on at the start |
@@ -244,7 +248,7 @@ node watch/scripts/check-imports.mjs     # everything the Worker loads: relative
 node watch/scripts/check-text.mjs        # message templates and this README state facts without rating them
 node watch/scripts/build-protocol-use.mjs   # rewrites src/protocolUse.mjs from the census list (local files alone)
 node watch/scripts/read-pools.mjs        # rewrites data/pools.json: who manages the listed stake pools, and the multisigs behind them (read-only RPC)
-node watch/scripts/build-follow-list.mjs   # rewrites src/followList.mjs and app/src/data/follow.json from the Atlas and data/pools.json (local files alone)
+node watch/scripts/build-follow-list.mjs   # rewrites src/followList.mjs and app/src/data/follow.json from the Atlas, the key tracker and data/pools.json (local files alone)
 node watch/scripts/build-example.mjs     # rewrites app/src/data/watch-example.json, the sample messages on the site, from the templates (local files alone)
 node watch/scripts/record-fixtures.mjs   # re-records the public accounts the tests replay (read-only RPC); a name records one set: mainnet, stake-pools or devnet
 ```
@@ -266,5 +270,5 @@ The tests run the Worker against a D1 shim on `node:sqlite`, recorded public RPC
 | `src/weekly.mjs` | The weekly summary |
 | `src/messages.mjs`, `src/outbox.mjs` | Message texts, digests and sending |
 | `src/protocolUse.mjs` | How many protocols of the dated census list use each program (generated) |
-| `src/followList.mjs` | The programs, stake pools and multisigs of each protocol for `/follow` (generated) |
+| `src/followList.mjs` | The programs, stake pools and multisigs of each protocol, and the multisigs of the key tracker, for `/follow` (generated) |
 | `data/pools.json` | Who manages the listed stake pools, with the slot of the read (generated) |

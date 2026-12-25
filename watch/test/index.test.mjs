@@ -13,7 +13,7 @@ import { createWorker, REGISTER_RETRY_MS } from '../src/index.mjs';
 import { CANARY } from '../src/messages.mjs';
 import * as store from '../src/store.mjs';
 import { betaCode, webhookSecret } from '../src/telegram.mjs';
-import { mint, patch, programData, splMultisig, systemAccount } from './helpers/accounts.mjs';
+import { mint, patch, programData, splMultisig, squadsV4, systemAccount } from './helpers/accounts.mjs';
 import { createD1 } from './helpers/d1-sqlite.mjs';
 import { blockNetwork, createFakeFetch, createMeter, telegramErrors, telegramRoute } from './helpers/fake-fetch.mjs';
 import { addressOf, createCluster, loadFixture, publicnodeLimit, recordedAccounts, RPC_ERRORS, rpcRoute } from './helpers/fake-rpc.mjs';
@@ -547,19 +547,51 @@ describe('followed protocols end to end', () => {
     w.mainnet.slot += 5;
     assert.equal((await w.tick(T0 + MIN)).events, 1);
     assert.deepEqual(w.sent.map((s) => s.chat_id).sort(), [501, 502]);
-    for (const { text } of w.sent) assert.match(text, /\nYou follow this multisig through (?:program|stake pool) <code>\w+<\/code>\.\nThat address is on the lists? of /);
+    for (const { text } of w.sent) assert.match(text, /\nYou follow this multisig through (?:program|stake pool) <code>\w+<\/code>\.\nThat address is on (?:a list|\d lists) you follow\./);
 
     w.sent.length = 0;
     w.mainnet.accounts.set(programDataAddress, programData({ authority: addr('new-upgrade-key'), length: 200 }));
     w.mainnet.slot += 5;
     assert.equal((await w.tick(T0 + 2 * MIN)).events, 1);
-    const line = (chatId) => w.sent.filter((s) => s.chat_id === chatId).map((s) => s.text.split('\n').filter((l) => l.startsWith('This address is on the list')));
-    assert.deepEqual(line(501), [['This address is on the lists of 2 protocols you follow.']], 'one message');
-    assert.deepEqual(line(502), [['This address is on the list of a protocol you follow.']]);
+    const line = (chatId) => w.sent.filter((s) => s.chat_id === chatId).map((s) => s.text.split('\n').filter((l) => l.startsWith('This address is on ')));
+    assert.deepEqual(line(501), [['This address is on 2 lists you follow.']], 'one message');
+    assert.deepEqual(line(502), [['This address is on a list you follow.']]);
 
     w.sent.length = 0;
     await w.tick(T0 + 3 * MIN);
     assert.deepEqual(w.sent, []);
+  });
+
+  it('follows the key tracker: quiet at the start, then one alert for a new signer, and a notice for the admin when no Ed25519 key signs for it', async () => {
+    const w = await listed();
+    await w.send('/open');
+    const { reply, spent } = await cost(w, '/follow key-tracker', { chatId: 501 });
+    const { multisigs } = FOLLOW_LIST.tracker;
+    assert.match(reply, new RegExp(`\\nThis chat follows ${multisigs.length} of 100 addresses\\.\\n`));
+    assert.equal(spent[1], 0, 'nothing is read');
+    const t1 = await w.tick(T0);
+    assert.deepEqual([t1.events, w.sent.length, w.db.peek('SELECT COUNT(*) AS n FROM subjects WHERE fp IS NULL')[0].n], [0, 0, 0]);
+
+    const v4 = multisigs.filter((a) => FOLLOW_LIST.multisigs[a].kind === 'squads_v4');
+    const members = ['listed-member-1', 'listed-member-2', 'listed-member-3'].map((m) => ({ key: addr(m), mask: 7 }));
+    const grown = (key) => squadsV4({ createKey: addr('listed-create-key'), threshold: 2, members: [...members, { key, mask: 7 }] });
+    const strange = addr('strange-signer', 'pda');
+    w.mainnet.accounts.set(strange, null).set(v4[0], grown(strange)).set(v4[1], grown(addr('plain-signer')));
+    w.mainnet.slot += 5;
+    assert.equal((await w.tick(T0 + MIN)).events, 2);
+    const to = (chat) => w.sent.filter((s) => s.chat_id === chat).map((s) => s.text);
+    assert.equal(to(501).length, 1, 'one message for both multisigs');
+    const [odd, plain] = [v4[0], v4[1]].map((a) => to(501)[0].split('<b>Squads multisig changed</b>').find((part) => part.includes(`Multisig: <code>${a}</code>`)));
+    assert.match(odd, new RegExp(`\\nWhat signs for <code>${strange}</code> is not identified\\. No Ed25519 key signs for it directly: `));
+    assert.match(odd, /\nThis address is on a list you follow\.\n/);
+    assert.match(plain, /\nAdded: <code>\w+<\/code>, one Ed25519 key; /);
+    assert.doesNotMatch(plain, /not identified/);
+    assert.equal(to(ADMIN_CHAT).length, 1, 'an Ed25519 key needs no look');
+    assert.match(to(ADMIN_CHAT)[0], new RegExp(`^<b>A multisig got a signer to look at</b>\\nMultisig <code>${v4[0]}</code>\\nAdded: <code>${strange}</code>`));
+
+    w.sent.length = 0;
+    await w.tick(T0 + 2 * MIN);
+    assert.deepEqual(w.sent, [], 'said once');
   });
 
   it('names the listed multisig that an authority moves to, also when nothing reads it yet, and /follow sent again follows it', async () => {
