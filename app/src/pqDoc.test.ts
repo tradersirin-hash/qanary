@@ -24,9 +24,12 @@ const SEARCH = 'How published plans are searched for';
 
 describe('docs/pq-migration.md', () => {
   it('explains every field of pq.json in its field table, and no field that is not there', () => {
-    expect(FIELDS.flatMap((f) => f.names).sort()).toEqual(Object.keys(raw).sort());
+    // The table marks these two "From schema 2 on": a file of version 1 does not have them.
+    const notYet = raw.schema < 2 ? ['reviewed_programs', 'vaults'] : [];
+    expect(FIELDS.flatMap((f) => f.names).sort()).toEqual([...Object.keys(raw), ...notYet].sort());
+    for (const { names, row } of FIELDS) if (names.some((n) => notYet.includes(n))) expect(row).toContain('From schema 2 on');
     for (const { names, row } of FIELDS) {
-      if (names.includes('history')) continue;
+      if (names.includes('history') || names.some((n) => notYet.includes(n))) continue;
       for (const name of names) for (const inner of new Set(objects(raw[name as keyof typeof raw]).flatMap(Object.keys))) expect(row, `${name}.${inner}`).toContain(`\`${inner}\``);
     }
   });

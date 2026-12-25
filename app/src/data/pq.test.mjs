@@ -12,10 +12,12 @@ const text = readFileSync(new URL('./pq.json', import.meta.url), 'utf8');
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 const rest = ({ total, ...counts }) => [total, sum(counts)];
 const multisigs = ATLAS.groups.filter((g) => g.type !== 'governance');
+// A new version of the fields goes out with the next Atlas read. The read of 17 December 2026 is the last one of version 1.
+const LAST_ATLAS_OF_SCHEMA_1 = 482701144;
 
 describe('pq.json', () => {
   it('is the current version, with the last read at the end of its history', () => {
-    expect(last.schema).toBe(SCHEMA);
+    expect(last.schema).toBe(ATLAS.slot === LAST_ATLAS_OF_SCHEMA_1 ? 1 : SCHEMA);
     expect(history.at(-1)).toEqual(last);
     const order = history.map((r) => [r.read_at, r.slot]);
     for (const [i, [at, slot]] of order.entries()) {
@@ -79,7 +81,7 @@ describe('pq.json', () => {
   it('counts a post-quantum account only under a reviewed program, and a registration only under the registry', () => {
     if (PQ_ACCOUNT_PROGRAMS.length === 0) expect([last.keys.pq_account, last.multisigs.with_a_post_quantum_member, last.programs.post_quantum_signer_needed]).toEqual([0, 0, 0]);
     // Each read says which programs it counted with, so that a read with other ones is not compared as if nothing changed.
-    expect(last.reviewed_programs).toEqual(PQ_ACCOUNT_PROGRAMS.map((e) => e.program).sort());
+    if (last.schema >= 2) expect(last.reviewed_programs).toEqual(PQ_ACCOUNT_PROGRAMS.map((e) => e.program).sort());
     for (const r of history.filter((h) => h.schema >= 2 && h.reviewed_programs.length === 0)) expect([r.keys.pq_account, r.multisigs.with_a_post_quantum_member]).toEqual([0, 0]);
     expect(last.registry.program_id).toBe(REGISTRY_PROGRAM_ID);
     const { program_id: id, ...counts } = last.registry;
