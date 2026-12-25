@@ -27,6 +27,12 @@ import {
   type Summary,
 } from './badge';
 
+// The day of the read, written here and not taken from badge.ts, so a new read of the Atlas needs no change in this file.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const READ = new Date(ATLAS.read_at);
+const MONTH = MONTHS[READ.getUTCMonth()];
+const LONG_DAY = `${READ.getUTCDate()} ${MONTH} ${READ.getUTCFullYear()}`;
+const DAY = `${READ.getUTCDate()} ${MONTH === 'September' ? 'Sept' : MONTH.slice(0, 3)} ${READ.getUTCFullYear()}`;
 const all = ATLAS.protocols.map((p) => summarize(ATLAS, p.slug)!);
 const of = (slug: string) => all.find((s) => s.slug === slug)!;
 /** The words a badge draws, from its <text> elements. */
@@ -53,11 +59,11 @@ describe('what a badge says', () => {
 
   it('says a multisig by its threshold, and the date of the read', () => {
     const s = of('sanctum');
-    expect(drawn(badge('shield', 'light', s, ATLAS))).toEqual(['Qanary', 'Upgrade authority · 6 of 11', 'as of 17 Dec 2026']);
-    expect(drawn(badge('compact', 'light', s, ATLAS))).toEqual(['Qanary', 'as of 17 Dec 2026', 'Upgrade authority · 6 of 11']);
-    expect(drawn(badge('card', 'light', s, ATLAS))).toEqual(['QANARY ATLAS', 'As of 17 Dec 2026', 'Upgrade authority: 6 of 11', 'Sanctum · 4 programs · Squads v3 multisig', 'no time lock']);
+    expect(drawn(badge('shield', 'light', s, ATLAS))).toEqual(['Qanary', 'Upgrade authority · 6 of 11', `as of ${DAY}`]);
+    expect(drawn(badge('compact', 'light', s, ATLAS))).toEqual(['Qanary', `as of ${DAY}`, 'Upgrade authority · 6 of 11']);
+    expect(drawn(badge('card', 'light', s, ATLAS))).toEqual(['QANARY ATLAS', `As of ${DAY}`, 'Upgrade authority: 6 of 11', 'Sanctum · 4 programs · Squads v3 multisig', 'no time lock']);
     expect(s.sentence).toBe(
-      "Qanary Atlas, read 17 December 2026: Sanctum's 4 programs: an upgrade needs 6 of the 11 voting members of one Squads v3 multisig; no time lock.",
+      `Qanary Atlas, read ${LONG_DAY}: Sanctum's 4 programs: an upgrade needs 6 of the 11 voting members of one Squads v3 multisig; no time lock.`,
     );
   });
 
@@ -179,7 +185,7 @@ describe('freshness and old links', () => {
     for (const s of [...all, null]) {
       for (const design of DESIGNS) {
         const words = drawn(badge(design, 'light', s, ATLAS));
-        expect(words.filter((w) => w.includes('17 Dec 2026')), `${design} ${s?.slug}`).toEqual([design === 'card' ? 'As of 17 Dec 2026' : 'as of 17 Dec 2026']);
+        expect(words.filter((w) => w.includes(DAY)), `${design} ${s?.slug}`).toEqual([design === 'card' ? `As of ${DAY}` : `as of ${DAY}`]);
       }
     }
     expect(JSON.stringify(badgeFiles(ATLAS))).toBe(JSON.stringify(badgeFiles(ATLAS)));
@@ -198,7 +204,7 @@ describe('freshness and old links', () => {
     expect(retiredProtocol('never-listed', atlas.protocols)).toBeNull();
     const files = badgeFiles(atlas, { retired: LISTED.map((p) => p.slug) });
     const shield = files.find((f) => f.file === 'badge/shield/sanctum.svg')!;
-    expect(drawn(shield.svg)).toEqual(['Qanary', 'Not in the current Atlas', 'as of 17 Dec 2026']);
+    expect(drawn(shield.svg)).toEqual(['Qanary', 'Not in the current Atlas', `as of ${DAY}`]);
     expect(files.find((f) => f.file === 'badge/card/sanctum-dark.svg')).toBeDefined();
     expect(files.find((f) => f.file === `badge/shield/${MISSING}.svg`)).toBeDefined();
   });
@@ -221,7 +227,7 @@ describe('the code a project copies', () => {
     for (const design of ['shield', 'card'] as const) {
       for (const theme of THEMES) {
         for (const code of [markdownCode(s, design, theme), htmlCode(s, design, theme)]) {
-          expect(code).not.toMatch(/2026|6 of 11|17 Dec/);
+          for (const fact of [String(READ.getUTCFullYear()), DAY, '6 of 11']) expect(code).not.toContain(fact);
           expect(code).toContain('https://qanary.xyz/protocol/sanctum');
         }
       }
