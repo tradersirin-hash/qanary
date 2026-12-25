@@ -980,7 +980,7 @@ const copy = {
   keysFootNone: 'programs that nobody can upgrade',
   keysExpectTitle: 'Ed25519 is the normal case today',
   keysExpect:
-    "Every Solana wallet signs with Ed25519, so an Ed25519 key here is not a flaw. A large enough quantum computer could derive its private key; no such machine exists today. The Solana Foundation's timeline (17 December 2026) targets post-quantum signatures on mainnet in February 2027. This page is here to show when the keys start to move.",
+    "Solana wallets sign with Ed25519 today, so an Ed25519 key here is not a flaw. A large enough quantum computer could derive its private key; no such machine exists today. The Solana Foundation's timeline (17 December 2026) targets post-quantum signatures on mainnet in February 2027. This page is here to show when the keys start to move.",
   keysListTitle: 'Program by program',
   keysListSub: 'Who has to approve an upgrade, and with which kind of key. Read on {date} at slot {slot}. A program name opens a fresh scan.',
   keysFilter: 'Filter by team, program name or full address',
