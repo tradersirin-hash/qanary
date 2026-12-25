@@ -975,6 +975,15 @@ Stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>: the accoun
 Watch sent no alert and shows "not read" in /list until a read decodes again; that read is compared with the state before.
 Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 
+=== admin.newSignerSeveral
+<b>A multisig got a signer to look at</b>
+Multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>
+Added: <code>DP3BuUut6pksHCv5pMiNQGEDQrJqci8LEX7GocAb9xun</code>, which no Ed25519 key signs for directly (verified on-chain)
+Its account: none (verified on-chain). Whether a post-quantum key signs for it is not identified: docs/pq-migration.md lists what a review has to settle.
+2 more new members that no Ed25519 key signs for directly (verified on-chain)
+Read at slot 380000123 (finalized).
+Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
+
 === admin.newSigner
 <b>A multisig got a signer to look at</b>
 Multisig <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>

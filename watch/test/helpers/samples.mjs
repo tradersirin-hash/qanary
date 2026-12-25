@@ -356,7 +356,8 @@ export function renderAll() {
   out['admin.notReadAppeared'] = m.adminNotice({ code: 'not_read', subject: A.program, kind: 'program', reason: 'authority_appeared' });
   out['admin.notReadCoral'] = m.adminNotice({ code: 'not_read', subject: A.coralMultisig, kind: 'coral_multisig', reason: 'undecodable' });
   out['admin.notReadStakePool'] = m.adminNotice({ code: 'not_read', subject: A.pool, kind: 'stake_pool', reason: 'undecodable' });
-  const signer = { code: 'new_signer', subject: A.multisig, key: A.memberPda, slot: SLOT };
+  const signer = { code: 'new_signer', subject: A.multisig, key: A.memberPda, slot: SLOT, more: 0 };
+  out['admin.newSignerSeveral'] = m.adminNotice({ ...signer, more: 2, controller: { type: 'not_identified', owner: null } });
   out['admin.newSigner'] = m.adminNotice({ ...signer, controller: { type: 'not_identified', owner: A.program } });
   out['admin.newSignerNoAccount'] = m.adminNotice({ ...signer, controller: { type: 'not_identified', owner: null } });
   out['admin.newSignerPq'] = m.adminNotice({ ...signer, controller: { type: 'pq_account', program: A.program } });

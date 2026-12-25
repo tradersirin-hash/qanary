@@ -574,19 +574,21 @@ describe('followed protocols end to end', () => {
 
     const v4 = multisigs.filter((a) => FOLLOW_LIST.multisigs[a].kind === 'squads_v4');
     const members = ['listed-member-1', 'listed-member-2', 'listed-member-3'].map((m) => ({ key: addr(m), mask: 7 }));
-    const grown = (key) => squadsV4({ createKey: addr('listed-create-key'), threshold: 2, members: [...members, { key, mask: 7 }] });
+    const grown = (...keys) => squadsV4({ createKey: addr('listed-create-key'), threshold: 2, members: [...members, ...keys.map((key) => ({ key, mask: 7 }))] });
     const strange = addr('strange-signer', 'pda');
-    w.mainnet.accounts.set(strange, null).set(v4[0], grown(strange)).set(v4[1], grown(addr('plain-signer')));
+    const second = addr('second-signer', 'pda');
+    w.mainnet.accounts.set(strange, null).set(second, null).set(v4[0], grown(strange, second)).set(v4[1], grown(addr('plain-signer')));
     w.mainnet.slot += 5;
     assert.equal((await w.tick(T0 + MIN)).events, 2);
     const to = (chat) => w.sent.filter((s) => s.chat_id === chat).map((s) => s.text);
     assert.equal(to(501).length, 1, 'one message for both multisigs');
     const [odd, plain] = [v4[0], v4[1]].map((a) => to(501)[0].split('<b>Squads multisig changed</b>').find((part) => part.includes(`Multisig: <code>${a}</code>`)));
-    assert.match(odd, new RegExp(`\\nWhat signs for <code>${strange}</code> is not identified\\. No Ed25519 key signs for it directly: `));
+    assert.match(odd, new RegExp(`\\nWhat signs for <code>${strange}</code>, <code>${second}</code> is not identified\\. No Ed25519 key signs for them directly: `));
     assert.match(odd, /\nThis address is on a list you follow\.\n/);
     assert.match(plain, /\nAdded: <code>\w+<\/code>, one Ed25519 key; /);
     assert.doesNotMatch(plain, /not identified/);
-    assert.equal(to(ADMIN_CHAT).length, 1, 'an Ed25519 key needs no look');
+    assert.equal(to(ADMIN_CHAT).length, 1, 'one notice for both, and an Ed25519 key needs no look');
+    assert.match(to(ADMIN_CHAT)[0], /\n1 more new member that no Ed25519 key signs for directly /);
     assert.match(to(ADMIN_CHAT)[0], new RegExp(`^<b>A multisig got a signer to look at</b>\\nMultisig <code>${v4[0]}</code>\\nAdded: <code>${strange}</code>`));
 
     w.sent.length = 0;

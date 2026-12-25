@@ -77,8 +77,9 @@ export async function pollSubjects(subjects, chain, budget, { maxCalls = 8, keep
  * - subjectUpdates for store.commitTick (fingerprints, slots, misses, authorities, follows edges);
  * - events for watchersOf / fanOut, each about the subject it names (the watched address);
  * - notices for the admin: [{ code: 'not_read', subject, kind, reason }], once per subject and episode, and
- *   [{ code: 'new_signer', subject, key, slot, controller }], one for each added multisig member that is an account of a
- *   reviewed post-quantum account program, or that no Ed25519 key signs for and Watch cannot name;
+ *   [{ code: 'new_signer', subject, key, slot, controller, more }], one for each multisig that got members that are accounts
+ *   of a reviewed post-quantum account program, or that no Ed25519 key signs for and Watch cannot name: one of them, a
+ *   post-quantum one when there is one, and how many more there are;
  * - stats: { subjects, unknown, calls, skipped, errors, stale, changed, events, deferred, notRead }.
  * A row of a kind this code does not know (a newer version wrote it, before a rollback or while two versions overlap
  * during a deploy) is left alone: not read, not compared and not changed, and counted in stats.unknown, so the other
@@ -98,7 +99,11 @@ export async function pollTick({ subjects: due, chain, budget, db, maxCalls = 8,
     if (r.deferred) continue;
     if (r.update) subjectUpdates.push(r.update);
     events.push(...r.events);
-    for (const e of r.events) for (const a of e.added ?? []) if (NEW_SIGNER.has(a.controller?.type)) notices.push({ code: 'new_signer', subject: e.subject, key: a.key, slot: e.slot, controller: a.controller });
+    for (const e of r.events) {
+      const signers = (e.added ?? []).filter((a) => NEW_SIGNER.has(a.controller?.type));
+      const told = signers.find((a) => a.controller.type === 'pq_account') ?? signers[0];
+      if (told) notices.push({ code: 'new_signer', subject: e.subject, key: told.key, slot: e.slot, controller: told.controller, more: signers.length - 1 });
+    }
     if (r.notRead) notices.push({ code: 'not_read', subject: r.address, kind: kindOf.get(r.address), reason: r.notRead.reason });
   }
   return {

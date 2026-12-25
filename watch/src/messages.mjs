@@ -1262,8 +1262,9 @@ const NOT_READ_TITLE = Object.freeze({ undecodable: 'A read did not decode', aut
  *   WEBHOOK_URL, or other update kinds; Watch registers the webhook again);
  * - webhook_error: { at (ms), message, pending } (getWebhookInfo reported a delivery error in the last 24 h);
  * - access_request: { no, type, text } (a chat sent /request, or added its text to it);
- * - new_signer: { subject, key, slot, controller } (poll.mjs: a member that no Ed25519 key signs for joined a followed
- *   multisig, and it is an account of a reviewed post-quantum account program or nothing Watch can name).
+ * - new_signer: { subject, key, slot, controller, more } (poll.mjs: a member that no Ed25519 key signs for joined a followed
+ *   multisig, and it is an account of a reviewed post-quantum account program or nothing Watch can name; more: how many
+ *   other such members joined with it).
  */
 export function adminNotice(notice, links) {
   switch (notice.code) {
@@ -1282,8 +1283,9 @@ export function adminNotice(notice, links) {
         `Multisig ${code(notice.subject)}`,
         `Added: ${code(notice.key)}, ${pq ? pqAccountText(c) : 'which no Ed25519 key signs for directly'} ${VERIFIED}`,
         ...(pq ? [] : [`Its account: ${c.owner ? `owned by program ${code(c.owner)}` : 'none'} ${VERIFIED}. Whether a post-quantum key signs for it is ${EVIDENCE_TEXT.not_identified}: docs/pq-migration.md lists what a review has to settle.`]),
+        ...(notice.more ? [`${countText(notice.more, 'more new member', 'more new members')} that no Ed25519 key signs for directly ${VERIFIED}`] : []),
         readLine(notice.slot),
-        scanLine(notice.key, links),
+        scanLine(notice.more ? notice.subject : notice.key, links),
       ].join('\n');
     }
     case 'access_request':
