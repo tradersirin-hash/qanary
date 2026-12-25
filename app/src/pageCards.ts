@@ -77,6 +77,13 @@ const ISSUE_CARDS = weekly.issues.map(({ number, slug, period_to }): PageCard =>
 /** The other pages people are sent to. Their images carry no figure, so they outlive the next read. */
 const PLAIN_CARDS: PageCard[] = [
   {
+    path: '/keys',
+    title: 'Post-quantum key tracker · Qanary',
+    description: 'Have the keys that can change Solana programs moved to post-quantum signatures? A count read from the chain, program by program.',
+    image: 'og/keys.png',
+    words: { name: 'Qanary', figure: 'Post-quantum key tracker', line: 'Have the keys that can change Solana programs moved yet? Read from the chain', url: 'qanary.xyz/keys' },
+  },
+  {
     path: '/watch',
     title: 'Know when control changes · Qanary',
     description: 'A Telegram bot that says when a Solana program is upgraded, its authority moves or its multisig changes. Closed beta: send /request to join.',

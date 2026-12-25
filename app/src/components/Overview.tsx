@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { DEPLOYMENT, t, type Key } from '../copy';
 import { ATLAS } from '../data/atlas';
+import { TRACKER } from '../data/keys';
 import { ISSUES } from '../data/weekly';
 import { longDate } from '../lib/format';
 import { Link, PATHS } from '../lib/router';
@@ -38,10 +39,25 @@ const COUNTS: { label: Key; value: number; icon: ReactNode }[] = [
   { label: 'overviewShared', value: n.programs_used_by_several_protocols, icon: <Nodes /> },
 ];
 
-/** What the Atlas holds, under the scan form: four counts of data/atlas.json with the day they were read. */
+const tally = TRACKER.totals.multisigs;
+
+/** Under the scan form: the count of the key tracker, and what the Atlas holds, each with the day it was read. */
 export function Overview() {
   return (
     <section aria-labelledby="overview-title" className="q-wrap">
+      <Link to={PATHS.keys} className="q-panel q-tally q-tally-link">
+        <strong className="q-tally-figure">{t('keysCount', { n: tally.with_a_post_quantum_member, total: tally.total })}</strong>
+        <span className="min-w-0">
+          <span className="q-tally-line">{t('overviewKeysLine')}</span>
+          <span className="q-note">
+            {t('overviewKeysRead', { programs: TRACKER.totals.programs.total, date: longDate(TRACKER.read_at) })}
+            {tally.not_determined > 0 && ` ${t('keysUndetermined', { n: tally.not_determined })}`}
+          </span>
+        </span>
+        <span className="q-link">
+          {t('overviewKeysLink')} <ArrowRight />
+        </span>
+      </Link>
       <div className="q-summary">
         <div className="q-head">
           <h2 id="overview-title">{t('overviewTitle')}</h2>

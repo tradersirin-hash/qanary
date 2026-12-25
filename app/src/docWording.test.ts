@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
 import atlasDoc from '../../docs/atlas.md?raw';
+import keysDoc from '../../docs/keys.md?raw';
 import pqDoc from '../../docs/pq-migration.md?raw';
 import weeklyDoc from '../../docs/weekly.md?raw';
 import developersDoc from '../../docs/developers/README.md?raw';
@@ -18,6 +19,7 @@ const DOCS: [string, string][] = [
   ['README.md', readme],
   ['docs/scan.md', scanDoc],
   ['docs/atlas.md', atlasDoc],
+  ['docs/keys.md', keysDoc],
   ['docs/pq-migration.md', pqDoc],
   ['docs/weekly.md', weeklyDoc],
   ['docs/developers/README.md', developersDoc],

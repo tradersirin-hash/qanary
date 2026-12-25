@@ -67,7 +67,7 @@ A multisig can have a post-quantum member and still answer "No" to "Ed25519 keys
 | `not_determined` | A DAO or another program signs, or an address of unknown kind could decide |
 | `no_key` | Nobody can upgrade the program. There is no key to move, and the program cannot be updated later either |
 
-All reads are read-only requests to a public Solana RPC endpoint, at finalized commitment. No transaction is built or sent. The file names no program or key. It names a multisig only when it has a post-quantum member: next to a name, "no" or "not determined" would read as a judgement of its team. The script refuses to write a file that holds the address of a member, of a member one level down, or of a multisig one level down.
+All reads are read-only requests to a public Solana RPC endpoint, at finalized commitment. No transaction is built or sent. The file names no program or key. It names a multisig only when it has a post-quantum member: next to a name, "no" or "not determined" would read as a judgement of its team. The [key tracker](keys.md) does list programs by name; it gives the kind of key and not a yes or no. The script refuses to write a file that holds the address of a member, of a member one level down, or of a multisig one level down.
 
 ## Fields of `pq.json`
 

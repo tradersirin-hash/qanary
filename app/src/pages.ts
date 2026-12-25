@@ -8,6 +8,7 @@ import type { Page, Place, Route } from './lib/router';
 export const NAV: { page: Page; label: Key; more?: true }[] = [
   { page: 'home', label: 'navScan' },
   { page: 'atlas', label: 'navAtlas' },
+  { page: 'keys', label: 'navKeys' },
   { page: 'readiness', label: 'navReadiness' },
   { page: 'qday', label: 'navQday' },
   { page: 'watch', label: 'navWatch' },
@@ -24,6 +25,7 @@ export const NAV: { page: Page; label: Key; more?: true }[] = [
 export const PAGE_META: Record<Route, { heading: string; title: Key }> = {
   home: { heading: 'hero-title', title: 'pageTitleHome' },
   atlas: { heading: 'atlas-title', title: 'atlasTitle' },
+  keys: { heading: 'keys-title', title: 'keysTitle' },
   protocol: { heading: 'protocol-title', title: 'protocolTitle' },
   readiness: { heading: 'readiness-title', title: 'censusTitle' },
   how: { heading: 'how-title', title: 'navHow' },

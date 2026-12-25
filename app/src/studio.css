@@ -809,6 +809,60 @@
     font-size: 13px;
     line-height: 1.55;
   }
+  /* ---- the key tracker: one count, on its page and on the home page ---- */
+  .q-tally {
+    display: flex;
+    align-items: center;
+    gap: 14px 34px;
+  }
+  .q-tally-figure {
+    flex: none;
+    color: var(--color-canary);
+    font-size: clamp(46px, 6vw, 76px);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.055em;
+    font-variant-numeric: tabular-nums;
+  }
+  .q-tally-line {
+    display: block;
+    color: var(--color-fg);
+    font-size: clamp(17px, 1.7vw, 22px);
+    font-weight: 550;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .q-tally-link {
+    margin-bottom: 34px;
+  }
+  .q-tally-link .q-tally-figure {
+    font-size: clamp(40px, 4.6vw, 58px);
+  }
+  .q-tally-link .q-note {
+    display: block;
+    margin-top: 5px;
+  }
+  .q-tally-link .q-link {
+    flex: none;
+    margin-left: auto;
+  }
+  .q-tally-link:hover .q-link svg {
+    transform: translateX(3px);
+  }
+  .q-week li > .q-keyline {
+    display: grid;
+    grid-template-columns: 10.5rem 8.5rem;
+    gap: 12px;
+  }
+  .q-keyline b {
+    color: #c5c7cd;
+    font-weight: 400;
+  }
+  .q-keyline [data-state='post_quantum'] {
+    color: var(--color-canary);
+  }
+
   /* ---- the Watch page ---- */
   .q-watchsteps {
     display: grid;
@@ -1656,6 +1710,19 @@
     }
     .q-week {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .q-tally {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .q-tally-link .q-link {
+      margin-left: 0;
+    }
+    .q-week li > .q-keyline {
+      display: flex;
+      width: 100%;
+      flex-wrap: wrap;
+      gap: 2px 14px;
     }
     .q-change {
       flex-direction: column;

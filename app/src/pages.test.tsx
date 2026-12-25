@@ -5,6 +5,7 @@ import appSource from './App.tsx?raw';
 import { Atlas } from './components/Atlas';
 import { Developers } from './components/Developers';
 import { HowItWorks } from './components/HowItWorks';
+import { Keys } from './components/Keys';
 import { NotFound } from './components/NotFound';
 import { QdayPage } from './components/PqStatus';
 import { ProtocolPage } from './components/ProtocolPage';
@@ -20,7 +21,7 @@ import { escapeRe, textOf } from './testText';
 
 describe('pages', () => {
   it('links every page once from the header, in order', () =>
-    expect(NAV.map((n) => n.page)).toEqual(['home', 'atlas', 'readiness', 'qday', 'watch', 'weekly', 'how', 'developers', 'vault', 'bounty', 'roadmap']));
+    expect(NAV.map((n) => n.page)).toEqual(['home', 'atlas', 'keys', 'readiness', 'qday', 'watch', 'weekly', 'how', 'developers', 'vault', 'bounty', 'roadmap']));
 
   it('keeps the main pages in the header and puts the others in its More menu', () =>
     expect(NAV.filter((n) => n.more).map((n) => n.page)).toEqual(['weekly', 'how', 'developers', 'vault', 'bounty', 'roadmap']));
@@ -60,6 +61,7 @@ const SLICE = Object.fromEntries(PAGE_CALLS) as Record<string, string>;
 /** The routes App renders as one component, the component, and a line that page shows and no other page does. */
 const COMPONENT_PAGES: Partial<Record<Route, { name: string; render: () => ReactElement; marker: Key }>> = {
   atlas: { name: 'Atlas', render: () => <Atlas />, marker: 'atlasSharedTitle' },
+  keys: { name: 'Keys', render: () => <Keys />, marker: 'keysListTitle' },
   protocol: { name: 'ProtocolPage', render: () => <ProtocolPage slug="jupiter" />, marker: 'protocolUpgradesTitle' },
   readiness: { name: 'Readiness', render: () => <Readiness />, marker: 'censusHashLabel' },
   how: { name: 'HowItWorks', render: () => <HowItWorks />, marker: 'knowSub' },
@@ -103,7 +105,7 @@ describe('routes to pages', () => {
       const heading = PAGE_META[route as Route].heading;
       // Either the h1 itself, or a Section, whose h1 id is the Section id plus "-title".
       expect(SLICE[route], route).toMatch(new RegExp(`id="${heading}"|<Section\\s+id="${heading.replace(/-title$/, '')}"`));
-      expect(SLICE[route], route).not.toMatch(/<(Atlas|ProtocolPage|Weekly|PqStatus|Readiness|HowItWorks|Roadmap|QdayPage|Watch|NotFound|Developers)\b/);
+      expect(SLICE[route], route).not.toMatch(/<(Atlas|Keys|ProtocolPage|Weekly|PqStatus|Readiness|HowItWorks|Roadmap|QdayPage|Watch|NotFound|Developers)\b/);
     }
   });
 });

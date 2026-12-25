@@ -7,6 +7,7 @@ import { runnerOf } from './components/atlasFacts';
 import { shortName } from './components/atlasMap';
 import { EvmResult } from './components/EvmResult';
 import { HowItWorks } from './components/HowItWorks';
+import { Keys } from './components/Keys';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Lock, Search, ShieldCheck } from './components/icons';
 import { NotFound } from './components/NotFound';
 import { Overview } from './components/Overview';
@@ -453,6 +454,7 @@ export default function App() {
         )}
 
         {page('atlas', <Atlas />)}
+        {page('keys', <Keys />)}
 
         {page('protocol', <ProtocolPage />)}
 

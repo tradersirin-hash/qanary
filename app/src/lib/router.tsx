@@ -7,6 +7,7 @@ import { addressHash, hasAddress } from './scanLink';
 export const PATHS = {
   home: '/',
   atlas: '/atlas',
+  keys: '/keys',
   readiness: '/readiness',
   how: '/how',
   vault: '/vault',
