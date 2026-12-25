@@ -100,8 +100,13 @@ async function renderPngs(cards, save, browser = EDGE) {
     await Promise.race([gone, sleep(5000)]);
   } finally {
     child.kill();
-    // The browser can hold its profile for a moment after it has closed.
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // The browser can hold its profile for a moment after it has closed, and longer on a busy computer. The images are saved by
+    // then, so a folder that stays is no reason to stop.
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (e) {
+      console.error(`The temporary folder ${dir} could not be deleted: ${e.message}`);
+    }
   }
 }
 
