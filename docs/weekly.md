@@ -35,6 +35,8 @@ From the second issue on, an issue also has `pq`: which multisigs got or lost a 
 | `reviewed_programs` | The post-quantum account programs the later read counted with. While it is empty, the issue says that no member can count as post-quantum yet |
 | `keys_registered` | Keys in the PQ Key Registry; null while it has no program address |
 
+**The feed.** The build writes [qanary.xyz/feed.xml](https://qanary.xyz/feed.xml), an RSS 2.0 feed with one entry per issue: its counts and its news, in the words of the page. `app/src/feed.ts` makes it from `weekly.json` and `history.json`, so a new issue is in the feed as soon as it is published. An issue has a day and no time, so its entry is dated 00:00 UTC of that day.
+
 ## What it does not show
 
 - A program that was redeployed several times in a period counts once, with its last date.

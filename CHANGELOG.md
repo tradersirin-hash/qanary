@@ -44,6 +44,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - Qanary Watch says what signs for a new multisig member: an Ed25519 key, the vault or signer of another multisig that Watch knows, a post-quantum key, or not identified. A post-quantum key counts only when it is an account of a reviewed post-quantum account program, under the rule of the migration page and the key tracker, which now share it in `app/src/lib/authority/pq.mjs`. No program is on that list yet. When a member appears that no Ed25519 key signs for directly and that Watch cannot name, the admin chat gets a notice, so that a review can start.
 - `/follow key-tracker` in Watch, and a button on the key tracker page, follow every multisig of that page in one step.
 - The Roadmap page has an entry for the key tracker and a list of what is in progress, without dates.
+- Qanary Weekly has an RSS feed at `/feed.xml`: one entry per issue, with its counts, its news and their sources. The build writes it from the same data as the page, every page names it for feed readers, and the Weekly page links it.
 
 ### Changed
 

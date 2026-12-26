@@ -3,6 +3,7 @@ import { t } from '../copy';
 import { ATLAS, GROUPS, protocolsOn, type Protocol } from '../data/atlas';
 import type { Period } from '../data/history';
 import { ISSUES, type IssuePq } from '../data/weekly';
+import { FEED_PATH } from '../feed';
 import { longDate } from '../lib/format';
 import { botUrl, REPO_URL, SITE_URL, solscan, WATCH_BOT } from '../lib/links';
 import { issuePath, Link, PATHS, protocolPath, useSlug } from '../lib/router';
@@ -251,6 +252,9 @@ export function Weekly({ slug }: { slug?: string }) {
             </li>
           ))}
         </ul>
+        <p className="mt-5 text-sm">
+          <ExternalLink href={FEED_PATH}>{t('weeklyFeed')}</ExternalLink>
+        </p>
       </Part>
     </Section>
   );

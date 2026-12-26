@@ -9,6 +9,7 @@ import vercel from '../vercel.json' with { type: 'json' };
 import { t } from './copy.ts';
 import atlas from './data/atlas.json' with { type: 'json' };
 import weekly from './data/weekly.json' with { type: 'json' };
+import { feed } from './feed.ts';
 import { parsePlace, PATHS, pathOf } from './lib/router.tsx';
 import { ATLAS_IMAGE, CARD_SIZE, cardFile, cardHtml, PAGE_CARDS, SITE_PATHS } from './pageCards.ts';
 import { pageTitle } from './pages.ts';
@@ -152,6 +153,7 @@ describe('the build', () => {
     expect(headTags(index)).toMatchObject({ canonical: undefined, 'og:image': 'https://qanary.xyz/og.png' });
     expect(output.filter((o) => o.fileName.endsWith('.html')).map((o) => o.fileName).sort()).toEqual(['index.html', ...PAGE_CARDS.map(cardFile)].sort());
     for (const card of PAGE_CARDS) expect(source(cardFile(card))).toBe(cardHtml(index, card));
+    expect(source('feed.xml')).toBe(feed());
     expect([...source('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])).toEqual(SITE_PATHS.map((path) => `https://qanary.xyz${path}`));
   });
 });

@@ -402,6 +402,7 @@ const copy = {
   weeklyHowCoverage: 'The list has {protocols} protocols and {programs} programs, not all of Solana. The admin keys a program keeps in its own state are not read.',
   weeklyMethod: 'Method',
   weeklyAllTitle: 'All issues',
+  weeklyFeed: 'RSS feed',
 
   // Atlas (/atlas, data/atlas.json): facts read from the chain, with no rating; every figure and name is a slot
   atlasEyebrow: 'Atlas',

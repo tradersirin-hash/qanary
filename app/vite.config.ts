@@ -7,6 +7,7 @@ import { badgeFiles } from './src/badge/badge.ts';
 import atlas from './src/data/atlas.json' with { type: 'json' };
 import type { Atlas } from './src/data/atlas.ts';
 import { LISTED } from './src/data/listed.ts';
+import { feed, FEED_PATH } from './src/feed.ts';
 import { cardFile, cardHtml, PAGE_CARDS, sitemap } from './src/pageCards.ts';
 import vercel from './vercel.json' with { type: 'json' };
 
@@ -73,7 +74,8 @@ function rpcPolicy(env: RpcEnv): Plugin {
 }
 
 /** Writes one more HTML file for every page with a link card of its own (src/pageCards.ts): the finished index.html with
- *  that page's tags. Vercel serves it at the page's path. Also writes sitemap.xml, which lists every page. */
+ *  that page's tags. Vercel serves it at the page's path. Also writes sitemap.xml, which lists every page, and feed.xml,
+ *  the RSS feed of Qanary Weekly (src/feed.ts). */
 function pageCards(): Plugin {
   return {
     name: 'qanary-page-cards',
@@ -85,6 +87,7 @@ function pageCards(): Plugin {
       if (index?.type !== 'asset') throw new Error('The build has no index.html to make the page cards from.');
       for (const card of PAGE_CARDS) this.emitFile({ type: 'asset', fileName: cardFile(card), source: cardHtml(String(index.source), card) });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() });
+      this.emitFile({ type: 'asset', fileName: FEED_PATH.slice(1), source: feed() });
     },
   };
 }
