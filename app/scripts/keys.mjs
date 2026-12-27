@@ -81,11 +81,11 @@ const COUNTS = ['threshold', 'voters', 'members', 'time_lock_seconds'];
 
 /**
  * The content of keys.json without its history. `facts`: Map(controller account → controllerOfAccount of the account read
- * now); `accounts`, `vaults`, `systems`: of the members, as resolveMembers returns them. Rejects when a controller was not read
+ * now); `accounts`, `vaults`, `pqSigners`: of the members, as resolveMembers returns them. Rejects when a controller was not read
  * or is of another kind than the inputs say.
  */
-export async function buildKeys({ readAt, slot, programs, facts, accounts, vaults = new Map(), systems = new Map(), reviewed = PQ_ACCOUNT_PROGRAMS }) {
-  const kindOf = (address) => (systems.has(address) ? 'pq_account' : addressKind(address, accounts.get(address) ?? null, reviewed));
+export async function buildKeys({ readAt, slot, programs, facts, accounts, vaults = new Map(), pqSigners = new Map(), reviewed = PQ_ACCOUNT_PROGRAMS }) {
+  const kindOf = (address) => (pqSigners.has(address) ? 'pq_account' : addressKind(address, accounts.get(address) ?? null, reviewed));
   const controlled = new Map();
   for (const p of programs) if (p.control.group) controlled.set(p.control.group, [...(controlled.get(p.control.group) ?? []), p]);
   const pq = new Map();
@@ -175,13 +175,13 @@ async function main(argv) {
   const members = [...new Set([...facts.values()].flatMap((f) => (f.members ?? []).map((m) => m.address)))];
   log(`Reading the accounts of ${members.length} signers`);
   const signers = await readAccounts(readers, members);
-  const { vaults, systems } = await resolveMembers({ rpc, readers, addresses: members, accounts: signers.accounts, log });
+  const { vaults, pqSigners } = await resolveMembers({ rpc, readers, addresses: members, accounts: signers.accounts, log });
   const below = [...new Set([...vaults.values()].flatMap((v) => v.facts.members.map((m) => m.address)))].filter((a) => !signers.accounts.has(a));
   const belowRead = below.length > 0 ? await readAccounts(readers, below) : null;
 
   const slot = Math.min(now.slot, groups.slot, signers.slot, belowRead?.slot ?? Infinity);
   const accounts = new Map([...signers.accounts, ...(belowRead?.accounts ?? [])]);
-  const file = fileOf(await buildKeys({ readAt, slot, programs, facts, accounts, vaults, systems }), history);
+  const file = fileOf(await buildKeys({ readAt, slot, programs, facts, accounts, vaults, pqSigners }), history);
   const text = `${JSON.stringify(file, null, 1)}\n`;
   refuseSignerKeys(text, new Map([...facts, ...[...vaults].map(([address, v]) => [address, v.facts])]), new Set(programs.map((p) => p.authority)));
   writeFileSync(OUT, text);

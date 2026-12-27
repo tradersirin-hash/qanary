@@ -69,7 +69,7 @@ describe('keys.json from what was read', () => {
   });
 
   it('finds a post-quantum member, and says so for every program of its multisig', async () => {
-    const file = await build([program('A'), program('B')], [[M1, v4(M1, [ed[0], ed[1], off[30]])]], { systems: new Map([[off[30], {}]]) });
+    const file = await build([program('A'), program('B')], [[M1, v4(M1, [ed[0], ed[1], off[30]])]], { pqSigners: new Map([[off[30], {}]]) });
     expect(file.programs.map((p) => p.state)).toEqual(['post_quantum', 'post_quantum']);
     expect(file.totals.multisigs.with_a_post_quantum_member).toBe(1);
   });

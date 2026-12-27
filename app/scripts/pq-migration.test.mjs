@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { concatBytes } from '../src/lib/authority/bytes.mjs';
 import { controllerOfAccount } from '../src/lib/authority/classify.mjs';
 import { SQUADS_V3, SQUADS_V4, SYSTEM_PROGRAM } from '../src/lib/authority/constants.mjs';
+import { transactions as RECORDED } from '../src/lib/authority/fixtures/typed-transactions.json';
 import { key, KEYS, squadsV3Bytes, squadsV4Bytes } from '../src/lib/authority/fixtures/vectors.mjs';
 import { addressBytes, findProgramAddress, keyKind } from '../src/lib/authority/keys.mjs';
 import { v3AuthorityPda, v4VaultPda } from '../src/lib/authority/squads.mjs';
 import {
-  addressKind, countPq, ed25519Alone, fileOf, holdsNoData, MAX_VAULT_INDEX, memberPq, multisigPq, PQ_ACCOUNT_PROGRAMS, readRegistry, resolveMembers, SCHEMA,
-  stepAnswers, systemAddressOf, upgradeSigners, vaultCandidates, vaultOf,
+  addressKind, countPq, ed25519Alone, fileOf, historyOf, holdsNoData, MAX_VAULT_INDEX, memberPq, multisigPq, PQ_ACCOUNT_PROGRAMS, readRegistry, resolveMembers, SCHEMA,
+  stepAnswers, systemAddressOf, upgradeSigners, vaultOf,
 } from './pq-migration.mjs';
 
-// Multisigs built from the documented layouts, and an invented post-quantum account program. No network.
+// Multisigs built from the documented layouts, an invented post-quantum account program, and transactions recorded on Edgenet
+// that native post-quantum keys signed. No network.
 const numbers = Array.from({ length: 255 }, (_, i) => key(i + 1));
 const ed = numbers.filter((a) => keyKind(a) === 'single_key');
 const off = numbers.filter((a) => keyKind(a) === 'pda');
@@ -187,7 +189,7 @@ describe('countPq', () => {
     const counts = countPq(input({
       atlas: { ...input().atlas, groups: [group('A', withSecond), group('B', b)] },
       facts: new Map([['A', withSecond], ['B', b]]),
-      systems: new Map([[VAULT, { account: PQ_A, program: PROGRAM }]]),
+      pqSigners: new Map([[VAULT, { account: PQ_A, program: PROGRAM }]]),
     }));
     expect(counts.keys).toEqual({ total: 5, ed25519_key: 2, pq_account: 3, other_address: 0 });
     expect(counts.multisigs).toMatchObject({ with_a_post_quantum_member: 2, post_quantum_member_not_determined: 0, with_a_post_quantum_member_addresses: ['A', 'B'] });
@@ -302,14 +304,20 @@ function fakeRpc(pages, txs) {
         const { before } = params[1];
         return pages[before ? pages.findIndex((p) => p.at(-1).signature === before) + 1 : 0] ?? [];
       }
-      if (method === 'getTransaction') return txs[params[0]] ?? null;
+      if (method === 'getTransaction') return txs[params[0]]?.[params[1].encoding] ?? txs[params[0]] ?? null;
       throw new Error(`no ${method}`);
     },
   };
 }
 const tx = (keys, programs, loadedAddresses = undefined) => ({ transaction: { message: { accountKeys: keys, instructions: programs.map((i) => ({ programIdIndex: i })) } }, meta: { loadedAddresses } });
 
-describe('vaultCandidates', () => {
+/** A transaction recorded on Edgenet, as getTransaction gives it in both encodings; `keys` and `required`: what the JSON says. */
+const native = ({ base64, signers }, { keys = [...signers, SYSTEM_PROGRAM], required = signers.length } = {}) => ({
+  json: { version: 2, transaction: { message: { accountKeys: keys, header: { numRequiredSignatures: required }, instructions: [] } }, meta: {} },
+  base64: { version: 2, transaction: [base64, 'base64'], meta: {} },
+});
+
+describe('historyOf', () => {
   const X = off[5];
 
   it('takes every account of the oldest and newest transactions that did not fail, wherever Squads ran in them', async () => {
@@ -322,7 +330,8 @@ describe('vaultCandidates', () => {
       old2: tx([ed[2], key(235), X, key(238)], [1]),
       old1: tx([ed[3], SQUADS_V3], [1], { writable: [key(241)], readonly: [] }),
     });
-    const found = await vaultCandidates(rpc, X, { ends: 2 });
+    const { typed, candidates: found } = await historyOf(rpc, X, { ends: 2 });
+    expect(typed).toBeNull();
     // The two newest that did not fail are new1 and mid1; mid2 is between the ends, and new2 failed.
     expect(found.sort()).toEqual([ed[0], SQUADS_V4, key(240), ed[1], key(239), ed[2], key(235), key(238), ed[3], SQUADS_V3, key(241)].sort());
     const read = rpc.calls.filter(([m]) => m === 'getTransaction').map(([, [s]]) => s);
@@ -332,12 +341,36 @@ describe('vaultCandidates', () => {
   it('reads further pages up to its limit, and nothing for an address without history', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => ({ signature: `a${i}` }));
     const rpc = fakeRpc([full, [{ signature: 'b0' }]], {});
-    await vaultCandidates(rpc, X, { pages: 3 });
+    await historyOf(rpc, X, { pages: 3 });
     expect(rpc.calls.filter(([m]) => m === 'getSignaturesForAddress').map(([, [, o]]) => o.before ?? null)).toEqual([null, 'a999']);
     const one = fakeRpc([full, [{ signature: 'b0' }]], {});
-    await vaultCandidates(one, X, { pages: 1 });
+    await historyOf(one, X, { pages: 1 });
     expect(one.calls.filter(([m]) => m === 'getSignaturesForAddress')).toHaveLength(1);
-    expect(await vaultCandidates(fakeRpc([], {}), X)).toEqual([]);
+    expect(await historyOf(fakeRpc([], {}), X)).toEqual({ typed: null, candidates: [] });
+  });
+
+  it('finds the native post-quantum key that signed as the address, first or second signer, and stops there', async () => {
+    for (const recorded of RECORDED)
+      for (const address of recorded.signers) {
+        const rpc = fakeRpc([[{ signature: 's' }, { signature: 'older' }]], { s: native(recorded), older: tx([ed[0], address], [1]) });
+        expect(await historyOf(rpc, address)).toEqual({ typed: { scheme: 1, name: 'ML-DSA-44' }, candidates: [] });
+        const asked = rpc.calls.filter(([m]) => m === 'getTransaction').map(([, [s, o]]) => [s, o.encoding, o.maxSupportedTransactionVersion]);
+        expect(asked.slice(-2)).toEqual([['s', 'json', 2], ['s', 'base64', 2]]);
+      }
+  });
+
+  it('calls no address a native key for being named in such a transaction, whatever the JSON says', async () => {
+    const [recorded] = RECORDED;
+    // Named, but not among the signers: the bytes are not even asked for.
+    const named = fakeRpc([[{ signature: 's' }]], { s: native(recorded, { keys: [...recorded.signers, X] }) });
+    expect(await historyOf(named, X)).toEqual({ typed: null, candidates: recorded.signers });
+    expect(named.calls.filter(([m]) => m === 'getTransaction')).toHaveLength(1);
+    // The JSON says it signed, and the bytes do not.
+    const wrong = fakeRpc([[{ signature: 's' }]], { s: native(recorded, { keys: [X, ...recorded.signers], required: 1 }) });
+    expect(await historyOf(wrong, X)).toEqual({ typed: null, candidates: recorded.signers });
+    // It signed only a transaction that failed.
+    const failed = fakeRpc([[{ signature: 's', err: 'x' }]], { s: native(recorded) });
+    expect(await historyOf(failed, recorded.signers[0])).toEqual({ typed: null, candidates: [] });
   });
 });
 
@@ -350,10 +383,10 @@ describe('resolveMembers', () => {
     const store = new Map([[MS, { owner: SQUADS_V4, bytes: squadsV4Bytes({ threshold: 1, members: [{ key: ed[4], mask: ALL }] }) }]]);
     const rpc = fakeRpc([[{ signature: 's' }]], { s: tx([ed[9], SQUADS_V4, MS], [1]) });
     const accounts = new Map([[ed[0], null], [vault, null], [PQ_A, pqAccount()]]);
-    const { vaults, systems } = await resolveMembers({ rpc, readers: readersOf(store), addresses: [ed[0], vault, PQ_A], accounts, reviewed: [] });
+    const { vaults, pqSigners } = await resolveMembers({ rpc, readers: readersOf(store), addresses: [ed[0], vault, PQ_A], accounts, reviewed: [] });
     expect([...vaults.keys()]).toEqual([vault]);
     expect(vaults.get(vault)).toMatchObject({ multisig: MS, index: 0 });
-    expect(systems.size).toBe(0);
+    expect(pqSigners.size).toBe(0);
     expect(rpc.calls.filter(([m]) => m === 'getSignaturesForAddress').map(([, [a]]) => a)).toEqual([vault]);
   });
 
@@ -363,11 +396,28 @@ describe('resolveMembers', () => {
     const rpc = fakeRpc([[{ signature: 's' }]], { s: tx([ed[9], PROGRAM, PQ_A, SQUADS_V4], [1]) });
     const accounts = new Map([[second.address, null], [lonely, null]]);
     const read = { readers: readersOf(new Map([[PQ_A, second.account]])), addresses: [second.address, lonely], accounts };
-    const { vaults, systems } = await resolveMembers({ rpc, ...read, reviewed: REVIEWED_SYSTEM });
-    expect([...systems]).toEqual([[second.address, { account: PQ_A, program: PROGRAM }]]);
+    const { vaults, pqSigners } = await resolveMembers({ rpc, ...read, reviewed: REVIEWED_SYSTEM });
+    expect([...pqSigners]).toEqual([[second.address, { account: PQ_A, program: PROGRAM }]]);
     expect(vaults.size).toBe(0);
     // Unreviewed, the same account proves nothing.
-    expect((await resolveMembers({ rpc: fakeRpc([[{ signature: 's' }]], { s: tx([ed[9], PROGRAM, PQ_A], [1]) }), ...read, reviewed: [] })).systems.size).toBe(0);
+    expect((await resolveMembers({ rpc: fakeRpc([[{ signature: 's' }]], { s: tx([ed[9], PROGRAM, PQ_A], [1]) }), ...read, reviewed: [] })).pqSigners.size).toBe(0);
+  });
+});
+
+describe('a native post-quantum key as a member', () => {
+  const [{ signers: [NATIVE] }] = RECORDED;
+  const facts = { type: 'squads_v4', threshold: 1, members: [ed[0], NATIVE].map((address) => ({ address, propose: true, vote: true, execute: true })), configAuthority: null };
+  const readers = { readMany: async (addresses) => ({ slot: 1, accounts: addresses.map(() => null) }) };
+  const resolve = (txs) => resolveMembers({ rpc: fakeRpc([[{ signature: 's' }]], txs), readers, addresses: [ed[0], NATIVE], accounts: new Map([[ed[0], null], [NATIVE, null]]) });
+  const answer = ({ pqSigners, vaults }) => multisigPq(facts, (a) => (pqSigners.has(a) ? 'pq_account' : addressKind(a, null)), vaults);
+
+  it('gives its multisig a post-quantum member once it has signed, with no program reviewed, and is not determined before', async () => {
+    const signed = await resolve({ s: native(RECORDED[0]) });
+    expect([...signed.pqSigners]).toEqual([[NATIVE, { scheme: 1, name: 'ML-DSA-44' }]]);
+    expect(answer(signed)).toBe('yes');
+    const funded = await resolve({ s: tx([ed[3], NATIVE, SYSTEM_PROGRAM], [2]) });
+    expect(funded.pqSigners.size).toBe(0);
+    expect(answer(funded)).toBe('not_determined');
   });
 });
 

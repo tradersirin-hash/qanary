@@ -1,5 +1,6 @@
 // Which accounts count as post-quantum: the rule that the site's counts (app/scripts/pq-migration.mjs) and Qanary Watch
-// share, so that both always give the same answer about an address. docs/pq-migration.md explains it.
+// share, so that both always give the same answer about an address. docs/pq-migration.md explains it. A native post-quantum key
+// has no such account: the site finds it in a transaction it signed (typedSigner.mjs), and Watch calls it not identified.
 
 import { isBytes } from './bytes.mjs';
 import { addrAt } from './keys.mjs';

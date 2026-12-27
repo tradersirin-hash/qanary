@@ -45,6 +45,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - `/follow key-tracker` in Watch, and a button on the key tracker page, follow every multisig of that page in one step.
 - The Roadmap page has an entry for the key tracker and a list of what is in progress, without dates.
 - Qanary Weekly has an RSS feed at `/feed.xml`: one entry per issue, with its counts, its news and their sources. The build writes it from the same data as the page, every page names it for feed readers, and the Weekly page links it.
+- The key tracker and the migration page recognise a native post-quantum key, as SIMD-0759 proposes it, among the members of a multisig once it has signed a transaction: its address has to derive from the public key in that transaction. Mainnet takes no such key yet. The rule was tried on Edgenet, the public test cluster, and transactions recorded there are in the tests.
 
 ### Changed
 
@@ -77,6 +78,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - An address that a chat watched before its account existed is followed as a program, a mint, a multisig or a stake pool once another chat sends `/watch` for it or a chat follows a protocol that has it. Before, it stayed a plain account, and its upgrades and authority changes were not reported. (e8724bc)
 - A `/watch` that a `/stop` of the chat overtakes adds nothing. Before, the watch stayed after everything else about the chat was deleted. (e8724bc)
 - The Watch tick that upgrades the database schema no longer holds waiting messages back for two more minutes: the next tick sends them. (5bb5ba8)
+- The script that reads the keys of the migration page no longer stops at a transaction of a version newer than 0 in the history of a multisig member.
 
 ## [1.1.0] - 2026-12-12
 

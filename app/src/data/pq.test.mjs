@@ -78,7 +78,9 @@ describe('pq.json', () => {
     for (const { steps } of history) expect(steps.ed25519_keys_removed.yes).toBe(0);
   });
 
-  it('counts a post-quantum account only under a reviewed program, and a registration only under the registry', () => {
+  // No program is reviewed and mainnet takes no native post-quantum key yet. When a read finds the first one, this fails: look
+  // at it by hand, then drop the lines that expect 0.
+  it('counts no post-quantum signer yet, and a registration only under the registry', () => {
     if (PQ_ACCOUNT_PROGRAMS.length === 0) expect([last.keys.pq_account, last.multisigs.with_a_post_quantum_member, last.programs.post_quantum_signer_needed]).toEqual([0, 0, 0]);
     // Each read says which programs it counted with, so that a read with other ones is not compared as if nothing changed.
     if (last.schema >= 2) expect(last.reviewed_programs).toEqual(PQ_ACCOUNT_PROGRAMS.map((e) => e.program).sort());

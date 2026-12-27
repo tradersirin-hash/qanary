@@ -5,8 +5,9 @@
 // The one input is src/data/atlas.json: the programs, their kind of control, and the multisigs behind them. The page and
 // the Atlas therefore always describe the same list. The upgrade authorities are those the Atlas read, at `atlas_slot`.
 // The script reads each multisig and governance account again (finalized, public RPC, read-only), then the account at the
-// address of every member, and writes src/data/pq.json. A member off the curve that holds no data may be the vault of another
-// multisig: its own history gives candidates, a derivation decides, and that multisig's members are read one level down.
+// address of every member, and writes src/data/pq.json. A member off the curve that holds no data may be a native post-quantum
+// key or the vault of another multisig: its own history shows the key or gives candidates, a derivation decides, and the
+// members of that multisig are read one level down.
 // The file holds counts. It names no program or key, and a multisig only when it has a post-quantum member.
 // Each run adds its counts to `history` in the same file.
 //
@@ -18,13 +19,14 @@
 // docs/pq-migration.md gives the rule behind each count and what it does not prove.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isBytes } from '../src/lib/authority/bytes.mjs';
+import { base64ToBytes, isBytes } from '../src/lib/authority/bytes.mjs';
 import { controllerOfAccount, memberKeysToAct } from '../src/lib/authority/classify.mjs';
 import { SYSTEM_PROGRAM } from '../src/lib/authority/constants.mjs';
 import { addressBytes, createProgramAddress, keyKind } from '../src/lib/authority/keys.mjs';
 import { isPqAccount, PQ_ACCOUNT_PROGRAMS } from '../src/lib/authority/pq.mjs';
 import { createReaders, createRpc } from '../src/lib/authority/rpc.mjs';
 import { v3AuthorityPda, v4VaultPda } from '../src/lib/authority/squads.mjs';
+import { TYPED_TX_VERSION, typedSignerOf } from '../src/lib/authority/typedSigner.mjs';
 import { confirmControllers, countsOf, MAINNET_BETA, readAccounts, refuseSignerKeys } from './atlas.mjs';
 import { REGISTRY_PROGRAM_ID, registrationAddress, registrationOf } from './pq-registry.mjs';
 
@@ -34,7 +36,8 @@ const OUT = new URL('../src/data/pq.json', import.meta.url);
 /** The version of the file's fields and rules. Raise it when a count starts to mean something else. Each read in `history`
  *  keeps the version it was made with. Version 2 follows a member that is the vault of another multisig one level down,
  *  counts the second address of a reviewed post-quantum account as one, counts the multisigs whose answer is not determined,
- *  names the multisigs that have a post-quantum member, and lists the reviewed programs it counted with. */
+ *  names the multisigs that have a post-quantum member, and lists the reviewed programs it counted with. Counting native
+ *  post-quantum keys did not raise it: mainnet took no such signer when the reads before it were made. */
 export const SCHEMA = 2;
 
 /** The highest vault index of a Squads multisig that is tried when a member may be one of its vaults. The Squads app uses 0. */
@@ -62,7 +65,8 @@ const tally = (names, values) => Object.fromEntries(names.map((name) => [name, v
 /**
  * What can sign for an address:
  * - 'ed25519_key': it is on the Ed25519 curve, so its private key signs, whatever its account holds;
- * - 'pq_account': it is off the curve and an account of a reviewed post-quantum account program;
+ * - 'pq_account': it is off the curve and an account of a reviewed post-quantum account program. resolveMembers finds the
+ *   other post-quantum signers, whose own account does not show it, and they count as this kind too;
  * - 'other_address': anything else, such as a vault, an address without an account, or an address no key can sign for. It
  *   never counts as post-quantum.
  */
@@ -176,10 +180,10 @@ export async function vaultOf(address, accounts, maxIndex = MAX_VAULT_INDEX) {
 /**
  * The counts of one read. `facts`: Map(multisig or governance account → controllerOfAccount of the account read now);
  * `accounts`: Map(address → the account at each member and config authority, or null), the members of `vaults` included;
- * `registry`: from readRegistry; `vaults` and `systems`: from resolveMembers. A member in `systems` counts as a post-quantum
+ * `registry`: from readRegistry; `vaults` and `pqSigners`: from resolveMembers. A member in `pqSigners` counts as a post-quantum
  * account. Throws when the accounts and the Atlas disagree.
  */
-export function countPq({ atlas, facts, accounts, registry, reviewed = PQ_ACCOUNT_PROGRAMS, vaults = new Map(), systems = new Map() }) {
+export function countPq({ atlas, facts, accounts, registry, reviewed = PQ_ACCOUNT_PROGRAMS, vaults = new Map(), pqSigners = new Map() }) {
   const changed = (what) => fail(`${what} since the Atlas was read: build the Atlas again`);
   for (const group of atlas.groups) {
     const read = facts.get(group.address) ?? fail(`${group.address} was not read`);
@@ -193,7 +197,7 @@ export function countPq({ atlas, facts, accounts, registry, reviewed = PQ_ACCOUN
 
   const kindOf = (address) => {
     if (!accounts.has(address)) fail('the account of a signer was not read');
-    return systems.has(address) ? 'pq_account' : addressKind(address, accounts.get(address), reviewed);
+    return pqSigners.has(address) ? 'pq_account' : addressKind(address, accounts.get(address), reviewed);
   };
   const rows = atlas.programs.map(({ control }) => [control, control.group ? facts.get(control.group) : null, kindOf]);
   const answers = rows.map((row) => stepAnswers(...row));
@@ -248,12 +252,14 @@ export async function readRegistry(readers, keys, programId = REGISTRY_PROGRAM_I
 export const holdsNoData = (account) => account === null || (account?.owner === SYSTEM_PROGRAM && isBytes(account.bytes) && account.bytes.length === 0);
 
 /**
- * Accounts an address may derive from, from its own history: every account of its `ends` oldest and `ends` newest
- * transactions that did not fail. The oldest are reached only within `pages` pages of 1000 signatures. These are candidates:
- * vaultOf and systemAddressOf decide. A Squads instruction can come from another program (a vault approving for its
- * multisig, or a post-quantum account program signing for its account), so no transaction is left out for where it ran.
+ * What an address's own history shows, from its `ends` oldest and `ends` newest transactions that did not fail. The oldest are
+ * reached only within `pages` pages of 1000 signatures.
+ * - `typed`: the native post-quantum key that signed one of them as this address (typedSignerOf), or null;
+ * - `candidates`: every account in them, which the address may derive from: vaultOf and systemAddressOf decide. Empty with a
+ *   `typed`, which answers it. A Squads instruction can come from another program (a vault approving for its multisig, or a
+ *   post-quantum account program signing for its account), so no transaction is left out for where it ran.
  */
-export async function vaultCandidates(rpc, address, { pages = 3, ends = 5 } = {}) {
+export async function historyOf(rpc, address, { pages = 3, ends = 5 } = {}) {
   const signatures = [];
   let before = null;
   for (let page = 0; page < pages; page++) {
@@ -266,38 +272,49 @@ export async function vaultCandidates(rpc, address, { pages = 3, ends = 5 } = {}
   const ok = signatures.filter((s) => s && !s.err && typeof s.signature === 'string');
   const picked = [...new Set([...ok.slice(-ends), ...ok.slice(0, ends)].map((s) => s.signature))];
   const found = new Set();
+  const read = (signature, encoding) => rpc.call('getTransaction', [signature, { encoding, maxSupportedTransactionVersion: TYPED_TX_VERSION, commitment: 'finalized' }]);
   for (const signature of picked) {
-    const tx = await rpc.call('getTransaction', [signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'finalized' }]);
+    const tx = await read(signature, 'json');
     const message = tx?.transaction?.message;
     if (!message || !Array.isArray(message.accountKeys)) continue;
+    if (tx.version === TYPED_TX_VERSION && message.accountKeys.slice(0, message.header?.numRequiredSignatures).includes(address)) {
+      const typed = await typedSignerOf(address, base64ToBytes((await read(signature, 'base64')).transaction[0]));
+      if (typed) return { typed, candidates: [] };
+    }
     const loaded = tx.meta?.loadedAddresses ?? {};
     for (const k of [...message.accountKeys, ...(loaded.writable ?? []), ...(loaded.readonly ?? [])]) if (k !== address) found.add(k);
   }
-  return [...found];
+  return { typed: null, candidates: [...found] };
 }
 
 /**
- * What signs for the members among `addresses` that are off the curve and hold no data: `systems`, Map(address →
- * systemAddressOf it) for the second address of a reviewed post-quantum account; `vaults`, Map(address → vaultOf it) for the
- * vault of another multisig. A member in neither stays an address of unknown kind.
+ * What signs for the members among `addresses` that are off the curve and hold no data: `pqSigners`, Map(address →
+ * typedSignerOf it) for a native post-quantum key and Map(address → systemAddressOf it) for the second address of a reviewed
+ * post-quantum account; `vaults`, Map(address → vaultOf it) for the vault of another multisig. A member in neither stays an
+ * address of unknown kind.
  */
 export async function resolveMembers({ rpc, readers, addresses, accounts, reviewed = PQ_ACCOUNT_PROGRAMS, log = () => {} }) {
   const vaults = new Map();
-  const systems = new Map();
+  const pqSigners = new Map();
   for (const address of addresses) {
     const account = accounts.get(address) ?? null;
     if (keyKind(address) !== 'pda' || addressKind(address, account, reviewed) !== 'other_address' || !holdsNoData(account)) continue;
-    const candidates = await vaultCandidates(rpc, address);
+    const { typed, candidates } = await historyOf(rpc, address);
+    if (typed) {
+      pqSigners.set(address, typed);
+      log(`A member is a native post-quantum key (${typed.name})`);
+      continue;
+    }
     const read = candidates.length === 0 ? new Map() : (await readAccounts(readers, candidates)).accounts;
     const system = await systemAddressOf(address, read, reviewed);
     const vault = system ? null : await vaultOf(address, read);
-    if (system) systems.set(address, system);
+    if (system) pqSigners.set(address, system);
     if (vault) vaults.set(address, vault);
     log(system ? 'A member is the second address of a reviewed post-quantum account'
       : vault ? `A member is vault ${vault.index} of a ${vault.facts.type} multisig with ${vault.facts.members.length} members`
         : 'A member off the curve is nothing this read can show');
   }
-  return { vaults, systems };
+  return { vaults, pqSigners };
 }
 
 async function main() {
@@ -319,12 +336,12 @@ async function main() {
   const signers = await readAccounts(readers, [...new Set([...members, ...configs])]);
 
   log('Looking for members that are the vault of another multisig');
-  const { vaults, systems } = await resolveMembers({ rpc, readers, addresses: members, accounts: signers.accounts, log });
+  const { vaults, pqSigners } = await resolveMembers({ rpc, readers, addresses: members, accounts: signers.accounts, log });
   const below = [...new Set([...vaults.values()].flatMap((v) => v.facts.members.map((m) => m.address)))].filter((a) => !signers.accounts.has(a));
   const belowRead = below.length > 0 ? await readAccounts(readers, below) : null;
   const accounts = new Map([...signers.accounts, ...(belowRead?.accounts ?? [])]);
 
-  const counts = countPq({ atlas, facts, accounts, vaults, systems, registry: await readRegistry(readers, members) });
+  const counts = countPq({ atlas, facts, accounts, vaults, pqSigners, registry: await readRegistry(readers, members) });
   const file = fileOf({ readAt, slots: [groups.slot, signers.slot, ...(belowRead ? [belowRead.slot] : [])], atlasSlot: atlas.slot, counts, history });
   const text = `${JSON.stringify(file, null, 1)}\n`;
   refuseSignerKeys(text, new Map([...facts, ...[...vaults].map(([address, v]) => [address, v.facts])]), new Set());

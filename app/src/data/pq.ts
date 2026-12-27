@@ -6,8 +6,8 @@ import raw from './pq.json';
 // post-quantum member.
 // pq.test.mjs checks that the totals add up and agree with atlas.json.
 
-/** An address on the Ed25519 curve; an account of a reviewed post-quantum account program; or anything else, which never
- *  counts as post-quantum. */
+/** An address on the Ed25519 curve; a post-quantum signer, which is a native key or an account of a reviewed post-quantum
+ *  account program; or anything else, which never counts as post-quantum. */
 type ByKind = { ed25519_key: number; pq_account: number; other_address: number };
 
 /** How many of the programs have each answer to one step. They add up to all of them. */
@@ -22,14 +22,14 @@ export type PqRead = {
   slot: number;
   /** The slot of the Atlas read, which the programs and their upgrade authorities come from. */
   atlas_slot: number;
-  /** The post-quantum account programs that were reviewed when the read was made. Empty: none was, so no member could count
-   *  as post-quantum. From schema 2 on; the list was empty before. */
+  /** The post-quantum account programs that were reviewed when the read was made. Empty: none was, so only a native
+   *  post-quantum key could count. From schema 2 on; the list was empty before. */
   reviewed_programs?: string[];
   /** The distinct members of the multisigs, with or without the permission to vote. */
   keys: { total: number } & ByKind;
   multisigs: {
     total: number;
-    /** A member is a reviewed post-quantum account, or the vault of a multisig with such a member, one level down. */
+    /** A member is a post-quantum signer, or the vault of a multisig with such a member, one level down. */
     with_a_post_quantum_member: number;
     /** No member is post-quantum, and one is an address of unknown kind. From schema 2 on. */
     post_quantum_member_not_determined?: number;

@@ -15,14 +15,14 @@ Ed25519 is what Solana signs with today, so an Ed25519 key behind a program is t
 
 | `state` | On the page | Rule |
 |---|---|---|
-| `post_quantum` | Post-quantum key | A member of its multisig is an account of a reviewed post-quantum account program, or the vault of a multisig with such a member, one level down |
+| `post_quantum` | Post-quantum key | A member of its multisig is a native post-quantum key or an account of a reviewed post-quantum account program, or the vault of a multisig with such a member, one level down |
 | `ed25519` | Ed25519 key, or Ed25519 keys | One Ed25519 key can upgrade it, or a multisig whose members all are Ed25519 keys |
 | `not_determined` | Not determined | A DAO or another program signs, or a member of the multisig is an address of unknown kind |
 | `no_key` | No key | Nobody can upgrade it |
 
 "Not determined" is about the read and not about the team: the keys behind a DAO or another program are not visible in the account that signs.
 
-The rules for a member are those of the migration page. [docs/pq-migration.md](pq-migration.md) explains them, with the conditions under which a post-quantum account program goes on the reviewed list. While that list is empty, no member can count as post-quantum, and a multisig with such a member shows as not determined.
+The rules for a member are those of the migration page. [docs/pq-migration.md](pq-migration.md) explains them, with the conditions under which a post-quantum account program goes on the reviewed list. While that list is empty, a multisig with a member that signs through such a program shows as not determined. A native key needs no review, but it can be seen only once it has signed a transaction.
 
 ## The count
 

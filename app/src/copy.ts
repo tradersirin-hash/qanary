@@ -389,7 +389,7 @@ const copy = {
   weeklyPqNoChange: 'No multisig got or lost a post-quantum member in this period.',
   weeklyPqNoneYet: 'No multisig has a post-quantum member in this read.',
   weeklyPqMethod: 'The method changed since the earlier read, so a difference between the two reads is not shown as a change on the chain.',
-  weeklyPqReviewedNone: 'No post-quantum account program has been reviewed yet. Until one is, no member can count as post-quantum: a multisig with such a member shows as not determined at best.',
+  weeklyPqReviewedNone: 'No post-quantum account program has been reviewed yet. Until one is, a multisig with a member that signs through such a program shows as not determined at best.',
   weeklyPqReviewed: 'Counted with {n} reviewed post-quantum account programs.',
   weeklyPqHow: 'How post-quantum members are read',
   weeklyQuantumTitle: 'Quantum migration news',
