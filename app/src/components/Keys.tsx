@@ -61,6 +61,7 @@ function Counter() {
       </p>
       <div className="min-w-0">
         <p className="q-tally-line">{t('keysCountLine')}</p>
+        {(now?.pq ?? M.with_a_post_quantum_member) === 0 && <p className="mt-3 text-[15px] leading-6">{t('keysZero')}</p>}
         <p role="status" className="mt-3 text-[13px] leading-6 text-fg-muted">
           {reading && t('keysReading', { date: DATE })}
           {live === 'failed' && t('keysReadFailed', { date: DATE, slot: SLOT })}

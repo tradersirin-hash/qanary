@@ -22,7 +22,7 @@ const { programs: P, multisigs: M, keys: K } = TRACKER.totals;
 
 describe('the key tracker page', () => {
   it('opens with the count of the file, its date, and that it is being read again', () => {
-    expect(TEXT).toContain(`${M.with_a_post_quantum_member} of ${M.total}${t('keysCountLine')}${t('keysReading', { date: longDate(TRACKER.read_at) })}`);
+    expect(TEXT).toContain(`${M.with_a_post_quantum_member} of ${M.total}${t('keysCountLine')}${M.with_a_post_quantum_member === 0 ? t('keysZero') : ''}${t('keysReading', { date: longDate(TRACKER.read_at) })}`);
     expect(TEXT).not.toMatch(/\{\w+\}|undefined|NaN/);
   });
 

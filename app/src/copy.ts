@@ -966,6 +966,7 @@ const copy = {
     'Every Solana program with an upgrade key can be changed by whoever holds that key. This page follows {programs} programs that much of Solana builds on and shows whether a post-quantum key is among those that approve a change.',
   keysCount: '{n} of {total}',
   keysCountLine: 'multisigs that control these programs have a post-quantum key',
+  keysZero: 'Zero is expected today: Solana targets post-quantum signatures on mainnet in February 2027.',
   keysReading: 'Reading the multisigs from the chain now. Until then, the count of {date}.',
   keysReadNow: 'Read from the chain at {time}, slot {slot}.',
   keysReadFailed: 'The chain could not be read just now. This is the count of {date}, slot {slot}.',
