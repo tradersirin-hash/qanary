@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "read_at": "2026-12-25T21:49:24.936Z",
- "slot": 485952872,
+ "read_at": "2026-12-28T14:13:34.470Z",
+ "slot": 487025363,
  "reviewed_programs": [],
  "totals": {
   "programs": {
@@ -2485,6 +2485,31 @@
    "schema": 1,
    "read_at": "2026-12-25T21:49:24.936Z",
    "slot": 485952872,
+   "totals": {
+    "programs": {
+     "total": 166,
+     "post_quantum": 0,
+     "ed25519": 133,
+     "not_determined": 22,
+     "no_key": 11
+    },
+    "multisigs": {
+     "total": 57,
+     "with_a_post_quantum_member": 0,
+     "not_determined": 1
+    },
+    "keys": {
+     "total": 327,
+     "ed25519_key": 325,
+     "pq_account": 0,
+     "other_address": 2
+    }
+   }
+  },
+  {
+   "schema": 1,
+   "read_at": "2026-12-28T14:13:34.470Z",
+   "slot": 487025363,
    "totals": {
     "programs": {
      "total": 166,

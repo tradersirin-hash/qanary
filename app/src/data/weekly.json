@@ -2,6 +2,53 @@
  "schema": 1,
  "issues": [
   {
+   "number": 2,
+   "slug": "2026-12-28",
+   "period_to": "2026-12-28T13:18:50.683Z",
+   "news": [
+    {
+     "date": "2026-12-24",
+     "text": "The Solana Foundation reported experimental releases of Web3.js and Solana Kit that let developers sign v2 transactions, the format that accepts ML-DSA-44 signatures.",
+     "url": "https://solana.com/news/solana-changelog-december-24-2026"
+    },
+    {
+     "date": "2026-12-23",
+     "text": "SIMD-0791, a draft, proposes raising the size limit of v1 and v2 transactions from 8,192 to 12,288 bytes. One ML-DSA-44 signature with its public key takes 3,734 bytes.",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/791"
+    },
+    {
+     "date": "2026-12-23",
+     "text": "SIMD-0772 was merged into the repository of Solana's improvement documents, still as a draft. It proposes a post-quantum finality signal for consensus and does not cover accounts or upgrade authorities.",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/772"
+    },
+    {
+     "date": "2026-12-22",
+     "text": "In the PQ Key Registry, changing or removing registered backup keys now also needs an ML-DSA-44 signature, so a forged Ed25519 signature alone is not enough. Its README still calls the program a demo, and it has not been audited.",
+     "url": "https://github.com/solana-program/pq-key-registry/pull/67"
+    },
+    {
+     "date": "2026-12-17",
+     "text": "SIMD-0759 was merged with the status idea. It adds v2 transactions, which can be signed with ML-DSA-44. They run on Edgenet, a public test cluster, and the Solana Foundation expects them on mainnet in February 2027.",
+     "url": "https://solana.com/upgrades/post-quantum-transaction-signing"
+    }
+   ],
+   "pq": {
+    "read_at": "2026-12-28T14:09:57.544Z",
+    "before_read_at": "2026-12-17T18:27:15.529Z",
+    "comparable": false,
+    "added": [],
+    "removed": [],
+    "entered": [],
+    "left": [],
+    "not_shown": [],
+    "with_a_post_quantum_member": 0,
+    "not_determined": 0,
+    "total": 38,
+    "reviewed_programs": [],
+    "keys_registered": null
+   }
+  },
+  {
    "number": 1,
    "slug": "2026-12-17",
    "period_to": "2026-12-17T18:10:30.421Z",

@@ -494,7 +494,7 @@ export const FOLLOW_LIST = Object.freeze({
   tracker: Object.freeze({
     slug: 'key-tracker',
     name: 'Key tracker',
-    date: '25 December 2026',
+    date: '28 December 2026',
     multisigs: [
       '14Ajz35nKp4KUkHaLxucKfwCEKUeXaRCCuDYXqzK5NJm',
       '2AD4x72wXvjZVxSQPCt77NYZGXNdMbFvtD5F3mcUAtcN',

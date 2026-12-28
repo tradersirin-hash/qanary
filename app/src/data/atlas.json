@@ -1,9 +1,9 @@
 {
- "read_at": "2026-12-17T18:10:30.421Z",
- "slot": 482701144,
- "before_read_at": "2026-11-07T08:24:12.596Z",
- "before_slot": 466443963,
- "members_slot": 482703938,
+ "read_at": "2026-12-28T13:18:50.683Z",
+ "slot": 487010226,
+ "before_read_at": "2026-12-17T18:10:30.421Z",
+ "before_slot": 482701144,
+ "members_slot": 487017543,
  "totals": {
   "protocols": 50,
   "programs": 110,
@@ -11,19 +11,19 @@
   "programs_used_by_several_protocols": 8,
   "protocols_on_those_programs": 31,
   "groups": 40,
-  "signer_keys": 244,
-  "signer_keys_ed25519": 243,
+  "signer_keys": 245,
+  "signer_keys_ed25519": 244,
   "signer_keys_on_several_groups": 37,
   "signer_keys_across_protocols": 11,
-  "programs_redeployed": 21,
-  "programs_with_a_new_authority": 1,
-  "groups_with_changed_signers": 5
+  "programs_redeployed": 17,
+  "programs_with_a_new_authority": 0,
+  "groups_with_changed_signers": 2
  },
  "signer_key_spread": [
   {
    "groups": 1,
-   "keys": 207,
-   "within_one_protocol": 207
+   "keys": 208,
+   "within_one_protocol": 208
   },
   {
    "groups": 2,
@@ -1041,7 +1041,7 @@
    "last_deploy_slot": 473418297,
    "last_deploy_date": "2026-11-24",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1063,7 +1063,10 @@
    },
    "last_deploy_slot": 284927372,
    "last_deploy_date": "2024-08-21",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi",
@@ -1106,7 +1109,10 @@
    },
    "last_deploy_slot": 350823232,
    "last_deploy_date": "2025-07-03",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB",
@@ -1127,7 +1133,7 @@
    "last_deploy_slot": 470617388,
    "last_deploy_date": "2026-11-17",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1149,7 +1155,10 @@
    },
    "last_deploy_slot": 459419645,
    "last_deploy_date": "2026-10-20",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "5TAiuAh3YGDbwjEruC1ZpXTJWdNDS7Ur7VeqNNiHMmGV",
@@ -1170,7 +1179,7 @@
    "last_deploy_slot": 473883523,
    "last_deploy_date": "2026-11-25",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1262,7 +1271,7 @@
    "last_deploy_slot": 477469970,
    "last_deploy_date": "2026-12-04",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1297,9 +1306,9 @@
     "kind": "squads_v3",
     "group": "DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui",
     "controller_program": null,
-    "threshold": 4,
-    "voters": 5,
-    "members": 5,
+    "threshold": 6,
+    "voters": 7,
+    "members": 7,
     "time_lock_seconds": null,
     "config_authority_kind": null,
     "config_authority_control": null,
@@ -1307,7 +1316,10 @@
    },
    "last_deploy_slot": 268607546,
    "last_deploy_date": "2024-05-29",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "7a4WjyR8VZ7yZz5XJAKm39BUGn5iT9CKcv2pmG9tdXVH",
@@ -1327,7 +1339,10 @@
    },
    "last_deploy_slot": 274034628,
    "last_deploy_date": "2024-06-26",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "8eqh8wppT9c5rw4ERqNCffvU6cNFJWff9WmkcYtmGiqC",
@@ -1348,7 +1363,7 @@
    "last_deploy_slot": 470617418,
    "last_deploy_date": "2026-11-17",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1416,7 +1431,10 @@
    },
    "last_deploy_slot": 146728883,
    "last_deploy_date": "2022-08-19",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "BUNDDh4P5XviMm1f3gCvnq2qKx6TGosAGnoUK12e7cXU",
@@ -1436,7 +1454,10 @@
    },
    "last_deploy_slot": 470342646,
    "last_deploy_date": "2026-11-17",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "BUNDeH5A4c47bcEoAjBhN3sCjLgYnRsmt9ibMztqVkC9",
@@ -1456,7 +1477,10 @@
    },
    "last_deploy_slot": 462410966,
    "last_deploy_date": "2026-10-28",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
@@ -1500,7 +1524,7 @@
    "last_deploy_slot": 470617450,
    "last_deploy_date": "2026-11-17",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1546,7 +1570,7 @@
    "last_deploy_slot": 470542742,
    "last_deploy_date": "2026-11-17",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1591,7 +1615,10 @@
    },
    "last_deploy_slot": 454075625,
    "last_deploy_date": "2026-10-07",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
@@ -1611,7 +1638,10 @@
    },
    "last_deploy_slot": 395020704,
    "last_deploy_date": "2026-01-21",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "EVQ4s1b6N1vmWFDv8PRNc77kufBP8HcrSNWXQAhRsJq9",
@@ -1654,7 +1684,10 @@
    },
    "last_deploy_slot": 362887440,
    "last_deploy_date": "2025-08-27",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c",
@@ -1674,7 +1707,10 @@
    },
    "last_deploy_slot": 473780458,
    "last_deploy_date": "2026-11-25",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q",
@@ -1715,8 +1751,8 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 468782174,
-   "last_deploy_date": "2026-11-13",
+   "last_deploy_slot": 485053726,
+   "last_deploy_date": "2026-12-23",
    "changes": {
     "redeployed": true,
     "authority": null
@@ -1738,9 +1774,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 481431678,
-   "last_deploy_date": "2026-12-14",
-   "changes": null
+   "last_deploy_slot": 484351797,
+   "last_deploy_date": "2026-12-21",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "ExponentnaRg3CQbW6dqQNZKXp7gtZ9DGMp1cwC4HAS7",
@@ -1760,7 +1799,10 @@
    },
    "last_deploy_slot": 456483984,
    "last_deploy_date": "2026-10-13",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
@@ -1780,7 +1822,10 @@
    },
    "last_deploy_slot": 476744910,
    "last_deploy_date": "2026-12-02",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "FEESngU3neckdwib9X3KWqdL7Mjmqk9XNp3uh5JbP4KP",
@@ -1801,7 +1846,7 @@
    "last_deploy_slot": 468783128,
    "last_deploy_date": "2026-11-13",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1823,7 +1868,10 @@
    },
    "last_deploy_slot": 466260432,
    "last_deploy_date": "2026-11-06",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF",
@@ -1843,7 +1891,10 @@
    },
    "last_deploy_slot": 431677006,
    "last_deploy_date": "2026-07-08",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG",
@@ -1910,7 +1961,7 @@
    "last_deploy_slot": 468783280,
    "last_deploy_date": "2026-11-13",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -1930,9 +1981,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 374632307,
-   "last_deploy_date": "2025-10-20",
-   "changes": null
+   "last_deploy_slot": 485304059,
+   "last_deploy_date": "2026-12-24",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
@@ -1950,9 +2004,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 459556802,
-   "last_deploy_date": "2026-10-21",
-   "changes": null
+   "last_deploy_slot": 485307311,
+   "last_deploy_date": "2026-12-24",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "HRPXLCqspQocTjfcX4rvAPaY9q6Gwb1rrD3xXWrfJWdW",
@@ -1972,7 +2029,10 @@
    },
    "last_deploy_slot": 268618701,
    "last_deploy_date": "2024-05-29",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
@@ -1990,9 +2050,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 481924363,
-   "last_deploy_date": "2026-12-15",
-   "changes": null
+   "last_deploy_slot": 484009318,
+   "last_deploy_date": "2026-12-21",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "HumaXepHnjaRCpjYTokxY4UtaJcmx41prQ8cxGmFC5fn",
@@ -2033,9 +2096,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 462250276,
-   "last_deploy_date": "2026-10-27",
-   "changes": null
+   "last_deploy_slot": 484011636,
+   "last_deploy_date": "2026-12-21",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "JUPUSDecMzAVgztLe6eGhwUBj1Pn3j9WAXwmtHmfbRr",
@@ -2079,7 +2145,7 @@
    "last_deploy_slot": 478596751,
    "last_deploy_date": "2026-12-07",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2122,10 +2188,10 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 423977638,
-   "last_deploy_date": "2026-06-03",
+   "last_deploy_slot": 484841302,
+   "last_deploy_date": "2026-12-23",
    "changes": {
-    "redeployed": false,
+    "redeployed": true,
     "authority": null
    }
   },
@@ -2147,7 +2213,10 @@
    },
    "last_deploy_slot": 399521457,
    "last_deploy_date": "2026-02-11",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj",
@@ -2165,8 +2234,8 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 478594274,
-   "last_deploy_date": "2026-12-07",
+   "last_deploy_slot": 484231613,
+   "last_deploy_date": "2026-12-21",
    "changes": {
     "redeployed": true,
     "authority": null
@@ -2211,25 +2280,11 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 100141975,
-   "last_deploy_date": "2021-10-07",
+   "last_deploy_slot": 485408157,
+   "last_deploy_date": "2026-12-24",
    "changes": {
-    "redeployed": false,
-    "authority": {
-     "before": "CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ",
-     "control": {
-      "kind": "squads_v3",
-      "group": "7ZyDFzet6sKgZLN4D89JLfo7chu2n7nYdkFt5RCFk8Sf",
-      "controller_program": null,
-      "threshold": 4,
-      "voters": 7,
-      "members": 7,
-      "time_lock_seconds": null,
-      "config_authority_kind": null,
-      "config_authority_control": null,
-      "evidence": "derived"
-     }
-    }
+    "redeployed": true,
+    "authority": null
    }
   },
   {
@@ -2248,9 +2303,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 465361726,
-   "last_deploy_date": "2026-11-04",
-   "changes": null
+   "last_deploy_slot": 483802343,
+   "last_deploy_date": "2026-12-20",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
@@ -2283,17 +2341,20 @@
     "kind": "squads_v4",
     "group": "ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne",
     "controller_program": null,
-    "threshold": 4,
+    "threshold": 2,
     "voters": 5,
-    "members": 8,
+    "members": 7,
     "time_lock_seconds": 0,
     "config_authority_kind": null,
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 329553166,
-   "last_deploy_date": "2025-03-27",
-   "changes": null
+   "last_deploy_slot": 486673403,
+   "last_deploy_date": "2026-12-27",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH",
@@ -2313,7 +2374,10 @@
    },
    "last_deploy_slot": 343778047,
    "last_deploy_date": "2025-05-31",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
@@ -2334,7 +2398,7 @@
    "last_deploy_slot": 477642367,
    "last_deploy_date": "2026-12-05",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2356,7 +2420,10 @@
    },
    "last_deploy_slot": 231433470,
    "last_deploy_date": "2023-11-21",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG",
@@ -2376,7 +2443,10 @@
    },
    "last_deploy_slot": 443245754,
    "last_deploy_date": "2026-08-31",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY",
@@ -2397,7 +2467,7 @@
    "last_deploy_slot": 469964062,
    "last_deploy_date": "2026-11-16",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2420,7 +2490,7 @@
    "last_deploy_slot": 469964029,
    "last_deploy_date": "2026-11-16",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2443,7 +2513,7 @@
    "last_deploy_slot": 469669929,
    "last_deploy_date": "2026-11-15",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2465,7 +2535,10 @@
    },
    "last_deploy_slot": 302582236,
    "last_deploy_date": "2024-11-20",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo",
@@ -2485,7 +2558,10 @@
    },
    "last_deploy_slot": 350614570,
    "last_deploy_date": "2025-07-02",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "Stewardf95sJbmtcZsyagb2dg4Mo8eVQho8gpECvLx8",
@@ -2506,7 +2582,7 @@
    "last_deploy_slot": 476335525,
    "last_deploy_date": "2026-12-01",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2552,7 +2628,7 @@
    "last_deploy_slot": 482293795,
    "last_deploy_date": "2026-12-16",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -2574,7 +2650,10 @@
    },
    "last_deploy_slot": 456137922,
    "last_deploy_date": "2026-10-12",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPBookgQTN2p8Yw1C2La35XkPMmZTCEYH77AdReVvK1",
@@ -2594,7 +2673,10 @@
    },
    "last_deploy_slot": 468106478,
    "last_deploy_date": "2026-11-11",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPC1MM4dYACDfykNuXYZ5una2DsMDWL24CrYubCvarC",
@@ -2614,7 +2696,10 @@
    },
    "last_deploy_slot": 468076894,
    "last_deploy_date": "2026-11-11",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPJitopeUEhMZVF72CvswnwrS2U2akQvk5s26aEfWv2",
@@ -2634,7 +2719,10 @@
    },
    "last_deploy_slot": 419314377,
    "last_deploy_date": "2026-05-12",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPK1ndTK1xrgRg99ifvdPP1exrx8D1mRXTuxBkkroCx",
@@ -2654,7 +2742,10 @@
    },
    "last_deploy_slot": 419911300,
    "last_deploy_date": "2026-05-15",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPMfipyhcbq3DBvgvxkbZY7GekwmGNJLMD3wdiCkBc7",
@@ -2673,8 +2764,11 @@
     "evidence": "derived"
    },
    "last_deploy_slot": 419314332,
-   "last_deploy_date": "2026-05-12",
-   "changes": null
+   "last_deploy_date": null,
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPTrnchoawiUc9iYJrpfchS8vgr8Y5X2QGBdHPXukty",
@@ -2694,7 +2788,10 @@
    },
    "last_deploy_slot": 454514754,
    "last_deploy_date": "2026-10-08",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "XPerenaJPyvnjseLCn7rgzxFEum6zX1k89C13SPTyGZ",
@@ -2714,7 +2811,10 @@
    },
    "last_deploy_slot": 419315494,
    "last_deploy_date": "2026-05-12",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz",
@@ -2732,9 +2832,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 335558866,
-   "last_deploy_date": "2025-04-24",
-   "changes": null
+   "last_deploy_slot": 486007737,
+   "last_deploy_date": "2026-12-26",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
@@ -2752,10 +2855,10 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 457080014,
-   "last_deploy_date": "2026-10-15",
+   "last_deploy_slot": 484841442,
+   "last_deploy_date": "2026-12-23",
    "changes": {
-    "redeployed": false,
+    "redeployed": true,
     "authority": null
    }
   },
@@ -2939,7 +3042,7 @@
    "last_deploy_slot": 473720900,
    "last_deploy_date": "2026-11-25",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -3029,9 +3132,9 @@
     "evidence": "derived"
    },
    "last_deploy_slot": 473721033,
-   "last_deploy_date": "2026-11-25",
+   "last_deploy_date": null,
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -3123,7 +3226,7 @@
    "last_deploy_slot": 477469907,
    "last_deploy_date": "2026-12-04",
    "changes": {
-    "redeployed": true,
+    "redeployed": false,
     "authority": null
    }
   },
@@ -3145,7 +3248,10 @@
    },
    "last_deploy_slot": 422786500,
    "last_deploy_date": "2026-05-28",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "pCfaNAkGHrYHT3YtJVs1BCMoGaKi99McWzL9CALFbEx",
@@ -3165,7 +3271,10 @@
    },
    "last_deploy_slot": 411891864,
    "last_deploy_date": "2026-04-08",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "presSVxnf9UU8jMxhgSMqaRwNiT36qeBdNeTRKjTdbj",
@@ -3206,9 +3315,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 481613739,
-   "last_deploy_date": "2026-12-15",
-   "changes": null
+   "last_deploy_slot": 483838309,
+   "last_deploy_date": "2026-12-20",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H",
@@ -3226,9 +3338,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 476035109,
-   "last_deploy_date": "2026-12-01",
-   "changes": null
+   "last_deploy_slot": 486624278,
+   "last_deploy_date": "2026-12-27",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR",
@@ -3246,9 +3361,12 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 406317018,
-   "last_deploy_date": "2026-03-14",
-   "changes": null
+   "last_deploy_slot": 486007650,
+   "last_deploy_date": "2026-12-26",
+   "changes": {
+    "redeployed": true,
+    "authority": null
+   }
   },
   {
    "id": "unpXTU2Ndrc7WWNyEhQWe4udTzSibLPi25SXv2xbCHQ",
@@ -3314,7 +3432,10 @@
    },
    "last_deploy_slot": 474089752,
    "last_deploy_date": "2026-11-26",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8",
@@ -3334,7 +3455,10 @@
    },
    "last_deploy_slot": 445223838,
    "last_deploy_date": "2026-09-08",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "vaU6kP7iNEGkbmPkLmZfGwiGxd4Mob24QQCie5R9kd2",
@@ -3352,10 +3476,10 @@
     "config_authority_control": null,
     "evidence": "derived"
    },
-   "last_deploy_slot": 349243341,
-   "last_deploy_date": "2025-06-26",
+   "last_deploy_slot": 484966146,
+   "last_deploy_date": "2026-12-23",
    "changes": {
-    "redeployed": false,
+    "redeployed": true,
     "authority": null
    }
   },
@@ -3400,7 +3524,10 @@
    },
    "last_deploy_slot": 425583168,
    "last_deploy_date": "2026-06-10",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   },
   {
    "id": "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb",
@@ -3420,7 +3547,10 @@
    },
    "last_deploy_slot": 377952237,
    "last_deploy_date": "2025-11-04",
-   "changes": null
+   "changes": {
+    "redeployed": false,
+    "authority": null
+   }
   }
  ],
  "groups": [
@@ -3439,10 +3569,16 @@
     "HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 5,
+    "members": 9,
+    "time_lock_seconds": 21600,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "2AD4x72wXvjZVxSQPCt77NYZGXNdMbFvtD5F3mcUAtcN",
@@ -3460,13 +3596,13 @@
    "shared_keys": [],
    "before": {
     "threshold": 4,
-    "voters": 7,
-    "members": 7,
+    "voters": 8,
+    "members": 8,
     "time_lock_seconds": 21600,
     "config_authority_kind": null
    },
-   "signers_changed": true,
-   "signers_added": 1,
+   "signers_changed": false,
+   "signers_added": 0,
    "signers_removed": 0
   },
   {
@@ -3491,9 +3627,9 @@
     "time_lock_seconds": 0,
     "config_authority_kind": null
    },
-   "signers_changed": true,
-   "signers_added": 3,
-   "signers_removed": 3
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "3yqoHFE4nBGchuVH5rJuZMFvsmnaDTuLLdvGPDUEJcbW",
@@ -3557,10 +3693,16 @@
      "keys": 1
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 36000,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "5FWrgA6kEPcfJEYAXnw8EYTmQN1VUpDvmY61Jj6vs9sY",
@@ -3581,10 +3723,16 @@
      "keys": 3
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 4,
+    "voters": 7,
+    "members": 10,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "5HzXCm7omo3M7sX5nC4XcAxcTXEC22UHegB1hQiRvbfk",
@@ -3702,10 +3850,16 @@
     "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 2,
+    "voters": 3,
+    "members": 3,
+    "time_lock_seconds": null,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "7FCPipJWVbPbdHymVt1gJYwKciakkJz5GahdQySemvHk",
@@ -3721,10 +3875,16 @@
     "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 7,
+    "voters": 14,
+    "members": 14,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "7iUtTuZAh2Len8LiC1u68gUMPMsKh9kce9bcbdGwtBZY",
@@ -3767,9 +3927,9 @@
     "time_lock_seconds": 3600,
     "config_authority_kind": null
    },
-   "signers_changed": true,
-   "signers_added": 1,
-   "signers_removed": 1
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "7szuzpoZzah95BsAu2LQm3bpor5ofiAV4HuinyfFEdse",
@@ -3791,10 +3951,16 @@
     "vVoLTRjQmtFpiYoegx285Ze4gsLJ8ZxgFKVcuvmG1a8"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 4,
+    "members": 6,
+    "time_lock_seconds": 43200,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "8Sr4rQJL2aQT3EL97mbrk1T9VMw4pCS2mxMPp2QBzHQq",
@@ -3810,10 +3976,16 @@
     "FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "8cEhMTswovtkzQKWZx7h66bL2ZKF8fBADyzfL6MPt4PK",
@@ -4012,13 +4184,13 @@
    "before": {
     "threshold": 5,
     "voters": 9,
-    "members": 13,
+    "members": 12,
     "time_lock_seconds": 86400,
     "config_authority_kind": null
    },
-   "signers_changed": true,
-   "signers_added": 3,
-   "signers_removed": 4
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "C4awuufiuL8DNT5wMDP27HneKKqbgynrsbCa4XYGSuPk",
@@ -4069,10 +4241,16 @@
      "keys": 1
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 4,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "CoEsykatDegLB7pcMJia79JSriDdi71nPnjgeSfw623k",
@@ -4129,27 +4307,39 @@
     "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 4,
+    "voters": 7,
+    "members": 7,
+    "time_lock_seconds": 600,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui",
    "type": "squads_v3",
-   "threshold": 4,
-   "voters": 5,
-   "members": 5,
+   "threshold": 6,
+   "voters": 7,
+   "members": 7,
    "time_lock_seconds": null,
    "config_authority_kind": null,
-   "ed25519_keys": 5,
-   "signer_fingerprint": "3ef60184b3d8edce6056346448d36d54498ffa43f479e05531951b42df56b8c5",
+   "ed25519_keys": 7,
+   "signer_fingerprint": "1f70ebd39137f07db21772aba8d0ac34cf3f11d300964c698b3a5fc2cdf7b187",
    "programs": [
     "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
+   "before": {
+    "threshold": 4,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": null,
+    "config_authority_kind": null
+   },
+   "signers_changed": true,
    "signers_added": null,
    "signers_removed": null
   },
@@ -4176,10 +4366,16 @@
      "keys": 1
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 5,
+    "members": 5,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "E7994UpSGhSpbpnuSepPXHBuMy3eRvHJL36DjTs1kb2b",
@@ -4232,21 +4428,27 @@
     "FLameGi7e6q6oDf4osFqQFtFJureWKKpnMFU4JmiRDvF"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 7,
+    "members": 9,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne",
    "type": "squads_v4",
-   "threshold": 4,
+   "threshold": 2,
    "voters": 5,
-   "members": 8,
+   "members": 7,
    "time_lock_seconds": 0,
    "config_authority_kind": null,
-   "ed25519_keys": 8,
-   "signer_fingerprint": "83c817edc2919ace839a2e020abb70c8f5f33d492ddbfb7d646506c00199048e",
+   "ed25519_keys": 7,
+   "signer_fingerprint": "78ed889b02aac282cb3abfed97c5982e79d232cc9449fbf45ea996c5d3dc78e3",
    "programs": [
     "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P"
    ],
@@ -4256,8 +4458,14 @@
      "keys": 3
     }
    ],
-   "before": null,
-   "signers_changed": null,
+   "before": {
+    "threshold": 4,
+    "voters": 5,
+    "members": 8,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": true,
    "signers_added": null,
    "signers_removed": null
   },
@@ -4275,10 +4483,16 @@
     "EhUtRgu9iEbZXXRpEvDj6n1wnQRjMi2SERDo3c6bmN2c"
    ],
    "shared_keys": [],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "H4siPbdsgRDoNHyWb1UsTzNhDRAVNoV5MNKjxtL4chzX",
@@ -4296,13 +4510,13 @@
    "shared_keys": [],
    "before": {
     "threshold": 4,
-    "voters": 9,
-    "members": 9,
+    "voters": 10,
+    "members": 10,
     "time_lock_seconds": 0,
     "config_authority_kind": null
    },
-   "signers_changed": true,
-   "signers_added": 1,
+   "signers_changed": false,
+   "signers_added": 0,
    "signers_removed": 0
   },
   {
@@ -4331,10 +4545,16 @@
      "keys": 1
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 3,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 14400,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "J3UwXvVeGZwGePrCx8daSgqy5j3jnqrkq1M8rt5fvEZN",
@@ -4355,10 +4575,16 @@
      "keys": 6
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 4,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "J3mJ3wz6xkVUk3T8qHnuAYNxsRH3ixHsryYNZAU2vG8P",
@@ -4413,10 +4639,16 @@
      "keys": 6
     }
    ],
-   "before": null,
-   "signers_changed": null,
-   "signers_added": null,
-   "signers_removed": null
+   "before": {
+    "threshold": 4,
+    "voters": 6,
+    "members": 6,
+    "time_lock_seconds": 0,
+    "config_authority_kind": null
+   },
+   "signers_changed": false,
+   "signers_added": 0,
+   "signers_removed": 0
   },
   {
    "address": "magrsHFQxkkioAy45VWnZnFBBdKVdy2ZiRoRGYT9Wed",

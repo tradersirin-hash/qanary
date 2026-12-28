@@ -2,6 +2,155 @@
  "schema": 1,
  "periods": [
   {
+   "from": "2026-12-17T18:10:30.421Z",
+   "from_slot": 482701144,
+   "to": "2026-12-28T13:18:50.683Z",
+   "to_slot": 487010226,
+   "protocols": 50,
+   "programs": 110,
+   "programs_compared": 110,
+   "multisigs_compared": 38,
+   "signers_not_determined": 0,
+   "redeployed": [
+    {
+     "program": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+     "date": "2026-12-23",
+     "slot": 485053726
+    },
+    {
+     "program": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+     "date": "2026-12-21",
+     "slot": 484351797
+    },
+    {
+     "program": "GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg",
+     "date": "2026-12-24",
+     "slot": 485304059
+    },
+    {
+     "program": "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
+     "date": "2026-12-24",
+     "slot": 485307311
+    },
+    {
+     "program": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
+     "date": "2026-12-21",
+     "slot": 484009318
+    },
+    {
+     "program": "HysTabVUfmQBFcmzu1ctRd1Y1fxd66RBpboy1bmtDSQQ",
+     "date": "2026-12-21",
+     "slot": 484011636
+    },
+    {
+     "program": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+     "date": "2026-12-23",
+     "slot": 484841302
+    },
+    {
+     "program": "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj",
+     "date": "2026-12-21",
+     "slot": 484231613
+    },
+    {
+     "program": "MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky",
+     "date": "2026-12-24",
+     "slot": 485408157
+    },
+    {
+     "program": "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA",
+     "date": "2026-12-20",
+     "slot": 483802343
+    },
+    {
+     "program": "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P",
+     "date": "2026-12-27",
+     "slot": 486673403
+    },
+    {
+     "program": "aVoLTRCRt3NnnchvLYH6rMYehJHwM5m45RmLBZq7PGz",
+     "date": "2026-12-26",
+     "slot": 486007737
+    },
+    {
+     "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+     "date": "2026-12-23",
+     "slot": 484841442
+    },
+    {
+     "program": "sVau1tXvayVWfotzm9Ahcv2qfnnfRWttt78BCnNC6dD",
+     "date": "2026-12-20",
+     "slot": 483838309
+    },
+    {
+     "program": "save8RQVPMWNTzU18t3GBvBkN9hT7jsGjiCQ28FpD9H",
+     "date": "2026-12-27",
+     "slot": 486624278
+    },
+    {
+     "program": "to6Eti9CsC5FGkAtqiPphvKD2hiQiLsS8zWiDBqBPKR",
+     "date": "2026-12-26",
+     "slot": 486007650
+    },
+    {
+     "program": "vaU6kP7iNEGkbmPkLmZfGwiGxd4Mob24QQCie5R9kd2",
+     "date": "2026-12-23",
+     "slot": 484966146
+    }
+   ],
+   "authorities": [],
+   "multisigs": [
+    {
+     "multisig": "DazbcrVYizBrecec7vHJnSrhinc6y3nMWtkPj76hudui",
+     "type": "squads_v3",
+     "programs": [
+      "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5WgHqgjEn6"
+     ],
+     "signers_changed": true,
+     "added": null,
+     "removed": null,
+     "before": {
+      "threshold": 4,
+      "voters": 5,
+      "members": 5,
+      "time_lock_seconds": null,
+      "config_authority_kind": null
+     },
+     "now": {
+      "threshold": 6,
+      "voters": 7,
+      "members": 7,
+      "time_lock_seconds": null,
+      "config_authority_kind": null
+     }
+    },
+    {
+     "multisig": "ExUAEwuQ4pmUWc1DLft2suQpFf8f3ShNrSPGkDwjJ2ne",
+     "type": "squads_v4",
+     "programs": [
+      "NUMERUNsFCP3kuNmWZuXtm1AaQCPj9uw6Guv2Ekoi5P"
+     ],
+     "signers_changed": true,
+     "added": null,
+     "removed": null,
+     "before": {
+      "threshold": 4,
+      "voters": 5,
+      "members": 8,
+      "time_lock_seconds": 0,
+      "config_authority_kind": null
+     },
+     "now": {
+      "threshold": 2,
+      "voters": 5,
+      "members": 7,
+      "time_lock_seconds": 0,
+      "config_authority_kind": null
+     }
+    }
+   ]
+  },
+  {
    "from": "2026-11-07T08:24:12.596Z",
    "from_slot": 466443963,
    "to": "2026-12-17T18:10:30.421Z",
