@@ -64,6 +64,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - The migration page gives the Solana Foundation's new target for post-quantum signatures on mainnet, February 2027 instead of March, and lists the posts and drafts of December 2026. Its sources were read again on 17 December 2026. (6cec2b2)
 - The Atlas and the migration page no longer say that every signer key is an Ed25519 key. One signer of the new list is an address without a private key of its own, and the pages say how many such signers there are. (fc69073)
 - The note on Drift in the Atlas says that its exchange Velocity is closing, with the dates its team gives. (fc69073)
+- Qanary Watch and the script that reads whether the signers of an Atlas multisig changed ask for transactions up to version 2, the version SIMD-0759 proposes for post-quantum signatures. An endpoint refuses to return a transaction of a higher version than the one asked for, so Watch could not have checked who signed one that names the canary key, and the script would have failed.
 
 ### Fixed
 

@@ -7,6 +7,7 @@
 
 import { MAX_MULTIPLE_ACCOUNTS } from '../../app/src/lib/authority/constants.mjs';
 import { createReaders, createRpc, RpcError } from '../../app/src/lib/authority/rpc.mjs';
+import { TYPED_TX_VERSION } from '../../app/src/lib/authority/typedSigner.mjs';
 import { BudgetError } from './budget.mjs';
 
 export const RPC_TIMEOUT_MS = 8000;
@@ -63,7 +64,7 @@ export function creditsToCommit(used, { minute, writing = false }) {
  * - devnet: the same methods on Helius devnet; devnetConfirm: on DEVNET_PUBLIC_RPC. Without a key, devnet is on
  *   DEVNET_PUBLIC_RPC and devnetConfirm is null.
  * getMultiple returns { slot, accounts } (accounts as the engine's readMany decodes them, null for none), signatures
- * the getSignaturesForAddress entries, transaction the getTransaction reply ('json', version 1) or null. All read
+ * the getSignaturesForAddress entries, transaction the getTransaction reply ('json', up to version 2) or null. All read
  * at finalized commitment. `keep` is passed to budget.take: a call that would leave fewer subrequests throws
  * BudgetError instead of spending one.
  * - credits(): { usedToday, used, mode, reason }; `used` counts Helius requests of this invocation (devnet ones too,
@@ -153,7 +154,7 @@ export function createChain(config, budget, meta = {}, { now = Date.now(), fetch
 
   const multiple = (addrs, dataSlice) => (c) => c.readers.readMany(addrs, { dataSlice, commitment: 'finalized' });
   const sigs = (addr, until, limit) => (c) => c.rpc.call('getSignaturesForAddress', [addr, { limit, commitment: 'finalized', ...(until ? { until } : {}) }]);
-  const tx = (sig) => (c) => c.rpc.call('getTransaction', [sig, { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 1 }]);
+  const tx = (sig) => (c) => c.rpc.call('getTransaction', [sig, { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: TYPED_TX_VERSION }]);
 
   /** A side over fixed endpoints (devnet) or over the endpoints of the current mode (mainnet). */
   function side(endpoints, { lagCheck = false, fallbackLimit = Infinity } = {}) {

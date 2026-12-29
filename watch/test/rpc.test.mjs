@@ -230,7 +230,7 @@ describe('createChain on devnet', () => {
     assert.deepEqual(await chain.devnet.signatures(A, { until: 's1', limit: 21 }), [{ signature: 's2', slot: 4 }]);
     assert.deepEqual(devnet.calls.at(-1), ['getSignaturesForAddress', [A, { limit: 21, commitment: 'finalized', until: 's1' }]]);
     assert.deepEqual(await chain.devnet.transaction('s2'), { slot: 4 });
-    assert.deepEqual(devnet.calls.at(-1)[1][1], { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 1 });
+    assert.deepEqual(devnet.calls.at(-1)[1][1], { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 2 });
     assert.equal(await chain.devnet.transaction('unknown'), null);
   });
 });

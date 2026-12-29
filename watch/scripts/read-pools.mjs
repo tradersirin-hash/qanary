@@ -15,6 +15,7 @@ import { signatureEntries, transactionCandidates } from '../../app/src/lib/autho
 import { keyKind } from '../../app/src/lib/authority/keys.mjs';
 import { createReaders, createRpc } from '../../app/src/lib/authority/rpc.mjs';
 import { decodeStakePool, depositAuthorityPda, STAKE_POOL_HEAD_LENGTH } from '../../app/src/lib/authority/stakePool.mjs';
+import { TYPED_TX_VERSION } from '../../app/src/lib/authority/typedSigner.mjs';
 import { POOL_PROGRAMS, POOL_ROLES } from '../src/detectors.mjs';
 import { multisigOf, readSource, SOURCES, stakePools } from './build-follow-list.mjs';
 
@@ -60,7 +61,7 @@ async function findMultisig(rpc, address) {
   const picked = Array.from({ length: n }, (_, i) => all[n === 1 ? 0 : Math.round((i * (all.length - 1)) / (n - 1))]);
   const tried = new Set();
   for (const [i, signature] of picked.entries()) {
-    const tx = await rpc.call('getTransaction', [signature, { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: 1 }]);
+    const tx = await rpc.call('getTransaction', [signature, { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: TYPED_TX_VERSION }]);
     for (const { multisig } of transactionCandidates(tx, address).candidates) {
       if (!multisig || tried.has(multisig)) continue;
       tried.add(multisig);

@@ -121,6 +121,14 @@ describe('signerInstructionsSince', () => {
     expect(calls.filter((m) => m === 'getSignaturesForAddress')).toHaveLength(2);
   });
 
+  it('asks for transactions up to version 2, which an endpoint refuses to return otherwise', async () => {
+    const asked = [];
+    const { call } = historyOf([{ slot: 30, logs: [ran('SetOwners')] }]);
+    const rpc = { call: (method, params) => (method === 'getTransaction' && asked.push(params[1].maxSupportedTransactionVersion), call(method, params)) };
+    expect(await signerInstructionsSince(rpc, ms, 'coral', 10)).toBe(1);
+    expect(asked).toEqual([2]);
+  });
+
   it('gives null when a transaction is missing or its logs are cut', async () => {
     expect(await signerInstructionsSince(historyOf([{ slot: 5, logs: null }]), ms, 'coral', 1)).toBeNull();
     expect(await signerInstructionsSince(historyOf([{ slot: 5, logs: ['Log truncated'] }]), ms, 'coral', 1)).toBeNull();

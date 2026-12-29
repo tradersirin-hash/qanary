@@ -15,6 +15,7 @@ import { bytesToHex, isBytes, u32le, u32leBytes, u64le } from '../src/lib/author
 import { SQUADS_V3, SQUADS_V4 } from '../src/lib/authority/constants.mjs';
 import { addressBytes, addrAt, findProgramAddress } from '../src/lib/authority/keys.mjs';
 import { decodeSquadsV3, decodeSquadsV4 } from '../src/lib/authority/squads.mjs';
+import { TYPED_TX_VERSION } from '../src/lib/authority/typedSigner.mjs';
 
 /** Transactions of a multisig read per call (two accounts each). */
 const PAGE = 5;
@@ -154,7 +155,7 @@ export async function signerInstructionsSince(rpc, address, type, sinceSlot) {
   let count = 0;
   for (const { signature, err } of signatures) {
     if (err !== null) continue;
-    const tx = await rpc.call('getTransaction', [signature, { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 1 }]);
+    const tx = await rpc.call('getTransaction', [signature, { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: TYPED_TX_VERSION }]);
     const logs = tx?.meta?.logMessages;
     if (!Array.isArray(logs) || logs.some((l) => l === 'Log truncated')) return null;
     count += logs.filter((l) => SIGNER_INSTRUCTIONS[type].test(l)).length;

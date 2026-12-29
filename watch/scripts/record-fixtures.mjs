@@ -21,6 +21,7 @@ import { decodeProgramAccount } from '../../app/src/lib/authority/program.mjs';
 import { createReaders, createRpc, endpointOrigin } from '../../app/src/lib/authority/rpc.mjs';
 import { decodeSquadsV4 } from '../../app/src/lib/authority/squads.mjs';
 import { decodeStakePool } from '../../app/src/lib/authority/stakePool.mjs';
+import { TYPED_TX_VERSION } from '../../app/src/lib/authority/typedSigner.mjs';
 
 const OUT = new URL('../test/fixtures/rpc/', import.meta.url);
 const MAINNET = ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'];
@@ -164,7 +165,7 @@ if (wanted('devnet')) {
   const signatures = await dev.rpc.call('getSignaturesForAddress', [HONEYPOT, { limit: 21, commitment: 'finalized' }]);
   const transactions = {};
   for (const { signature } of signatures.slice(0, 3)) {
-    transactions[signature] = await dev.rpc.call('getTransaction', [signature, { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 1 }]);
+    transactions[signature] = await dev.rpc.call('getTransaction', [signature, { encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: TYPED_TX_VERSION }]);
   }
   write('devnet-accounts.json', {
     note: 'Public devnet accounts by role (the canary, its honeypot key, the bounty program and its ProgramData, a loader-v4 program), from getMultipleAccounts (base64, finalized). Written by watch/scripts/record-fixtures.mjs.',
