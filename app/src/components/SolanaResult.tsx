@@ -230,7 +230,7 @@ function CardBody({
     const hidden = report.tokens.length - SHOWN_TOKENS;
     return (
       <>
-        <p className={`mt-4 ${BODY}`}>{t(exposed ? 'walletExposedBody' : 'walletPdaBody')}</p>
+        <p className={`mt-4 ${BODY}`}>{t(exposed ? 'walletExposedBody' : report.controller?.type === 'pq_key' ? 'walletPqKeyBody' : 'walletPdaBody')}</p>
         {!exposed && (report.controller || report.gap) && (
           <div className="mt-3 flex flex-wrap">
             <ControllerBlock authority={{ address: report.address, kind: 'pda', controller: report.controller, gap: report.gap }} onScan={onScan} busy={busy} />

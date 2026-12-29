@@ -74,7 +74,8 @@ const SMALL_ORDER = new Set<string>(
 );
 
 /** 'exposed': an Ed25519 point, so a private key exists and the address reveals its public key.
- *  'pda': off the curve, so no private key exists; a program controls it. */
+ *  'pda': off the curve, so no Ed25519 private key exists: a program controls it, or a native post-quantum key signs for
+ *  it, which only a transaction it signed can show (PqKeyController). */
 export type KeyKind = 'exposed' | 'pda';
 /** A multisig member's or a pool role's key kind; 'burned': a small-order address no key can sign for. */
 export type MemberKind = KeyKind | 'burned';
@@ -89,7 +90,8 @@ export type ScanOptions = { signal?: AbortSignal; onStage?: (stage: ScanStage) =
  *  three. */
 export type Member = { address: Address; kind: MemberKind; initiate: boolean; vote: boolean; execute: boolean };
 /** Where the controller was found: the address's own account, the list of known controllers, or a transaction that names
- *  the address. In each case the controller account was read and the address derived from it, or is that account. */
+ *  the address. In each case the controller account was read and the address derived from it, or is that account. A
+ *  post-quantum key has no account: the address was derived from the public key in a transaction it signed. */
 export type Found = { source: 'account' } | { source: 'known' } | { source: 'transaction'; signature: string };
 export type ThresholdController = {
   type: 'squads_v4' | 'squads_v3' | 'coral';
@@ -123,7 +125,9 @@ export type PoolController = {
   /** Pool card: the pool mint's mint authority is the withdraw authority. null elsewhere. */
   mintAuthorityMatches: boolean | null;
 };
-export type Controller = (ThresholdController | DaoController | PoolController) & { found: Found };
+/** A native post-quantum key that signs as the address itself. `scheme`: the name of its signature scheme. */
+export type PqKeyController = { type: 'pq_key'; role: 'key'; scheme: string };
+export type Controller = (ThresholdController | DaoController | PoolController | PqKeyController) & { found: Found };
 export type GapCode =
   | 'no_history'
   | 'not_matched'
@@ -483,6 +487,8 @@ type Looked = { controller: Controller } | { gap: ControllerGap };
 const KIND: Readonly<Record<EngineMemberKind, MemberKind>> = { single_key: 'exposed', pda: 'pda', burned: 'burned' };
 const keyRef = (k: { address: string; kind: EngineMemberKind }) => ({ address: k.address as Address, kind: KIND[k.kind] });
 
+const foundOf = (found: EngineFound): Found => (found.source === 'transaction' ? { source: 'transaction', signature: found.signature } : { source: found.source });
+
 /** The engine's facts about a controller, as Scan shows them. Null when `role` is not one that controller has. */
 function controllerOf(
   facts: ControllerFacts,
@@ -492,7 +498,7 @@ function controllerOf(
   context: { mint?: Address; mintAuthorityMatches?: boolean } = {},
 ): Controller | null {
   const program = facts.program as Address;
-  const found: Found = engineFound.source === 'transaction' ? { source: 'transaction', signature: engineFound.signature } : { source: engineFound.source };
+  const found = foundOf(engineFound);
   switch (facts.type) {
     case 'squads_v4':
     case 'squads_v3':
@@ -567,7 +573,11 @@ async function lookupControllers(r: Reader, lookups: Lookup[], options: ScanOpti
   }
   r.addTransactions(result.transactions);
   for (const [a, node] of result.nodes) {
-    const controller = node.status === 'verified' ? controllerOf(node.controller, node.controller.role, node.controller.index, node.found, context) : null;
+    const facts = node.status === 'verified' ? node.controller : null;
+    const controller: Controller | null =
+      node.status !== 'verified' || !facts ? null
+        : facts.type === 'pq_key' ? { type: 'pq_key', role: 'key', scheme: facts.name, found: foundOf(node.found) }
+          : controllerOf(facts, facts.role, facts.index, node.found, context);
     out.set(a as Address, controller ? { controller } : { gap: node.status === 'verified' ? { code: 'rpc_error' } : gapOf(node.gap, result.floor) });
   }
   return out;

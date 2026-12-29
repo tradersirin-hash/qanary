@@ -77,7 +77,7 @@ describe('evidenceLevel', () => {
 describe('keyFacts', () => {
   it('states the key kind', () => {
     expect(keyFacts('single_key')).toBe('one Ed25519 key (the address is its public key)');
-    expect(keyFacts('pda')).toBe('a program-derived address (off the curve; no private key exists for it)');
+    expect(keyFacts('pda')).toBe('a program-derived address (off the curve; no Ed25519 private key exists for it)');
     expect(keyFacts('burned')).toBe('a small-order address that no key can sign for');
     expect(keyFacts('none')).toBe('no authority');
     expect(keyFacts(null)).toBe('no authority');
@@ -132,7 +132,7 @@ describe('describeControl', () => {
     expect(describeControl(RESULTS.burned)).toEqual([`${KEYS.burned}: a small-order address that no key can sign for (verified on-chain)`]);
     expect(describeControl(RESULTS.singleKey)).toEqual([`${KEYS.singleKey}: one Ed25519 key (the address is its public key) (verified on-chain)`]);
     expect(describeControl(RESULTS.squadsV4)).toEqual([
-      `${VAULT}: a program-derived address (off the curve; no private key exists for it) (verified on-chain)`,
+      `${VAULT}: a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)`,
       `Controller: Squads v4 vault 0 of ${MS} (verified on-chain: derived from ${MS})`,
       `${MS}: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)`,
     ]);
@@ -140,7 +140,7 @@ describe('describeControl', () => {
       `Controller: Squads v3 authority 1 of ${RESULTS.squadsV3.controller.multisig} (verified on-chain: derived from ${RESULTS.squadsV3.controller.multisig})`,
       `${RESULTS.squadsV3.controller.multisig}: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)`,
     ]);
-    expect(describeControl(RESULTS.unknown)).toEqual([`${KEYS.pda}: a program-derived address (off the curve; no private key exists for it) (verified on-chain)`, 'Controller: not identified']);
+    expect(describeControl(RESULTS.unknown)).toEqual([`${KEYS.pda}: a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)`, 'Controller: not identified']);
     expect(describeControl(RESULTS.cpiSigner).at(-1)).toBe(`Controller: program ${key(9)}, which signed for it in the transactions read (inferred from history)`);
     expect(describeControl(RESULTS.ownerFallback).at(-1)).toBe(`Controller: program ${key(9)}, which owns its account (inferred from history)`);
     expect(describeControl(RESULTS.error)).toEqual(['Authority: not read']);

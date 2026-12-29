@@ -19,7 +19,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Program redeployed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Last-deployed slot: 1 → 2 (verified on-chain)
-Upgrade authority unchanged: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Upgrade authority unchanged: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 
@@ -27,7 +27,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
 Read at slot 380000123 (finalized).
@@ -37,7 +37,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 Watch does not follow <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> now. To hear about its members, threshold and time lock, send /watch <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>.
 Read at slot 380000123 (finalized).
@@ -47,7 +47,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
@@ -71,7 +71,7 @@ Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
 === event.upgradeRemoved
 <b>Upgrade authority removed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
-Before: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain, slot 3)
+Before: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain, slot 3)
 Now: no authority; the program can no longer be upgraded (verified on-chain)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
@@ -144,7 +144,7 @@ Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
 Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
 Closed: no account at slot 379990000 (verified on-chain: 2 consecutive reads)
 Created again: a Token-2022 mint (verified on-chain)
-Mint authority: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Mint authority: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
 Freeze authority: none; no token account of this mint can be frozen or thawed (verified on-chain)
@@ -186,7 +186,7 @@ Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Closed: no account at slot 379990000 (verified on-chain: 2 consecutive reads)
 Created again: a loader-v4 program, last deployed at slot 380000100, status deployed (verified on-chain)
-Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
@@ -240,7 +240,7 @@ Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 <b>Upgrade authority changed: post-quantum key</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: a post-quantum key, held by an account of <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code> (verified on-chain)
 Read at slot 380000123 (finalized).
 Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
@@ -273,7 +273,7 @@ Scan: https://qanary.xyz/#a=FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>: Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
 <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
 Read at slot 380000123 (finalized).
@@ -283,7 +283,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: Squads v3 multisig <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> itself, which signs as its authority 0 (verified on-chain)
 <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
 Read at slot 380000123 (finalized).
@@ -293,7 +293,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>: Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
 Watch does not follow <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> now. To hear about its members and threshold, send /watch <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>.
 Read at slot 380000123 (finalized).
@@ -303,7 +303,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 <b>Mint authority changed</b>
 Mint: <code>78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 6)
-After: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>: the signer of Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce)
 <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>: 6 of 13 owners (12 are Ed25519 keys, 1 is a program-derived address); Coral has no time lock (verified on-chain)
 Read at slot 380000123 (finalized).
@@ -313,7 +313,7 @@ Scan: https://qanary.xyz/#a=78nawbipC7qZ9fUWmC8tzHoyr1ZsBgnRejomy6MohYVz
 <b>Upgrade authority changed</b>
 Program: <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code>
 Before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-After: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+After: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>: the signer of Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce)
 Watch does not follow <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> now. To hear about its owners and threshold, send /watch <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>.
 Read at slot 380000123 (finalized).
@@ -401,7 +401,7 @@ Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
 <b>Stake pool authorities changed</b>
 Stake pool: <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
 Manager before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-Manager after: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Manager after: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
 Read at slot 380000123 (finalized).
@@ -410,14 +410,14 @@ Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 === event.stakePoolAll
 <b>Stake pool authorities changed</b>
 Stake pool: <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
-Manager before: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain, slot 370000000)
-Manager after: <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Manager before: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain, slot 370000000)
+Manager after: <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>G7HTDvnKXxoGs5h7CDTwqt394aZD1u2dzTLUbXQ9Gsej</code>: Squads v4 vault 1 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 Watch does not follow <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> now. To hear about its members, threshold and time lock, send /watch <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>.
 Staker before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
 Staker after: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
 Stake deposit authority before: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain, slot 370000000)
-Stake deposit authority after: <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Stake deposit authority after: <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 An alert does not check whether this is the default address that the stake pool program derives for the pool.
 Read at slot 380000123 (finalized).
@@ -727,7 +727,7 @@ Explorer: https://explorer.solana.com/address/DDNM18i4XcRS2n2Uwh8BaYQcJhJZBz4hRj
 === baseline.programVault
 <b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
 Last deployed at slot 379999999 (verified on-chain)
-Upgrade authority: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Upgrade authority: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
 Watch reads finalized state about once a minute and reports changes after they execute.
@@ -737,7 +737,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 === baseline.programUnknownPda
 <b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
 Last deployed at slot 379999999 (verified on-chain)
-Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Upgrade authority: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Watch reads finalized state about once a minute and reports changes after they execute.
 Read at slot 380000123 (finalized).
@@ -839,7 +839,7 @@ Scan: https://qanary.xyz/#a=Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay
 === baseline.programV3Authority
 <b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
 Last deployed at slot 379999999 (verified on-chain)
-Upgrade authority: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Upgrade authority: <code>HCr9s9z74AfHdKpX3tdza53ThTKt4n8eUPrhC8zhCYFQ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller: Squads v3 authority 1 of <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code> (verified on-chain: derived from <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>)
 <code>DGTH8QtETr4x21TfkgpmeuDJxnJsShTbr4o9G6US23tR</code>: 4 of 6 members (6 are Ed25519 keys); Squads v3 has no time lock (verified on-chain)
 Watch reads finalized state about once a minute and reports changes after they execute.
@@ -849,7 +849,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 === baseline.programCoralSigner
 <b>Now watching</b> program <code>9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq</code> (upgradeable loader)
 Last deployed at slot 379999999 (verified on-chain)
-Upgrade authority: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Upgrade authority: <code>AL3epgEfsac2DhK6CGUJVf82meyx8UdRevGXiPh2wXej</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller: the signer of Coral multisig <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> (verified on-chain: derived from <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> and its stored nonce)
 Watch does not follow <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code> now. To hear about its owners and threshold, send /watch <code>Di5KQPGnjB2x1VyCXG7FuptVfrAXboN5KQXz7N7uF1ay</code>.
 Watch reads finalized state about once a minute and reports changes after they execute.
@@ -861,7 +861,7 @@ Scan: https://qanary.xyz/#a=9JMBi347p62bkp3hMg3HdeCrYELwa9zgX4UVSc9bBcDq
 Stake pool program <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code>; pool mint <code>JCmbVMJHTZXEaS82NR5ezVBm8vKAgpXTkYVNr8pre41S</code> (verified on-chain)
 Manager: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
 Staker: <code>32XUntNEBDXLQfVp5wpcgLV4Bmd95dxJ5ZhZ1xj87ADZ</code>, one Ed25519 key (the address is its public key) (verified on-chain)
-Stake deposit authority: <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Stake deposit authority: <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>EywuzGo2AA3vKX8rjdpMaPupz7EEpJtwxuW11XCR3dpx</code>: the stake pool program, which derives this address from the pool as its default stake deposit authority (verified on-chain: derived from <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>)
 Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.
 Watch reads finalized state about once a minute and reports changes after they execute.
@@ -871,10 +871,10 @@ Scan: https://qanary.xyz/#a=3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC
 === baseline.stakePoolVault
 <b>Now watching</b> stake pool <code>3aRe24nHfit7pSRGwqXHgYVJMAToZMCmEm8JNDUgqQDC</code>
 Stake pool program <code>84MY93xGgwAvRm8WSEmYeyZ3huDb12fMBw2NcyfWeenN</code>; pool mint <code>JCmbVMJHTZXEaS82NR5ezVBm8vKAgpXTkYVNr8pre41S</code> (verified on-chain)
-Manager: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Manager: <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>5GH7W4pTSP6f9VZ6NSyU76kiu7zx3W1YfRxud178nufZ</code>: Squads v4 vault 0 of <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code> (verified on-chain: derived from <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>)
 <code>FxYMo18ocK8H9FXqueWy8pQsxnq1ocUDHRFLVfFjKs9F</code>: 5 of 10 members (10 can vote; 10 are Ed25519 keys), time lock 86400 s, no config authority (verified on-chain)
-Staker: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no private key exists for it) (verified on-chain)
+Staker: <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>, a program-derived address (off the curve; no Ed25519 private key exists for it) (verified on-chain)
 Controller of <code>4VaKNd7uPX3ppVWFDnngsTKuSbWUj6GWE15twyRRYWx3</code>: not identified. If you know the multisig (Squads v4, Squads v3 or Coral), send /watch &lt;multisig&gt;.
 Stake deposit authority: <code>D36Tg5LxQf6Dyd6UdDR4rGW1GpmdSWV72soWxuFKpJgP</code>, one Ed25519 key (the address is its public key) (verified on-chain)
 Watch does not follow the SOL deposit authority, the SOL withdraw authority, the manager fee account, the fees, the balances or the validators of a pool.

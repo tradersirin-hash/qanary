@@ -67,7 +67,11 @@ const CONTROLLER_BADGE: Readonly<Record<Controller['type'], Key>> = {
   coral: 'authCoral',
   governance: 'authDao',
   stake_pool: 'authStakePool',
+  pq_key: 'authPqKey',
 };
+
+/** A native post-quantum key signs as this authority itself. */
+const isPqKey = (a: Authority | undefined): boolean => a?.controller?.type === 'pq_key';
 
 /** The badge of one authority row. An authority that was not read says so, never "None". */
 export function authorityBadge(authority: Authority | undefined): [Tone, Key] {
@@ -75,6 +79,7 @@ export function authorityBadge(authority: Authority | undefined): [Tone, Key] {
   if (authority === null) return ['good', 'authNone'];
   const c = authority.controller;
   if (c) {
+    if (c.type === 'pq_key') return ['info', CONTROLLER_BADGE.pq_key];
     const threshold = thresholdOf(c);
     return [oneKey(authority) ? 'bad' : 'warn', threshold && timeLocked(threshold) ? 'authV4Locked' : CONTROLLER_BADGE[c.type]];
   }
@@ -102,8 +107,8 @@ export function todayNote(authorities: (Authority | undefined)[]): Key | null {
 }
 
 // The two-axis verdict: who controls an address, and how quantum-exposed those keys are. Every value states what was
-// read and how it is known; none of them is a score or a ranking, and none says an authority is post-quantum
-// controlled, because nothing Scan reads can verify that.
+// read and how it is known; none of them is a score or a ranking. An authority reads as held by a post-quantum key only
+// when the address derives from the public key in a transaction that key signed; nothing else Scan reads can show it.
 
 /** The evidence levels of the authority engine (authority/evidence.mjs). 'inferred' is never produced by Scan yet. */
 export type Evidence = 'verified' | 'inferred' | 'not_identified' | 'not_read';
@@ -141,9 +146,10 @@ export type ControlClass =
   | 'closed'
   | 'no_critical'
   | 'not_identified';
-/** Quantum-exposure lines. Deliberately no post-quantum value. */
+/** Quantum-exposure lines. pq_key: one native post-quantum key, which says nothing about how it is kept. */
 export type QuantumClass =
   | 'key'
+  | 'pq_key'
   | 'multisig_one'
   | 'multisig'
   | 'multisig_pda'
@@ -158,6 +164,7 @@ export type QuantumClass =
   | 'other_rows'
   | 'not_read'
   | 'owner_key'
+  | 'owner_pq_key'
   | 'owner_members'
   | 'owner_dao'
   | 'owner_pda'
@@ -195,7 +202,7 @@ export type CardVerdict = Axes & {
  *  PDA, a pda-kind multisig, null and undefined. A threshold controller: 1 when an Ed25519 config authority can act
  *  alone, its members' keys to act otherwise (a config authority whose controller is not identified leaves only a
  *  count of 1 standing; one no key can sign for changes nothing); null for a DAO or a stake pool, whose programs' own
- *  checks decide. */
+ *  checks decide, and for a post-quantum key. */
 export function keysToAct(a: Authority | undefined): number | null {
   const c = a?.controller;
   if (c) {
@@ -229,6 +236,7 @@ function controllerAxes(a: NonNullable<Authority>, c: Controller): Axes {
   const evidence: RowEvidence = { level: 'verified', controller: 'verified' };
   const lock = timeLockOf(a);
   const timeLock = lock ? { timeLock: lock } : {};
+  if (c.type === 'pq_key') return { tone, control: 'single_key', evidence, quantum: 'pq_key' };
   if (c.type === 'governance') return { tone, control: 'dao', evidence, quantum: 'dao', ...timeLock };
   if (c.type === 'stake_pool') return { tone, control: 'program', evidence, quantum: 'pda', ...timeLock };
   const counts = controllerCounts(c);
@@ -288,7 +296,7 @@ export function programAxes(c: ProgramControl): CardVerdict & { body: Key } {
   if (c === 'closed') return { tone: 'muted', control: 'closed', evidence: verified(), quantum: 'none', today: null, ...NO_ROW, body: 'programClosed' };
   if (c === 'builtin') return { tone: 'good', control: 'builtin', evidence: verified(), quantum: 'none', today: null, ...NO_ROW, body: 'programBuiltin' };
   if (c === null) return { tone: 'good', control: 'no_upgrade_key', evidence: verified(), quantum: 'none', today: null, ...NO_ROW, body: 'upgradeNone' };
-  return { ...authorityAxes(c), today: todayNote([c]), ...NO_ROW, body: c.kind === 'exposed' ? 'upgradeExposed' : 'upgradePda' };
+  return { ...authorityAxes(c), today: todayNote([c]), ...NO_ROW, body: c.kind === 'exposed' ? 'upgradeExposed' : isPqKey(c) ? 'upgradePqKey' : 'upgradePda' };
 }
 
 /** A program-owned account. Its owner field was read, so it is always program-controlled; only the owner program's
@@ -303,6 +311,7 @@ export function accountAxes(owner: ProgramControl): CardVerdict {
   const lock = timeLockOf(owner);
   const facts = { ...base, today: todayNote([owner]), ...(lock && { timeLock: lock }) };
   if (keys === 1) return { ...facts, tone: 'bad', quantum: 'owner_key' };
+  if (isPqKey(owner)) return { ...facts, tone: 'info', quantum: 'owner_pq_key' };
   if (owner.controller?.type === 'governance') return { ...facts, tone: 'info', quantum: 'owner_dao' };
   if (keys !== null) return { ...facts, tone: 'info', quantum: 'owner_members', keys };
   return { ...facts, tone: 'info', quantum: 'owner_pda' };
@@ -443,7 +452,7 @@ export function actionPlan(r: SolanaReport, v: CardVerdict = verdictOf(r)): Acti
   when('controller', acted.some((a) => !a.controller && a.kind === 'pda') || thresholds.some((c) => c.memberKeys === null || c.configAuthority?.kind === 'pda'));
   when('daoRules', acted.some((a) => a.controller?.type === 'governance'));
   when('programState', (r.kind === 'program' && r.control === null) || (r.kind === 'account' && (r.ownerControl === null || r.ownerControl === 'builtin')));
-  when('migrationOrder', acted.length > 0);
+  when('migrationOrder', acted.some((a) => !isPqKey(a)));
   const step = lines.includes('multisig') || lines.includes('threshold') || lines.includes('configAuthority');
   return { priority: step ? 'step' : lines.length > 0 ? 'plan' : 'none', walletCalm: false, lines, audience: 'team' };
 }
@@ -493,7 +502,9 @@ export function coverageNotes(r: SolanaReport): CoverageId[] {
   const gaps = [...shown.flatMap((a) => (a.gap ? [a.gap] : [])), ...(wallet?.gap ? [wallet.gap] : [])];
   const pdaSigner = (a: NonNullable<Authority>) => a.multisig?.signers.some((s) => s.kind === 'pda') ?? false;
   const controllerPda = controllers.some((c) => controllerKeys(c).some((k) => k.kind === 'pda'));
-  const pdaShown = (wallet?.key === 'pda') || shown.some((a) => (!a.multisig && a.kind === 'pda') || pdaSigner(a)) || controllerPda;
+  // A post-quantum key signs without a program, so no code check stands behind it.
+  const pdaShown =
+    (wallet?.key === 'pda' && wallet.controller?.type !== 'pq_key') || shown.some((a) => (!a.multisig && a.kind === 'pda' && !isPqKey(a)) || pdaSigner(a)) || controllerPda;
   const pdaNotIdentified =
     (wallet?.key === 'pda' && !wallet.controller) || shown.some((a) => (!a.multisig && !a.controller && a.kind === 'pda') || pdaSigner(a)) || controllerPda;
   const custody =
@@ -513,8 +524,8 @@ export function coverageNotes(r: SolanaReport): CoverageId[] {
     ['extensionsNotRead', r.kind === 'controlled' && r.extensionsNotRead === true],
     ['spendingLimits', controllers.some((c) => c.type === 'squads_v4')],
     ['daoRules', controllers.some((c) => c.type === 'governance')],
-    ['controllerProgram', !isControllerCard(r) && controllers.length > 0],
-    ['custody', custody],
+    ['controllerProgram', !isControllerCard(r) && controllers.some((c) => c.type !== 'pq_key')],
+    ['custody', custody || controllers.some((c) => c.type === 'pq_key')],
     ['codeCheckBound', upgradeShown || pdaShown],
   ];
   return notes.flatMap(([id, on]) => (on ? [id] : []));
@@ -539,6 +550,7 @@ export const CONTROL_LABEL: Readonly<Record<ControlClass, Key>> = {
 
 export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
   key: 'qKey',
+  pq_key: 'qPqKey',
   multisig_one: 'qMultisigOne',
   multisig: 'qMultisig',
   multisig_pda: 'qMultisigPda',
@@ -553,6 +565,7 @@ export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
   other_rows: 'qOtherRows',
   not_read: 'qNotRead',
   owner_key: 'qOwnerKey',
+  owner_pq_key: 'qOwnerPqKey',
   owner_members: 'qOwnerMembers',
   owner_dao: 'qOwnerDao',
   owner_pda: 'qOwnerPda',
@@ -564,6 +577,7 @@ export const QUANTUM_LINE: Readonly<Record<QuantumClass, Key>> = {
  *  other signer. Where a program's own checks decide, or nothing was read, which signatures suffice is not determined. */
 export const QUANTUM_WORD: Readonly<Record<QuantumClass, Key>> = {
   key: 'repEd25519',
+  pq_key: 'repPqKey',
   multisig_one: 'repEd25519',
   multisig: 'repEd25519',
   multisig_pda: 'repUndetermined',
@@ -578,6 +592,7 @@ export const QUANTUM_WORD: Readonly<Record<QuantumClass, Key>> = {
   other_rows: 'repNoMainKey',
   not_read: 'repUndetermined',
   owner_key: 'repEd25519',
+  owner_pq_key: 'repPqKey',
   owner_members: 'repEd25519',
   owner_dao: 'repUndetermined',
   owner_pda: 'repUndetermined',

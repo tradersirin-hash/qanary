@@ -12,6 +12,7 @@ import { derivedIndexFinder, isAddress } from './keys.mjs';
 import { anySignal, createReaders, createRpc, RpcBudgetError, RpcError } from './rpc.mjs';
 import { signatureEntries, transactionCandidates } from './history.mjs';
 import { candidateAccounts, controllerOfAccount, signsAs } from './classify.mjs';
+import { TYPED_TX_VERSION, typedSignerIn } from './typedSigner.mjs';
 
 export { controllerOfAccount, controllerTypeOfHead, signerAddresses, memberKeysToAct } from './classify.mjs';
 export { decodeMintBase, decodeSplMultisig, decodeTokenAccountBase, tokenAccountType } from './token.mjs';
@@ -56,7 +57,7 @@ export const SCAN_LIMITS = Object.freeze({
   stakePoolMaxAccounts: 64,
   /** Program-derived addresses computed per resolve(). */
   maxDerivations: 1500,
-  maxTxVersion: 1,
+  maxTxVersion: TYPED_TX_VERSION,
   commitment: 'confirmed',
 });
 
@@ -133,7 +134,8 @@ function failureOf(error, signal) {
  * It resolves to { nodes: Map(address → node), floor, slots, transactions, stats }:
  * - node { address, status: 'verified', controller: facts & { role, index }, found: { source: 'account' } |
  *   { source: 'known' } (a candidate) | { source: 'transaction', signature } } or { address, status: 'not_identified',
- *   gap };
+ *   gap }. An address that a native post-quantum key signs for (typedSigner.mjs) has the facts { type: 'pq_key', scheme,
+ *   name } and the role 'key': the transaction it signed holds the public key that the address derives from;
  * - gap codes: no_history (see floor), not_matched { examined, oldestTime }, calls { limit }, time { limitMs },
  *   derivations { limit }, rpc_refused, rpc_error, not_tried, skipped { limit }, account_cut { read, space },
  *   v4_multisig_account, v3_multisig_account, no_crypto;
@@ -339,10 +341,12 @@ async function resolveRun({ endpoints, historyEndpoints, fetch, L }, requests, {
     return item.promise;
   }
 
-  /** Looks for a controller of q in one transaction: candidates, the accounts they derive q from, one read of those
+  /** Looks for a controller of q in one transaction: a native post-quantum key that signed it as q; else candidates, the accounts they derive q from, one read of those
    *  not read yet, then the account's owner, layout and derivation. The first confirmation wins. When the derivation
    *  cap stops the candidates, the matches found before it are still read and confirmed: their derivations are done. */
   async function examine(q, signature, tx) {
+    const typed = await typedSignerIn(tx, q.address);
+    if (typed) return verify(q, { type: 'pq_key', ...typed }, { role: 'key', index: null }, { source: 'transaction', signature });
     const { candidates } = transactionCandidates(tx, q.address, { stakePoolMaxAccounts: L.stakePoolMaxAccounts });
     const matches = [];
     for (const candidate of candidates) {

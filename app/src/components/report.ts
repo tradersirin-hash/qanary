@@ -41,7 +41,7 @@ export function controllerFacts(a: Authority | undefined): ControllerFacts | nul
 export function cardFacts(report: SolanaReport): [Key, string][] {
   const v = verdictOf(report);
   const controller = controllerFacts(axisAuthority(report, v.basisRow));
-  const approvals = v.counts ? t(v.quantum === 'config_key' ? 'cardConfigKey' : 'censusOf', { n: v.counts.m, total: v.counts.n }) : v.quantum === 'key' ? t('cardOneKey') : null;
+  const approvals = v.counts ? t(v.quantum === 'config_key' ? 'cardConfigKey' : 'censusOf', { n: v.counts.m, total: v.counts.n }) : v.quantum === 'key' || v.quantum === 'pq_key' ? t('cardOneKey') : null;
   return [
     ['cardControl', controller?.name ?? t(CONTROL_LABEL[v.control], v.counts)],
     ...(approvals ? [['cardApprovals', approvals] as [Key, string]] : []),

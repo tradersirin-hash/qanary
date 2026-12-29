@@ -43,6 +43,8 @@ export type StakePoolFacts = {
   poolMint: string;
   withdrawBump: number;
 };
+/** A native post-quantum key that signs as the address itself, with no account program in between: its scheme's identifier and name. */
+export type PqKeyFacts = { type: 'pq_key'; scheme: number; name: string };
 export type ControllerFacts = SquadsV4Facts | SquadsV3Facts | CoralFacts | GovernanceFacts | StakePoolFacts;
 export type ControllerType = ControllerFacts['type'];
 
@@ -87,7 +89,7 @@ export type Gap =
 export type GapCode = Gap['code'];
 
 export type Node =
-  | { address: string; status: 'verified'; controller: ControllerFacts & { role: SignerRole; index: number | null }; found: Found }
+  | { address: string; status: 'verified'; controller: (ControllerFacts & { role: SignerRole; index: number | null }) | (PqKeyFacts & { role: 'key'; index: null }); found: Found }
   | { address: string; status: 'not_identified'; gap: Gap };
 
 /** The start of the history the RPC serves: time in ms, null when getBlockTime was not read; full when it is slot 0. */

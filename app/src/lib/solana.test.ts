@@ -2,6 +2,7 @@ import { address, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionPlan, controllerMissing, coverageNotes, rowsAxes, verdictOf } from '../components/verdict';
 import selftest from './authority/fixtures/selftest-accounts.json';
+import { transactions as TYPED } from './authority/fixtures/typed-transactions.json';
 import { governanceBytes, ixAccounts, ixParsed, key, mintBytes, parsedTx, splMultisigBytes, tokenAccountBytes } from './authority/fixtures/vectors.mjs';
 import { scanSolana, type SolanaReport } from './solana';
 
@@ -954,6 +955,16 @@ describe('controller lookup: calls per result kind', () => {
     expect(counts()).toEqual({ kit: 1, lookup: 4 });
     expect(report).toMatchObject({ kind: 'wallet', controller: { type: 'squads_v4', multisig: V4_KAMINO, role: 'vault', index: 0, found: { source: 'transaction', signature: 'sig0' } } });
     expect(report.read.transactions).toBe(1);
+  });
+
+  it('wallet of a native post-quantum key, found in the transaction it signed: +3', async () => {
+    const wallet = TYPED[0].signers[0] as Address;
+    putWallet(wallet, 1n);
+    putHistory(wallet, [TYPED[0].json_parsed]);
+    const report = await scanSolana(wallet);
+    expect(counts()).toEqual({ kit: 1, lookup: 3 });
+    expect(report).toMatchObject({ kind: 'wallet', key: 'pda', controller: { type: 'pq_key', role: 'key', scheme: 'ML-DSA-44', found: { source: 'transaction', signature: 'sig0' } } });
+    expect(report).not.toHaveProperty('gap');
   });
 
   it('durable nonce, stake and vote: +4 (the authority account read, signatures, first block, block time)', async () => {

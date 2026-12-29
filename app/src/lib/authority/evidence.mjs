@@ -31,7 +31,7 @@ export const KIND_NOT_CHECKED = 'not_checked';
 
 const KIND_TEXT = Object.freeze({
   single_key: 'one Ed25519 key (the address is its public key)',
-  pda: 'a program-derived address (off the curve; no private key exists for it)',
+  pda: 'a program-derived address (off the curve; no Ed25519 private key exists for it)',
   burned: 'a small-order address that no key can sign for',
   none: 'no authority',
   [KIND_NOT_CHECKED]: 'key kind not checked in this read; scan this address to see it',

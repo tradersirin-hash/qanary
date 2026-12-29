@@ -28,6 +28,7 @@ import {
   priorityLine,
   programAxes,
   QUANTUM_LINE,
+  QUANTUM_WORD,
   rowEvidence,
   rowsAxes,
   sourceParts,
@@ -110,6 +111,8 @@ const POOL = behind(
   },
   '6iQKfEyhr3bZMotVkW6beNZz5CPAkiwvgV2CTje9pVSS',
 );
+/** An address that a native post-quantum key signed as. */
+const PQ_KEY = behind({ type: 'pq_key', role: 'key', scheme: 'ML-DSA-44', found: { source: 'transaction', signature: 'sig0' } }, 'E5viCxsRDRcgo5dZZN9YrHFATrLqxW6ssiJSFAbtEyUU');
 const NID_HISTORY: Authority = { ...PDA!, gap: { code: 'no_history', floor: { slot: 469_318_960, time: 1_794_661_086_000, full: false } } };
 const NID_V4: Authority = { ...PDA!, gap: { code: 'v4_multisig_account' } };
 
@@ -395,6 +398,8 @@ const QUANTUM_VALUES = [
   'key', 'multisig_one', 'multisig', 'multisig_pda', 'members_one', 'members', 'members_pda', 'config_key', 'config_pda', 'dao', 'pda', 'none', 'other_rows',
   'not_read', 'owner_key', 'owner_members', 'owner_dao', 'owner_pda', 'owner_none', 'owner_not_read',
 ];
+/** The values that name a post-quantum key: only an address one signed as has them. */
+const PQ_VALUES = ['pq_key', 'owner_pq_key'];
 
 describe('R11: the row that sets the verdict, over every card', () => {
   it('holds on all 6,561 mint cards of nine authorities in mint, freeze, permanent delegate and metadata rows', () => {
@@ -428,7 +433,13 @@ describe('R11: the row that sets the verdict, over every card', () => {
     for (const q of quantum) expect(QUANTUM_VALUES, q).toContain(q);
   });
 
-  it('never produces a post-quantum value', () => {
+  it('gives a post-quantum value to an address that such a key signed as, and to nothing else', () => {
+    expect([programAxes(PQ_KEY).quantum, accountAxes(PQ_KEY).quantum, walletAxes('pda', PQ_KEY!.controller).quantum, rowsAxes([row('rowMintAuthority', PQ_KEY)]).quantum]).toEqual(['pq_key', 'owner_pq_key', 'pq_key', 'pq_key']);
+    for (const a of [V4_TL, V4_1OF2, V4_CFG_PDA, V4_PDA_MEMBERS, V3, CORAL, DAO, POOL, NID_HISTORY, NID_V4])
+      for (const q of [programAxes(a).quantum, accountAxes(a).quantum, walletAxes('pda', a!.controller).quantum]) expect(QUANTUM_VALUES).toContain(q);
+  });
+
+  it('never produces one from the key kinds alone', () => {
     const produced = [
       ...[undefined, 'closed', 'builtin', null, KEY, PDA].map((c) => programAxes(c as ProgramControl).quantum),
       ...[undefined, 'closed', 'builtin', null, KEY, PDA].map((c) => accountAxes(c as ProgramControl).quantum),
@@ -534,6 +545,37 @@ describe('coverageNotes', () => {
   }
 });
 
+describe('a native post-quantum key as the authority', () => {
+  const program: SolanaReport = { address: PQ_KEY!.address, read: READ, kind: 'program', control: PQ_KEY };
+  const wallet: SolanaReport = {
+    address: PQ_KEY!.address, read: READ, kind: 'wallet', key: 'pda', controller: PQ_KEY!.controller, sol: 1, tokens: [], tokensAvailable: true, pricesPartial: false, pricesFailed: false, symbolsFailed: false,
+  };
+
+  it('is one key, so the header says single-key, in the neutral tone', () => {
+    expect(authorityBadge(PQ_KEY)).toEqual(['info', 'authPqKey']);
+    expect(programAxes(PQ_KEY)).toMatchObject({ tone: 'info', control: 'single_key', evidence: { level: 'verified', controller: 'verified' }, body: 'upgradePqKey', today: null });
+    expect(header(walletAxes('pda', PQ_KEY!.controller))).toEqual(['info', 'ctlSingleKey']);
+    expect([keysToAct(PQ_KEY), timeLockOf(PQ_KEY)]).toEqual([null, null]);
+  });
+
+  it('never sets the verdict over a key that is quantum-exposed', () => {
+    const v = rowsAxes([row('rowMintAuthority', PQ_KEY), row('rowFreezeAuthority', KEY)]);
+    expect(v).toMatchObject({ quantum: 'key', decidingRow: 1, today: 'todayKey' });
+  });
+
+  it('leaves nothing to plan for the move to post-quantum keys', () => {
+    expect(actionPlan(program)).toMatchObject({ priority: 'none', lines: [] });
+    expect(actionPlan(wallet)).toMatchObject({ priority: 'none', lines: [] });
+    expect(actionPlan({ ...program, control: KEY }).lines).toContain('migrationOrder');
+  });
+
+  it('says how it was found and that the way it is kept is not visible, and asks for no controller', () => {
+    expect(coverageNotes(program)).toEqual(expect.arrayContaining(['history', 'custody', 'codeCheckBound']));
+    for (const id of ['pdaNotIdentified', 'controllerProgram'] as const) expect(coverageNotes(program)).not.toContain(id);
+    expect(coverageNotes(wallet)).toEqual(['history', 'custody']);
+  });
+});
+
 describe('word maps', () => {
   it('labels every control class, time-locked and DAO-controlled included', () => {
     const labels = Object.values(CONTROL_LABEL);
@@ -546,9 +588,13 @@ describe('word maps', () => {
     expect(t(CONTROL_LABEL.no_upgrade_key)).toBe('No upgrade key');
   });
 
-  it('words every quantum class without a post-quantum claim', () => {
-    expect(Object.keys(QUANTUM_LINE).sort()).toEqual([...QUANTUM_VALUES].sort());
-    for (const key of Object.values(QUANTUM_LINE)) expect(t(key, { k: 2 }), key).not.toMatch(/post-quantum|quantum[- ](safe|proof|resistant)/i);
+  it('words every quantum class, and names a post-quantum key only where one signed', () => {
+    expect(Object.keys(QUANTUM_LINE).sort()).toEqual([...QUANTUM_VALUES, ...PQ_VALUES].sort());
+    for (const [value, key] of Object.entries(QUANTUM_LINE)) {
+      expect(t(key, { k: 2 }), key).not.toMatch(/quantum[- ](safe|proof|resistant)/i);
+      expect(/post-quantum/i.test(t(key, { k: 2 })), key).toBe(PQ_VALUES.includes(value));
+      expect(QUANTUM_WORD[value as keyof typeof QUANTUM_WORD] === 'repPqKey', value).toBe(PQ_VALUES.includes(value));
+    }
   });
 
   it('uses the engine words for the evidence levels, and words every priority, action and coverage note', () => {

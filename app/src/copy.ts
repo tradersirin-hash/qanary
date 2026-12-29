@@ -85,6 +85,7 @@ const copy = {
   repAtlas: 'Listed in the Atlas under',
   // The quantum axis in two or three words; the line under it says what was read.
   repEd25519: 'Ed25519 sufficient',
+  repPqKey: 'Post-quantum key',
   repNoKey: 'No key',
   repNoMainKey: 'No supply or fund key',
   repUndetermined: 'Not determined',
@@ -267,7 +268,7 @@ const copy = {
   knowControllerVerified:
     "Scan read the controller's account, checked the program that owns it and its layout, and either the address is that account or Scan derived the address from it exactly. A transaction that names both only tells Scan where to look; it is never the evidence.",
   knowNotIdentified:
-    'The address is verified to have no private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why.',
+    'The address is verified to have no Ed25519 private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why.',
   knowNotRead: 'The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None".',
   knowInferred: "Watch's word for a controller found in transaction history and not confirmed. Scan does not use it.",
   knowCensus:
@@ -571,7 +572,7 @@ const copy = {
   // verdicts
   vExposed: 'Quantum-exposed',
   vNotSeen: 'Not seen exposed',
-  vPda: 'No private key',
+  vPda: 'No Ed25519 key',
   vProgramControlled: 'Program-controlled',
   vNoAuthority: 'No authority left',
   vNoCriticalAuthority: 'No supply or fund authority',
@@ -586,7 +587,9 @@ const copy = {
   walletExposedBody:
     'This address is an Ed25519 public key. It is public by design, so a quantum computer that solves the elliptic-curve discrete log could derive its private key and move everything below. No transaction is needed to expose it: the address is the key.',
   walletPdaBody:
-    'This address is off the Ed25519 curve, so no private key exists for it. The program or signers that control it decide what can move.',
+    'This address is off the Ed25519 curve, so no Ed25519 private key exists for it. The program or signers that control it decide what can move.',
+  walletPqKeyBody:
+    'A native post-quantum key signs for this address. The address is derived from that key and shows neither the key nor its kind: the public key is on chain only in transactions it signed.',
   walletEmpty: 'Nothing is held here right now, but the key is still public. Anything sent here later inherits the same exposure.',
   walletPdaEmpty: 'Nothing is held here right now.',
   atStake: 'Value behind this key',
@@ -624,7 +627,8 @@ const copy = {
   upgradeAuthority: 'Upgrade authority',
   upgradeExposed:
     'One Ed25519 key can replace this program. A quantum attacker who derives it can rewrite the code and everything it controls.',
-  upgradePda: 'Upgrades go through a program-derived address, which has no private key. Whatever controls that address can replace this program.',
+  upgradePda: 'Upgrades go through a program-derived address, which has no Ed25519 private key. Whatever controls that address can replace this program.',
+  upgradePqKey: 'One native post-quantum key can replace this program.',
   upgradeNone: 'No upgrade authority: no key can upgrade the code.',
   programClosed: 'This program has been closed and can no longer run.',
   programBuiltin: 'Built into the validator. It changes only through a network-wide feature upgrade.',
@@ -705,6 +709,7 @@ const copy = {
 
   authExposed: 'Ed25519 key · quantum-exposed',
   authPda: 'Program-derived, check its controller',
+  authPqKey: 'Post-quantum key',
   authMultisigExposed: '{m}-of-{n} multisig · quantum-exposed signers',
   authMultisigPda: '{m}-of-{n} multisig, check its signers',
   authV4: 'Squads v4 · {m}-of-{n}',
@@ -736,8 +741,9 @@ const copy = {
   qMultisigOne: 'Ed25519 signer keys: quantum-exposed. One of them can meet the threshold alone.',
   qMultisig: 'Ed25519 signer keys: quantum-exposed. Meeting the threshold takes {k} of them.',
   qMultisigPda:
-    "Its Ed25519 signers cannot meet the threshold alone; the others are program-derived addresses with no private key, and their programs' own checks decide.",
-  qPda: "No private key: the controlling program's own checks decide.",
+    "Its Ed25519 signers cannot meet the threshold alone; the others are program-derived addresses with no Ed25519 private key, and their programs' own checks decide.",
+  qPda: "No Ed25519 private key: the controlling program's own checks decide.",
+  qPqKey: 'One native post-quantum key signs for it. Scan derived the address from the public key in a transaction that key signed.',
   qNone: 'No key holds this authority, so no key is quantum-exposed here.',
   qOtherRows: 'No supply or fund authority holds a key. The rows below show the kind of every other key.',
   qNotRead: 'Not determined: Scan could not read who controls this.',
@@ -746,7 +752,8 @@ const copy = {
     'Its owner program is upgraded through a multisig: proposing, approving and executing an upgrade takes {k} of its Ed25519 member keys, which are quantum-exposed.',
   qOwnerDao:
     'Its owner program is upgraded through a DAO: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read.',
-  qOwnerPda: "Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide.",
+  qOwnerPda: "Its owner program is upgraded through a program-derived address: no Ed25519 private key; that program's own checks decide.",
+  qOwnerPqKey: 'Its owner program can be upgraded by one native post-quantum key.',
   qOwnerNone: 'No key can upgrade its owner program.',
   qOwnerNotRead: 'Not determined: Scan could not read who can upgrade its owner program.',
   qMembersOne: 'Ed25519 member keys: quantum-exposed. One of them can propose, approve and execute a transaction alone.',
@@ -831,7 +838,7 @@ const copy = {
   covTitle: 'Not covered by this result',
   covPdaNotIdentified: 'Not identified: the program, multisig or DAO behind each program-derived address shown here without a named controller.',
   covHistory:
-    "Not read: transactions older than this RPC serves, or beyond the latest few of each address. Scan names a controller only when it derives the address from that controller and reads the controller's account.",
+    "Not read: transactions older than this RPC serves, or beyond the latest few of each address. Scan names a controller only when it derives the address from that controller and reads the controller's account, and a post-quantum key only from a transaction the key signed.",
   covExtensionsNotRead: "Not read: this account's Token-2022 extensions, because the RPC returned the account undecoded.",
   covSpendingLimits: 'Not checked: Squads v4 spending limits, which can let named members move set amounts out of a vault without a vote or time lock.',
   covDaoRules: "Not read: the DAO's vote thresholds, council, hold-up time and who holds its voting power.",
@@ -852,6 +859,7 @@ const copy = {
   ctlrGovAccount: 'This address is an SPL Governance governance account, which signs for itself.',
   ctlrGovTreasury: 'SOL treasury of SPL Governance account',
   ctlrPoolWithdraw: 'Withdraw authority of stake pool',
+  ctlrPqKey: 'A native post-quantum key ({scheme}) signs as this address.',
   ctlrProgram: 'Program',
   ctlrRealm: 'Realm',
   ctlrNotListed: "This program is not in the Realms program list; it prints SPL Governance's instruction log lines.",
@@ -878,6 +886,7 @@ const copy = {
   ctlrFoundKnown:
     "Found through Qanary's list of known controllers, then confirmed on-chain: this address derives from that account, read just now.",
   ctlrFoundTx: "Found in transaction {sig}: Scan derived this address from the controller and read the controller's account.",
+  ctlrFoundPqKey: 'Found in transaction {sig}: this key signed it, and Scan derived the address from the public key in it.',
   ctlrScanHint: 'If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as.',
   ctlrScan: 'Scan controller',
   ctlrSignsAs: 'Signs as',

@@ -173,7 +173,7 @@ describe('found through history', () => {
     const params = (method) => chain.requests.find((r) => r.method === method).params;
     expect(params('getSignaturesForAddress')).toEqual([VAULT_0, { limit: 40, commitment: 'confirmed' }]);
     expect(params('getFirstAvailableBlock')).toEqual([]);
-    expect(params('getTransaction')).toEqual([sig(1), { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }]);
+    expect(params('getTransaction')).toEqual([sig(1), { encoding: 'jsonParsed', maxSupportedTransactionVersion: 2, commitment: 'confirmed' }]);
     expect(params('getMultipleAccounts')).toEqual([[V4_KAMINO], { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 0, length: 4096 } }]);
     expect(new Set(chain.requests.map((r) => r.url))).toEqual(new Set([RPC]));
   });
@@ -230,6 +230,43 @@ describe('found through history', () => {
     expect(result.nodes.get(VAULT_0).controller).toMatchObject({ role: 'vault', index: 0 });
     expect(result.nodes.get(vault1).controller).toMatchObject({ role: 'vault', index: 1 });
     expect(chain.counts()).toEqual({ getSignaturesForAddress: 2, getFirstAvailableBlock: 1, getTransaction: 1, getMultipleAccounts: 1 });
+  });
+});
+
+describe('a native post-quantum key', () => {
+  // Recorded on Edgenet: transactions that such keys signed, as getTransaction gives them.
+  const { transactions: TYPED } = JSON.parse(readFileSync(new URL('./fixtures/typed-transactions.json', import.meta.url), 'utf8'));
+  const [{ json_parsed: ONE }, { json_parsed: TWO, signers: PAIR }] = TYPED;
+  const facts = { type: 'pq_key', scheme: 1, name: 'ML-DSA-44', role: 'key', index: null };
+
+  it('is found in the transaction it signed, first or second signer, in three requests and no account read', async () => {
+    for (const { signers, json_parsed: tx } of TYPED)
+      for (const address of signers) {
+        const chain = chainOf({ signatures: { [address]: [entry(1)] }, transactions: { [sig(1)]: tx } });
+        const { node, result } = await resolveOne(chain, { address, known: SYSTEM_ACCOUNT, history: true });
+        expect(node).toEqual({ address, status: 'verified', controller: facts, found: { source: 'transaction', signature: sig(1) } });
+        expect(chain.counts()).toEqual({ getSignaturesForAddress: 1, getFirstAvailableBlock: 1, getTransaction: 1 });
+        expect(result.stats.derivations).toBe(0);
+      }
+  });
+
+  it('is looked for in older transactions when the latest only name the address', async () => {
+    const [address] = PAIR;
+    const chain = chainOf({ signatures: { [address]: [entry(1), entry(2)] }, transactions: { [sig(1)]: ONE, [sig(2)]: TWO } });
+    expect(ONE.transaction.message.accountKeys.map((k) => k.pubkey)).toContain(address);
+    expect((await resolveOne(chain, { address, known: SYSTEM_ACCOUNT, history: true })).node).toMatchObject({ status: 'verified', found: { signature: sig(2) } });
+  });
+
+  it('is not claimed for an address that such a transaction only names', async () => {
+    const chain = chainOf({ signatures: { [VAULT_0]: [entry(1)] }, transactions: { [sig(1)]: { ...ONE, transaction: { ...ONE.transaction, message: { ...ONE.transaction.message, accountKeys: [...ONE.transaction.message.accountKeys, { pubkey: VAULT_0, signer: true, source: 'transaction', writable: false }] } } } } });
+    const { node } = await resolveOne(chain, { address: VAULT_0, known: SYSTEM_ACCOUNT, history: true });
+    expect(node).toMatchObject({ status: 'not_identified', gap: { code: 'not_matched', examined: 1 } });
+  });
+
+  it('is not looked for without the history', async () => {
+    const chain = chainOf({ signatures: { [PAIR[0]]: [entry(1)] }, transactions: { [sig(1)]: TWO } });
+    expect((await resolveOne(chain, { address: PAIR[0], known: SYSTEM_ACCOUNT })).node).toMatchObject({ status: 'not_identified', gap: { code: 'not_tried' } });
+    expect(chain.requests).toHaveLength(0);
   });
 });
 

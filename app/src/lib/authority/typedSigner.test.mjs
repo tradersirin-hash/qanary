@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { base64ToBytes, concatBytes } from './bytes.mjs';
-import { addressBytes, findProgramAddress, isOnCurve, keyKind, sha256 } from './keys.mjs';
-import { decodeTypedSigners, TYPED_SCHEMES, typedSignerAddress, typedSignerOf } from './typedSigner.mjs';
+import { addressBytes, base58Encode, findProgramAddress, isOnCurve, keyKind, sha256 } from './keys.mjs';
+import { decodeTypedSigners, TYPED_SCHEMES, typedSignerAddress, typedSignerIn, typedSignerOf } from './typedSigner.mjs';
 import { SYSTEM_PROGRAM } from './constants.mjs';
 import { key } from './fixtures/vectors.mjs';
 
-// Transactions that Edgenet accepted, as it returned them.
+// Transactions that Edgenet accepted, as it returned them: the bytes, and the reply in the encoding 'jsonParsed'.
 const { transactions } = JSON.parse(readFileSync(new URL('./fixtures/typed-transactions.json', import.meta.url), 'utf8'));
 const recorded = transactions.map((t) => ({ ...t, bytes: base64ToBytes(t.base64) }));
 const [ONE, TWO] = recorded;
@@ -93,6 +93,61 @@ describe('decodeTypedSigners', () => {
     expect(decodeTypedSigners(bytes)).toHaveLength(1);
     expect(decodeTypedSigners(edited(bytes, (b) => (b[1] = 0)))).toBeNull();
     expect(decodeTypedSigners(edited(bytes, (b) => (b[1] = 3)))).toBeNull();
+  });
+});
+
+describe('typedSignerIn', () => {
+  const ML_DSA = { scheme: 1, name: 'ML-DSA-44' };
+  /** A copy of a reply with `change` applied to it. */
+  const changed = (reply, change) => {
+    const copy = structuredClone(reply);
+    change(copy);
+    return copy;
+  };
+  /** The same transaction as the encoding 'json' gives it: the keys as strings. */
+  const asJson = (reply) => changed(reply, (tx) => (tx.transaction.message.accountKeys = tx.transaction.message.accountKeys.map((k) => k.pubkey)));
+
+  it('finds every signer of the recorded replies, in both encodings, and gives what the bytes give', async () => {
+    for (const { bytes, signers, json_parsed: reply } of recorded) {
+      expect(reply.transaction.signatures).toHaveLength(signers.length);
+      for (const address of signers)
+        for (const tx of [reply, asJson(reply)]) {
+          expect(await typedSignerIn(tx, address)).toEqual(ML_DSA);
+          expect(await typedSignerIn(tx, address)).toEqual(await typedSignerOf(address, bytes));
+        }
+    }
+  });
+
+  it('proves nothing about an address that did not sign, even one the reply calls a signer', async () => {
+    const reply = ONE.json_parsed;
+    const named = reply.transaction.message.accountKeys.filter((k) => !k.signer).map((k) => k.pubkey);
+    expect(named).toHaveLength(2);
+    for (const address of [...named, key(1)]) expect(await typedSignerIn(reply, address)).toBeNull();
+    const swapped = changed(reply, (tx) => tx.transaction.message.accountKeys.reverse());
+    for (const address of [...ONE.signers, ...named]) expect(await typedSignerIn(swapped, address)).toBeNull();
+  });
+
+  it('proves nothing once the entry, the version or the reply is another', async () => {
+    const [address] = ONE.signers;
+    const entry = ONE.bytes.subarray(ONE.bytes.length - ENTRY);
+    const withEntry = (value) => changed(ONE.json_parsed, (tx) => (tx.transaction.signatures[0] = value));
+    expect(await typedSignerIn(withEntry(base58Encode(entry)), address)).toEqual(ML_DSA);
+    const others = {
+      'one bit of the public key': base58Encode(edited(entry, (b) => (b[2 + 700] ^= 1))),
+      'the bump': base58Encode(edited(entry, (b) => (b[1] -= 1))),
+      'an unknown scheme': base58Encode(edited(entry, (b) => (b[0] = 2))),
+      'a byte less': base58Encode(entry.subarray(0, -1)),
+      'a byte more': base58Encode(concatBytes(entry, new Uint8Array(1))),
+      'an Ed25519 signature': base58Encode(new Uint8Array(64).fill(7)),
+      'a character outside base58': `0${base58Encode(entry).slice(1)}`,
+      'a text of any length': '2'.repeat(1_000_000),
+      'an empty text': '',
+      'no text': null,
+    };
+    for (const [name, value] of Object.entries(others)) expect(await typedSignerIn(withEntry(value), address), name).toBeNull();
+    for (const version of [undefined, 'legacy', 0, 1, 3]) expect(await typedSignerIn({ ...ONE.json_parsed, version }, address)).toBeNull();
+    for (const tx of [null, undefined, {}, { version: 2 }, { version: 2, transaction: {} }, { version: 2, transaction: ['AA==', 'base64'] }, { version: 2, transaction: { signatures: [], message: {} } }])
+      expect(await typedSignerIn(tx, address)).toBeNull();
   });
 });
 

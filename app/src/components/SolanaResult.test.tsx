@@ -303,6 +303,7 @@ const POOL_CONTROLLER: Controller = {
   manager: { address: addr('CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ'), kind: 'pda' }, staker: { address: KEY!.address, kind: 'exposed' },
   poolMint: MINT, poolMintMatches: true, mintAuthorityMatches: null, found: { source: 'transaction', signature: SIG },
 };
+const PQ_KEY = behind({ type: 'pq_key', role: 'key', scheme: 'ML-DSA-44', found: { source: 'transaction', signature: SIG } }, 'E5viCxsRDRcgo5dZZN9YrHFATrLqxW6ssiJSFAbtEyUU');
 const gapped = (gap: ControllerGap): Authority => ({ ...PDA!, gap });
 const NO_HISTORY = gapped({ code: 'no_history', floor: { slot: 469_336_118, time: 1_794_661_086_000, full: false } });
 const V3_CARD = controlled('squadsV3Title', 'squadsV3Body', 'authority', [
@@ -330,6 +331,11 @@ const CONTROLLER_CARDS: [string, SolanaReport][] = [
   }],
   ['program with no history in the RPC', { ...base, kind: 'program', control: NO_HISTORY }],
   ['scanned Squads v3 multisig', V3_CARD],
+  ['program that a native post-quantum key can upgrade', { ...base, kind: 'program', control: PQ_KEY }],
+  ['wallet of a native post-quantum key', {
+    ...base, kind: 'wallet', key: 'pda', sol: 3, tokens: [], tokensAvailable: true, pricesPartial: false, pricesFailed: false, symbolsFailed: false, controller: PQ_KEY!.controller,
+    read: { ...READ, transactions: 1 },
+  }],
 ];
 
 describe('SolanaResult with controllers', () => {
@@ -485,6 +491,24 @@ describe('SolanaResult with controllers', () => {
     expect(text).not.toContain(t('ctlrPoolMintAuthority'));
     expect(text).toContain(t('ctlrScan'));
     expect(sourceLine(html)).toContain(' · 2 transactions read');
+  });
+
+  it('states the native post-quantum key, its scheme and the transaction, with no address to scan further', () => {
+    const [program, wallet] = CONTROLLER_CARDS.filter(([name]) => name.includes('native post-quantum key')).map(([, report]) => render(report));
+    for (const html of [program, wallet]) {
+      const text = textOf(html);
+      expect(text).toContain(t('ctlSingleKey'));
+      expect(text).toContain(t('qPqKey'));
+      expect(text).toContain('A native post-quantum key (ML-DSA-44) signs as this address.');
+      expect(text).toContain(`Found in transaction ${SIG.slice(0, 4)}…${SIG.slice(-4)}: this key signed it, and Scan derived the address from the public key in it.`);
+      expect(html).toContain(`href="https://solscan.io/tx/${SIG}"`);
+      expect(text).toContain(t('prioNone'));
+      for (const key of ['ctlrScan', 'walletPdaBody', 'upgradePda', 'qPda', 'todayKey', 'actMigrationOrder', 'covPdaNotIdentified'] as const) expect(text, key).not.toContain(t(key));
+      expect(text).not.toMatch(/\bsafe|secure\b|quantum[- ]exposed/i);
+    }
+    expect(textOf(program)).toContain(t('upgradePqKey'));
+    expect(textOf(program)).toContain(t('authPqKey'));
+    expect(textOf(wallet)).toContain(t('walletPqKeyBody'));
   });
 
   it('says why a controller is not identified, and what to try when it can help', () => {

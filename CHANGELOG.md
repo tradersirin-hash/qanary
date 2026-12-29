@@ -46,6 +46,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - The Roadmap page has an entry for the key tracker and a list of what is in progress, without dates.
 - Qanary Weekly has an RSS feed at `/feed.xml`: one entry per issue, with its counts, its news and their sources. The build writes it from the same data as the page, every page names it for feed readers, and the Weekly page links it.
 - The key tracker and the migration page recognise a native post-quantum key, as SIMD-0759 proposes it, among the members of a multisig once it has signed a transaction: its address has to derive from the public key in that transaction. Mainnet takes no such key yet. The rule was tried on Edgenet, the public test cluster, and transactions recorded there are in the tests.
+- Scan recognises a native post-quantum key that signs as a wallet, an upgrade authority or a mint authority. It reads transactions up to version 2 and derives the address again from the public key in one that the key signed. The report then reads "Post-quantum key", names the signature scheme and links the transaction. The header still says "Single-key controlled", because it is one key. Mainnet takes no such key yet. The rule was tried on Edgenet, and transactions recorded there are in the tests. `docs/scan.md` explains it.
 
 ### Changed
 
@@ -65,6 +66,7 @@ Notable changes to Qanary are listed here. The format follows [Keep a Changelog 
 - The Atlas and the migration page no longer say that every signer key is an Ed25519 key. One signer of the new list is an address without a private key of its own, and the pages say how many such signers there are. (fc69073)
 - The note on Drift in the Atlas says that its exchange Velocity is closing, with the dates its team gives. (fc69073)
 - Qanary Watch and the script that reads whether the signers of an Atlas multisig changed ask for transactions up to version 2, the version SIMD-0759 proposes for post-quantum signatures. An endpoint refuses to return a transaction of a higher version than the one asked for, so Watch could not have checked who signed one that names the canary key, and the script would have failed.
+- Scan and Watch say that an address off the Ed25519 curve has no Ed25519 private key, instead of no private key at all: the address of a native post-quantum key is off the curve too.
 
 ### Fixed
 

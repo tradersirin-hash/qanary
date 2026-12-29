@@ -73,6 +73,7 @@ The second line of the list. It states whether the keys behind the header are Ed
 | A Squads v4 multisig whose config authority is a program-derived address sets it, and no single member can act alone. | `qConfigPda` |
 | An SPL Governance account sets it. | `qDao` |
 | A program-derived address sets it: a stake pool's withdraw authority, or an address whose controller is not identified. | `qPda` |
+| A native post-quantum key sets it: the address derives from the public key in a transaction that key signed ([section 7](#7-who-stands-behind-a-program-derived-address)). | `qPqKey` |
 | No key holds the authority: revoked or never set, no upgrade key, built-in or closed. | `qNone` |
 | No supply or fund authority holds a key, but another row does. | `qOtherRows` |
 | The authority was not read. | `qNotRead` |
@@ -80,10 +81,13 @@ The second line of the list. It states whether the keys behind the header are Ed
 | A program-owned account whose owner program is upgraded through a Squads or Coral multisig, and an upgrade takes k distinct Ed25519 members ([section 7](#7-who-stands-behind-a-program-derived-address)). | `qOwnerMembers` |
 | A program-owned account whose owner program is upgraded through an SPL Governance account. | `qOwnerDao` |
 | A program-owned account whose owner program is upgraded through any other program-derived address: one whose controller is not identified, a stake pool's withdraw authority, or a multisig whose Ed25519 members cannot act on their own or whose config authority is a program-derived address. | `qOwnerPda` |
+| A program-owned account whose owner program one native post-quantum key can upgrade. | `qOwnerPqKey` |
 | A program-owned account whose owner program has no upgrade key, is built in or is closed. | `qOwnerNone` |
 | A program-owned account whose owner program's upgrade authority was not read. | `qOwnerNotRead` |
 
-**No result says an authority is controlled by post-quantum keys.** Some programs check a post-quantum signature before they sign for an address, and an account of such a program can name its signature scheme or the program that checks it. Scan does not decode these accounts: it reports them like any other program-owned account or program-derived address. A named list of post-quantum keys was considered and rejected. A multisig of Ed25519 keys is not post-quantum either: each signer or member key stays quantum-exposed.
+**A result names a post-quantum key in one case only:** a native key, which signs transactions itself, as [SIMD-0759](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0759-typed-transaction-signers.md) proposes. Its address derives from its public key, so a transaction it signed proves it. Mainnet takes no such key yet; the rule was tried on Edgenet, the public test cluster, and transactions recorded there are in the tests. The line says which kind of key signs. It does not say how the key is kept, and one key is still one key: the header reads "Single-key controlled".
+
+**No result says an authority is controlled by post-quantum keys through a program.** Some programs check a post-quantum signature before they sign for an address, and an account of such a program can name its signature scheme or the program that checks it. Scan does not decode these accounts: it reports them like any other program-owned account or program-derived address. A named list of post-quantum keys was considered and rejected. A multisig of Ed25519 keys is not post-quantum either: each signer or member key stays quantum-exposed.
 
 Whoever can upgrade a program can also replace every check it makes, post-quantum signature checks included. Results that show an upgrade authority, or a program-derived address, say so under "Not covered by this result" (`codeCheckBound`).
 
@@ -120,17 +124,17 @@ Every authority row, and the "Who controls it" line, states how it was read, in 
 | Word | In Scan |
 |---|---|
 | verified on-chain | Scan read the field in the account data of this result and decoded it: the key kind (an Ed25519 key or a program-derived address), a multisig's threshold and signers, or no authority. A closed or built-in program is read from the account itself. After it, "controller verified on-chain" names a controller Scan verified, as below. |
-| not identified | Shown as "controller not identified" after "verified on-chain" for a program-derived address: the address is verified to have no private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why ([section 7](#7-who-stands-behind-a-program-derived-address)). The program-derived signers of an SPL Token multisig, and the members, config authority, manager and staker a controller lists, carry no evidence word of their own; "Not covered by this result" names them (`covPdaNotIdentified`). |
+| not identified | Shown as "controller not identified" after "verified on-chain" for a program-derived address: the address is verified to have no Ed25519 private key, but Scan did not identify the program, multisig or DAO that controls it. A line under the row says why ([section 7](#7-who-stands-behind-a-program-derived-address)). The program-derived signers of an SPL Token multisig, and the members, config authority, manager and staker a controller lists, carry no evidence word of their own; "Not covered by this result" names them (`covPdaNotIdentified`). |
 | not read | The field was missing or malformed in the read, so Scan claims nothing about it. Its row says "Not read", never "None". |
 | inferred from history | Watch's word for a controller found in transaction history and not confirmed. Scan does not produce it. |
 
-**"controller verified on-chain"** needs all of this: Scan read the controller's account (a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool), checked the program that owns it and its layout, and either the address is that account, or Scan derived the address from it exactly: a Squads v4 vault, a Squads v3 authority (1 or above: the Squads v3 program signs as the multisig's own address, authority 0, only to run the multisig's own instructions), the Coral signer from the nonce the account stores, the governance account's native SOL treasury, or the pool's withdraw authority from the bump it stores. A transaction that names both only tells Scan where to look; it is never the evidence.
+**"controller verified on-chain"** needs all of this: Scan read the controller's account (a Squads v4 or v3 multisig, a Coral multisig, an SPL Governance governance account or a stake pool), checked the program that owns it and its layout, and either the address is that account, or Scan derived the address from it exactly: a Squads v4 vault, a Squads v3 authority (1 or above: the Squads v3 program signs as the multisig's own address, authority 0, only to run the multisig's own instructions), the Coral signer from the nonce the account stores, the governance account's native SOL treasury, or the pool's withdraw authority from the bump it stores. A transaction that names both only tells Scan where to look; it is never the evidence. A native post-quantum key is the one exception, because it has no account: there the evidence is the transaction itself, which holds the public key that the address derives from.
 
 A token amount in a value line is verified on-chain and written out exactly, never rounded, so a tiny balance never reads as 0; its USD value is Jupiter's price, not an on-chain read.
 
 ## 7. Who stands behind a program-derived address
 
-A program-derived address has no private key: a program signs as it. For a program-derived wallet, and for every program-derived address on an authority row, Scan looks up which controller that is, with these exceptions:
+A program-derived address has no Ed25519 private key: a program signs as it, or a native post-quantum key does, whose address is off the curve too. For a program-derived wallet, and for every program-derived address on an authority row, Scan looks up which controller that is, with these exceptions:
 
 - the signers of an SPL Token multisig, and the members, config authority, manager and staker a controller lists, are shown with their key kind only;
 - on a scanned multisig, governance account or stake pool's card, the manager, the staker and the program's upgrade authority are not looked up; when one is a program-derived address, its row says so (`nidOnCard`), and scanning that address looks it up.
@@ -143,6 +147,8 @@ A program-derived address has no private key: a program signs as it. For a progr
 - an SPL Governance governance account: its program, its realm, and whether the program is in the Realms program list (a program outside it counts only when it prints SPL Governance's instruction log lines). It signs as itself and as its native SOL treasury;
 - a stake pool of the SPL stake pool program: its manager, staker and pool mint. It signs as its withdraw authority, which holds the pool's stake and mints its pool token.
 
+**A native post-quantum key** is not a controller account but a key that signs as the address itself. Scan names it when one of the address's latest transactions is signed by it: the signature entry holds the scheme, a bump and the public key, and the address must derive from them. A key that has not signed a transaction yet, or not within the transactions Scan reads, cannot be told apart from any other address off the curve, and its controller reads "not identified". Scan does not look for such keys among the members of a multisig; the [key tracker](keys.md) does.
+
 **Where a controller comes from:**
 
 - the address's own account: a governance account used as an authority is its own controller. A mint or token-account result reads it with its other authorities, so this costs no request;
@@ -150,7 +156,7 @@ A program-derived address has no private key: a program signs as it. For a progr
 - the address's latest transactions on the same RPC, when neither of these gave its controller: a transaction that lists the address next to a Squads, Coral, SPL Governance or stake-pool instruction names a candidate, as does a Squads multisig in the same transaction. Scan then reads the candidate's account and derives the address from it;
 - a scanned controller: scanning a multisig, governance account or stake pool shows a card that lists every address it signs as (a Squads v4 multisig's vaults 0 to 3; a Squads v3 multisig's own address and its authorities 1 to 4), with their SOL and a Scan button.
 
-The line under a named controller says which of these it was: `ctlrFoundAccount`, `ctlrFoundKnown`, `ctlrFoundTx` or, on a scanned stake pool's card, `ctlrFoundCard`. The evidence is the same for all of them: the account was read and the address derives from it, or is that account.
+The line under a named controller says which of these it was: `ctlrFoundAccount`, `ctlrFoundKnown`, `ctlrFoundTx` or, on a scanned stake pool's card, `ctlrFoundCard`. For a native post-quantum key it is `ctlrFoundPqKey`. The evidence is the same for all the others: the account was read and the address derives from it, or is that account.
 
 **Limits, per result.** The lookup makes at most 12 requests in 6 seconds, with at most 10 accounts in each. It tries at most 10 accounts from the list of known controllers, read together with the addresses' own accounts; an address confirmed this way needs no history and takes none of the places below. It reads the history of at most 2 addresses, the supply and fund authorities in card order; of each, the latest 40 signatures and at most 4 transactions, and 6 transactions in all. When an upgrade authority's own 40 signatures name no controller, the history of the program's ProgramData account (of a loader-v4 program, the program account) is read too, if its last deploy falls within the RPC's history. Rows outside the supply and fund authorities are looked up in their own accounts and in the list of known controllers, and not in history.
 
@@ -293,9 +299,9 @@ The last block before the source line lists what the result does not cover. Each
 | A Token-2022 mint the RPC returned undecoded. | `covExtensionsNotRead` |
 | A Squads v4 multisig is shown, as a controller or scanned. | `covSpendingLimits` |
 | An SPL Governance account is shown, as a controller or scanned. | `covDaoRules` |
-| A controller is shown on an authority row or a program-derived wallet. A scanned controller's card shows its program's upgrade authority itself. | `covControllerProgram` |
-| Any Ed25519 key or SPL Token multisig is shown: an Ed25519 wallet, an upgrade key, an authority row of any kind that holds one, or an Ed25519 multisig member, config authority, manager or staker. | `custodyNotChecked` |
-| An upgrade authority is shown (a program, a program-owned account's owner program, a scanned controller's program, or a ProgramData account whose upgrade authority was read and is set), and whenever a program-derived address is shown, its controller identified or not. | `codeCheckBound` |
+| A controller is shown on an authority row or a program-derived wallet, unless it is a native post-quantum key. A scanned controller's card shows its program's upgrade authority itself. | `covControllerProgram` |
+| Any Ed25519 key, native post-quantum key or SPL Token multisig is shown: an Ed25519 wallet, an upgrade key, an authority row of any kind that holds one, or an Ed25519 multisig member, config authority, manager or staker. | `custodyNotChecked` |
+| An upgrade authority is shown (a program, a program-owned account's owner program, a scanned controller's program, or a ProgramData account whose upgrade authority was read and is set), and whenever a program-derived address is shown, its controller identified or not, unless a native post-quantum key signs for it. | `codeCheckBound` |
 
 So a program with no upgrade key, a built-in program and a closed program get no `codeCheckBound`, and a mint whose authorities are all unset gets `covMetadata` only, when it has no metadata extension.
 
@@ -384,15 +390,17 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `qKey` | Ed25519 key: quantum-exposed. Its address is its public key. |
 | `qMultisigOne` | Ed25519 signer keys: quantum-exposed. One of them can meet the threshold alone. |
 | `qMultisig` | Ed25519 signer keys: quantum-exposed. Meeting the threshold takes {k} of them. |
-| `qMultisigPda` | Its Ed25519 signers cannot meet the threshold alone; the others are program-derived addresses with no private key, and their programs' own checks decide. |
-| `qPda` | No private key: the controlling program's own checks decide. |
+| `qMultisigPda` | Its Ed25519 signers cannot meet the threshold alone; the others are program-derived addresses with no Ed25519 private key, and their programs' own checks decide. |
+| `qPda` | No Ed25519 private key: the controlling program's own checks decide. |
+| `qPqKey` | One native post-quantum key signs for it. Scan derived the address from the public key in a transaction that key signed. |
 | `qNone` | No key holds this authority, so no key is quantum-exposed here. |
 | `qOtherRows` | No supply or fund authority holds a key. The rows below show the kind of every other key. |
 | `qNotRead` | Not determined: Scan could not read who controls this. |
 | `qOwnerKey` | Its owner program can be upgraded by one Ed25519 key: quantum-exposed. |
 | `qOwnerMembers` | Its owner program is upgraded through a multisig: proposing, approving and executing an upgrade takes {k} of its Ed25519 member keys, which are quantum-exposed. |
 | `qOwnerDao` | Its owner program is upgraded through a DAO: the governance program carries out proposals that pass. Who can vote, and with which keys, is not read. |
-| `qOwnerPda` | Its owner program is upgraded through a program-derived address: no private key; that program's own checks decide. |
+| `qOwnerPda` | Its owner program is upgraded through a program-derived address: no Ed25519 private key; that program's own checks decide. |
+| `qOwnerPqKey` | Its owner program can be upgraded by one native post-quantum key. |
 | `qOwnerNone` | No key can upgrade its owner program. |
 | `qOwnerNotRead` | Not determined: Scan could not read who can upgrade its owner program. |
 | `qMembersOne` | Ed25519 member keys: quantum-exposed. One of them can propose, approve and execute a transaction alone. |
@@ -461,7 +469,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `tokenFrozen` | Frozen: the token program refuses transfers out of this account until the mint's freeze authority thaws it. |
 | `covTitle` | Not covered by this result |
 | `covPdaNotIdentified` | Not identified: the program, multisig or DAO behind each program-derived address shown here without a named controller. |
-| `covHistory` | Not read: transactions older than this RPC serves, or beyond the latest few of each address. Scan names a controller only when it derives the address from that controller and reads the controller's account. |
+| `covHistory` | Not read: transactions older than this RPC serves, or beyond the latest few of each address. Scan names a controller only when it derives the address from that controller and reads the controller's account, and a post-quantum key only from a transaction the key signed. |
 | `covMetadata` | Not checked: a metadata account outside the mint (such as Metaplex) and its update authority, which can change the token's name, symbol and image. |
 | `covTokenAccountMint` | Not checked here: the mint's freeze authority and, on Token-2022, its permanent delegate, which can also freeze or move these tokens. Scan the mint to see them. |
 | `covExtensionsNotRead` | Not read: this account's Token-2022 extensions, because the RPC returned the account undecoded. |
@@ -476,6 +484,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `ctlrGovAccount` | This address is an SPL Governance governance account, which signs for itself. |
 | `ctlrGovTreasury` | SOL treasury of SPL Governance account |
 | `ctlrPoolWithdraw` | Withdraw authority of stake pool |
+| `ctlrPqKey` | A native post-quantum key ({scheme}) signs as this address. |
 | `ctlrProgram` | Program |
 | `ctlrRealm` | Realm |
 | `ctlrNotListed` | This program is not in the Realms program list; it prints SPL Governance's instruction log lines. |
@@ -499,6 +508,7 @@ Every line above, as the site shows it. Placeholders in braces are filled in on 
 | `ctlrFoundCard` | Scan derived this address from the account scanned here and read that account. |
 | `ctlrFoundKnown` | Found through Qanary's list of known controllers, then confirmed on-chain: this address derives from that account, read just now. |
 | `ctlrFoundTx` | Found in transaction {sig}: Scan derived this address from the controller and read the controller's account. |
+| `ctlrFoundPqKey` | Found in transaction {sig}: this key signed it, and Scan derived the address from the public key in it. |
 | `ctlrScanHint` | If you know which multisig, DAO or stake pool it belongs to, scan that address to see what it signs as. |
 | `ctlrScan` | Scan controller |
 | `ctlrSignsAs` | Signs as |

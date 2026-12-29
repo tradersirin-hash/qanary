@@ -49,13 +49,17 @@ function roleLine(c: Controller): ReactNode {
       return <>{t('ctlrGovTreasury')} {chip(c.governance)}</>;
     case 'withdraw_authority':
       return <>{t('ctlrPoolWithdraw')} {chip(c.pool)}</>;
+    case 'key':
+      return t('ctlrPqKey', { scheme: c.scheme });
     case 'multisig':
       return null;
   }
 }
 
-/** The address the Scan button opens: the multisig, the governance account or the pool. */
-function controllerAddress(c: Controller): Address {
+/** The address the Scan button opens: the multisig, the governance account or the pool. None for a post-quantum key, which
+ *  signs as the scanned address itself. */
+function controllerAddress(c: Controller): Address | null {
+  if (c.type === 'pq_key') return null;
   if (c.type === 'governance') return c.governance;
   if (c.type === 'stake_pool') return c.pool;
   return c.multisig;
@@ -136,7 +140,7 @@ function Found({ c, onCard }: { c: Controller; onCard: boolean }) {
   const { signature } = c.found;
   return (
     <p className={`${LINE} wrap-anywhere`}>
-      {rich('ctlrFoundTx', {
+      {rich(c.type === 'pq_key' ? 'ctlrFoundPqKey' : 'ctlrFoundTx', {
         sig: (
           <a href={solscanTx(signature)} target="_blank" rel="noreferrer" title={signature} className={LINK}>
             {short(signature)}
@@ -188,6 +192,7 @@ export function ControllerBlock({
   ) : null;
   const role = onCard ? null : roleLine(c);
   const threshold = thresholdOf(c);
+  const target = controllerAddress(c);
   return (
     <div className="w-full space-y-1.5 pt-1">
       {role && <p className={`${LINE} ${ROW}`}>{role}</p>}
@@ -219,9 +224,9 @@ export function ControllerBlock({
         </>
       )}
       <Found c={c} onCard={onCard} />
-      {!onCard && (
+      {!onCard && target && (
         <div>
-          <Button size="sm" disabled={busy} onClick={() => onScan(controllerAddress(c))}>
+          <Button size="sm" disabled={busy} onClick={() => onScan(target)}>
             {t('ctlrScan')}
           </Button>
         </div>

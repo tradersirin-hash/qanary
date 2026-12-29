@@ -148,7 +148,7 @@ describe('Solana result copy (Scan v2)', () => {
   const VARS = {
     m: 2, n: 3, k: 2, row: 'Mint authority', label: 'x', level: 'not identified', amount: '1', usd: '$1', date: 'd', epoch: '1', current: '1',
     slot: '1', min: '1', max: '2', host: 'h',
-    index: 0, kinds: 'x', duration: '24 h', sig: 'ab…cd', time: 't', calls: 12, seconds: 6, read: 4096,
+    index: 0, kinds: 'x', duration: '24 h', sig: 'ab…cd', time: 't', calls: 12, seconds: 6, read: 4096, scheme: 'ML-DSA-44',
   };
 
   it('names the control axis in the header (R53)', () => {
@@ -212,6 +212,15 @@ describe('Solana result copy (Scan v2)', () => {
       expect(text, key).not.toContain('exploitable');
       expect(t(key, VARS), key).not.toMatch(/\{\w+\}/);
     }
+  });
+
+  it('says what was read about a native post-quantum key, and that an address off the curve has no Ed25519 key', () => {
+    expect(t('qPqKey')).toBe('One native post-quantum key signs for it. Scan derived the address from the public key in a transaction that key signed.');
+    expect(t('ctlrPqKey', { scheme: 'ML-DSA-44' })).toBe('A native post-quantum key (ML-DSA-44) signs as this address.');
+    // Off the curve there can be a post-quantum key, so no line says that there is no private key at all. A DAO's address is
+    // read as the governance program's own account or treasury, so there it holds.
+    for (const key of V2_KEYS.filter((k) => k !== 'qDao')) expect(t(key), key).not.toMatch(/no private key/i);
+    for (const key of ['vPda', 'walletPdaBody', 'upgradePda', 'qPda', 'qOwnerPda', 'qMultisigPda'] as const) expect(t(key), key).toMatch(/no Ed25519 (private )?key/i);
   });
 
   it('drops the claims no read supports from the changed lines', () => {
