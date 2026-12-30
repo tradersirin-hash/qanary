@@ -41,10 +41,10 @@ node -e 'const d = Buffer.from(process.argv[1], "base64"); console.log({ tripped
 **For `signed`**, fetch the transaction on a second provider:
 
 ```sh
-curl -s "$RPC" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getTransaction","params":["<signature>",{"encoding":"json","commitment":"finalized","maxSupportedTransactionVersion":1}]}'
+curl -s "$RPC" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getTransaction","params":["<signature>",{"encoding":"json","commitment":"finalized","maxSupportedTransactionVersion":2}]}'
 ```
 
-The key signed only if it is among the first `transaction.message.header.numRequiredSignatures` entries of `transaction.message.accountKeys`; anywhere else it is only mentioned (an address lookup table can never supply a signer). A failed transaction (`meta.err` set) counts too: a block only includes a transaction whose signatures are valid. Note `slot` and `blockTime`. `maxSupportedTransactionVersion` is 1, as in the watchdog: with 0 the RPC refuses a version 1 transaction instead of returning it.
+The key signed only if it is among the first `transaction.message.header.numRequiredSignatures` entries of `transaction.message.accountKeys`; anywhere else it is only mentioned (an address lookup table can never supply a signer). A failed transaction (`meta.err` set) counts too: a block only includes a transaction whose signatures are valid. Note `slot` and `blockTime`. `maxSupportedTransactionVersion` is 2, as in the watchdog: with a lower number the RPC refuses a version 2 transaction instead of returning it.
 
 **For `missing`**, check the cluster and the program, not the canary. `getGenesisHash` must return `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG` on devnet or `5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d` on mainnet, and `getAccountInfo` of the Bounty program must show it executable. Devnet can be reset, which removes the program and the canary. This is not an incident.
 

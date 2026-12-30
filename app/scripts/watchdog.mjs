@@ -178,7 +178,7 @@ async function signedHistory(since) {
     read: async (signature) => {
       await sleep(300);
       return retryOnce(() =>
-        rpc.getTransaction(signature, { encoding: 'json', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }).send(),
+        rpc.getTransaction(signature, { encoding: 'json', maxSupportedTransactionVersion: 2, commitment: 'confirmed' }).send(),
       );
     },
   });
